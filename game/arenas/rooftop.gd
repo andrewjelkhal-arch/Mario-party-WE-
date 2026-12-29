@@ -144,6 +144,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			if f.out <= 0:
 				f.p = Vector2.RIGHT.rotated(i*2.4+s.t*0.21)*1.85
 				f.v = Vector2.ZERO
+				f.hit_by = -1
 				f.safe = RESPAWN_SHIELD
 				f.face = -f.p.normalized()
 			continue
@@ -219,8 +220,10 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			f.out = FALL_TIME
 			f.v = f.v.limit_length(12)
 			s.event = {"t":s.t,"type":"fall","i":i,"j":j,"p":f.p}
+		# Preserve the scorer throughout the fall so multiple knockouts in a
+		# single update remain individually legible to a late spectator.
+		f.hit_by = f.hit_by if f.out>0 and f.recent>0 else -1
 		f.recent = 0.0
-		f.hit_by = -1
 
 	if s.get("special",false):
 		var frame=roundi(s.t/C.TICK)
@@ -229,13 +232,18 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				if inside(s,f):
 					f.score+=2 if f.get("sponsor",false) and f.score<C.RIG_RING_TICKS*2 else 1
 
+# A deliberate counter reflects an incoming shove even during return
+# protection. Otherwise a timed press can spend its full cooldown in vain.
+static func protected(f: Dictionary) -> bool:
+	return f.out>0 or f.rescue>0 or (f.safe>0 and f.guard<=0)
+
 static func _return_wave(s: Dictionary,i: int,seats: Array) -> void:
 	var f=s.actors[i]
 	f.wave=WAVE_TIME
 	var guarded=-1
 	for j in seats:
 		var o=s.actors[j]
-		if o.side==f.side or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
+		if o.side==f.side or protected(o) or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
 			continue
 		if o.guard>0:
 			guarded=j
@@ -291,7 +299,7 @@ static func _resolve_attacks(s: Dictionary, attacks: Array,seats: Array=[]) -> v
 			continue
 		for j in seats:
 			var o=s.actors[j]
-			if o.side==f.side or o.out>0 or o.safe>0 or o.rescue>0:
+			if o.side==f.side or protected(o):
 				continue
 			var diff: Vector2=o.p-f.p
 			var distance=diff.length()

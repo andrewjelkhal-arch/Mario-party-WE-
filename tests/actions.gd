@@ -115,6 +115,18 @@ func fighters() -> void:
 		guard.actors[1].gcd=0.0
 		Roof.step(guard,{0:PRESS,1:ALT},C.TICK)
 		check(guard.actors[1].parries==1 and guard.actors[0].v.x<0,"parry on contact")
+		for active in [true,false]:
+			guard=idle.duplicate(true)
+			guard.actors[0].charge=0.01
+			guard.actors[1].safe=Roof.RESPAWN_SHIELD
+			Roof.step(guard,{0:IDLE,1:ALT if active else IDLE},C.TICK)
+			check(guard.actors[1].damage==0 and guard.actors[1].safe>0,"protection absorbs contact")
+			check(guard.actors[1].parries==int(active) and guard.actors[0].damage==int(active),"deliberate counter during protection")
+			guard=idle.duplicate(true)
+			guard.actors[1].safe=Roof.RESPAWN_SHIELD
+			guard.actors[1].guard=0.25 if active else 0.0
+			Roof._return_wave(guard,0,pair)
+			check(guard.actors[1].parries==int(active) and guard.actors[1].damage==0,"active guard still credited against wave")
 		guard=idle.duplicate(true)
 		guard.actors[1].gcd=0.065
 		guard.actors[0].cd=0.074
@@ -137,6 +149,22 @@ func fighters() -> void:
 		three.actors[2].p=Vector2.ZERO
 		Roof._resolve_attacks(three,pair)
 		check(three.actors[2].hit_by==1 and three.actors[2].damage==1,"nearest attacker gets one credit")
+
+	var multi=Roof.make([0,1,2,3],[[0],[1],[2],[3]],-1,17)
+	for i in 3:
+		var f=multi.actors[i]
+		f.p=Vector2.LEFT.rotated(i)*10.0
+		f.hit_by=3
+		f.recent=1.0 if i!=1 else 0.0
+	var restored=multi.duplicate(true)
+	Roof.step(multi,{0:IDLE,1:IDLE,2:IDLE,3:IDLE},C.TICK)
+	check(multi.actors[3].kos==2 and multi.actors[3].score==Roof.KO*2 and multi.actors[1].score==-Roof.FALL,"multi knockouts and unassisted fall")
+	check(Wire.unpack(restored,Wire.pack(multi)),"shared frame with three falls")
+	for i in 3:
+		check(restored.actors[i].out>0 and restored.actors[i].hit_by==(-1 if i==1 else 3),"retain only valid credit for each fall")
+		multi.actors[i].out=0.01
+	Roof.step(multi,{0:IDLE,1:IDLE,2:IDLE,3:IDLE},C.TICK)
+	for i in 3:check(multi.actors[i].out==0 and multi.actors[i].hit_by==-1,"clear credit on return")
 
 func rooftop_order() -> void:
 	# Reversing insertion order must not change anyone's inputs, collisions
