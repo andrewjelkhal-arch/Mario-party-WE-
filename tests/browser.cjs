@@ -85,6 +85,52 @@ async function party(browser) {
   await h.page.close()
   console.log('PASS browser / private invite, guest lobby, launch and roll')
 }
+// Read visible pixels from an ordinary browser screenshot. The guided
+// lesson waits for input, so the checks can also run on software WebGL.
+async function guided(browser) {
+  const h=await open(browser,base,'guided duel')
+  const goldButton=async (label,x,y)=>{
+    const end=Date.now()+26000
+    while(Date.now()<end) {
+      if(errors.length)throw Error(errors.join('\n'))
+      const frame=await h.page.screenshot({clip:{x,y,width:12,height:8},timeout:20000})
+      const amount=await h.page.evaluate(async url=>{
+        const image=new Image()
+        image.src=url
+        await image.decode()
+        const context=document.createElement('canvas').getContext('2d')
+        context.drawImage(image,0,0)
+        const px=context.getImageData(0,0,12,8).data
+        let count=0
+        for(let j=0;j<px.length;j+=4)if(px[j]>215&&px[j+1]>153&&px[j+1]<233&&px[j+2]<130)count++
+        return count
+      },'data:image/png;base64,'+frame.toString('base64'))
+      if(amount>=65)return
+      await sleep(425)
+    }
+    await h.shot('missing-'+label)
+    throw Error('No '+label+' button')
+  }
+  await h.click(73,405) // How to play
+  await goldButton('tutorial',543,69)
+  await h.click(638,77)
+  await goldButton('roll',751,309)
+  await h.page.keyboard.press('Space')
+  await goldButton('buy',751,284)
+  await h.page.keyboard.press('Space')
+  await sleep(2300)
+  await goldButton('cut',751,284)
+  await h.page.keyboard.press('Space')
+  await goldButton('bet',246,374)
+  await sleep(1300)
+  await h.shot('duel')
+  await h.page.keyboard.press('Space')
+  await goldButton('start',548,64)
+  await h.shot('brief')
+  assert.equal(h.stats.sent,0)
+  await h.page.close()
+  console.log('PASS browser / offline lesson, purchase, temp, locked ticket, briefing')
+}
 async function practice(browser,i) {
   const h=await open(browser,base,'contest '+i)
   await h.click(123,349) // Practice
@@ -112,7 +158,8 @@ async function practice(browser,i) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:[
     '--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
   try {
-    if(!process.env.PRACTICE_ONLY)await party(browser)
+    if(!process.env.PRACTICE_ONLY && !process.argv.includes('--lesson'))await party(browser)
+    if(process.argv.includes('--lesson') || process.argv.includes('--full'))await guided(browser)
     if(process.argv.includes('--full'))for(let i=0;i<3;i++)await practice(browser,i)
     assert.deepEqual(errors,[])
   } finally {await browser.close()}
