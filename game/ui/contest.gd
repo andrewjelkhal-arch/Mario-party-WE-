@@ -6,7 +6,7 @@ const Roof=preload("res://arenas/rooftop.gd")
 const Ride=preload("res://arenas/ride.gd")
 const TIP=[
 	"Hit for %d points. Knock a rival off for %d. A well-timed counter sends the attacker flying.",
-	"The number is hits left. Hold to dig. Grab striped crates for dynamite. Dodge red lanes.",
+	"Hold to dig. Pick low numbers or open tracks. Striped crates refill dynamite. Dodge red lanes.",
 	"Point where you want to go. Turbo smashes crates. A pulse hits nearby cars."
 ]
 var occupied_tags=[]
@@ -71,7 +71,7 @@ func _brief_controls(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		var mid=x+12+(w-24)*(k+0.5)/3.0
 		var name_text=input_name(i,[6,Pad.A,Pad.B][k])
 		if s.contest.game==1 and k==0:
-			name_text="A / D" if app.device(i)==-2 else "L / R"
+			name_text=_lane_keys(i)
 		keycap(name_text,mid-40,y+108,80,33)
 		text(labels[k],mid-52,y+145,104,19,WHITE,BOLD,M)
 
@@ -87,6 +87,8 @@ func brief(s: Dictionary) -> void:
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
 	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
+	if game==1 and s.contest.sides.front().size()>1:
+		goal="First partner to the gem wins. Striped crates supply both miners."
 	text(goal,55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
 	if s.get("lesson",false):
@@ -294,6 +296,33 @@ func ride(s: Dictionary) -> void:
 		text("%s   /   #%d    •    %.2f laps"%[role,order.find(idx)+1,c.dist],left+18,788,span-47,19,pc(i),BOLD,M)
 	_spectators(s)
 
+func _lane_keys(i: int) -> String:
+	var dev=app.device(i)
+	return "A / D" if dev==-2 else "Arrows" if dev==-1 else "Stick"
+
+# A one-row survey makes route planning available through an opaque wall.
+# The current obstacle is always in world space. Gates change with time,
+# so their preview describes the obstacle without promising a free lane.
+func _survey(a: Dictionary,actor: Dictionary,x: float,y: float) -> void:
+	var row=actor.score+1
+	if row>=Dig.ROWS: return
+	var width=336
+	panel(Rect2(x,y,width,61),NAVY,12,2,STROKE)
+	text("NEXT ROW",x+17,y+30,109,19,SILVER,BOLD)
+	if a.rows[row*3]==Dig.DOOR:
+		banner("MOVING GATE",x+142,y+30,174,GOLD)
+		return
+	for k in 3:
+		var code=a.rows[row*3+k]
+		var at=x+136+k*65
+		var dye=GOLD if code==7 else COOL if code==0 else TOP
+		var box=Rect2(at,y+9,57,43)
+		panel(box,dye,8)
+		var txt="GO" if code==0 else "2+" if code==7 else str(code)
+		text(txt,at+3,y+30,51,25,BLACK if code in [0,7] else WHITE,BOLD,M)
+		if actor.lane==k:
+			stroke(Vector2(at+7,y+56),Vector2(at+50,y+56),WHITE,3)
+
 func mine(s: Dictionary) -> void:
 	var a=s.arena
 	var order=Arena.standings(a)
@@ -319,12 +348,15 @@ func mine(s: Dictionary) -> void:
 			label+="  /  Temp"
 		panel(Rect2(x,top,371,61),NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
-		text(label,x+77,top+20,185,20,col,BOLD)
-		text("#%d    /    %d of %d"%[rank,actor.score,Dig.ROWS],x+210,top+20,141,18,WHITE,BOLD,R)
+		text(label,x+77,top+20,135,20,col,BOLD)
+		text("#%d    /    %d of %d"%[rank,actor.score,Dig.ROWS],x+216,top+20,135,18,WHITE,BOLD,R)
 		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.ROWS+1),col)
+		if i in local and s.phase=="live":
+			_survey(a,actor,p.x+w-356,top)
 		var target=feed.target*box.size+p
 		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+89,bottom-114))
-		var tri=PackedVector2Array([center+Vector2(-13,-10),center+Vector2(13,-10),center+Vector2(0,8)])
+		var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
+		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
 		draw_colored_polygon(tri,col)
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
 		var footer=bottom-68
@@ -334,25 +366,31 @@ func mine(s: Dictionary) -> void:
 			banner(["LEFT","CENTER","RIGHT"][open]+"   OPEN",lane_x-122,footer-62,244,COOL,BLACK,22)
 			valuebar(Rect2(lane_x-113,footer-36,226,7),1-fmod(a.t,Dig.GATE_TIME)/Dig.GATE_TIME,COOL)
 		elif actor.stun>0.0:
-			banner("CAVE-IN!",mid-156,footer-60,312,HOT,BLACK,25)
+			banner("CAVE-IN!",mid-137,footer-60,274,HOT,BLACK,23)
+			valuebar(Rect2(mid-127,footer-35,254,8),actor.stun/Dig.STUN_TIME,HOT)
 		elif a.alarm>=0:
 			var target_x=clampf(p.x+w*feed.cross[a.alarm].x,p.x+101,box.end.x-101)
 			var warning=["LEFT","CENTER","RIGHT"][a.alarm]
 			var sign=warning+"   UNSAFE"
 			banner(sign,target_x-99,footer-54,198,HOT,BLACK,20)
+			var until=(Dig.QUAKE_INTERVAL-fmod(a.t,Dig.QUAKE_INTERVAL))/Dig.ALERT
+			valuebar(Rect2(target_x-89,footer-29,178,7),until,HOT)
+		elif actor.supply>0.0:
+			banner("+1 FROM PARTNER",mid-119,footer-52,238,COOL)
 		elif actor.crate>0.0:
 			banner("+ DYNAMITE",mid-101,footer-52,202,COOL)
 		if i in local:
 			var span=572.0 if split==1 else 464.0
 			var left=mid-span*0.5
 			panel(Rect2(left,footer,span,52),NAVY,12,2,col)
-			var lane="A / D" if app.device(i)==-2 else "L / R"
+			var lane=_lane_keys(i)
 			keycap(lane,left+11,footer+26,65,30)
 			text("Lane",left+86,footer+25,67,18,WHITE,BOLD)
 			keycap(input_name(i,Pad.A),mid-91,footer+26,61,30)
 			text("Dig",mid-21,footer+25,54,18,WHITE,BOLD)
 			keycap(input_name(i,Pad.B),left+span-151,footer+26,47,30)
-			text("Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,GOLD if actor.blasts>0 else SILVER,BOLD)
+			var armed=actor.armed>0.0
+			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
 	_ident(s,"VAULT" if a.get("twist",false) else "MINE")
 	_clock(s)
 	var leader=order.order[0]

@@ -25,6 +25,7 @@ var rim_light: DirectionalLight3D
 var camera: Camera3D
 var terrain: Node3D
 var ore=[]
+var passages=[]
 var tool: Node3D
 # The camera looks down -Z. Keep all tool geometry below the lane labels
 # even in the narrow, two-panel view. The angle is measured in camera space.
@@ -32,6 +33,7 @@ const PICK_SLOPE=0.184
 var tool_bounds=PackedVector3Array()
 var token: Node3D
 var warning: Node3D
+var hazard: Node3D
 var dust=Particles.new()
 var sparkles=[]
 var lamps=[]
@@ -73,7 +75,15 @@ func setup(aspect: float) -> void:
 	_carve()
 	for j in 4:
 		for k in 3:
-			ore.append(_vein())
+			ore.append(_vein(j==0))
+	for k in 3:
+		var go=S.group(self)
+		for sign_x in [-1,1]:
+			for n in 2:
+				S.box(go,Vector3(0.454*sign_x,0.129,1.064-n*0.568),Vector3(1.04,0.074,0.204),"48ffbf",0.038,"neon").rotation.y=-sign_x*0.506
+		S.box(go,Vector3(0,1.527,0.44),Vector3(1.574,0.89,0.189),"083f40",0.149)
+		S.text3(go,"GO",Vector3(0,1.53,0.549),0.67,"78ffcf",4)
+		passages.append(go)
 	tool=S.group(camera)
 	_pickaxe()
 	tool.scale=Vector3.ONE*0.88
@@ -90,6 +100,12 @@ func setup(aspect: float) -> void:
 	flash=_point(self,Vector3(0,2,2),5,"ffa337",0)
 	key_light=_point(self,Vector3(0,3,3.2),7.4,"ffcb77",1.45)
 	key_light.omni_attenuation=0.9
+	hazard=S.group(self)
+	for edge in [-1,1]:
+		S.box(hazard,Vector3(edge*0.83,0.091,1.92),Vector3(0.106,0.052,3.8),"f63530",0.0,"neon")
+		S.box(hazard,Vector3(0,0.106,1.74),Vector3(1.23,0.046,0.18),"ff4528",0.0,"neon").rotation.y=0.71*edge
+	for j in 5:
+		S.box(hazard,Vector3((j-2)*0.32,0.098,3.117),Vector3(0.17,0.05,0.42),"f92228" if j%2==0 else "ffcd54",0.0,"lit").rotation.y=0.52
 	warning=S.group(self)
 	for k in 10:
 		var rock=S.drum(warning,Vector3(0,0,0),0.41,0.26,0.62,WALLS[k%5],"satin",6)
@@ -204,7 +220,7 @@ func _carve() -> void:
 			S.box(group,Vector3(0,4.862,0.259),Vector3(9.39,0.076,0.028),"57382f")
 	S.batch(terrain)
 
-func _vein() -> Dictionary:
+func _vein(front: bool) -> Dictionary:
 	var base=S.group(self)
 	var stones=[]
 	for j in 6:
@@ -225,6 +241,10 @@ func _vein() -> Dictionary:
 		for k in 7:
 			S.box(holder,Vector3((k-3)*0.311,1.46+side*1.129,0.616),Vector3(0.136,0.267,0.043),S.INK).rotation.z=0.424
 	var bar=S.box(base,Vector3(0,0.658,0.598),Vector3(1.218,0.087,0.062),"ffe3a1",0.02,"lit")
+	# A more distant wall seen through an opening must not look actionable.
+	shell.visible=front
+	amount.visible=front
+	bar.visible=front
 	return {"base":base,"blocks":stones,"bars":holder,"amount":amount,"hp":bar,"shell":shell,"key":-1}
 
 func _pickaxe() -> void:
@@ -254,6 +274,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	_strata(damp_z)
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
 	for door in doors: door.root.visible=false
+	for go in passages: go.visible=false
 	for depth in 4:
 		var row=nearest+depth
 		for k in 3:
@@ -269,6 +290,9 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 			var hp=a.hp[k] if a.rock==row else Mine.hp_for(kind)
 			wall.base.visible=hp>0
 			if hp==0:
+				if depth==0 and row>0:
+					passages[k].visible=true
+					passages[k].position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
 				continue
 			var blink=a.blink>0 and depth==0 and k==a.lane
 			var key=kind*100+hp*2+int(blink)
@@ -305,6 +329,9 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	flash.light_energy=a.boom*17
 	flash.position.x=lane.position.x
 	dust.step(dt)
+	hazard.visible=s.alarm>=0
+	if hazard.visible:
+		hazard.position.x=(s.alarm-1)*SPAN
 	warning.visible=s.alarm>=0 or a.stun>0.69
 	if warning.visible:
 		if s.alarm>=0:
@@ -315,7 +342,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 			rock.position=Vector3(sin(k*17)*0.972,4.45-fmod(t*3+k*0.887,1.41),2.0+cos(k*14)*1.16)
 			rock.scale=Vector3.ONE*(0.13+0.28*(1-age))
 			if s.alarm<0:
-				rock.position.y-=minf(5,(1.18-a.stun)*13.8)
+				rock.position.y-=minf(5,(Mine.STUN_TIME-a.stun)*13.8)
 				rock.scale=Vector3.ONE*0.84
 	for k in sparkles.size():
 		sparkles[k].position=Vector3(3.98*sin(k*3.688+t*0.256),

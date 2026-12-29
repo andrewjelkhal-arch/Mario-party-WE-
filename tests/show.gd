@@ -211,6 +211,9 @@ func setup(mode: String):
 			avatar.rock=-1
 			avatar.hp=[0,0,0]
 	if mode=="gate":
+		s.contest.twist=true
+		s.arena.twist=true
+		preload("res://arenas/mine.gd").alternate(s.arena)
 		m._stage("live",s.arena.duration)
 		for k in 315:m.tick(C.TICK,[],{})
 		for user in locals:

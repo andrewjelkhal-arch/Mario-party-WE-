@@ -10,8 +10,11 @@ const PICK = 0.335
 const START_BLASTS = 2
 const RELOAD = 4
 const LANE_TIME = 0.235
+const BLAST_BUFFER = 0.36
+const SUPPLY_FLASH = 0.86
 const QUAKE_INTERVAL = 6.5
 const ALERT = 1.72
+const STUN_TIME = 1.18
 
 static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
@@ -39,7 +42,7 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 				"hp":[0,0,0],"rock":-1,"score":start,"finish":-1.0,
 				"side":k,"blasts":START_BLASTS,
 				"last_hit":-1.0,"dust_at":Vector2.ZERO,"choice":1,"hits":0,
-				"crate":0.0,"pace":C.bot_style(seed_value,i,12)}
+				"crate":0.0,"supply":0.0,"armed":0.0,"was_b":false,"pace":C.bot_style(seed_value,i,12)}
 	return {"game":1,"t":0.0,"duration":C.DURATION[1],"actors":actors,
 		"rows":rows,"seed":seed_value,"event":{},"alarm":-1,"cleared":false}
 
@@ -80,16 +83,24 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.t += dt
 	var wave = floori(s.t/QUAKE_INTERVAL)
 	var fall = wave > floori(old_time/QUAKE_INTERVAL)
+	var supply=[]
 	var warned = s.alarm
 	s.alarm = (s.seed + wave*5)%3 if not s.get("twist",false) and fmod(s.t,QUAKE_INTERVAL) >= QUAKE_INTERVAL-ALERT else -1
 	for i in s.actors:
 		var a = s.actors[i]
-		for key in ["step_cd","pick","stun","blink","boom","crate"]:
+		for key in ["step_cd","pick","stun","blink","boom","crate","supply"]:
 			a[key]=maxf(0,a[key]-dt)
 		if fall and a.lane==warned:
-			a.stun=1.18
+			a.stun=STUN_TIME
 			s.event={"t":s.t,"type":"collapse","i":i}
 		var m = moves[i] if moves.has(i) else ai(s,i,a)
+		# One charge per press. Keep a quick tap across a late lane change,
+		# pick recovery or brief network delay, never across a row change.
+		if m.b and not a.was_b and a.blasts>0 and a.stun<=0:
+			a.armed=BLAST_BUFFER
+		if not m.b: a.armed=maxf(0,a.armed-dt)
+		if a.stun>0: a.armed=0.0
+		a.was_b=m.b
 		var dir = 0
 		if absf(m.dir.x)>0.3:
 			dir=1 if m.dir.x>0.0 else -1
@@ -118,8 +129,8 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			for k in 3: a.hp[k]=0 if free==k else DOOR
 		if a.rock>=0 and absf(a.x-a.lane)<0.06:
 			var lane = a.lane
-			if a.hp[lane]>0 and a.pick <= 0 and ((not gate and m.a) or (m.b and a.blasts>0)):
-				var blast = m.b and a.blasts>0
+			if a.hp[lane]>0 and a.pick <= 0 and ((not gate and m.a) or (a.armed>0 and a.blasts>0)):
+				var blast = a.armed>0 and a.blasts>0
 				a.pick = PICK
 				a.last_hit=s.t
 				a.dust_at=Vector2(lane,a.rock)
@@ -134,10 +145,20 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				if a.hp[lane]==0 and s.rows[a.rock*3+lane]==7:
 					a.blasts=mini(RELOAD,a.blasts+1)
 					a.crate=0.55
+					supply.append(i)
 				s.event={"type":"blast" if blast else "dig","i":i,"t":s.t}
 			if a.hp[lane]<=0:
 				a.score=a.rock+1
 				a.rock=-1
+				a.armed=0.0
+	# Resolve gifts after both partners have moved. A seat appearing first in
+	# the dictionary must not deliver usable dynamite a frame earlier.
+	for sender in supply:
+		for i in s.actors:
+			var other=s.actors[i]
+			if i!=sender and other.side==s.actors[sender].side and other.blasts<RELOAD:
+				other.blasts+=1
+				other.supply=SUPPLY_FLASH
 
 static func ranking(s: Dictionary) -> Array:
 	var order = s.actors.keys()
