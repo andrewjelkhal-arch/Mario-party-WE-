@@ -21,6 +21,7 @@ func _initialize() -> void:
 	budget()
 	particles()
 	sections()
+	ores()
 	geometry()
 	crowds()
 	districts()
@@ -444,3 +445,21 @@ func sections() -> void:
 			else:check(is_equal_approx(pos-last_z[slot],Section.LENGTH*0.5),"track stays fixed to the route")
 			last_z[slot]=pos
 	tunnel.free()
+
+func ores() -> void:
+	var Ore=preload("res://view/ore.gd")
+	for kind in 4:
+		var slab=Ore.rock(kind)
+		check(slab==Ore.rock(kind),"reuse a small set of rock profiles")
+		var data=slab.surface_get_arrays(0)
+		var pts=data[Mesh.ARRAY_VERTEX]
+		var normals=data[Mesh.ARRAY_NORMAL]
+		var offset=data[Mesh.ARRAY_TEX_UV]
+		check(pts.size()==864 and normals.size()==pts.size() and offset.size()==pts.size(),"closed, beveled rock face")
+		var valid=true
+		for j in pts.size():
+			var hit=Vector2(pts[j].x,pts[j].y)+offset[j]*0.085
+			if absf(hit.x)>=1.35 or hit.y>3 or pts[j].z>0.53 or normals[j].length_squared()<0.99:
+				valid=false
+				break
+		check(valid,"chipped pieces stay behind the label and inside a single track")

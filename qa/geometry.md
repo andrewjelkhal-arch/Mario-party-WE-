@@ -90,3 +90,5 @@ The [parts check](../tests/parts.gd) verifies the rock profiles, section bounds,
 ```sh
 ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/travel.gd
 ```
+
+Each rock wall now uses six cut pieces in one geometry buffer. The material moves the pieces apart along local directions and adds fractures based on remaining durability. Shapes share four profiles. This brings the same solo probe to 28,660 triangles and 40 visible mesh groups. A star and streaks of gold mark bonus ore. The striped crate has a different hue and a refill symbol.

@@ -7,8 +7,9 @@ const L=preload("res://view/light.gd")
 const Mine=preload("res://arenas/mine.gd")
 const Particles=preload("res://view/particles.gd")
 const Gallery=preload("res://view/gallery.gd")
+const Ore=preload("res://view/ore.gd")
 const WALLS=["3b3156","443264","37365f","40365a","443761"]
-const TEXTURES=["786a78","945943","d4924f","477388","4782a1","865086","934674","e7a629"]
+const TEXTURES=["786a78","945943","d4924f","477388","4782a1","865086","934674","258880"]
 const CRYSTALS=[Color("44caf3"),Color("34c1ff"),Color("ff7031"),Color("3cffbf")]
 const BAND="425063"
 const DEPTH=Mine.STRIDE
@@ -40,14 +41,10 @@ var sparkles=MultiMesh.new()
 var fleck_sizes=[]
 var rng=RandomNumberGenerator.new()
 var last_hit=-1.0
-var last_rock=-1
-var last_stun=false
-var marker: MeshInstance3D
 var lane: Node3D
 var damp_z=-1.0
 var damp_x=1.0
 var flash: OmniLight3D
-var lowered=false
 var target=Vector2.ZERO
 var reduced=false
 var cross=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
@@ -194,19 +191,13 @@ func _point(parent: Node3D,pos: Vector3,radius: float,color: String,power: float
 
 func _vein(front: bool) -> Dictionary:
 	var base=S.group(self)
-	var stones=S.group(base)
-	for j in 6:
-		var x=j%2
-		var y=j/2
-		var slab=S.box(stones,Vector3((x-0.5)*1.172,y*0.949+0.518,0),Vector3(1.169,0.929,1.054),TEXTURES[2],0.127)
-		slab.rotation.z=sin(j*14.69)*0.031
-	S.batch(stones)
-	var slabs=stones.get_child(0).multimesh
-	var ore_seams=S.group(base)
-	for side in [-1,1]:
-		S.box(ore_seams,Vector3(side*0.85,1.87,0.525),Vector3(0.097,0.995,0.09),"ffca62",0.034,"gold").rotation.z=-side*0.31
-		S.box(ore_seams,Vector3(side*0.855,0.917,0.525),Vector3(0.086,0.972,0.09),"e09349",0.034,"gold").rotation.z=side*0.31
-	MeshPart.join(ore_seams,"gold_seams")
+	var stones=MeshInstance3D.new()
+	stones.mesh=Ore.rock(0)
+	stones.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var paint=ShaderMaterial.new()
+	paint.shader=preload("res://view/ore.gdshader")
+	stones.material_override=paint
+	base.add_child(stones)
 	var shell=S.box(base,Vector3(0,1.479,0.559),Vector3(1.33,1.139,0.286),"21223a",0.14)
 	var amount=S.text3(base,"3",Vector3(0,1.522,0.715),0.845,"fff0c8",4)
 	# Never let flying rock chips erase a hit count. Only the front
@@ -214,16 +205,20 @@ func _vein(front: bool) -> Dictionary:
 	amount.no_depth_test=front
 	var holder=S.group(base)
 	for side in [1,-1]:
+		S.box(holder,Vector3(side*1.052,1.43,0.546),Vector3(0.204,2.052,0.134),"2e3541",0.0,"gold")
+		S.box(holder,Vector3(side*0.883,1.42,0.544),Vector3(0.096,1.868,0.086),"b0c9cc",0.0,"gold")
 		S.box(holder,Vector3(0,1.46+side*1.129,0.549),Vector3(2.26,0.263,0.108),"ffbf32",0.043)
 		for k in 7:
 			S.box(holder,Vector3((k-3)*0.311,1.46+side*1.129,0.616),Vector3(0.136,0.267,0.043),S.INK).rotation.z=0.424
+	for j in 2:
+		S.box(holder,Vector3(0,2.169,0.668),Vector3(0.323,0.095,0.061),"98ffcd",0,"lit").rotation.z=PI*0.5*j
 	MeshPart.join(holder,"warning_stripes")
 	var bar=S.box(base,Vector3(0,0.658,0.598),Vector3(1.218,0.087,0.062),"ffe3a1",0.02,"lit")
 	# A more distant wall seen through an opening must not look actionable.
 	shell.visible=front
 	amount.visible=front
 	bar.visible=front
-	return {"base":base,"blocks":slabs,"bars":holder,"amount":amount,"hp":bar,"shell":shell,"key":-1}
+	return {"base":base,"blocks":stones,"paint":paint,"bars":holder,"amount":amount,"hp":bar,"shell":shell,"key":-1}
 
 func _pickaxe() -> void:
 	S.box(tool,Vector3(0.545,-0.589,0.16),Vector3(0.348,0.848,0.352),"215181",0.082).rotation.z=0.684
@@ -277,16 +272,21 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				continue
 			var blink=a.blink>0 and depth==0 and k==a.dust_at.x and row==a.dust_at.y
 			var rich=Mine.seam(s,row)==k
-			var key=kind*100+hp*2+int(blink)+(1000 if rich else 0)+(2000 if k==s.alarm else 0)
+			var shape=(row*5+k*7)%4
+			var key=kind*100+hp*2+int(blink)+(1000 if rich else 0)+(2000 if k==s.alarm else 0)+shape*10000
 			if wall.key!=key:
 				wall.key=key
 				wall.bars.visible=kind==7
 				wall.amount.text=str(hp)
 				wall.amount.modulate=Color("ff795a") if k==s.alarm else Color("fff0c8")
-				wall.hp.scale.x=float(hp)/maxi(1,Mine.hp_for(kind))
-				for j in 6:
-					var shade=Color("ed9225" if rich else TEXTURES[kind]).lightened(float(j%3)*0.039)
-					wall.blocks.set_instance_color(j,shade.lightened(0.37) if blink else shade)
+				var left=float(hp)/maxi(1,Mine.hp_for(kind))
+				wall.hp.scale.x=left
+				wall.hp.position.x=(left-1)*0.608
+				wall.blocks.mesh=Ore.rock(shape)
+				wall.paint.set_shader_parameter("damage",1-left)
+				wall.paint.set_shader_parameter("tone",Color("ec992b" if rich else TEXTURES[kind]))
+				wall.paint.set_shader_parameter("gold",rich)
+				wall.paint.set_shader_parameter("hit",blink)
 			wall.base.position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
 			if rich and depth==0:
 				medallion.visible=true
