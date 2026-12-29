@@ -230,10 +230,11 @@ func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
 		icon("crown",pos,r*0.60,GOLD)
 		return
 	var open=app.audio.waiting(s,app.room.seats)
-	var accent=COOL if not open else HOT if s.timer<3.05 else GOLD
+	var left=app.room.choice_left(s)
+	var accent=COOL if not open else HOT if left<3.05 else GOLD
 	draw_circle(pos,r,BLACK,true,-1,true)
-	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,s.timer/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
-	text(str(ceili(s.timer)),pos.x-r+5,pos.y-1,r*2-10,roundi(r),accent,BOLD,M)
+	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,left/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
+	text(str(ceili(left)),pos.x-r+5,pos.y-1,r*2-10,roundi(r),accent,BOLD,M)
 
 func board_header(s: Dictionary) -> void:
 	fade(Rect2(0,0,1600,137),Color("021729b4"),Color("03172b00"),true)
@@ -636,7 +637,9 @@ func wagering(s: Dictionary) -> void:
 	menu_icon()
 	if app.room.waits_for_players():
 		valuebar(Rect2(957,190,550,10),float(audience)/s.seats.size(),COOL)
-	else:valuebar(Rect2(957,190,550,10),s.timer/s.duration,GOLD if s.timer>3 else HOT)
+	else:
+		var left=app.room.choice_left(s)
+		valuebar(Rect2(957,190,550,10),left/s.duration,GOLD if left>3 else HOT)
 	text("%d / %d decided"%[audience,s.seats.size()],965,236,537,21,SILVER,BOLD,R)
 	if side:
 		for k in 3:
@@ -1206,7 +1209,7 @@ func auction(s: Dictionary) -> void:
 		text(note,x+10,417,width-20,22,edge if ready else SILVER,BOLD,M)
 	if app.room.waits_for_players():
 		valuebar(Rect2(67,476,1463,7),float(sale.ready.size())/num,COOL)
-	else:valuebar(Rect2(67,476,1463,7),s.timer/s.duration,COOL if closed else GOLD)
+	else:valuebar(Rect2(67,476,1463,7),app.room.choice_left(s)/s.duration,COOL if closed else GOLD)
 	if closed:
 		var win=sale.winner
 		var title="NO SALE" if win<0 else team(s,win).to_upper()+" WINS THE DEED"

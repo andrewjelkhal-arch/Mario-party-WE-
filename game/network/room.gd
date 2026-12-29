@@ -62,6 +62,8 @@ var next_repair={}
 var group = 1
 var token = ""
 var rtt = 0
+var choice_clock = INF
+const CHOICES = ["roll","buy","rent","upgrade","owner","sale","bet","market"]
 var retry_in = 0.0
 var waiting_for_link=false
 var reconnect_age = 0.0
@@ -101,7 +103,9 @@ func _receive_decision(i: int, epoch: int, result: int) -> void:
 	var pending=submissions[i]
 	pending.sending=false
 	submissions.erase(i)
-	if result==ACCEPTED:return
+	# The server rolls once on timeout. A crossed "roll" packet gives
+	# the player the same result. A permit purchase is a separate choice.
+	if result==ACCEPTED or (result==CLOSED and pending.command=="roll"):return
 	var subject="P%d   •   "%(i+1)
 	if result==CLOSED:
 		table.notice=subject+"Time ran out before your choice arrived."
@@ -181,6 +185,7 @@ func _reset_clocks() -> void:
 	outgoing=0
 	game_number=0
 	rtt=0
+	choice_clock=INF
 
 func _fail(why: String) -> bool:
 	stop()
@@ -746,6 +751,7 @@ func _client_packet(p: Array) -> void:
 				input_stream.reset()
 				acknowledged=-1
 			state=p[3]
+			_update_clock(not same_stage)
 			serial+=1
 		"crowd":
 			if connected and p.size()==4 and state.get("phase")=="live" and p[1]==game_number and p[2]==state.epoch and p[3] is Dictionary and Checkpoint.desk(p[3],state.seats.size()):
@@ -760,6 +766,21 @@ func _client_packet(p: Array) -> void:
 					acknowledged=clampi(p[6][group],-1,ticks)
 				last_frame=p[3]
 				state.timer=p[4]
+				_update_clock(false)
+
+# A client sees the server's clock one trip late and its choice needs a
+# second trip to get there. Only adjust what we show and sound. Keep the
+# authority's timer, animations and acceptance of last-moment input intact.
+func _update_clock(new_phase: bool) -> void:
+	if new_phase:choice_clock=INF
+	if state.phase not in CHOICES:return
+	var budget=maxf(0.0,state.timer-minf(C.MAX_CLOCK_ALLOWANCE,rtt*0.001))
+	# A packet burst or a shorter ping must not count the last second twice.
+	choice_clock=minf(choice_clock,0.0 if budget<0.0005 else budget)
+
+func choice_left(s: Dictionary) -> float:
+	if mode!="client" or s.phase not in CHOICES:return s.timer
+	return minf(choice_clock,s.timer)
 
 func _read_packets() -> void:
 	peer.poll()
@@ -1110,6 +1131,7 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 	outgoing+=dt
 	if mode=="client":
 		state.timer=maxf(0,state.timer-dt)
+		_update_clock(false)
 		if state.phase=="live":
 			var inputs=input_stream.collect(seats,moves,ticks)
 			if input_stream.immediate or outgoing>=C.INPUT_INTERVAL:
@@ -1137,15 +1159,18 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		_crowd()
 	if state.epoch!=last_epoch or before!=snapshot_count():
 		_full_state()
-	elif mode=="host" and not owners.is_empty() and outgoing>=PACE:
+	elif mode=="host" and not owners.is_empty():
 		if state.phase=="live":
+			if outgoing<PACE:return
 			var receipts=PackedInt64Array()
 			receipts.resize(C.MAX_PLAYERS+1)
 			receipts.fill(-1)
 			for id in owners:
 				receipts[owners[id]]=sequence.get(id,-1)
 			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,Wire.pack(state.arena),receipts],true)
-		elif ticks%15==0:
+		# Sampling this modulo only at the 20 Hz motion cadence can skip
+		# every single board pulse, depending on the last phase boundary.
+		elif ticks%C.CLOCK_TICKS==0:
 			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,[]],true)
 		outgoing=0.0
 

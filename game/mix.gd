@@ -247,9 +247,9 @@ static func involved(a: Dictionary,e: Dictionary,local: Array) -> bool:
 		if a.actors.has(i) and a.actors[i].side in [victim,j]:return true
 	return false
 
-func game(s: Dictionary,local: Array) -> void:
+func game(s: Dictionary,local: Array,remaining: float=-1.0) -> void:
 	if s.phase in ["roll","buy","upgrade","rent","owner","bet","market","sale"]:
-		var tick=ceili(s.timer)
+		var tick=ceili(remaining if remaining>=0 else s.timer)
 		if tick>0 and tick<=3 and tick!=last_tick:
 			last_tick=tick
 			if waiting(s,local):play("tap",0.37,0.71 if tick>1 else 0.96)

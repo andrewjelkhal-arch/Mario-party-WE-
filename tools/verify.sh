@@ -82,6 +82,9 @@ case "${1:-all}" in
         check_godot --script ../tests/netinput.gd
         cat "$out"
         grep -q '^PASS guest input' "$out"
+        check_godot --script ../tests/deadline.gd
+        cat "$out"
+        grep -q '^PASS deadline' "$out"
         check_godot --script ../tests/network.gd --quit-after 240
         cat "$out"
         grep -q '^PASS network' "$out"

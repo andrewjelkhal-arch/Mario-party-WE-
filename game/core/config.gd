@@ -139,6 +139,8 @@ const TICK = 1.0 / 60.0
 const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
+const CLOCK_TICKS = 15 # 4 Hz for board and decision clocks
+const MAX_CLOCK_ALLOWANCE = 0.75 # avoid a stale latency sample erasing a whole choice
 const NET_PORT = 26142
 const PROTOCOL = 16
 

@@ -795,7 +795,9 @@ func _physics_process(dt: float) -> void:
 				surface.combine(moves[i],game==1,a.get("lane",-1),target,toggle)
 	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll" and not room.state.get("lesson",false):
 		var s=room.state
-		if s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
+		# A short online roll is already automatic on the authority.
+		var send_roll=room.mode!="client" or (s.duration>C.AUTO_ROLL_SECONDS and room.choice_left(s)>0.0)
+		if send_roll and s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
 			automatic_sent=room.choose(s.actor,s.epoch,"roll")
 	var extra_tick=room.state.epoch if _bot_turn() else -1
 	room.tick(dt,moves)
@@ -870,7 +872,7 @@ func _process(delta: float) -> void:
 			if modal!="" or not get_window().has_focus():budget.reset()
 			elif budget.observe(delta):budget.apply(get_window(),scene,stage)
 	if not room.state.is_empty() and modal=="":
-		if not room.waits_for_players():audio.game(room.state,room.seats)
+		if not room.waits_for_players():audio.game(room.state,room.seats,room.choice_left(room.state))
 	ui.t=t
 	ui.step=dt
 	ui.queue_redraw()
