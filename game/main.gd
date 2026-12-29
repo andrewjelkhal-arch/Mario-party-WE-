@@ -58,8 +58,21 @@ var subject=0
 var confirming_group=0
 var confirming_version=-1
 var test_mode=false
+var hub=null
 
 func _ready() -> void:
+	var args=OS.get_cmdline_user_args()
+	if "--party-service" in args and DisplayServer.get_name()=="headless" and not OS.has_feature("web"):
+		set_process_input(false)
+		set_process(false)
+		hub=preload("res://network/hub.gd").new()
+		var index=args.find("--party-service")+1
+		if index>=args.size() or hub.listen(int(args[index]))!=OK:
+			printerr("Could not open the local WebSocket service.")
+			get_tree().quit(1)
+		else:
+			print("Private party service ready")
+		return
 	var verify="--verify-local" in OS.get_cmdline_user_args()
 	movie_mode=exporter.is_movie()
 	test_mode=test_mode or verify or movie_mode
@@ -126,7 +139,7 @@ func _window() -> void:
 		get_window().mode=Window.MODE_FULLSCREEN if prefs.fullscreen else Window.MODE_WINDOWED
 
 func _notification(what: int) -> void:
-	if not is_node_ready():
+	if not is_node_ready() or hub:
 		return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if movie_mode:
@@ -155,6 +168,11 @@ func shutdown(code: int=0) -> void:
 	get_tree().quit(code)
 
 func _exit_tree() -> void:
+	if hub:
+		hub.close()
+		hub=null
+		audio.free()
+		ui.free()
 	room.stop()
 	if is_instance_valid(ui):
 		ui.app=null
@@ -346,6 +364,9 @@ func _sync() -> void:
 		shown_epoch=-1
 		return
 	session.observe(room,test_mode)
+	if room.manages() and not room.download_book.is_empty() and not session.closed:
+		session.book=room.download_book
+		session.closed=true
 	if s.phase in ["live","result"]:
 		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
@@ -374,7 +395,11 @@ func _sync() -> void:
 		show_menu("")
 
 func _physics_process(dt: float) -> void:
+	if hub:
+		hub.tick(dt)
+		return
 	if movie_mode or room.mode=="off" or (modal!="" and room.mode=="couch"):
+		if not room.closing.is_empty(): room.flush_closing(dt)
 		return
 	var moves={}
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":

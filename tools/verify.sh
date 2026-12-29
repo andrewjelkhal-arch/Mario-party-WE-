@@ -28,6 +28,9 @@ case "${1:-all}" in
         check_godot --script ../tests/network.gd
         cat "$out"
         grep -q '^PASS network' "$out"
+        check_godot --script ../tests/hosted.gd --quit-after 240
+        cat "$out"
+        grep -q '^PASS hosted' "$out"
         check_godot --script ../tests/wire.gd --quit-after 60
         cat "$out"
         grep -q '^PASS wire' "$out"
