@@ -14,6 +14,14 @@ const CIVIC=["34d8a1","fc564f","38aff2","d091fd"]
 const WATER=-1.44
 var camera: Camera3D
 var world: WorldEnvironment
+var sea: ShaderMaterial
+var lamps=[]
+var daylight=-1.0
+var gas_lights: ShaderMaterial
+var warm_glass: StandardMaterial3D
+var windows: Node3D
+var night_spots=[]
+var accents=[]
 var points=[]
 var blocks={}
 var players=[]
@@ -55,10 +63,17 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	camera.add_child(dice)
 	dice.position=Vector3(-5.26,0.35,-13.0)
 	dice.build()
-	City.water(self,WATER)
+	sea=City.water(self,WATER).material_override
+	sea.set_shader_parameter("harbour",1.0)
+	for child in get_children():
+		if child is DirectionalLight3D:
+			lamps.append(child)
 	for j in C.SPACES:
 		points.append(path(j))
+	windows=S.group(self)
+	warm_glass=S.paint("ffd584","lit").duplicate()
 	_build_city()
+	_late_shift()
 	_markers()
 	for i in s.seats.size():
 		var base=S.group(self)
@@ -151,11 +166,13 @@ func _build_city() -> void:
 	for k in 4:
 		var ship=City.yacht(self,"ee5726" if k%2 else "328db6")
 		ship.scale=Vector3.ONE*(0.9+0.17*k)
+		S.batch(ship)
 		boats.append(ship)
 	for k in 80:
 		var p=Vector3(rng.randf_range(-29,26),WATER-0.04,rng.randf_range(-22,23))
 		if absf(p.x)>17.4 or absf(p.z)>11.3:
 			S.ball(backdrop,p,Vector3(rng.randf_range(0.6,1.6),0.149,0.122),"659eaa","satin",8)
+	_offices(backdrop)
 	S.batch(backdrop)
 
 func _fountain(root: Node3D) -> void:
@@ -200,15 +217,20 @@ func _tile(root: Node3D,j: int) -> void:
 		deed.rotation.y=axis(j)
 		var strip=S.box(deed,Vector3(0,0.62,0.583*orient),Vector3(w-0.26,0.083,0.918),tone,0.041,"lit")
 		var crown=S.group(deed,Vector3(0,0.59,-0.526*orient))
-		for k in 4:
-			S.box(crown,Vector3(0,k*0.397+0.159,0),Vector3(1.001,0.322,0.859),"18405a",0.023,"glass")
-			S.box(crown,Vector3(0,k*0.397+0.34,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
+		for k in C.MAX_LEVEL+1:
+			S.box(crown,Vector3(0,k*0.487+0.197,0),Vector3(1.001,0.406,0.859),"18405a",0.023,"glass")
+			S.box(crown,Vector3(0,k*0.487+0.427,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
 			for col in [-1,0,1]:
-				S.box(crown,Vector3(col*0.29,k*0.397+0.16,0),Vector3(0.086,0.198,0.87),"ffda8a",0,"lit")
+				S.box(crown,Vector3(col*0.29,k*0.487+0.201,0),Vector3(0.086,0.247,0.87),"ffda8a",0,"lit")
+		S.batch(crown)
+		var terrace=S.group(deed,Vector3(0,0.59+(C.MAX_LEVEL+1)*0.487,-0.526*orient))
+		S.drum(terrace,Vector3.UP*0.08,0.31,0.24,0.184,"ffe385","gold",8)
+		S.drum(terrace,Vector3.UP*0.28,0.126,0.045,0.273,"ffb037","lit",8)
+		S.batch(building)
 		var chip=S.text3(deed,"P1",Vector3(0,0.668,0.626*orient),0.431,S.EBONY)
 		chip.rotation=Vector3(-PI/2,0,0)
 		chip.rotate_y(-axis(j)+0.237)
-		blocks[j]={"base":deed,"strip":strip,"crown":crown,"label":chip,"cost":label,
+		blocks[j]={"base":deed,"strip":strip,"crown":crown,"terrace":terrace,"label":chip,"cost":label,
 			"owner":-2,"level":0,"pop":0.0,"building":building}
 	else:
 		var symbol=S.group(node,Vector3(0,0.653,-0.258))
@@ -252,9 +274,16 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 			if lot.owner>=0:
 				d.strip.material_override=S.paint(C.INK[lot.owner],"lit")
 				d.label.text="P"+str(lot.owner+1)
+				# S.batch keeps instances in each storey's construction order.
+				for mesh in d.crown.get_children():
+					if mesh is MultiMeshInstance3D:
+						var per_floor=mesh.multimesh.instance_count/(C.MAX_LEVEL+1)
+						mesh.multimesh.visible_instance_count=per_floor*(lot.level+1)
+				d.terrace.visible=lot.level==C.MAX_LEVEL
 		if lot.owner>=0:
 			d.pop=maxf(0.0,d.pop-1.44*dt)
-			d.crown.scale.y=(0.61+0.21*lot.level)*(1.0+0.31*sin(d.pop*PI*2.7)*d.pop)
+			d.crown.scale.y=1.0+0.31*sin(d.pop*PI*2.7)*d.pop
+			d.terrace.position.y=0.59+(C.MAX_LEVEL+1)*0.487*d.crown.scale.y
 			d.base.position.y=0.095*d.pop
 
 func _place(s: Dictionary, i: int) -> Vector3:
@@ -289,6 +318,7 @@ func _place(s: Dictionary, i: int) -> Vector3:
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
+	_light(s,dt)
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)
 	for j in buses.size():
@@ -333,3 +363,92 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 
 func projected(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
+
+func _light(s: Dictionary,dt: float) -> void:
+	var progress=(float(s.round-1)+float(s.number)/s.seats.size())/maxi(1,s.rounds-1)
+	if daylight<0.0 or reduced:
+		daylight=progress
+	daylight=lerpf(daylight,progress,1.0-exp(-dt*1.1))
+	var dusk=smoothstep(0.24,0.65,daylight)
+	var night=smoothstep(0.67,1.0,daylight)
+	sea.set_shader_parameter("dusk",dusk)
+	sea.set_shader_parameter("night",night)
+	sea.set_shader_parameter("tide_scale",0.19 if reduced else 0.88)
+	lamps[0].light_color=Color("ffe1b7").lerp(Color("ffac7f"),dusk).lerp(Color("94bfff"),night)
+	lamps[0].light_energy=1.42+0.16*dusk-0.61*night
+	lamps[0].rotation_degrees.x=-49+16*dusk-24*night
+	lamps[1].light_color=Color("ffaf5e").lerp(Color("ff7768"),dusk).lerp(Color("e38cf7"),night)
+	lamps[1].light_energy=1.71+0.11*dusk-0.31*night
+	lamps[2].light_color=Color("8cd7ff").lerp(Color("a6d5fc"),dusk).lerp(Color("54caef"),night)
+	lamps[2].light_energy=0.50+night*0.29
+	var env=world.environment
+	env.ambient_light_color=Color("99ccff").lerp(Color("bdcaff"),dusk).lerp(Color("8292ff"),night)
+	env.ambient_light_energy=0.44+0.063*dusk-0.087*night
+	env.tonemap_exposure=0.87-0.029*dusk-0.041*night
+
+	var street=smoothstep(0.46,0.85,daylight)
+	windows.visible=street>0.01
+	warm_glass.emission_energy_multiplier=street*3.2
+	warm_glass.albedo_color=Color("164b66").lerp(Color("ffb84d"),street)
+	gas_lights.set_shader_parameter("power",street*1.32)
+	for n in accents:
+		n.light_energy=n.get_meta("intensity")*street
+
+func _offices(root: Node3D) -> void:
+	for n in root.get_children():
+		if not n is Node3D or n is VisualInstance3D:
+			continue
+		if not n.has_meta("floors"):
+			_offices(n)
+			continue
+		for k in n.get_meta("floors"):
+			for col in 4:
+				if rng.randf()>0.48:
+					continue
+				var pane=S.box(windows,Vector3.ZERO,Vector3.ONE,"ffd584",0,"lit")
+				var local=Transform3D(Basis.from_scale(Vector3(0.158,0.124,1.008)),Vector3((col-1.5)*0.255,0.282+k*0.31,0))
+				pane.global_transform=n.global_transform*local
+				pane.material_override=warm_glass
+				pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _accent(point: Vector3, radius: float, intensity: float, colour: String) -> void:
+	var node=OmniLight3D.new()
+	add_child(node)
+	node.position=point
+	node.omni_range=radius
+	node.light_color=Color(colour)
+	node.light_energy=0
+	node.set_meta("intensity",intensity)
+	accents.append(node)
+
+func _late_shift() -> void:
+	S.batch(windows)
+	_accent(Vector3(0.58,3.13,3.084),6.2,8.9,"ffac40")
+	_accent(Vector3(3.24,5.7,1.23),5.7,5.5,"ffda8b")
+	_accent(Vector3(4.45,1.49,3.15),3.6,5.7,"37f8ff")
+	for j in C.SPACES:
+		for dx in [-1.145,1.145]:
+			var pos=points[j]+Vector3(dx,0.249,1.411).rotated(Vector3.UP,axis(j))
+			night_spots.append([pos,1.75,Color("ffb458")])
+	for z in [-1.4,1.4]:
+		for x in [-2.05,2.05]:
+			night_spots.append([Vector3(x,1.008,z),3.0,Color("ff9442")])
+	for i in 8:
+		var theta=TAU*float(i)/8.0
+		night_spots.append([Vector3(4.65+1.16*sin(theta),0.611,3.16+1.16*cos(theta)),1.47,Color("56fafd")])
+	var glow=MultiMeshInstance3D.new()
+	add_child(glow)
+	var dots=MultiMesh.new()
+	dots.transform_format=MultiMesh.TRANSFORM_3D
+	dots.use_colors=true
+	dots.mesh=QuadMesh.new()
+	dots.instance_count=night_spots.size()
+	for i in night_spots.size():
+		var d=night_spots[i]
+		dots.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*d[1]),d[0]))
+		dots.set_instance_color(i,d[2])
+	glow.multimesh=dots
+	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gas_lights=ShaderMaterial.new()
+	gas_lights.shader=preload("res://view/lamps.gdshader")
+	glow.material_override=gas_lights

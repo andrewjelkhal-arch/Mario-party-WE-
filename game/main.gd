@@ -111,7 +111,7 @@ func shutdown(code: int=0) -> void:
 	audio.quiet()
 	room.stop()
 	# Give the audio thread a final callback to release active streams.
-	await get_tree().create_timer(0.08).timeout
+	await get_tree().create_timer(0.24,true,false,true).timeout
 	get_tree().quit(code)
 
 func _exit_tree() -> void:

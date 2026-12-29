@@ -95,6 +95,7 @@ func setup(mode: String):
 			if mode=="finish":
 				s.round=s.rounds
 				m._after_game()
+	if args.size()>6: s.round=int(args[6])
 	app.goto("match")
 	if mode in ["pause","details","leave"]:
 		app.show_menu(mode)
@@ -123,5 +124,5 @@ func paint():
 		print(mode," • ",app.room.state.get("phase","")," • draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," • ",path)
 	app.audio.quiet()
 	app.queue_free()
-	await create_timer(0.14).timeout
+	await create_timer(0.24,true,false,true).timeout
 	quit()

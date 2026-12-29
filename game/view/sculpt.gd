@@ -17,6 +17,7 @@ static func paint(hex, finish: String="satin") -> StandardMaterial3D:
 		return materials[key]
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color=col
+	mat.set_meta("finish",finish)
 	mat.roughness=0.64
 	match finish:
 		"gold":
@@ -179,20 +180,31 @@ static func batch(root: Node3D) -> void:
 	var buckets={}
 	_gather(root,Transform3D.IDENTITY,buckets)
 	for instances in buckets.values():
-		if instances.size()<3:
+		if instances.size()<2:
 			continue
 		var first=instances[0][0]
 		var batch_mesh=MultiMesh.new()
 		batch_mesh.transform_format=MultiMesh.TRANSFORM_3D
 		batch_mesh.mesh=first.mesh
+		var vertex_color=instances[0][2]
+		batch_mesh.use_colors=vertex_color
 		batch_mesh.instance_count=instances.size()
 		var m=MultiMeshInstance3D.new()
 		m.multimesh=batch_mesh
-		m.material_override=first.material_override
+		if vertex_color:
+			var surface=first.material_override.duplicate()
+			surface.albedo_color=Color.WHITE
+			surface.vertex_color_use_as_albedo=true
+			surface.vertex_color_is_srgb=true
+			m.material_override=surface
+		else:
+			m.material_override=first.material_override
 		m.cast_shadow=first.cast_shadow
 		root.add_child(m)
 		for i in instances.size():
 			batch_mesh.set_instance_transform(i,instances[i][1])
+			if vertex_color:
+				batch_mesh.set_instance_color(i,instances[i][0].material_override.albedo_color)
 			instances[i][0].free()
 
 static func _gather(parent: Node3D, trans: Transform3D, buckets: Dictionary) -> void:
@@ -200,9 +212,12 @@ static func _gather(parent: Node3D, trans: Transform3D, buckets: Dictionary) -> 
 		if not child is Node3D:
 			continue
 		if child is MeshInstance3D and child.material_override:
-			var key = str(child.mesh.get_instance_id())+"_"+str(child.material_override.get_instance_id())
+			var mat=child.material_override
+			var finish=mat.get_meta("finish","")
+			var colored=finish in ["glass","gold","cloth","satin"] and mat.albedo_color.a==1 and mat.cull_mode==BaseMaterial3D.CULL_BACK
+			var key=str(child.mesh.get_instance_id())+"_"+(finish if colored else str(mat.get_instance_id()))
 			if not buckets.has(key):
 				buckets[key]=[]
-			buckets[key].append([child,trans*child.transform])
+			buckets[key].append([child,trans*child.transform,colored])
 		elif child is Node3D and not child is VisualInstance3D:
 			_gather(child,trans*child.transform,buckets)

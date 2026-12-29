@@ -286,7 +286,7 @@ func run_match() -> void:
 func finish() -> void:
 	app.audio.quiet()
 	app.queue_free()
-	await create_timer(0.14).timeout
+	await create_timer(0.24,true,false,true).timeout
 	print("UI checks ",passed," passed, ",failed," failed, ",frames," input steps • ",present," rendered states")
 	if not failed:
 		print("PASS app")

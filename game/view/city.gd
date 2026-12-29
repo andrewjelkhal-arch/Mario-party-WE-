@@ -34,6 +34,7 @@ static func coin(parent: Node3D, pos: Vector3, size: float, flat: bool=false) ->
 
 static func tower(parent: Node3D, pos: Vector3, floors: int, tone: String, type: int=0, width: float=1.0) -> Node3D:
 	var node=S.group(parent,pos)
+	node.set_meta("floors",floors)
 	node.scale=Vector3(width,width,width)
 	var stone=Color(tone)
 	var lintel=stone.lightened(0.28)
