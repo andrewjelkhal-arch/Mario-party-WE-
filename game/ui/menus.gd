@@ -15,7 +15,7 @@ func home() -> void:
 		var item=opts[k]
 		var hot=hit(item[0],Rect2(x,y,435,72))
 		var display=Rect2(x+(9.0 if hot else 0.0),y,435,63)
-		var primary=hot or (k==0 and focus not in ["local","host","join","arcade","continue","learn"])
+		var primary=hot or (k==0 and (hover if use_mouse else focus).is_empty())
 		var fg=BLACK if primary else WHITE
 		slash(Rect2(display.position+Vector2(1,6),display.size),Color("c97421") if primary else BLACK)
 		slash(display.grow(2.0),WHITE if hot else GOLD if primary else Color("5d8aa0"))
@@ -33,6 +33,15 @@ func home() -> void:
 	for x in [239,386]:
 		if x==386 and app.browser: continue
 		sparkle(Vector2(x,809),4)
+	if not app.last_clips.is_empty():
+		var box=Rect2(1142,752,385,63)
+		var hot=hit("previous_match",box)
+		slash(box.grow(2),WHITE if hot else GOLD,9)
+		slash(box,GOLD if hot else NAVY,9)
+		var ink=BLACK if hot else WHITE
+		draw_colored_polygon(PackedVector2Array([Vector2(1172,772),Vector2(1172,795),Vector2(1191,783)]),BLACK if hot else GOLD)
+		text("HIGHLIGHT REEL",1206,781,233,31,ink,BIG)
+		text(str(app.last_clips.size()),1455,781,47,30,BLACK if hot else GOLD,BIG,M)
 	text("BULLION BAY    /    PLAYTEST  "+str(ProjectSettings.get_setting("application/config/version")),1080,851,462,16,Color("edf3eae0"),BOLD,R,2)
 
 func _wordmark() -> void:

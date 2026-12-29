@@ -24,6 +24,9 @@ var restore_pending=false
 var resumed=false
 var session=preload("res://core/report.gd").new()
 var reel=preload("res://replay/highlights.gd").new()
+# One finished game's public, in-memory cuts. Starting another round or
+# being sent back to the lobby must not take away the chance to export.
+var last_clips=[]
 var movie_mode=false
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
@@ -562,6 +565,8 @@ func _sync(returning: bool=false) -> void:
 	project_index=0
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
+		if not s.get("lesson",false) and not reel.collection.is_empty():
+			last_clips=reel.collection.duplicate()
 		medal_page=-1
 		finish_time=t
 		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.manages() else "exit")
@@ -1146,6 +1151,10 @@ func activate(id: String) -> void:
 		"medals":
 			if medal_page<0: medal_page=0 if prefs.motion else floori((t-finish_time)/5.5)
 			medal_page+=1
+		"previous_match":
+			if page=="home" and modal=="" and not last_clips.is_empty():
+				reel.collection=last_clips.duplicate()
+				_watch(0)
 		"moments":_watch(0)
 		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
 		"replay_cut":_watch(reel.selected)
@@ -1488,7 +1497,7 @@ func _input(e: InputEvent) -> void:
 		back()
 
 func _watch(index: int) -> void:
-	if not movie_mode and (page!="match" or room.state.get("phase")!="finish"):
+	if not movie_mode and page!="home" and (page!="match" or room.state.get("phase")!="finish"):
 		return
 	if not reel.play(index):
 		return
@@ -1509,7 +1518,10 @@ func _close_reel() -> void:
 	shown_epoch=-1
 	_world(-1)
 	_sync(true)
-	if page=="match" and room.state.get("phase")=="finish":
+	if page=="home":
+		reel.reset()
+		_focus("previous_match")
+	elif page=="match" and room.state.get("phase")=="finish":
 		_focus("moments")
 
 func _project(delta: float) -> void:

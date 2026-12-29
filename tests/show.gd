@@ -42,6 +42,10 @@ func setup(mode: String):
 		if mode=="replace":app.activate("read_manual")
 		return
 	app.saves.slots={}
+	if mode=="archive":
+		app.last_clips=[{},{},{}]
+		app.ui.focus="previous_match"
+		return
 	if mode=="home":
 		return
 	if mode.begins_with("lesson"):
