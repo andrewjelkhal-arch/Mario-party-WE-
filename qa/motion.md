@@ -8,8 +8,8 @@ The comparison reuses the same snapshots and the same smoothing rates as the thr
 
 | Course | Feed | Samples | RMS change in displacement per frame, before → after | RMS distance to current host position, before → after |
 | --- | --- | ---: | ---: | ---: |
-| Roof | Clean | 10,519 | 0.10267 → 0.03275 | 0.26022 → 0.13724 |
-| Roof | Loss | 10,359 | 0.12019 → 0.06232 | 0.74333 → 0.51627 |
+| Roof | Clean | 10,314 | 0.10257 → 0.03242 | 0.26065 → 0.13795 |
+| Roof | Loss | 10,157 | 0.11995 → 0.06533 | 0.75316 → 0.52870 |
 | Mine | Clean | 14,240 | 0.07351 → 0.03098 | 0.27017 → 0.17783 |
 | Mine | Loss | 14,240 | 0.08632 → 0.05282 | 0.68999 → 0.51990 |
 | Race | Clean | 14,240 | 0.14672 → 0.02288 | 0.40127 → 0.22086 |

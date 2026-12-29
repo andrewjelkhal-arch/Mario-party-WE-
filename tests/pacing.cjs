@@ -6,7 +6,10 @@ const {pathToFileURL}=require('node:url')
 const {readFileSync}=require('node:fs')
 
 const profiles={'Bot clocks':'bot','2 / 5 / 7':'quick','3 / 6 / 8':'regular','4 / 7 / 10':'slow','6 / 10 / 10':'max'}
-const ref=readFileSync(resolve(__dirname,'../qa/pacing.md'),'utf8').split('\n').filter(line=>/^\| [2-8] /.test(line))
+const report=readFileSync(resolve(__dirname,'../qa/pacing.md'),'utf8')
+const ref=report.split('\n').filter(line=>/^\| [2-8] /.test(line))
+const stress=report.split('\n').filter(line=>/^\| (FFA|Duos) \|/.test(line)).flatMap(line=>line.split('|').slice(3,5).map(c=>c.trim()))
+const excess=Number(report.match(/every time would go over 45 minutes in (\d+) cases/)[1])
 const file=pathToFileURL(resolve(process.argv[2]||'design/pacing.html')).href
 const problems=[]
 async function audit(engine){
@@ -19,7 +22,8 @@ async function audit(engine){
     await page.goto(file)
     assert.equal(await page.locator('#mode option').count(),10)
     assert.equal(await page.locator('.bar').count(),48)
-    assert.match(await page.innerText('#stress'),/43:33.*44:10.*43:03.*44:00/)
+    assert.equal(stress.length,4)
+    assert.deepEqual((await page.innerText('#stress')).match(/\d+:\d+/g),stress)
     for(const width of [1320,1040,812,768,512,390,320]){
       await page.setViewportSize({width,height:900})
       assert.equal(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),true,'width '+width)
@@ -65,7 +69,7 @@ async function audit(engine){
       await page.uncheck('#fast')
       extra+=parseInt((await page.locator('#stats strong').allTextContents()).at(-1))
     }
-    assert.equal(extra,10)
+    assert.equal(extra,excess)
     await page.locator('[data-profile=bot]').click()
     assert.equal(await page.locator('#bets').isDisabled(),true)
     assert.deepEqual(problems,[])

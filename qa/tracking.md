@@ -4,10 +4,10 @@ The [reference run](tracking.csv) used twelve eight-seat simulations. For each s
 
 | Metric | Before | After |
 |---|---:|---:|
-| Placements | 175,417 | 175,417 |
-| Pairwise intersections of label rectangles | 224 | 0 |
-| Changes of more than 24 design pixels relative to a moving anchor in one tick | 8,638 | 1,902 |
-| Labels more than 110 pixels from their anchor | 2,172 | 246 |
+| Placements | 175,414 | 175,414 |
+| Pairwise intersections of label rectangles | 222 | 0 |
+| Changes of more than 24 design pixels relative to a moving anchor in one tick | 8,685 | 1,959 |
+| Labels more than 110 pixels from their anchor | 2,240 | 247 |
 
 Coordinates are in the 1600 × 900 design surface at 60 Hz. A shift measures the distance between two offsets on consecutive samples of a visible player or car. One run at each seed covers regular rules and one combines alternate scoring and hazards for each of the rooftop, individual racing and shared racing. No initial label is counted as a shift. For the earlier in-car marker we used its 36-pixel inner circle's bounding square. Outlines and connector strokes are excluded in both versions. This measures rectangles and motion, not human recognition.
 

@@ -105,7 +105,8 @@ def main():
           "Each seat waits until the last tick. The script builds when possible, lists every eligible "
           "lot, bids the minimum, challenges every rent and always plays rigged. It lets every betting "
           "window and minigame run to timeout. Rent duels use 30 seconds on the roof and track, "
-          "34 seconds and a shorter course in the mine. Full finales stay at 39, 48 and 42 seconds. "
+          "34 seconds and a shorter course in the mine. Repeated duels cycle through the same four "
+          "layouts as finales on an independent schedule. Full finales stay at 39, 48 and 42 seconds. "
           "These runs exercise high load. Different rolls and decisions could take longer.\n")
     print("| Mode | Stress matches | Mean | Longest | Over 45 min |")
     print("|---|---:|---:|---:|---:|")
@@ -121,7 +122,7 @@ def main():
           "| grep '^SEASON,' | cut -c 8- > qa/season.csv\n"
           "./tools/godot.sh --headless --path game --script ../tests/season.gd -- 32 8 80189 stress "
           "| grep '^SEASON,' | cut -c 8- > qa/clock-stress.csv\n"
-          "python3 tools/pacing.py > qa/pacing.md\n```")
+          "python3 tools/pacing.py > qa/pacing.md\npython3 tools/pacing.py --embed\n```")
 
 
 def render_dashboard():
