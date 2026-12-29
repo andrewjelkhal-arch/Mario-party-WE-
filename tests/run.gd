@@ -61,7 +61,14 @@ func test_markets() -> void:
 	verify(B.stake(s,sides,3,0,100),"100 in escrow")
 	verify(B.stake(s,sides,1,1,100),"own side")
 	verify(B.worth(s,2)==C.START_CASH,"escrow is an asset")
+	s.contest={"sides":sides,"cut":10,"hosts":[4]}
+	var before=var_to_bytes(s)
+	var quote=B.quote(s,2,0,50)
+	verify(quote.profit==30 and quote.fee==10 and not quote.voided,"correct locked quote")
+	verify(B.quote(s,4,0,100).profit==36,"dilution from unconfirmed pick")
+	verify(var_to_bytes(s)==before,"quotes do not change wallets or escrow")
 	var result = B.settle(s,0,[4],10)
+	verify(result.net[2]==quote.profit and result.tickets.size()==3,"settlement honors closed quotes")
 	verify(result.fee==10 and result.net[2]==30 and result.net[3]==60,"proportional winnings")
 	verify(result.hosts[4]==10,"fee delivered")
 	verify(B.settle(s,0,[4],10).is_empty(),"cannot settle twice")
@@ -75,6 +82,7 @@ func test_markets() -> void:
 	verify(B.settle(s,0,[4],30).net[2]==7,"correct bet never loses principal")
 	B.open_market(s)
 	B.stake(s,sides,2,0,100)
+	verify(B.quote(s,3,0,10).voided,"unmatched quote is a refund")
 	verify(B.settle(s,1,[4],20).voided,"no winner refund")
 	B.account(s,2).cash = 0
 	B.open_market(s)

@@ -220,22 +220,46 @@ static func split(total: int, weights: Dictionary) -> Dictionary:
 		result[fractions[n][1]] += 1
 	return result
 
-static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee: int = 0) -> Dictionary:
-	if not s.market_open:
-		return {}
-	s.market_open = false
+static func pool(tickets: Array, winner: int, hosts: Array, pct: int) -> Dictionary:
 	var winners = {}
 	var losers = 0
 	var total = 0
-	for bet in s.bets:
+	for bet in tickets:
 		total += bet.amount
-		if bet.pick == winner:
+		if bet.pick == winner and bet.amount>0:
 			winners[bet.seat] = bet.amount
 		else:
 			losers += bet.amount
 	var voided = winners.is_empty() or losers == 0
 	var fee = 0 if voided or hosts.is_empty() else losers * clampi(pct,0,C.HOUSE_LIMIT) / 100
 	var bonus = split(losers-fee, winners) if not voided else {}
+	return {"total":total,"fee":fee,"voided":voided,"bonus":bonus}
+
+## Preview exactly what this pick would pay if no more players locked in.
+## Uses the same largest-remainder split as settlement and never moves chips.
+static func quote(s: Dictionary, i: int, pick: int, value: int) -> Dictionary:
+	if not s.market_open or value<C.MIN_STAKE or pick<0:
+		return {}
+	var tickets=s.bets.duplicate()
+	var actual=bet_of(s,i)
+	if actual.is_empty():
+		if value>ceiling(s,s.contest.sides,i,pick):
+			return {}
+		tickets.append({"seat":i,"amount":value,"pick":pick})
+	elif actual.amount!=value or actual.pick!=pick:
+		return {}
+	var estimate=pool(tickets,pick,s.contest.hosts,s.contest.cut)
+	return {"voided":estimate.voided,"profit":estimate.bonus.get(i,0),"fee":estimate.fee}
+
+static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee: int = 0) -> Dictionary:
+	if not s.market_open:
+		return {}
+	s.market_open = false
+	var payments=pool(s.bets,winner,hosts,pct)
+	var total=payments.total
+	var voided=payments.voided
+	var fee=payments.fee
+	var bonus=payments.bonus
 	var net = {}
 	for b in s.bets:
 		var seat = b.seat
@@ -264,5 +288,6 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 	for seat in fees:
 		credit(s,seat,fees[seat])
 		s.seats[seat].fees += fees[seat]
+	var closing_tickets=s.bets
 	s.bets = []
-	return {"total":total,"voided":voided,"fee":fee,"hosts":fees,"net":net}
+	return {"total":total,"voided":voided,"fee":fee,"hosts":fees,"net":net,"tickets":closing_tickets}

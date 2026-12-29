@@ -393,7 +393,11 @@ func wagering(s: Dictionary) -> void:
 			for b in s.bets:
 				if b.pick==k:
 					on+=b.amount
-			lift(Rect2(x,272,width,160),NAVY,14,accent)
+			var box=Rect2(x,272,width,160)
+			var pickable=n==1 and orders.can_change(s,local[0]) and not orders.chosen(s,local[0])
+			var hot=hit("predict"+str(k),box,pickable)
+			var picked=pickable and orders.picks[local[0]]==k
+			lift(box,TOP if hot or picked else NAVY,14,WHITE if hot or picked else accent)
 			var center=x+width*0.5
 			for j in c.sides[k].size():
 				var i=c.sides[k][j]
@@ -402,6 +406,21 @@ func wagering(s: Dictionary) -> void:
 			var name_text=side_name(s,k)
 			text(name_text,x+8,372,width-16,22,WHITE,BOLD,M)
 			text(amount(on)+"  in",x+12,405,width-24,20,accent,BOLD,M)
+			if num==2:
+				var fans=[]
+				for ticket in s.bets:
+					if ticket.amount>0 and ticket.pick==k: fans.append(ticket.seat)
+				if fans.size()>0:
+					text("BACKED BY",x+27,305,162,16,SILVER,BOLD)
+				for q in fans.size():
+					var who=fans[q]
+					avatar(s.seats[who].face,who,Vector2(x+48+(q%4)*50,346+42*(q/4)),19)
+				if picked:
+					banner("YOUR PICK",x+width-160,351,135,WHITE,BLACK,16)
+				elif s.contest.rig in c.sides[k]:
+					banner("RIGGED",x+width-160,351,135,GOLD,BLACK,16)
+				elif s.contest.proxy in c.sides[k]:
+					banner("HIRED TEMP",x+width-160,351,135,COOL,BLACK,16)
 		var note="Winning stakes come back first. Unmatched bets are refunded."
 		if c.rig>=0:
 			note=s.seats[c.rig].name+" plays rigged    /    "+C.PERKS[c.game]
@@ -442,7 +461,8 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		text(("LOCKED IN" if pick>=0 else "PASSED") if done else "SENDING…",x+18,y+102,w-36,42,COOL if pick>=0 else SILVER,BIG,M)
 		if pick>=0:
 			text(title,x+15,y+164,w-30,28,WHITE,BOLD,M)
-			text(amount(value)+" at stake",x+17,y+216,w-34,23,GOLD,BOLD,M)
+			text(amount(value)+" at stake",x+17,y+206,w-34,22,GOLD,BOLD,M)
+			_live_quote(s,i,pick,value,x,y+248,w)
 		else:
 			text("No chips at risk",x+14,y+180,w-28,21,SILVER,BODY,M)
 		return
@@ -457,6 +477,7 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		button(code+"3",Rect2(x+20,y+107,48,41),"−",false,choices.size()>1 and value>choices.front(),23)
 		button(code+"2",Rect2(x+w-68,y+107,48,41),"+",false,choices.size()>1 and value<choices.back(),23)
 	text(amount(value)+" chips",x+73,y+128,w-146,26,GOLD,BOLD,M)
+	_live_quote(s,i,pick,value,x,y+166,w)
 	var line="Wallet   "+amount(B.account(s,i).cash)
 	var tone=SILVER
 	if not side:
@@ -471,7 +492,17 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	if choices.is_empty():
 		line="No stake available"
 		tone=HOT
-	text(line,x+12,y+181,w-24,19,tone,BODY,M)
+	text(line,x+12,y+193,w-24,17,tone,BODY,M)
 	var span=(w-54)*0.5
-	button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   Lock",true,not choices.is_empty(),20)
+	var title_lock="Borrow" if not side and B.loan_available(s,i) and not B.private_pick(s,s.contest.sides,i,pick) else "Lock"
+	button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   "+title_lock,true,not choices.is_empty(),20)
 	button(code+"5",Rect2(middle+6,y+214,span,50),input_name(i,Pad.B)+"   Pass",false,true,20)
+
+func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: float) -> void:
+	var label="Win   "+plus(C.PROP_PAY-C.PROP_COST)
+	if s.phase=="bet":
+		var quote=B.quote(s,i,pick,value)
+		if quote.is_empty():
+			return
+		label="No opposition yet   /   refund" if quote.voided else "Profit if correct now   "+plus(quote.profit)
+	text(label,x+11,y,w-22,19,COOL,BOLD,M)
