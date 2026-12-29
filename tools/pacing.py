@@ -23,9 +23,12 @@ def seconds(row, profile, express=True):
     permits = row['permits']
     short = row["fast_rolls"] if express else 0
     automatic = min(row['fast_ms'] / 1000.0, roll)
-    return (row["fixed_seconds"] + (row["rolls"] - permits - short) * roll
+    repeated = row["short_choices"]
+    return (row["fixed_ms"] / 1000 + (row["rolls"] - permits - short) * roll
             + short * automatic + permits * min(choice, 6)
-            + row["choices"] * choice + row["main_orders"] * order
+            + (row["choices"] - repeated) * choice
+            + repeated * min(choice, row["choice_ms"] / 1000)
+            + row["main_orders"] * order + row["auctions"] * min(8, order)
             + row["prop_orders"] * min(7, order))
 
 
@@ -34,26 +37,40 @@ def clock(sec):
     return f"{minutes}:{remainder:02}"
 
 
-def main():
-    with SOURCE.open() as file:
+def read(path):
+    with path.open() as file:
         rows = [{k: int(v) for k, v in row.items()} for row in DictReader(file)]
+    assert rows, f"Missing simulation output in {path}"
     assert len(set((r["seats"], r["duo"], r["seed"]) for r in rows)) == len(rows)
     for r in rows:
         assert r["rolls"] == 12 * r["seats"]
-        assert r["fast_rolls"] == (11 * r["seats"] - r["permits"] if r["seats"] >= 7 else 0)
+        assert r["fast_rolls"] == (11 * r["seats"] - r["permits"] if r["seats"] >= 6 else 0)
         assert r["paired_finishes"] <= 4
+        assert 0 <= r["sold"] <= r["auctions"] <= 6
+        assert 0 <= r["short_choices"] <= r["choices"]
+        assert r["commission"] >= 0
         assert r["markets"] == r["main_orders"] == r["roof"] + r["mine"] + r["ride"]
         assert abs(r["seconds"] - (r["fixed_seconds"] + r["action_seconds"])) <= 1
         assert r["rig"] + r["cut"] == r["duels"] and 1 <= r["duels"] <= 12
+    return rows
+
+
+def main():
+    rows = read(SOURCE)
+    stress = read(SOURCE.with_name('clock-stress.csv'))
+    assert len(rows) == 480 and len(stress) == 64
+    assert all(r['seats'] == 8 and r['cut'] == 0 for r in stress)
     print("# What fits inside 45 minutes?\n")
     print(f"These {len(rows)} complete 12-round bot matches use the playable simulation. "
-          "The action games run at 60 Hz. Board time advances in 0.1-second steps. "
+          "Both board and action games run at 60 Hz. "
           "Match time excludes loading, lobby, pauses and postgame replays.\n")
     print("Each row after the bot baseline substitutes a fixed number of seconds to roll, "
           "make one buying, rent or owner decision and close a betting window. "
-          "A three-dice window is capped at seven seconds. A group of simultaneous "
-          "bets counts once. Permit rolls use the decision time, capped at six seconds. "
-          "After round one, seven or eight seats trigger a 1.25-second cap on rolls without a permit. "
+          "Auction windows last up to eight seconds. A three-dice window lasts up to seven. Simultaneous "
+          "bets count once. Permit rolls use the decision time, capped at six seconds. "
+          "After round one, tables of six or more use a one-second cap on rolls without a permit. "
+          "Repeat landings allow eight seconds at six or seven seats and six at eight. "
+          "Landlords still have ten seconds to select a house cut or a perk. "
           "Auto assumes one second on ordinary rolls. The last row per group tests the effect "
           "of taking every timer to the limit with otherwise unchanged behavior. The orders of choices, "
           "rolls, contests and outcomes stay fixed. These are sensitivity estimates. "
@@ -80,12 +97,31 @@ def main():
     print(f"\nThe eight-seat free-for-all games included {sum(r['paired_finishes'] for r in paired)} "
           f"temporary crew races in {len(paired)*4} race finales. "
           "The other races used solo cars. Pending rent disputes can require solo assignments.")
+    print(f"\nThe full tables offered {sum(r['auctions'] for r in full)} auctions. "
+          f"{sum(r['sold'] for r in full)} sold. Sellers received a combined "
+          f"{sum(r['commission'] for r in full):,} chips.")
+    print("\n## What if everyone waits?\n")
+    print("An independent stress run uses actual 60 Hz clocks with eight scripted seats. "
+          "Each seat waits until the last tick. The script builds when possible, lists every eligible "
+          "lot, bids the minimum, challenges every rent and always plays rigged. It lets every betting "
+          "window and minigame run to timeout. Rent duels use 30 seconds on the roof and track, "
+          "34 seconds and a shorter course in the mine. Full finales stay at 39, 48 and 42 seconds. "
+          "These runs exercise high load. Different rolls and decisions could take longer.\n")
+    print("| Mode | Stress matches | Mean | Longest | Over 45 min |")
+    print("|---|---:|---:|---:|---:|")
+    for d in (0, 1):
+        times = [r['seconds'] for r in stress if r['duo'] == d]
+        print(f"| {'Duos' if d else 'FFA'} | {len(times)} | {clock(mean(times))} "
+              f"| {clock(max(times))} | {sum(t>2700 for t in times)} |")
     print("\nThe upper tail matters more than the mean for an eight-person stream. "
           "Track the actual wall clock from launch to the standings in five real sessions. "
           "Log a pause separately. Ask observers to write down long waits before suggesting changes.")
     print("\nReproduce the data from the repository root.\n")
-    print("```sh\n./tools/godot.sh --headless --path game --script ../tests/season.gd -- 40 "
-          "| grep '^SEASON,' | cut -c 8- > qa/season.csv\npython3 tools/pacing.py > qa/pacing.md\n```")
+    print("```sh\n./tools/godot.sh --headless --path game --script ../tests/season.gd -- 48 "
+          "| grep '^SEASON,' | cut -c 8- > qa/season.csv\n"
+          "./tools/godot.sh --headless --path game --script ../tests/season.gd -- 32 8 80189 stress "
+          "| grep '^SEASON,' | cut -c 8- > qa/clock-stress.csv\n"
+          "python3 tools/pacing.py > qa/pacing.md\n```")
 
 
 if __name__ == "__main__":
