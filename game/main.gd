@@ -15,6 +15,9 @@ const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fullscreen":false}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
+var reel=preload("res://replay/highlights.gd").new()
+var movie_mode=false
+var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
 var orders=Orders.new()
@@ -47,14 +50,16 @@ var test_mode=false
 
 func _ready() -> void:
 	var verify="--verify-local" in OS.get_cmdline_user_args()
-	test_mode=test_mode or verify
+	movie_mode=exporter.is_movie()
+	test_mode=test_mode or verify or movie_mode
 	if not test_mode:
 		_load_prefs()
 		_window()
 	Input.joy_connection_changed.connect(_joy_changed)
 	add_child(audio)
 	audio.settings(prefs)
-	audio.song(0)
+	if not movie_mode:
+		audio.song(0)
 	var layer=CanvasLayer.new()
 	layer.layer=12
 	add_child(layer)
@@ -62,6 +67,24 @@ func _ready() -> void:
 	ui.attach(self)
 	ui.focus="local"
 	get_tree().auto_accept_quit=false
+	if movie_mode:
+		set_process_input(false)
+		set_physics_process(false)
+		var data=exporter.load_pass()
+		if data.is_empty():
+			printerr("Invalid highlight cache.")
+			get_tree().quit(1)
+			return
+		for key in ["music","fx","motion"]:
+			prefs[key]=data[key]
+		audio.settings(prefs)
+		audio.export_time=0.0
+		reel.collection=[data.clip]
+		reel.wide=data.wide
+		_watch(0)
+		if reel.selected<0:
+			get_tree().quit(1)
+		return
 	if verify:
 		var suite=preload("res://diagnostics.gd").new()
 		await suite.run(self)
@@ -95,6 +118,11 @@ func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if movie_mode:
+			shutdown(1)
+			return
+		if modal=="reel":
+			_close_reel()
 		if page in ["lobby","match"]:
 			show_menu("quit")
 		else:
@@ -176,6 +204,8 @@ func _focus(key: String) -> void:
 func goto(next: String,focus: String="") -> void:
 	predictor.reset()
 	inspection.reset()
+	if modal=="reel": _world(-1)
+	reel.reset()
 	page=next
 	modal=""
 	origin=""
@@ -256,10 +286,12 @@ func _world(target: int) -> void:
 	stage=SCENES[scene].new()
 	add_child(stage)
 	stage.reduced=prefs.motion
+	var review=modal=="reel"
 	if scene==3:
-		stage.local=room.seats
+		stage.replay=review
+		stage.local=reel.lens_seats() if review else room.seats
 		stage.low=prefs.low
-	stage.build(room.state,not prefs.low)
+	stage.build(reel.state if review else room.state,not prefs.low)
 
 func _sync() -> void:
 	var s=room.state
@@ -275,6 +307,8 @@ func _sync() -> void:
 			audio.cue({})
 		shown_epoch=-1
 		return
+	if s.phase in ["live","result"]:
+		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
 		return
 	shown_game=room.game_number
@@ -299,7 +333,7 @@ func _sync() -> void:
 		show_menu("")
 
 func _physics_process(dt: float) -> void:
-	if room.mode=="off" or (modal!="" and room.mode=="couch"):
+	if movie_mode or room.mode=="off" or (modal!="" and room.mode=="couch"):
 		return
 	var moves={}
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
@@ -315,6 +349,14 @@ func _physics_process(dt: float) -> void:
 
 func _process(delta: float) -> void:
 	message_time=maxf(0.0,message_time-delta)
+	if not movie_mode and exporter.pid>=0:
+		var note=exporter.poll()
+		if note!="":
+			if modal=="reel" or page!="match" or room.state.get("phase")=="finish":
+				toast(note)
+	if modal=="reel":
+		_project(delta)
+		return
 	audio.paused=modal!=""
 	var dt=0.0 if modal!="" and room.mode=="couch" else delta
 	t+=dt
@@ -368,6 +410,9 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="reel":
+		_close_reel()
+		return
 	if modal!="":
 		var prev=origin
 		origin=""
@@ -466,6 +511,20 @@ func activate(id: String) -> void:
 			if room.authority() and page=="lobby":
 				room.launch()
 				goto("match")
+		"export_clip":
+			var fail=exporter.begin(reel,prefs)
+			if fail!="":
+				toast(fail)
+			else:
+				toast("Writing the clip in a separate window. It will close when ready.")
+		"open_clips":
+			if not exporter.show_folder():
+				toast("Highlights folder at "+exporter.directory())
+		"moments":_watch(0)
+		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
+		"replay_cut":_watch(reel.selected)
+		"pause_cut":reel.paused=not reel.paused
+		"lens":reel.wide=not reel.wide
 		"again":
 			if room.rematch():
 				_poll_room()
@@ -521,6 +580,11 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
 		inspection.cycle(room.state,1 if e.keycode==KEY_BRACKETRIGHT else -1)
 		return true
+	if e.keycode==KEY_F8 and page=="match" and modal=="" and room.state.get("phase")=="live" and not e.echo:
+		if reel.mark():
+			toast("Bookmarked for the highlight reel.")
+			message_time=1.25
+		return true
 	if e.keycode==KEY_F11 and not e.echo:
 		_setting("set_fullscreen")
 		return true
@@ -570,6 +634,11 @@ func _input(e: InputEvent) -> void:
 			back()
 		return
 	if e is InputEventKey and _key_input(e):
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_Y and modal=="" and room.state.get("phase")=="live":
+		if reel.mark():
+			toast("Bookmarked for the highlight reel.")
+			message_time=1.25
 		return
 	if e is InputEventJoypadButton and e.pressed and modal=="" and inspection.in_board and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y]:
 		if e.button_index==JOY_BUTTON_Y:
@@ -621,3 +690,58 @@ func _input(e: InputEvent) -> void:
 			ui.focus=ui.cards.front().id
 	elif action==Pad.B:
 		back()
+
+func _watch(index: int) -> void:
+	if not movie_mode and (page!="match" or room.state.get("phase")!="finish"):
+		return
+	if not reel.play(index):
+		return
+	modal="reel"
+	message_time=0.0
+	_focus("pause_cut")
+	pad.clear()
+	audio.cue(reel.state)
+	_world(-1)
+	_world(reel.clip.game+2)
+
+func _close_reel() -> void:
+	reel.stop()
+	modal=""
+	shown_epoch=-1
+	_world(-1)
+	_sync()
+	if page=="match" and room.state.get("phase")=="finish":
+		_focus("moments")
+
+func _project(delta: float) -> void:
+	var dt=0.0 if reel.paused else minf(delta,0.1)
+	var speed=reel.speed()
+	var ended=reel.advance(dt)
+	if movie_mode:
+		audio.export_time+=delta
+		if reel.hold>0.59:
+			audio.gain_music*=0.88
+			audio.gain_sfx*=0.89
+	if ended:
+		reel.paused=true
+		if ui.focus=="pause_cut":
+			ui.focus="replay_cut"
+		if movie_mode:
+			exporter.success()
+			audio.quiet()
+			set_process(false)
+			get_tree().quit()
+			return
+	audio.paused=reel.paused
+	var s=reel.state
+	stage.reduced=prefs.motion
+	stage.refresh(s,s.arena.t,dt*speed)
+	reel.direct(stage,dt)
+	if not reel.paused:
+		audio.game(s,reel.lens_seats())
+	ui.t=s.arena.t
+	ui.step=dt
+	ui.queue_redraw()
+	if ui.use_mouse and not movie_mode:
+		ui.hover=ui.point_id(get_viewport().get_mouse_position())
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW)

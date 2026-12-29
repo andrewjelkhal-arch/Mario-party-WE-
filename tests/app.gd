@@ -205,9 +205,35 @@ func start() -> void:
 	for name_text in ["buy","bet","brief","countdown","live","result","finish","owner"]:
 		expect(visited.has(name_text),"visited "+name_text)
 	validate_menu()
+	expect(app.reel.collection.size()>=3,"one highlight for each sport")
+	expect(app.reel.collection.front().manual,"manual bookmark appears first")
+	for clip in app.reel.collection:
+		expect(clip.end-clip.start<app.reel.LENGTH+0.15,"bounded playback")
+		expect(clip.data.size()<190,"bounded storage")
+		expect(not clip.info.has("accounts") and not clip.info.has("lobby"),"no account or room info in replay")
+	var final_book=app.room.state.duplicate(true)
+	mouse("moments")
+	await draw()
+	for i in app.reel.collection.size():
+		expect(app.modal=="reel","read-only playback")
+		validate_menu()
+		mouse("pause_cut")
+		await draw()
+		expect(app.reel.paused,"pause replay")
+		mouse("pause_cut")
+		for j in 15:
+			app._project(1.0/30.0)
+		if app.reel.clip.game!=1:
+			mouse("lens")
+		mouse("next_cut")
+		await draw()
+	tap(KEY_ESCAPE)
+	await draw()
+	expect(app.modal=="" and app.room.state==final_book,"replays cannot change settlement")
 	mouse("again")
 	await draw()
 	expect(app.page=="lobby","rematch lobby")
+	expect(app.reel.collection.is_empty(),"new room clears clips")
 	tap(KEY_ESCAPE)
 	await draw()
 	tap(KEY_ESCAPE)
@@ -284,6 +310,9 @@ func run_match() -> void:
 				expect(app.room.state.epoch>epoch,"local keyboard or mouse chose "+s.phase)
 		s=app.room.state
 		var dt=C.TICK if s.phase=="live" else 0.10
+		if s.phase=="live" and s.arena.t>=5.0 and s.arena.t<5.0+C.TICK and s.practice<0 and s.played==0:
+			tap(KEY_F8)
+			expect(app.reel.marked.size()==1,"bookmark a live moment")
 		app._physics_process(dt)
 		frames+=1
 		elapsed+=dt

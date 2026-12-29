@@ -1,6 +1,7 @@
 extends Node3D
 ## Couch split-screen. A spectator sees both miners in a rent challenge.
 const Tunnel=preload("res://view/tunnel.gd")
+var replay=false
 var feeds={}
 var areas={}
 var local=[0]
@@ -10,7 +11,7 @@ var low=false
 func build(s: Dictionary,shadows: bool=true) -> void:
 	var views=[]
 	for i in local:
-		if i in s.contest.roster and s.contest.proxy!=i:
+		if i in s.contest.roster and (replay or s.contest.proxy!=i):
 			views.append(i)
 	if views.is_empty():
 		views=s.contest.roster.slice(0,2)

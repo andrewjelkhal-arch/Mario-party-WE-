@@ -84,6 +84,18 @@ func setup(mode: String):
 					for i in range(locals,count):
 						m._pick(i,true)
 			"notice":m._civic(8)
+	if mode=="reel":
+		m._stage("live",s.arena.duration)
+		app.goto("match")
+		while s.phase=="live":
+			m.tick(C.TICK,[],{})
+			app._sync()
+		m._after_game()
+		app._sync()
+		app._watch(0)
+		while app.reel.playhead<app.reel.clip.moment.moment_at-0.207:
+			app.reel.advance(C.TICK)
+		return
 	if mode in ["countdown","live","result","finish"]:
 		m._stage("countdown",C.COUNTDOWN)
 		if mode!="countdown":

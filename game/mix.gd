@@ -16,6 +16,7 @@ var paused=false
 var rng=RandomNumberGenerator.new()
 var next_voice=0
 var last_sound={}
+var export_time=-1.0
 var last_tick=0
 var last_event=-1.0
 var previous={}
@@ -25,6 +26,10 @@ var speed=0.0
 
 func _ready() -> void:
 	rng.seed=530427
+	if AudioServer.get_bus_effect_count(0)==0:
+		var ceiling=AudioEffectHardLimiter.new()
+		ceiling.ceiling_db=-1.0
+		AudioServer.add_bus_effect(0,ceiling)
 	for key in MUSIC:
 		var p=AudioStreamPlayer.new()
 		p.stream=load("res://assets/audio/"+key+".mp3")
@@ -35,7 +40,7 @@ func _ready() -> void:
 		gains.append(0.0)
 	for key in ["dice","clash","coins","victory"]:
 		sounds[key]=load("res://assets/audio/"+key+".wav")
-	for key in ["tap","select","slam","chip","start","buzz","boom","nitro","fire","brake","engine"]:
+	for key in ["tap","select","slam","chip","start","buzz","boom","nitro","fire","brake","engine","tumble"]:
 		sounds[key]=_noise(key)
 	for i in VOICES:
 		var p=AudioStreamPlayer.new()
@@ -52,7 +57,7 @@ func _noise(key: String) -> AudioStreamWAV:
 	var wav=AudioStreamWAV.new()
 	var hz=24000
 	var duration={"tap":0.046,"select":0.115,"slam":0.16,"chip":0.15,
-		"start":0.27,"buzz":0.14,"boom":0.61,"nitro":0.52,
+		"start":0.27,"buzz":0.14,"boom":0.61,"nitro":0.34,"tumble":0.519,
 		"fire":0.12,"brake":0.275,"engine":0.5}[key]
 	var n=roundi(duration*hz)
 	var pcm=PackedByteArray()
@@ -75,7 +80,11 @@ func _noise(key: String) -> AudioStreamWAV:
 			"start": dry=(sin(time*5410.0)*0.49+mid*0.12)*exp(-x*2.4)
 			"buzz": dry=(tanh(3.0*sin(time*879.0))*0.46+l)*exp(-x*3.5)
 			"boom": dry=(l*3.1+mid*exp(-x*16)*1.3+0.48*sin(time*(447.0-x*190.0)))*exp(-x*4.1)
-			"nitro": dry=(mid*0.35+l*2.91+0.18*sin(time*(370.0+1300.0*x)))*sin(sqrt(x)*PI)
+			"nitro": dry=(mid*0.093+l*1.25+0.106*sin(time*(370.0+1300.0*x)))*sin(sqrt(x)*PI)
+			"tumble":
+				# A quick slide whistle and air, with a falling pitch envelope.
+				cycle+=TAU*(1017.0*exp(-2.12*x)+164.0+31.0*sin(x*13.0))/hz
+				dry=(0.25*sin(cycle)+0.07*sin(cycle*2)+l*0.55)*sin(PI*sqrt(x))
 			"fire": dry=(sin(time*4600.0*(1.0-x*0.49))*0.6+mid)*exp(-x*4.6)
 			"brake": dry=(mid*0.66+0.36*sin(time*(8164.0+sin(time*42.0)*57.0)))*sin(PI*x)
 			"engine":
@@ -98,7 +107,7 @@ static func db(linear: float) -> float:
 	return linear_to_db(maxf(0.00001,linear))
 
 func settings(prefs: Dictionary) -> void:
-	gain_music=pow(prefs.music*0.01,1.4)*0.58
+	gain_music=pow(prefs.music*0.01,1.4)*0.76
 	gain_sfx=pow(prefs.fx*0.01,1.4)*0.81
 	for k in fx.size():
 		fx[k].volume_db=db(levels[k]*gain_sfx)
@@ -117,7 +126,7 @@ func song(track: int) -> void:
 		p.play()
 
 func play(key: String,level: float=0.65,pitch: float=1.0,interval: float=0.045) -> void:
-	var now=Time.get_ticks_msec()*0.001
+	var now=Time.get_ticks_msec()*0.001 if export_time<0 else export_time
 	if gain_sfx==0 or now-last_sound.get(key,-100.0)<interval:
 		return
 	last_sound[key]=now
@@ -155,7 +164,7 @@ func cue(s: Dictionary) -> void:
 			else:
 				play("slam")
 		"rent","owner":play("slam",0.82,0.84)
-		"brief":play("nitro",0.65,0.91)
+		"brief":play("nitro",0.43,0.91)
 		"live":play("start",0.69,1.27)
 		"result":play("coins",0.71,1.0)
 		"finish":play("victory",0.78)
@@ -176,9 +185,9 @@ func game(s: Dictionary,local: Array) -> void:
 		match e.type:
 			"hit":play("clash",0.76*volume,rng.randf_range(0.9,1.2),0.14)
 			"counter":play("clash",0.92*volume,1.35)
-			"fall":play("nitro",0.86,0.64)
-			"wave":play("boom",0.75,0.94)
-			"rescue":play("nitro",0.90,1.75)
+			"fall":play("tumble",0.48*volume,rng.randf_range(0.86,1.24),0.41)
+			"wave":play("boom",0.43,0.94,0.25)
+			"rescue":play("nitro",0.53,1.73,0.25)
 			"collapse":play("boom",0.90*volume,0.94)
 			"smash":play("clash",0.57*volume,1.24)
 			"crash":play("boom",0.87*volume,1.28,0.23)
@@ -193,7 +202,7 @@ func game(s: Dictionary,local: Array) -> void:
 				if actor.boom>0.12:
 					play("boom",0.9)
 				else:
-					play("chip",0.57,rng.randf_range(0.77,1.18))
+					play("chip",0.42,rng.randf_range(0.77,1.18))
 				if actor.crate>0.44:
 					play("coins",0.47,1.27)
 		if a.alarm!=previous.get("alarm",-1):
@@ -208,7 +217,7 @@ func game(s: Dictionary,local: Array) -> void:
 			speed=maxf(speed,car.v.length()/11.0)
 			var old=previous.get(car.side,{"cd":0.0,"gcd":0.0,"wave":0.0})
 			if car.cd>old.cd:
-				play("nitro",0.45)
+				play("nitro",0.32)
 			if car.gcd>old.gcd:
 				play("fire",0.27,rng.randf_range(0.8,1.15))
 			if car.wave>old.wave:

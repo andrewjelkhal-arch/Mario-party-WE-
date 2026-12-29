@@ -4,6 +4,13 @@ func _draw() -> void:
 	if not app:
 		return
 	cards.clear()
+	if app.modal=="reel":
+		buttons_alive=true
+		cinema()
+		if app.message_time>0.0:
+			panel(Rect2(354,675,892,64),BLACK,15,2,GOLD)
+			text(app.message,377,706,846,22,WHITE,BOLD,M)
+		return
 	var disconnected=app.room.mode=="client" and app.page in ["match","lobby"] and not app.room.connected
 	buttons_alive=app.modal=="" and not disconnected
 	match app.page:
@@ -105,6 +112,10 @@ func finish(s: Dictionary) -> void:
 			avatar(s.seats[i].face,i,Vector2(left+45,674),24)
 			text(s.seats[i].name,left+88,655,162,20,WHITE,BOLD)
 			text(item[2],left+88,686,155,24,GOLD,BOLD)
+	if not app.reel.collection.is_empty():
+		var count=app.reel.collection.size()
+		var suffix=" clip" if count==1 else " clips"
+		button("moments",Rect2(156,839,428,46),"Highlight reel    /    "+str(count)+suffix,false,true,20,GOLD,true)
 	var rematch="Play again" if practice else "Back to lobby"
 	button("again",Rect2(x,762,512,71),rematch if app.room.authority() else "Waiting for host…",true,app.room.authority(),26,GOLD,true)
 	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
@@ -188,3 +199,91 @@ func details(s: Dictionary) -> void:
 				var value=[space.name,str(B.rent(s,index)),str(B.cut(s,index))+"%",str(B.value(s,index))][j]
 				text(value,963+[0,191,300,403][j],y,[183,104,98,125][j],mini(22,row_size-1),Color(C.DISTRICTS[space.district][1]) if j==0 else WHITE,BOLD,L if j==0 else R)
 	text("Net worth includes real estate and outstanding wagers, less debt. Select a player to inspect their holdings.",67,858,1462,22,SILVER)
+
+func cinema() -> void:
+	var drive=app.reel
+	var clip=drive.clip
+	var info=clip.info
+	var s=drive.state
+	var a=s.arena
+	var saved=app.movie_mode
+	var n=drive.collection.size()
+	var selected=drive.selected
+	var event=clip.moment
+	var alpha=clampf((drive.playhead-clip.start)/(clip.end-clip.start),0.0,1.0)
+	fade(Rect2(0,0,1600,246),Color("010f23f3"),Color("010f2300"),true)
+	fade(Rect2(0,615,1600,285),Color("010f2300"),Color("010f23fc"),true)
+	var stamp="CAPITALIST PARTY" if saved else "SAVED PLAY" if clip.manual else "HIGHLIGHT"
+	banner(stamp,43,53,220,GOLD)
+	var round_title="Practice" if info.practice>=0 else ("Finale" if s.contest.finale else "Rent duel")+"   /   Round "+str(s.round)
+	text(round_title.to_upper(),284,52,391,21,WHITE,BOLD,L,3)
+	text(C.TITLES[clip.game].to_upper(),43,113,618,57,WHITE,BIG,L,4)
+	if not saved:
+		button("resume",Rect2(1357,32,201,50),"Back",false,true,20)
+	else:
+		text("BULLION BAY",1137,54,415,26,WHITE,BIG,R,3)
+	if clip.game==1:
+		stroke(Vector2(800,0),Vector2(800,900),BLACK,6)
+		for i in app.stage.areas:
+			var rect=app.stage.areas[i]
+			var x=rect.position.x+249
+			var y=171
+			var player=a.actors[i]
+			panel(Rect2(x,y,304,65),NAVY,15,2,pc(i))
+			avatar(s.seats[i].face,i,Vector2(x+38,y+31),24)
+			var name_text=s.seats[i].name if i!=s.contest.proxy else "Temp"
+			text(name_text,x+78,y+29,112,22,pc(i),BOLD)
+			text(str(int(player.z))+" / "+str(Dig.ROWS),x+187,y+30,95,20,WHITE,BOLD,R)
+			valuebar(Rect2(x+70,y+51,213,6),player.z/Dig.ROWS,pc(i))
+	else:
+		var seen={}
+		for k in [event.i,event.j]:
+			if k<0 or seen.has(k):
+				continue
+			var actor=a.actors[k]
+			var node=app.stage.actors[k].root if clip.game==0 else app.stage.cars[actor.side].root
+			if clip.game==0 and actor.out>0.47:
+				continue
+			var p=node.position+Vector3.UP*(2.77 if clip.game==0 else 1.85)
+			var cam=app.stage.camera
+			if cam.is_position_behind(p):
+				continue
+			var tag=cam.unproject_position(p)*Vector2(1600,900)/cam.get_viewport().get_visible_rect().size
+			if not Rect2(92,160,1416,485).has_point(tag):
+				continue
+			if not seen.is_empty() and tag.distance_to(seen.values()[0])<149:
+				continue
+			seen[k]=tag
+			slash(Rect2(tag.x-70,tag.y-18,140,36),pc(k),6.0)
+			var label=s.seats[k].name if k!=s.contest.proxy else "Temp"
+			text(label,tag.x-66,tag.y-1,132,21,BLACK,BOLD,M)
+	var end=drive.playhead>=clip.end
+	var response={"wave":"Golden parachute","rescue":"Saved by the rig","fall":"Going down!",
+		"hit":"Shoved","counter":"Counter!","smash":"Road clear","crash":"Pileup!",
+		"mark":"Your play","finish":"Race for the gem" if clip.game==1 else "Closing seconds"}
+	var headline=info.summary.name+(" win" if " & " in info.summary.name else " wins") if end else response.get(event.what,"Closing seconds")
+	var lower=767 if saved else 697
+	var sub=info.summary.outcome if end else ""
+	if not end and s.contest.rig>=0:
+		sub=s.seats[s.contest.rig].name+" rigged the game"
+	if not sub.is_empty():
+		text(sub,165,lower+45,1270,24,GOLD,BOLD,M,5)
+	if end or absf(drive.playhead-event.moment_at)<1.14 or event.what in ["mark","finish"]:
+		text(headline.to_upper(),138,lower-14,1324,65,WHITE,BIG,M,7)
+	if saved:
+		return
+	valuebar(Rect2(44,786,1511,6),alpha,GOLD,STROKE)
+	var stopped=drive.paused
+	var ended=drive.hold>1.27
+	var label="Replay" if ended else "Resume" if stopped else "Pause"
+	button("replay_cut" if ended else "pause_cut",Rect2(44,816,201,56),label,true,true,22)
+	knob("prev_cut",306,845,-1,n>1,54)
+	text("%d  /  %d"%[selected+1,n],346,844,91,21,WHITE,BOLD,M)
+	knob("next_cut",476,845,1,n>1,54)
+	if clip.game!=1 and not app.prefs.motion:
+		button("lens",Rect2(544,816,236,56),"Close camera" if drive.wide else "Wide camera",false,true,22)
+	var tempo="Half speed" if drive.speed()<1 and not stopped else "Paused" if stopped else "Normal speed"
+	text(tempo,809,844,232,20,SILVER,BOLD,M)
+	var writing=app.exporter.pid>=0
+	button("open_clips",Rect2(1069,816,211,56),"Open folder",false,true,21)
+	button("export_clip",Rect2(1305,816,250,56),"Rendering…" if writing else "Export AVI",false,not writing,22,COOL,true)

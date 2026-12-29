@@ -1,0 +1,260 @@
+extends RefCounted
+## Keep the most interesting exchange in each sport and up to five player
+## bookmarks. Only authoritative, public arena frames go into the reel.
+const C=preload("res://core/config.gd")
+const Wire=preload("res://network/wire.gd")
+const MARKS=5
+const LENGTH=5.9
+const RATE=30.0
+const EVENT={"fall":18,"counter":13,"wave":26,"rescue":19,"hit":5,
+	"blast":10,"crash":11,"smash":6,"collapse":13}
+var collection=[]
+var current={}
+var live_id=-1
+var marked=[]
+var frames=[]
+var last_frame=-1.0
+var last_event=-1.0
+var candidate={}
+var game_id=-1
+var selected=-1
+var state={}
+var clip={}
+var playhead=0.0
+var hold=0.0
+var paused=false
+var row=0
+var cam_target=Vector3.ZERO
+var cam_ready=false
+var wide=false
+
+func reset() -> void:
+	stop()
+	collection=[]
+	_clear()
+	game_id=-1
+
+func _clear() -> void:
+	current={}
+	frames=[]
+	marked=[]
+	candidate={}
+	live_id=-1
+	last_frame=-1.0
+	last_event=-1.0
+
+func _start(s: Dictionary) -> void:
+	_clear()
+	live_id=s.epoch
+	# No address, room key, control history, IDs, chat or player files.
+	current={"contest":s.contest.duplicate(true),"arena":s.arena.duplicate(true),
+		"seats":s.seats.map(func(seat):return {"name":seat.name,"face":seat.face}),
+		"practice":s.practice,"round":s.round,"phase":"live","duo":s.duo}
+
+func record(s: Dictionary,match_number: int,local: Array) -> void:
+	if game_id!=match_number:
+		reset()
+		game_id=match_number
+	if s.phase=="live":
+		if live_id!=s.epoch:
+			_start(s)
+		_sample(s.arena,local)
+	elif not current.is_empty() and s.phase=="result":
+		_sample(s.arena,local,true)
+		if frames.size()>RATE/2 and last_frame>frames[0][0][0]+1.05:
+			_select(s)
+		_clear()
+
+func _sample(a: Dictionary,local: Array,force: bool=false) -> void:
+	if last_frame>=0 and (a.t<=last_frame or (not force and a.t-last_frame<1.0/RATE-0.0001)):
+		return
+	var snap=Wire.pack(a)
+	snap[1]=a.event.duplicate()
+	frames.append(snap)
+	last_frame=a.t
+	if a.event.is_empty() or a.event.t<=last_event:
+		return
+	var e=a.event
+	last_event=e.t
+	if not EVENT.has(e.type) or e.t<1.1:
+		return
+	var j=-1
+	if e.has("j") and e.j>=0:
+		j=a.cars[e.j].gunner if a.game==2 else e.j
+	# Prefer a local hit, an actual knockout or a last-second reversal.
+	var score=EVENT[e.type]+(5 if e.i in local or j in local else 0)+e.t/a.duration*9.0
+	if j>=0 and j!=e.i:
+		score+=3.0
+	if score>=candidate.get("score",0.0):
+		candidate={"moment_at":e.t,"what":e.type,"i":e.i,"j":j,"score":score}
+
+func mark() -> bool:
+	if live_id<0 or frames.size()<2 or (not marked.is_empty() and last_frame-marked[-1]<1.0):
+		return false
+	marked.append(last_frame)
+	if marked.size()>MARKS:
+		marked.pop_front()
+	return true
+
+func _select(s: Dictionary) -> void:
+	var winner=s.finalists[0]
+	var a=s.arena
+	var con=s.contest
+	var stake=0
+	var outcome=""
+	if not s.settlement.deals.is_empty():
+		var d=s.settlement.deals[0]
+		stake=d.amount+d.saved+d.bounty
+		if d.saved>0:
+			outcome=s.seats[d.guest].name+" dodged "+str(d.saved)+" rent"
+			if d.bounty>0:
+				outcome+="  +"+str(d.bounty)+" bounty"
+		else:
+			outcome=s.seats[d.owner].name+" collected "+str(d.amount)+" rent"
+	elif s.practice<0 and not s.settlement.pool.is_empty():
+		var total=s.settlement.pool.get("total",0)
+		if total>0:
+			outcome=str(total)+" chips in the pool"
+	var name=s.seats[winner].name
+	if s.finalists.size()>1:
+		name+=" & "+s.seats[s.finalists[1]].name
+	elif winner==con.proxy:
+		name+="'s temp"
+	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig}
+	var bonus=(6 if not con.finale else 0)+minf(12,stake/28.0)
+	if con.rig>=0 and con.rig!=winner:
+		bonus+=13
+	var choice=candidate
+	if choice.is_empty() or a.game==1:
+		var second=s.settlement.stats.order[1]
+		for j in s.settlement.stats.order:
+			if a.actors[j].side!=a.actors[winner].side:
+				second=j
+				break
+		var close=0.0
+		if a.game==1:
+			close=13.0-clampf(absf(a.actors[winner].z-a.actors[second].z)*2.8,0,13)
+		choice={"moment_at":a.t-0.48,"what":"finish","i":winner,"j":second,"score":10.0+close}
+	var saved=_trim(choice,bonus,false)
+	var replace=-1
+	var keep=true
+	for i in collection.size():
+		if collection[i].game!=a.game or collection[i].manual:
+			continue
+		if collection[i].score>=saved.score:
+			keep=false
+		else:
+			replace=i
+		break
+	if replace>=0:
+		collection.remove_at(replace)
+	if keep:
+		collection.append(saved)
+	for moment in marked:
+		if keep and absf(moment-choice.moment_at)<1.5:
+			saved.manual=true
+			saved.score=100+s.played+moment/100.0
+			continue
+		var person=winner
+		if not candidate.is_empty() and absf(moment-candidate.moment_at)<1.8:
+			person=candidate.i
+		var focus={"moment_at":moment,"what":"mark","i":person,"j":-1,"score":100+s.played+moment/100.0}
+		collection.append(_trim(focus,bonus,true))
+	collection.sort_custom(func(x,y):return x.manual if x.manual!=y.manual else x.score>y.score)
+	for i in range(collection.size()-1,-1,-1):
+		if collection[i].manual and i>=MARKS:
+			collection.remove_at(i)
+
+func _trim(choice: Dictionary,bonus: float,manual: bool) -> Dictionary:
+	var end=minf(last_frame,maxf(frames[0][0][0]+LENGTH,choice.moment_at+(1.42 if manual else 2.17)))
+	var begin=maxf(frames[0][0][0],end-LENGTH)
+	var first=0
+	var final=frames.size()-1
+	while first+1<final and frames[first+1][0][0]<=begin:
+		first+=1
+	while final>first+1 and frames[final-1][0][0]>=end:
+		final-=1
+	var data=frames.slice(first,final+1)
+	return {"game":current.arena.game,"manual":manual,"score":choice.score+bonus,
+		"moment":choice,"info":current,"data":data,"start":float(data[0][0][0]),"end":float(data[-1][0][0])}
+
+func stop() -> void:
+	state={}
+	clip={}
+	selected=-1
+	paused=false
+
+func play(index: int) -> bool:
+	if collection.is_empty():
+		return false
+	selected=posmod(index,collection.size())
+	clip=collection[selected]
+	state=clip.info.duplicate(true)
+	playhead=clip.start
+	row=0
+	hold=0.0
+	cam_ready=false
+	paused=false
+	return Wire.unpack(state.arena,clip.data[0])
+
+func speed() -> float:
+	return 0.51 if absf(playhead-clip.moment.moment_at)<0.62 else 1.0
+
+func advance(dt: float) -> bool:
+	if selected<0 or paused:
+		return false
+	if playhead>=clip.end:
+		hold+=dt
+		return hold>1.29
+	playhead=minf(clip.end,playhead+speed()*dt)
+	var next=row
+	while next+1<clip.data.size() and clip.data[next+1][0][0]<=playhead:
+		next+=1
+	if next!=row:
+		row=next
+		if not Wire.unpack(state.arena,clip.data[row]):
+			return true
+	return false
+
+func lens_seats() -> Array:
+	var i=clip.moment.i
+	var j=clip.moment.j
+	if j==-1:
+		for other in state.contest.roster:
+			if state.arena.actors[other].side!=state.arena.actors[i].side:
+				j=other
+				break
+	# In a proxy duel, both competitors still need a camera.
+	return [i,j] if j>=0 and j!=i else [i]
+
+func direct(stage,dt: float) -> void:
+	if selected<0 or clip.game==1:
+		return
+	var a=state.arena
+	var focus=clip.moment.i
+	var actor=a.actors[focus]
+	var pos=actor.p
+	if clip.game==0 and clip.moment.j>=0:
+		var other=a.actors[clip.moment.j].p
+		if actor.out>0.0:
+			pos=pos.limit_length(a.radius)
+		pos=pos.lerp(other,0.45)
+	if clip.game==2:
+		var car=a.cars[actor.side]
+		pos=car.p+car.v*0.135
+	var target=Vector3(pos.x,0.71,pos.y)
+	cam_target=cam_target.lerp(target,1.0-exp(-dt*9.0)) if cam_ready else target
+	cam_ready=true
+	if wide or stage.reduced:
+		if clip.game==2:
+			stage.camera.size=22.86
+		stage.camera.look_at(Vector3(0,0,0.43) if clip.game==2 else Vector3.ZERO)
+		return
+	var angle=clampf((playhead-clip.start)/(clip.end-clip.start),0,1)
+	if clip.game==0:
+		var offset=Vector3(sin(angle*0.55-0.25)*13.5,9.45,13.5)
+		stage.camera.look_at_from_position(cam_target+offset,cam_target)
+		stage.camera.fov=35.0+2.0*sin(angle*PI)
+	else:
+		stage.camera.size=12.43
+		stage.camera.look_at_from_position(cam_target+Vector3(1.9,15.1,15.85),cam_target)

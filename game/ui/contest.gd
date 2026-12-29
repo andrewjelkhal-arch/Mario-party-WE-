@@ -25,6 +25,8 @@ func contest(s: Dictionary) -> void:
 				countdown(s)
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
+			if s.phase=="countdown" and not app.movie_mode:
+				text("F8  /  Y     Mark a highlight",1055,851,469,19,WHITE,BOLD,R,5)
 			menu_icon(1519,16)
 			if s.contest.rig>=0 and (s.phase=="countdown" or s.arena.t<2.5):
 				_rig_label(s)
