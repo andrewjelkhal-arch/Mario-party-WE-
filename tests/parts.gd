@@ -1,6 +1,7 @@
 extends SceneTree
 ## Render batching regression tests. An out-of-range index may show corrupted
 ## triangles on only some drivers and will not necessarily cause a script error.
+const S=preload("res://view/sculpt.gd")
 const Actor=preload("res://view/actor.gd")
 const Rig=Actor.MeshPart
 const Board=preload("res://view/board.gd")
@@ -16,6 +17,7 @@ func check(ok: bool,message: String) -> void:
 		printerr("FAIL ",message)
 
 func _initialize() -> void:
+	geometry()
 	crowds()
 	for variant in [false,true,false]:
 		for who in 8:
@@ -85,3 +87,39 @@ func crowds() -> void:
 		board._gather(s,0)
 		check(marker==board._place(s,0,board.occupants[2]),"no jump across landing transition")
 	board.free()
+
+func geometry() -> void:
+	var root3d=Node3D.new()
+	var a=S.drum(root3d,Vector3.ZERO,0.5,0.25,0.5,"ffffff")
+	var b=S.drum(root3d,Vector3.ZERO,4,2,7.75,"ed9867")
+	var c=S.drum(root3d,Vector3.ZERO,1,1,2,"ed9867")
+	check(a.mesh==b.mesh and a.mesh!=c.mesh,"only relative radii determine a frustum")
+	check(a.mesh.rings==0 and b.mesh.height==1,"no intermediate rings on straight walls")
+	check((b.transform*b.mesh.get_aabb()).size.is_equal_approx(Vector3(8,7.75,8)),"scale a shared frustum per rock")
+	var shadow=S.shade(root3d,Vector3.ZERO,1.6,1.4,0.5)
+	check(shadow.mesh.surface_get_array_index_len(0)==32*3 and is_equal_approx(shadow.material_override.albedo_color.a,0.75),"contact shadow has a single surface with combined opacity")
+	for radius in [0.02,0.074,0.075,0.3]:
+		var size=Vector3(2.0,1.5,1.0)
+		var mesh=S.box(root3d,Vector3.ZERO,size,"f1a031",radius).mesh
+		var arrays=mesh.surface_get_arrays(0)
+		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+		var verts: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
+		check(mesh.get_aabb().size.is_equal_approx(size),"preserve trim dimensions")
+		check(indices.size()==3*(108 if radius<=0.074 else 300),"bevel detail follows its width")
+		var seams={}
+		for i in verts.size():
+			var vertex=verts[i]
+			if seams.has(vertex):check(seams[vertex].is_equal_approx(normals[i]),"smooth edges across faces")
+			seams[vertex]=normals[i]
+		var edges={}
+		for j in range(0,indices.size(),3):
+			var p=verts[indices[j]]
+			var q=verts[indices[j+1]]
+			var r=verts[indices[j+2]]
+			check((r-p).cross(q-p).dot(p)>0.0,"exterior winding, positive area")
+			for edge in [[p,q],[q,r],[r,p]]:
+				if edge[0]>edge[1]:edge.reverse()
+				edges[edge]=edges.get(edge,0)+1
+		check(edges.values().all(func(n):return n==2),"no holes in rounded edges")
+	root3d.free()

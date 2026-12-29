@@ -63,6 +63,11 @@ static func item(parent: Node, mesh: Mesh, at: Vector3, color, finish: String="s
 	return n
 
 static func ball(parent: Node, pos: Vector3, size: Vector3, color, finish: String="satin", segments: int=20) -> MeshInstance3D:
+	# Preserve head and body silhouettes. Small buttons, pupils, fingers
+	# and inner details occupy only a handful of pixels even on a replay.
+	var diameter=maxf(size.x,maxf(size.y,size.z))
+	if diameter<0.115:segments=mini(12,segments)
+	elif diameter<0.325:segments=mini(16,segments)
 	var key="ball"+str(segments)
 	if not shapes.has(key):
 		var mesh=SphereMesh.new()
@@ -96,28 +101,38 @@ static func _bevel(half: Vector3, r: float) -> ArrayMesh:
 	var norms=PackedVector3Array()
 	var ind=PackedInt32Array()
 	var core=half-Vector3.ONE*r
+	var columns=[]
+	# Each round edge spans two cube faces. Keep four sections across a
+	# broad roundover, two on thin beams, trim and clothing. The flat
+	# centers stay flat and the face boundaries share radial normals.
+	for axis in 3:
+		var h=half[axis]
+		var c=core[axis]
+		columns.append([-h,-c,c,h] if r<=0.074 else [-h,-c-r*0.38,-c,c,c+r*0.38,h])
+	var width=columns[0].size()
 	for axis in 3:
 		var u=(axis+1)%3
 		var v=(axis+2)%3
 		for sign_dir in [-1,1]:
 			var base=pts.size()
-			for y in 6:
-				for x in 6:
+			for y in width:
+				for x in width:
 					var p=Vector3.ZERO
 					p[axis]=half[axis]*sign_dir
-					p[u]=[-half[u],-core[u]-r*0.38,-core[u],core[u],core[u]+r*0.38,half[u]][x]
-					p[v]=[-half[v],-core[v]-r*0.38,-core[v],core[v],core[v]+r*0.38,half[v]][y]
+					p[u]=columns[u][x]
+					p[v]=columns[v][y]
 					var anchor=p.clamp(-core,core)
 					var normal=(p-anchor).normalized()
 					pts.append(anchor+normal*r)
 					norms.append(normal)
-			for y in 5:
-				for x in 5:
-					var k=base+6*y+x
+			for y in width-1:
+				for x in width-1:
+					var k=base+width*y+x
+					var below=k+width
 					if sign_dir==1:
-						ind.append_array([k,k+6,k+1,k+1,k+6,k+7])
+						ind.append_array([k,below,k+1,k+1,below,below+1])
 					else:
-						ind.append_array([k,k+1,k+6,k+1,k+7,k+6])
+						ind.append_array([k,k+1,below,k+1,below+1,below])
 	arrays[Mesh.ARRAY_VERTEX]=pts
 	arrays[Mesh.ARRAY_NORMAL]=norms
 	arrays[Mesh.ARRAY_INDEX]=ind
@@ -126,9 +141,12 @@ static func _bevel(half: Vector3, r: float) -> ArrayMesh:
 
 static func drum(parent: Node, pos: Vector3, bottom: float, top: float, height: float, color, finish: String="satin",segments: int=24) -> MeshInstance3D:
 	var radius=maxf(top,bottom)
-	var key="cyl%d %.4f %.4f %.4f"%[segments,bottom/radius,top/radius,height if bottom!=top else 0.0]
+	# Unit-height frusta are scaled at the instance, including cave rocks.
+	# Height must not break batches of the same shape at different sizes.
+	var key="cyl%d %.4f %.4f"%[segments,bottom/radius,top/radius]
 	if not shapes.has(key):
 		var mesh=CylinderMesh.new()
+		mesh.rings=0
 		mesh.radial_segments=segments
 		mesh.top_radius=top/radius
 		mesh.bottom_radius=bottom/radius
@@ -193,7 +211,25 @@ static func text3(parent: Node, txt: String, pos: Vector3, height: float, color,
 	return tag
 
 static func shade(parent: Node, at: Vector3, width: float, depth: float, opacity: float=0.34) -> Node3D:
-	return ball(parent,at,Vector3(width,0.012,depth),Color(0.02,0.035,0.076,opacity),"shadow",24)
+	# A flattened transparent sphere used to shade both front and back.
+	# One contact disc with their combined alpha costs one layer instead.
+	if not shapes.has("shade"):
+		var data=[]
+		data.resize(Mesh.ARRAY_MAX)
+		var points=PackedVector3Array([Vector3.ZERO])
+		var indices=PackedInt32Array()
+		for i in 32:
+			var angle=TAU*i/32.0
+			points.append(Vector3(cos(angle),0,sin(angle))*0.5)
+			indices.append_array([0,i+1,1+(i+1)%32])
+		data[Mesh.ARRAY_VERTEX]=points
+		data[Mesh.ARRAY_INDEX]=indices
+		var disc=ArrayMesh.new()
+		disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+		shapes.shade=disc
+	var n=item(parent,shapes.shade,at,Color(0.02,0.035,0.076,opacity*(2.0-opacity)),"shadow")
+	n.scale=Vector3(width,1.0,depth)
+	return n
 
 static func batch(root: Node3D) -> void:
 	var buckets={}
