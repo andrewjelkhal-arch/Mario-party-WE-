@@ -15,6 +15,17 @@ var active={}
 var retiring={}
 var idle={}
 var budgets={}
+# A desktop host can attach this listener to its existing table. Use
+# negative IDs in that room so WebSocket and ENet IDs can never collide.
+# The attached authority already ticks once per frame in the desktop app.
+var desktop: WeakRef
+
+func _route(id: int):
+	if not routes.has(id):return null
+	return desktop.get_ref() if desktop else routes[id]
+
+func _source(id: int) -> int:
+	return -id if desktop else id
 
 func listen(port: int) -> Error:
 	if port<1024 or port>65535 or socket:
@@ -28,6 +39,15 @@ func listen(port: int) -> Error:
 	if error!=OK:
 		socket=null
 	return error
+
+# Keep a closing notice in flight, without routing any more input.
+func detach() -> WebSocketMultiplayerPeer:
+	var previous=socket
+	previous.peer_connected.disconnect(_incoming)
+	previous.peer_disconnected.disconnect(_lost)
+	socket=null
+	close()
+	return previous
 
 func close() -> void:
 	if socket:
@@ -51,13 +71,13 @@ func _incoming(id: int) -> void:
 	idle[id]=0.0
 
 func _lost(id: int) -> void:
-	var room=routes.get(id)
+	var room=_route(id)
 	routes.erase(id)
 	active.erase(id)
 	idle.erase(id)
 	retiring.erase(id)
 	budgets.erase(id)
-	if room: room._on_lost(id)
+	if room: room._on_lost(_source(id))
 
 func _retire(id: int) -> void:
 	if active.has(id) and not retiring.has(id):
@@ -93,16 +113,25 @@ func _lookup(key: String,secret: String):
 
 func _dispatch(id: int,msg: Array) -> void:
 	if routes.has(id):
-		var current=routes[id]
-		current._host_packet(id,msg)
-		if not current.owners.has(id):
+		var current=_route(id)
+		if not current:
+			_retire(id)
+			return
+		current._host_packet(_source(id),msg)
+		if not current.owners.has(_source(id)):
 			_retire(id)
 		return
 	if msg.size()<2 or not msg[1] is int or msg[1]!=C.PROTOCOL:
 		_refuse(id,"Everyone needs the same version of the game.")
 		return
 	var room
-	if msg[0]=="create":
+	if desktop:
+		room=desktop.get_ref()
+		if not room or msg[0]!="hello" or msg.size()!=5 or not msg[2] is String or not msg[3] is int or not msg[4] is String:
+			_refuse(id,"Join this game with the link from the host.")
+			return
+		room._admit(_source(id),msg)
+	elif msg[0]=="create":
 		if rooms.size()>=MAX_ROOMS:
 			_refuse(id,"This playtest is full. Try again later.")
 			return
@@ -127,8 +156,8 @@ func _dispatch(id: int,msg: Array) -> void:
 	else:
 		_refuse(id,"Open a room or enter a private invitation.")
 		return
-	if room.owners.has(id):
-		routes[id]=room
+	if room.owners.has(_source(id)):
+		routes[id]=true if desktop else room
 	else:
 		_retire(id)
 
@@ -173,5 +202,6 @@ func tick(dt: float) -> void:
 	# Remove kicked and explicitly departed connections. No room lookup is
 	# permitted on that same socket after a peer leaves.
 	for id in routes:
-		if not routes[id].owners.has(id):
+		var current=_route(id)
+		if not current or not current.owners.has(_source(id)):
 			_retire(id)

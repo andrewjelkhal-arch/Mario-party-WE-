@@ -21,6 +21,9 @@ var peer
 # The service runs an independent instance of this authority per party.
 # It multiplexes only transport, never money or seating.
 var deliver=Callable()
+# Optional browser guests at a native ENet table. Kept separate from
+# deliver, which is the all-browser service with a remote organizer.
+var web_link
 var endpoint=""
 var opening=[]
 var idle_seconds=0.0
@@ -125,6 +128,24 @@ func _dispose_peer() -> void:
 		peer.close()
 		peer = null
 
+# Immediate ENet close discards a queued reliable message on the other
+# device. Let explicit exits arrive before disconnection so a guest can
+# surrender seats promptly and a closed room doesn't trigger rejoin.
+func _finish_native() -> void:
+	if not peer is ENetMultiplayerPeer or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:return
+	var destinations=owners.keys().filter(func(id):return id>1) if mode=="host" else [1]
+	if destinations.is_empty():return
+	peer.peer_disconnected.disconnect(_on_lost)
+	peer.peer_connected.disconnect(_on_peer)
+	peer.refuse_new_connections=true
+	peer.host.flush()
+	for id in destinations:
+		var remote=peer.get_peer(id)
+		if remote and remote.get_state()==ENetPacketPeer.STATE_CONNECTED:
+			remote.peer_disconnect_later()
+	closing.append([peer,0.75,port if mode=="host" else 0])
+	peer=null
+
 func stop() -> void:
 	if mode=="client" and connected:
 		_send(1,["leave"])
@@ -135,12 +156,11 @@ func stop() -> void:
 			peer.peer_connected.disconnect(_on_peer)
 			closing.append([peer,1.5])
 			peer=null
-		if peer is ENetMultiplayerPeer:
-			peer.host.flush()
+		_finish_native()
 	if mode=="host":
 		_broadcast(["closed"])
-		if peer is ENetMultiplayerPeer:
-			peer.host.flush()
+		if web_link:web_link.close(self,true)
+		_finish_native()
 	_dispose_peer()
 	_clear_submissions()
 	mode="off"
@@ -223,6 +243,12 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 	port=listen_port
 	group=1
 	if online:
+		# A fast rehost takes priority over an old listener's last flush.
+		for k in range(closing.size()-1,-1,-1):
+			var item=closing[k]
+			if item.size()>2 and item[2] is int and item[2]==port:
+				item[0].close()
+				closing.remove_at(k)
 		_bind(ENetMultiplayerPeer.new())
 		if peer.create_server(port,C.MAX_PLAYERS+3,3)!=OK:
 			return _fail("Could not open UDP port %d. Close any other host." % port)
@@ -255,7 +281,7 @@ static func local_routes(interfaces: PackedStringArray) -> Array:
 # ENet already listens on the host's interfaces. This changes only the
 # address in the organizer's invitation. Connected seats are untouched.
 func next_route() -> bool:
-	if mode!="host" or deliver.is_valid() or addresses.size()<2 or not state.is_empty():
+	if mode!="host" or web_link or deliver.is_valid() or addresses.size()<2 or not state.is_empty():
 		return false
 	address=addresses[(addresses.find(address)+1)%addresses.size()]
 	invite=address+":"+str(port)+"#"+pin
@@ -364,6 +390,11 @@ func _encode(message: Array) -> PackedByteArray:
 	return packet
 
 func _transmit(id: int,data: PackedByteArray,realtime: bool) -> void:
+	if id<0:
+		if web_link:
+			web_link.bus._deliver(-id,data,realtime)
+			sent_bytes+=data.size()
+		return
 	if deliver.is_valid():
 		deliver.call(id,data,realtime)
 		sent_bytes+=data.size()
@@ -518,6 +549,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 		lobby.players[seat].group=who
 		lobby.players[seat].online=true
 		lobby.players[seat].ready=false
+	credentials[secret].via_link=id<0
 	owners[id]=who
 	deadlines.erase(id)
 	sequence[id]=-1
@@ -580,7 +612,7 @@ func _host_packet(id: int,p: Array) -> void:
 	match p[0]:
 		"ping":
 			if p.size()==7 and p[1] is int:
-				if deliver.is_valid():_send(id,["pong",p[1]])
+				if id<0 or deliver.is_valid():_send(id,["pong",p[1]])
 				_repair(id,p)
 		"ready":
 			if p.size()==4 and p[1]==game_number and p[2]==lobby.layout and p[3] is bool and state.is_empty() and owners[id]>1:
@@ -609,7 +641,7 @@ func _host_packet(id: int,p: Array) -> void:
 			var who=owners[id]
 			_on_lost(id)
 			_release(who)
-			if peer: peer.disconnect_peer(id)
+			if peer and id>1: peer.disconnect_peer(id)
 		"face":
 			if p.size()==4 and p[1] is int and p[2] is int and p[3] is int and _owns(id,p[1]) and lobby.players[p[1]].slot==p[3]:
 				_face(p[1],p[2])
@@ -817,7 +849,7 @@ func _keep_alive(dt: float) -> void:
 			deadlines[id]-=dt
 			if deadlines[id]<0:
 				deadlines.erase(id)
-				if peer: peer.disconnect_peer(id)
+				if peer and id>1: peer.disconnect_peer(id)
 		for key in credentials.keys():
 			var entry=credentials[key]
 			if entry.wait<0:
@@ -1118,12 +1150,14 @@ func flush_closing(dt: float) -> void:
 			socket.poll()
 		if socket.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED or pending[1]<=0.0:
 			socket.close()
+			if pending.size()>2 and pending[2] is FileAccess:pending[2].close()
 			closing.remove_at(i)
 
 func tick(dt: float,moves: Dictionary={}) -> void:
 	if not closing.is_empty():
 		flush_closing(dt)
 	ticks+=1
+	if web_link:web_link.tick(self,dt)
 	if peer:
 		if peer.get_connection_status()!=MultiplayerPeer.CONNECTION_DISCONNECTED:
 			_read_packets()

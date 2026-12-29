@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"rsc.io/qr"
 )
@@ -28,8 +29,9 @@ type request struct {
 	Content  string `json:"content"`
 }
 type message struct {
-	Key    string `json:"key"`
-	Serial int    `json:"serial"`
+	Stopping bool   `json:"stopping"`
+	Key      string `json:"key"`
+	Serial   int    `json:"serial"`
 }
 type reply struct {
 	Event  string `json:"event"`
@@ -116,6 +118,16 @@ func run(stdin io.Reader, stdout io.Writer, webRoot string) string {
 			return "network"
 		case m, ok := <-commands:
 			if !ok {
+				return ""
+			}
+			if m.Stopping {
+				// Stop accepting HTTP and new upgrades immediately. The upgraded
+				// sockets have their own lifetime and can drain the closing notice.
+				_ = service.Close()
+				select {
+				case <-commands:
+				case <-time.After(2 * time.Second):
+				}
 				return ""
 			}
 			result, err := code("http://"+authority, m)

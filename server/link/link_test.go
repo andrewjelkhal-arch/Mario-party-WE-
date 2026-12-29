@@ -55,7 +55,7 @@ func TestSelection(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"", "ABCDEFGH", "a33aabcd", "0000", "FA1E6666F"} {
-		if _, err := code("http://127.0.0.1:8787", message{s, 1}); err == nil {
+		if _, err := code("http://127.0.0.1:8787", message{Key: s, Serial: 1}); err == nil {
 			t.Error("bad key")
 		}
 	}
@@ -168,7 +168,7 @@ func TestLifetime(t *testing.T) {
 		t.Fatal(err, ready)
 	}
 	for i := 1; i < 3; i++ {
-		if err := enc.Encode(message{"E3ACD42B", i}); err != nil {
+		if err := enc.Encode(message{Key: "E3ACD42B", Serial: i}); err != nil {
 			t.Fatal(err)
 		}
 		var code reply
@@ -183,6 +183,26 @@ func TestLifetime(t *testing.T) {
 		t.Fatal("loopback unavailable", err)
 	}
 	res.Body.Close()
+	if err := enc.Encode(message{Stopping: true}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(time.Second)
+	for {
+		test, err := net.DialTimeout("tcp4", addr, 500*time.Millisecond)
+		if err != nil {
+			break
+		}
+		test.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("still accepting callers")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case <-ended:
+		t.Error("did not let connected users drain")
+	default:
+	}
 	send.Close()
 	select {
 	case result := <-ended:
@@ -196,5 +216,22 @@ func TestLifetime(t *testing.T) {
 	if err == nil {
 		conn.Close()
 		t.Error("listener still open")
+	}
+}
+
+func TestPrivateInvite(t *testing.T) {
+	q, err := code("http://192.168.100.111:42886", message{Key: "ABCD1234", Serial: 1})
+	if err != nil || q.Serial != 1 || q.Size > 53 || q.Size*q.Size != len(q.Grid) {
+		t.Fatal("invite rendering")
+	}
+	// Optional fake invitation for the Godot layout and scan checks.
+	if os.Getenv("PARTY_QR_SAMPLE") == "1" {
+		buf, err := json.Marshal(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("../../build/qr-sample.json", buf, 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

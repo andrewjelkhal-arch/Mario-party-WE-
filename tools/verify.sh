@@ -114,6 +114,11 @@ case "${1:-all}" in
         grep -q '^PASS app' "$out"
         node tests/recording.mjs
         ;;
+    link)
+        check_godot --script ../tests/share.gd --quit-after 6000
+        cat "$out"
+        grep -q '^PASS share' "$out"
+        ;;
     network)
         check_godot --script ../tests/soak.gd --quit-after 60
         cat "$out"
@@ -166,5 +171,5 @@ case "${1:-all}" in
         grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;
-    *) echo "Usage: $0 [import|types|test|network|table|tracking|graphics|all]"; exit 1 ;;
+    *) echo "Usage: $0 [import|types|test|link|network|table|tracking|graphics|all]"; exit 1 ;;
 esac
