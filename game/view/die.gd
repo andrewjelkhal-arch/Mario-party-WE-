@@ -3,6 +3,7 @@ extends Node3D
 ## The hop arc has two diminishing bounces and then settles face up.
 const S=preload("res://view/sculpt.gd")
 const C=preload("res://core/config.gd")
+const Part=preload("res://view/rigid_mesh.gd")
 const FACES=[Vector3.BACK,Vector3.UP,Vector3.RIGHT,Vector3.LEFT,Vector3.DOWN,Vector3.FORWARD]
 const DOTS=[[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]]
 var body: Node3D
@@ -10,19 +11,26 @@ var fronts=[]
 var rings=[]
 var stars=[]
 
-func build() -> void:
+func make_die() -> void:
 	body=S.group(self)
-	S.box(body,Vector3.ZERO,Vector3.ONE*2.0,"fff6df",0.267,"satin")
-	for index in 6:
+	var key="ivory-die"
+	var bake=not Part.cache.has(key)
+	if bake:S.box(body,Vector3.ZERO,Vector3.ONE*2.0,"fff6df",0.267,"satin")
+	for index in FACES.size():
+		var basis1=Basis.looking_at(-FACES[index],Vector3.BACK if index in [1,4] else Vector3.UP)
+		fronts.append(basis1.inverse())
+		if not bake:continue
 		var face=S.group(body)
-		face.basis=Basis.looking_at(-FACES[index],Vector3.BACK if index in [1,4] else Vector3.UP)
-		fronts.append(face.basis.inverse())
+		face.basis=basis1
 		for k in DOTS[index]:
 			var pos=Vector3((k%3-1)*0.528,(k/3-1)*0.528,1.002)
 			var radius=0.219 if index==0 else 0.172
 			S.drum(face,pos,radius,radius,0.014,"bd7735","gold",32).rotation.x=PI/2
 			S.drum(face,pos+Vector3.BACK*0.012,radius*0.90,radius*0.90,0.018,"bd2939" if index==0 else "111629","satin",32).rotation.x=PI/2
-	S.batch(body)
+	Part.join(body,key)
+
+func build() -> void:
+	make_die()
 	for k in 2:
 		var ring=S.ring(self,Vector3(0,0,-4.5),1.0,0.012,"ffc047" if k==0 else "fff4ca","lit",64)
 		ring.rotation.x=PI*0.5

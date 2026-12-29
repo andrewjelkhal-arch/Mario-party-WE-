@@ -510,7 +510,9 @@ func board(s: Dictionary) -> void:
 				return
 			var accent=HOT if s.notice_key in ["audit","duel"] else GOLD if s.notice_key in ["card","cash"] else COOL
 			var line=Ledger.latest(s)
-			if s.notice_key=="card" and app.stage.bulletin and app.inspection.visible_lot(s.phase,t,use_mouse)<0 and not line.is_empty() and line[Col.KIND]==Type.EVENT:
+			if s.notice_key=="market":
+				_market_end(s,a,y,bw)
+			elif s.notice_key=="card" and app.stage.bulletin and app.inspection.visible_lot(s.phase,t,use_mouse)<0 and not line.is_empty() and line[Col.KIND]==Type.EVENT:
 				_front_page(s,app.stage.bulletin)
 				_headline_result(s,line,a,y+143,bw)
 			else:
@@ -518,9 +520,7 @@ func board(s: Dictionary) -> void:
 				banner(note[s.notice_key],a,by+12,205,accent)
 				text(s.title.to_upper(),a,by+74,bw,45,WHITE,BIG)
 				paragraph(s.body,a,by+128,bw,24,SILVER)
-				if s.notice_key=="market":
-					_forecast_result(s,line,a,y,bw)
-				elif not _quick_result(s,line,a,y+385,bw):
+				if not _quick_result(s,line,a,y+385,bw):
 					if s.notice_key=="card" and app.stage.bulletin:
 						draw_texture_rect(app.stage.bulletin.get_texture(),Rect2(mid-58,y+378,116,116),false)
 					else:

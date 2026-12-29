@@ -113,26 +113,89 @@ func _headline_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: 
 	text("PROPERTY VALUE" if delta.assets else "NET WORTH",x,y+292,w,18,gain,BOLD,M)
 	text(detail,x,y+329,w,22,SILVER,BODY,M)
 
-func _forecast_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: float) -> void:
-	for j in s.market.dice.size():
-		die(Vector2(x+43+j*93,y+409),s.market.dice[j],53)
-	var value=0
-	var label="Local return"
+static func local_market(s: Dictionary,seats: Array) -> Dictionary:
+	var line=Ledger.latest(s)
+	var total=0
 	if not line.is_empty() and line[Col.KIND]==Type.FORECAST:
 		var teams=[]
-		for j in app.room.seats:
+		for j in seats:
 			var team_id=s.seats[j].team
 			if team_id not in teams and Ledger.involves(s,line,team_id):
 				teams.append(team_id)
-				value+=Ledger.change(line,team_id).net
-		label=("Your net" if not s.duo else "Team net") if teams.size()==1 else "Local net"
-		if teams.is_empty():
-			text("No local predictions",x,y+471,w,23,SILVER,BODY,M)
-			return
+				total+=Ledger.change(line,team_id).net
+		if teams.is_empty():return {}
+		var label=("Your net" if not s.duo else "Team net") if teams.size()==1 else "Local net"
+		return {"label":label,"value":total}
+	for j in seats:
+		if j in s.market.won:total+=C.PROP_PAY
+	return {"label":"Local return","value":total}
+
+func _market_end(s: Dictionary,x: float,y: float,w: float) -> void:
+	var view=app.stage.market_close
+	var hidden=app.inspection.visible_lot(s.phase,t,use_mouse)>=0 or not view
+	var live=not hidden and not view.stopped
+	var mid=x+w*0.5
+	var high=s.market.high
+	var col=WHITE if live else GOLD if high else BLUE
+	var total=s.market.dice.reduce(func(a,b):return a+b,0)
+	var scores=local_market(s,app.room.seats)
+	if not hidden:
+		var start=Vector2(300,280)
+		var box=Rect2(start,Vector2(623,264))
+		lift(box,BLACK,22,col,10)
+		# Small ticker lights at the sides carry the team colors.
+		for side in 2:
+			for k in 6:
+				var hit=not live and side==int(high)
+				var color=(GOLD if side else BLUE) if hit else TOP
+				panel(Rect2(start.x+23+563*side,start.y+56+k*32,14,18),color,4)
+		draw_texture_rect(view.get_texture(),Rect2(start+Vector2(60,11),Vector2(504,192)),false)
+		var line=start.y+223
+		for pick in 2:
+			var win=not live and pick==int(high)
+			var allowed=(GOLD if pick else BLUE)
+			var edge=start.x+52+309*pick
+			var label=("HIGH    %d – %d"%[C.PROP_LINE,C.PROP_DICE*C.DIE]) if pick else ("LOW    %d – %d"%[C.PROP_DICE,C.PROP_LINE-1])
+			panel(Rect2(edge,line-22,210,45),allowed if win else TILE,10,2,allowed if live else BLACK)
+			text(label,edge+8,line,194,24,BLACK if win else WHITE if live else SILVER,BOLD,M)
+		text("?" if live else str(total),start.x+270,line-2,83,49,col,BIG,M)
+		_pick_labels(s,live)
+	banner("SIDE MARKET",x+5,y+165,205,col)
+	text("ROLLING…" if live else "HIGH" if high else "LOW",x,y+231,w,58,col,BIG,M)
+	text("Three dice" if live else "Total    "+str(total),x,y+285,w,27,WHITE,BOLD,M)
+	if hidden:
+		for j in s.market.dice.size():
+			die(Vector2(x+59+j*96,y+352),s.market.dice[j],53)
 	else:
-		for j in app.room.seats:
-			if j in s.market.won:value+=C.PROP_PAY
-	text(label+"   "+plus(value),x,y+471,w,26,COOL if value>0 else HOT if value<0 else WHITE,BOLD,M)
+		var n=0
+		for choice in s.market.picks.values():
+			if choice>=0:n+=1
+		var hits=s.market.won.size()
+		var copy="No predictions" if not n else "%d in play"%n if live else "%d of %d correct"%[hits,n]
+		text(copy,x,y+349,w,24,SILVER,BODY,M)
+	panel(Rect2(x,y+398,w,80),TILE,12)
+	if live or scores.is_empty():
+		text("Market closed" if live else "No local predictions",x,y+437,w,23,SILVER,BODY,M)
+	else:
+		var value=scores.value
+		text(scores.label,x+17,y+437,w*0.53,23,WHITE,BOLD)
+		text(plus(value),mid+9,y+436,w*0.5-27,43,COOL if value>0 else HOT if value<0 else WHITE,BIG,R)
+
+func _pick_labels(s: Dictionary,waiting: bool) -> void:
+	var width=minf(278,1546.0/s.seats.size())
+	var first=(1600.0-width*s.seats.size())*0.5
+	for i in s.seats.size():
+		var pick=s.market.picks.get(i,-1)
+		if pick<0:continue
+		var x=first+width*(i+0.5)-79
+		var won=i in s.market.won
+		var net=C.PROP_PAY-C.PROP_COST if won else -C.PROP_COST
+		var accent=COOL if won else HOT
+		var shade=GOLD if pick else BLUE
+		var size=158 if waiting else 81
+		panel(Rect2(x,727,158,36),BLACK,10,2,shade if waiting else accent)
+		text("HIGH" if pick else "LOW",x+4,744,size-8,21,shade,BOLD,M)
+		if not waiting:text(plus(net),x+83,744,64,26,accent,BOLD,M)
 
 func _quick_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: float) -> bool:
 	var j=s.seats[s.turn].pos

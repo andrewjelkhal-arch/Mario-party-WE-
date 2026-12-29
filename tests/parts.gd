@@ -23,6 +23,7 @@ func _initialize() -> void:
 	crowds()
 	districts()
 	headlines()
+	dice_faces()
 	tile_lights()
 	for variant in [false,true,false]:
 		for who in 8:
@@ -74,6 +75,30 @@ func headlines() -> void:
 			check(prop.pivot.transform==still and prop.pivot.transform.is_finite(),"freeze rendered pose")
 			check((prop.shape.position+node.mesh.get_aabb().get_center()).length()<0.001,"recenter when swapping edition")
 	prop.free()
+
+func dice_faces() -> void:
+	var tray=Board.Forecast.new()
+	for k in C.PROP_DICE:
+		var die=Board.Dice.new()
+		tray.add_child(die)
+		tray.dice.append(die)
+		die.make_die()
+		check(die.body.get_child_count()==1,"one rigid die")
+	var first=tray.dice.front().body.get_child(0).mesh
+	for number in range(1,C.DIE+1):
+		var answers=[number,1+number%C.DIE,1+(number+1)%C.DIE]
+		tray.update_roll(answers,0.13,false)
+		check(not tray.stopped,"turn before results")
+		tray.update_roll(answers,0.11,true)
+		check(tray.stopped,"no movement required")
+		for k in answers.size():
+			var die=tray.dice[k]
+			var front=die.body.basis.orthonormalized()*die.FACES[answers[k]-1]
+			check(front.dot(Vector3.BACK)>0.93,"visible face matches result")
+			check(die.body.get_child(0).mesh==first,"all dice use the same mesh")
+		tray.update_roll(answers,Board.Forecast.REVEAL+0.25,false)
+		check(tray.stopped,"no further rendering once settled")
+	tray.free()
 
 func crowds() -> void:
 	var board=Board.new()

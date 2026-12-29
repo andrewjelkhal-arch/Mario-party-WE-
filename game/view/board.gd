@@ -17,6 +17,8 @@ const WATER=-1.44
 const Rivals=preload("res://view/rivals.gd")
 const PressProp=preload("res://view/press_prop.gd")
 const Ledger=preload("res://core/ledger.gd")
+const Forecast=preload("res://view/forecast.gd")
+var market_close: Forecast
 var bulletin: PressProp
 var rivals: Rivals
 var high=true
@@ -113,6 +115,7 @@ func quality(enabled: bool) -> void:
 	high=enabled
 	if rivals:rivals.quality(high)
 	if bulletin:bulletin.quality(high)
+	if market_close:market_close.quality(high)
 
 func _land(parent: Node3D, y: float, height: float, expand: float, col: String) -> void:
 	var top=SurfaceTool.new()
@@ -335,6 +338,15 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	elif rivals!=null:
 		rivals.free()
 		rivals=null
+	if s.phase=="notice" and s.notice_key=="market":
+		if not market_close:
+			market_close=Forecast.new()
+			add_child(market_close)
+			market_close.setup(high)
+		market_close.update_roll(s.market.dice,s.duration-s.timer,reduced)
+	elif market_close:
+		market_close.free()
+		market_close=null
 	var card=-1
 	if s.phase=="notice" and s.notice_key=="card":
 		var line=Ledger.latest(s)

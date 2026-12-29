@@ -310,7 +310,7 @@ func setup(mode: String):
 				if mode=="paid_event":m._arrive()
 				else:m._event()
 				s.timer-=0.88
-			"split_forecast","missed_forecast","market_skip","payday","relief","home_turf":
+			"split_forecast","missed_forecast","market_skip","first_toss","still_market","book_market","payday","relief","home_turf":
 				s.turn=0
 				s.seats[0].pos=16
 				if mode=="payday":
@@ -327,9 +327,10 @@ func setup(mode: String):
 					m._land()
 				else:
 					m._land()
-					for j in count:m.decide(j,s.epoch,"prop",j%2 if mode=="split_forecast" else 1 if mode=="missed_forecast" else -1)
+					for j in count:m.decide(j,s.epoch,"prop",j%2 if mode in ["split_forecast","still_market","first_toss","book_market"] else 1 if mode=="missed_forecast" else -1)
 					if s.phase=="market":m._market_result()
-				s.timer-=0.85
+				s.timer-=0.28 if mode in ["first_toss","still_market"] else 0.85
+				app.prefs.motion=mode=="still_market"
 			"move":
 				m._roll()
 				s.timer-=C.MOVE_START*0.82
@@ -497,6 +498,8 @@ func setup(mode: String):
 		app.room.mode="host"
 		app.room.table.reports[4]=[2]
 		app.show_menu("players")
+	elif mode=="book_market":
+		app.inspection.pinned=16
 	elif mode=="inspect_event":
 		app.inspection.pinned=14
 	elif mode=="inspect":

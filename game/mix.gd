@@ -187,6 +187,8 @@ func cue(s: Dictionary,returning: bool=false) -> void:
 				play("coins")
 			elif s.notice_key=="card":
 				play("paper",0.90)
+			elif s.notice_key=="market":
+				play("dice",0.83,1.09)
 			elif s.notice_key=="audit":
 				play("buzz")
 			else:

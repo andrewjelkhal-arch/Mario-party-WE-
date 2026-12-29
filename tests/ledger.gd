@@ -12,6 +12,7 @@ const F=L.Field
 const K=L.Kind
 const Checkpoint=preload("res://core/checkpoint.gd")
 const Bills=B.Bills
+const Bulletin=preload("res://ui/bulletin.gd")
 const Inspection=preload("res://ui/inspection.gd")
 var checks=0
 var failures=0
@@ -133,6 +134,14 @@ func forecasts() -> void:
 	var diff=L.change(line,0)
 	check(diff.net==0 and diff.cash==diff.debt and diff.debt==-C.PROP_COST,"money automatically paid toward debt")
 	check(B.worth(s,0)==before,"forecast settles once")
+	check(Bulletin.local_market(s,[0,1])=={"label":"Team net","value":0},"opposing predictions cancel")
+	m._civic(16)
+	for i in 4:m.decide(i,s.epoch,"prop",0 if i<2 else -1)
+	m._market_result()
+	var change=(C.PROP_PAY if not s.market.high else 0)-C.PROP_COST
+	for locals in [[0],[1],[0,1],[0,1,2,3]]:
+		check(Bulletin.local_market(s,locals).value==change*2,"include both partners exactly once")
+	check(Bulletin.local_market(s,[2,3]).is_empty(),"no local tickets")
 	m._civic(16)
 	s.erase("opening")
 	m._market_result()
