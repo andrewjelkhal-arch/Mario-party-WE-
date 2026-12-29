@@ -584,7 +584,9 @@ func mine(s: Dictionary) -> void:
 		var label="P%d   %s"%[i+1,s.seats[i].name]
 		if i==s.contest.proxy:
 			label+="  /  Temp"
-		panel(Rect2(x,top,400,61),NAVY,13,2,col)
+		var running=actor.score>=Dig.depth(a)
+		var plate=Pace.plate(box,running)
+		panel(plate,NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
 		var pace=race.by_side[actor.side]
 		var record="#%d   /   %d of %d"%[rank,actor.score,Dig.depth(a)]
@@ -596,32 +598,52 @@ func mine(s: Dictionary) -> void:
 				record="Team %d    %d    /    #%d"%[1+actor.side,order.points[actor.side],rank]
 		elif joint:
 			record="Team %d    #%d    /    %d clear"%[1+actor.side,rank,actor.score]
-		var split_x=198 if joint else 221
-		text(label,x+72,top+17,split_x-79,21,col,BOLD)
-		text(record,x+split_x,top+17,381-split_x,20,GOLD if a.get("special",false) else WHITE,BOLD,R)
-		var rail=Rect2(x+73,top+38,170,10)
-		var run=Dig.depth(a)+1
-		valuebar(rail,actor.z/run,col)
-		# In a crew the rail shows your own tunnel, the margin is for
-		# your whole side. The pin tracks the other crew's fastest miner.
-		var pin=rail.position.x+rail.size.x*pace.rival/run
-		draw_rect(Rect2(pin-4,rail.position.y-5,8,20),BLACK)
-		draw_rect(Rect2(pin-2,rail.position.y-3,4,16),WHITE)
-		text(pace.label,x+253,top+43,129,18,COOL if pace.lead>0 else SILVER,BOLD,R)
+		if plate.size.x<400:
+			var who="P%d"%(i+1)
+			if i==s.contest.proxy:who="Temp"
+			if joint:who+="  T%d"%(1+actor.side)
+			text(who,x+71,top+16,70,20,col,BOLD)
+			text("#%d"%rank,x+144,top+16,39,22,WHITE,BOLD,R)
+			text(pace.label,x+71,top+42,115,18,COOL if pace.lead>0 else SILVER,BOLD)
+		else:
+			var split_x=198 if joint else 221
+			text(label,x+72,top+17,split_x-79,21,col,BOLD)
+			text(record,x+split_x,top+17,381-split_x,20,GOLD if a.get("special",false) else WHITE,BOLD,R)
+			var rail=Rect2(x+73,top+38,170,10)
+			var run=Dig.depth(a)+1
+			valuebar(rail,actor.z/run,col)
+			# In a crew the rail shows your own tunnel, the margin is for
+			# your whole side. The pin tracks the other crew's fastest miner.
+			var pin=rail.position.x+rail.size.x*pace.rival/run
+			draw_rect(Rect2(pin-4,rail.position.y-5,8,20),BLACK)
+			draw_rect(Rect2(pin-2,rail.position.y-3,4,16),WHITE)
+			text(pace.label,x+253,top+43,129,18,COOL if pace.lead>0 else SILVER,BOLD,R)
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
-		var center=Pace.cursor(box,feed.target,shared)
-		var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
-		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
-		draw_colored_polygon(tri,col)
-		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
+		var avoid=Dig.threatened(a,actor)
+		if not running:
+			var center=Pace.cursor(box,feed.target,shared)
+			var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
+			draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
+			draw_colored_polygon(tri,col)
+			draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
 		var footer=bottom-(139 if shared else 68)
 		if i in local and app.pointer_mode()==Surface.TOUCH:
 			# Never hide the lane warning, even when a far wall projects
 			# underneath the steering hand or the dynamite button.
 			footer=bottom-275
 		var front_row=actor.score
-		if front_row<Dig.depth(a) and a.rows[front_row*3]==Dig.DOOR:
+		if running:
+			if avoid or actor.stun>0:
+				var alert=Pace.alert(box)
+				var locked=actor.stun>0
+				var cue="CAVE-IN!" if locked else ["LEFT","CENTER","RIGHT"][a.alarm]+" UNSAFE"
+				var until=actor.stun/Dig.STUN_TIME if locked else (Dig.QUAKE_INTERVAL-fmod(a.t,Dig.QUAKE_INTERVAL))/Dig.ALERT
+				panel(alert,NAVY,13,2,HOT)
+				var at=alert.position
+				text(cue,at.x+8,at.y+20,182,22,HOT,BOLD,M)
+				valuebar(Rect2(at.x+16,at.y+40,166,9),until,HOT)
+		elif a.rows[front_row*3]==Dig.DOOR:
 			var open=Dig.opening(a,front_row)
 			var lane_x=clampf(p.x+w*feed.cross[open].x,p.x+137,box.end.x-137)
 			banner(["LEFT","CENTER","RIGHT"][open]+"   OPEN",lane_x-122,footer-62,244,COOL,BLACK,22)
@@ -629,7 +651,7 @@ func mine(s: Dictionary) -> void:
 		elif actor.stun>0.0:
 			banner("CAVE-IN!",mid-137,footer-60,274,HOT,BLACK,23)
 			valuebar(Rect2(mid-127,footer-35,254,8),actor.stun/Dig.STUN_TIME,HOT)
-		elif a.alarm>=0:
+		elif avoid:
 			var target_x=clampf(p.x+w*feed.cross[a.alarm].x,p.x+101,box.end.x-101)
 			var warning=["LEFT","CENTER","RIGHT"][a.alarm]
 			var sign=warning+"   UNSAFE"
@@ -651,6 +673,22 @@ func mine(s: Dictionary) -> void:
 			footer=bottom-68
 			var left=mid-span*0.5
 			panel(Rect2(left,footer,span,52),NAVY,12,2,col)
+			if running:
+				if avoid and actor.stun<=0:
+					keycap(_lane_keys(i),left+12,footer+26,98,30)
+					var prompt="Dodge now!" if a.alarm==actor.lane else "Stay in this lane"
+					text(prompt,left+123,footer+25,span-141,23,HOT if a.alarm==actor.lane else COOL,BOLD,M)
+					continue
+				var dash="Gem   +%d gold"%Dig.EXIT_BONUS if a.get("special",false) else "Auto-run"
+				if actor.stun>0:dash="Stunned"
+				text(dash,left+13,footer+25,155,21,HOT if actor.stun>0 else WHITE,BOLD,M)
+				var amount=clampf(actor.z-Dig.depth(a),0,1)
+				var end=left+span-31
+				var start=left+185
+				valuebar(Rect2(start,footer+21,end-start,10),amount,COOL)
+				sparkle(Vector2(end,footer+26),19,COOL)
+				draw_circle(Vector2(lerpf(start,end,amount),footer+26),8.0,WHITE,true,-1,true)
+				continue
 			var lane=_lane_keys(i)
 			var cap=minf(106,span*0.5-123) if lane.length()>6 else 66
 			keycap(lane,left+10,footer+26,cap,30)
@@ -667,10 +705,13 @@ func mine(s: Dictionary) -> void:
 		_clock(s)
 		var front=a.actors[race.first]
 		var to_gem=Dig.depth(a)-front.score
-		if to_gem<=4:
+		if to_gem<=Dig.FINAL_ROWS:
 			var title="P%d   /   "%(race.first+1) if race.first!=s.contest.proxy else "TEMP   /   "
 			title+="GEM DASH!" if to_gem<=0 else ("%d TO THE GEM"%to_gem)
-			banner(title,399,43,312,COOL,BLACK,22)
+			if app.audio.booth.subtitle.is_empty():
+				banner(title,399,43,312,COOL,BLACK,22)
+			else:
+				banner("DASH!" if to_gem==0 else "%d TO GEM"%to_gem,877,43,130,COOL,BLACK,20)
 		var leader=order.order[0]
 		panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
 		icon("crown",Vector2(1057,43),17,GOLD)

@@ -3,6 +3,16 @@ extends RefCounted
 ## crew can still take first on gold, so track both races independently.
 const Mine=preload("res://arenas/mine.gd")
 
+# The upper half of a four-up layout has only 228 vertical pixels
+# between the score and the keys. Leave the center free for the gem.
+static func plate(box: Rect2,dash: bool) -> Rect2:
+	var top=box.position.y+14 if box.position.y>0 else 93
+	return Rect2(box.position.x+18,top,198 if dash and box.size.y<=450 else 400,61)
+
+static func alert(box: Rect2) -> Rect2:
+	var top=box.position.y+14 if box.position.y>0 else 93
+	return Rect2(box.end.x-216,top,198,61)
+
 static func read(a: Dictionary,table: Dictionary) -> Dictionary:
 	var on_point={}
 	var first=table.order[0]

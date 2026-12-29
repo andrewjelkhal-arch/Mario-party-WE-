@@ -58,6 +58,10 @@ func touch_overlay(s: Dictionary,i: int,scheme: Array) -> void:
 	var held=app.surface.pressed(0)
 	if s.contest.game==1:
 		var actor=s.arena.actors[i]
+		var mine=preload("res://arenas/mine.gd")
+		if actor.score>=mine.depth(s.arena):
+			if mine.threatened(s.arena,actor):_lanes(s,i)
+			return
 		_lanes(s,i)
 		names[1]="Dig"
 		names[2]="Armed" if actor.armed>0 else "Blast ×"+str(actor.blasts)

@@ -230,6 +230,7 @@ func rewind(a: Dictionary) -> void:
 	previous.clear()
 	if a.game==1:
 		previous.alarm=a.alarm
+		previous.closing=Mine.closing(a)
 		for i in a.actors:previous[i]=a.actors[i].hits
 	speed=0.0
 	motor=0.0
@@ -311,9 +312,12 @@ func game(s: Dictionary,local: Array) -> void:
 				if actor.crate>0.44:play("coins",0.47,1.27)
 				if a.get("special",false) and actor.shine>Mine.SHINE_TIME-0.22:
 					play("crystal",0.78,1.13,0.26)
-		if a.alarm!=previous.get("alarm",-1):
+		if not previous.get("closing",false) and Mine.closing(a):
+			if previous.has("alarm"):play("crystal",0.59,0.87,0.27)
+			previous.closing=true
+		if a.alarm!=previous.get("alarm",-2):
 			previous.alarm=a.alarm
-			if a.alarm>=0:
+			if a.alarm>=0 and miners.any(func(i):return Mine.threatened(a,a.actors[i])):
 				play("buzz",0.47,1.58)
 	elif a.game==2:
 		speed=0.21

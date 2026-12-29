@@ -26,3 +26,10 @@ Across 175,706 placements, there were no tag intersections, body rectangle hits 
 In the original framing, the selector intersected the reserved digit box 10,492 times in the upper windows and some door labels projected into another player's view. The top two cameras now leave more room above the wall. Open doors signal in the entrance. The cost and star labels use debris-free space, and a track under a cave-in warning replaces its Go sign and green arrows with a warning. The close-up cues appear only on the current row.
 
 The repeat checked 161,366 signs in 49,010 camera updates including 1,191 open tracks under a hazard. No tested sign touched a panel, selector, active warning band or viewport edge. The smallest arrow clearance for the selected sign was 10.89 design pixels at 1600 × 900. This is a projection test of gameplay symbols in a fixed set of runs. It does not assess the readability of tiny screens or reaction time.
+
+## Gem finish
+
+The final four rows send a shared audio and text warning. Each tunnel has its own clockwork vault. Clearing the last numbered wall drops the tool and puts the player on a short automatic run. A miner with time to reach the gem before a collapse sees progress. If the collapse could still interrupt the run, they keep the lane controls and get a warning. Pay Dirt still ranks the total gold, including any bonus for finishing.
+
+* `tests/actions.gd` compares 302 last-row runs at two route lengths. It moves the collapse across both sides of each possible arrival tick. Every prediction matched both the guest packet and the simulation. The collapse resolves first on the same tick. A small allowance covers floating point precision at a tick boundary.
+* `tests/treasure.gd` projects gem vertices after the reveal begins through each of the ten splits across one to four players. It sweeps three lanes, 70 distances and two motion settings. The original upper rank panel could cover the gem. The compact dash card and separate hazard alert cleared the 147,000 projected vertices across 4,200 views, including low resolution. This checks the gem against the HUD and viewport, not other scenery or moving fragments.
