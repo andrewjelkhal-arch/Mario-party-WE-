@@ -5,6 +5,14 @@ const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
 const FOLDER="user://playtests"
 const SCHEMA="bullion-bay.match.v1"
+const ARCHIVE_LIMIT=5
+const COUNTS=["seats","human_seats","rounds","human_min","seat_interruptions","lineup_changes",
+	"auctions","sold","shared_wins","cut","rig","duels","queued","matched","calls","correct",
+	"orders","betrayals","rent_saved","rent_paid","fees","first_duel_round","first_duel_s",
+	"wall_s","active_s","pause_s","longest_gap_s","human_finish"]
+const FLAGS=["automated","duo","online","fast_bots","extra_time"]
+const PHASES=["roll","buy","rent","owner","upgrade","bet","market","sale","hammer",
+	"move","notice","brief","countdown","live","result"]
 const Press=preload("res://core/press.gd")
 var id=-1
 var start=-1.0
@@ -186,6 +194,43 @@ func _read_result(s: Dictionary) -> void:
 		if ticket.amount>0:
 			book.orders+=1
 			if ticket.private: book.betrayals+=1
+
+static func _time(value) -> bool:
+	return (value is int or value is float) and is_finite(value) and value>=0 and value<2147483647
+
+# The organizer can download the private service's report on this device.
+# Check the schema before rendering it and admit only anonymous game metrics.
+static func receive(data: Dictionary,s: Dictionary) -> Dictionary:
+	if s.get("phase")!="finish" or s.get("practice")!=-1 or data.get("schema")!=SCHEMA:return {}
+	if not data.get("code") is String or data.code.length()!=16 or not data.code.is_valid_hex_number(false):return {}
+	if not data.get("day") is String or data.day.length()!=10 or data.day[4]!="-" or data.day[7]!="-":return {}
+	var date=data.day.replace("-","")
+	if date.length()!=8 or not date.is_valid_int() or date.begins_with("+"):return {}
+	if data.get("version")!=ProjectSettings.get_setting("application/config/version") or data.get("bot_skill") not in C.DIFFICULTY:return {}
+	var clean={"schema":SCHEMA,"version":data.version,"day":data.day,"bot_skill":data.bot_skill,"code":data.code}
+	for key in COUNTS:
+		if not data.get(key) is int or not _time(data[key]):return {}
+		clean[key]=data[key]
+	for key in FLAGS:
+		if not data.get(key,false if key=="extra_time" else null) is bool:return {}
+		clean[key]=data.get(key,false)
+	if not clean.online or clean.extra_time or clean.fast_bots or clean.duo!=s.duo or clean.seats!=s.seats.size() or clean.rounds!=s.rounds:return {}
+	if clean.human_seats>clean.seats or clean.human_finish>clean.seats or clean.human_min>mini(clean.human_seats,clean.human_finish):return {}
+	if clean.cut+clean.rig!=clean.duels or clean.sold>clean.auctions or clean.correct>clean.calls:return {}
+	for key in ["games","specials","round_times","closing_worth"]:
+		var size_wanted=clean.rounds if key=="round_times" else s.accounts.size() if key=="closing_worth" else 3
+		if not data.get(key) is Array or data[key].size()!=size_wanted:return {}
+		for value in data[key]:
+			if key=="round_times":
+				if not _time(value):return {}
+			elif not value is int or (key!="closing_worth" and value<0):return {}
+		clean[key]=data[key].duplicate()
+	if not data.get("phase_times") is Dictionary:return {}
+	clean.phase_times={}
+	for phase in data.phase_times:
+		if phase not in PHASES or not _time(data.phase_times[phase]):return {}
+		clean.phase_times[phase]=data.phase_times[phase]
+	return clean
 
 func filename() -> String:
 	var code=str(book.get("code",""))

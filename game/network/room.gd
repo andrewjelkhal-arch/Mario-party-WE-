@@ -587,7 +587,8 @@ func _client_packet(p: Array) -> void:
 				rtt=clampi(Time.get_ticks_msec()-p[1],0,9999)
 		"book":
 			if manages() and p.size()==3 and p[1]==game_number and state.get("phase")=="finish" and p[2] is Dictionary:
-				download_book=p[2]
+				var report=preload("res://core/report.gd").receive(p[2],state)
+				if not report.is_empty():download_book=report
 		"admin":
 			if manages() and p.size()==3 and p[1] is String and p[2] is Array:
 				pin=p[1]

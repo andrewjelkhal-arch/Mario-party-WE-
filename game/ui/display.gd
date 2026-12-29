@@ -222,9 +222,11 @@ func confirm() -> void:
 			else:
 				body="Match saved on this device. Choose Continue on the main menu to pick up where you left off."
 		elif app.room.state.phase=="finish":
-			body="Highlights and unsaved reports will be lost."
+			body="Replays and match reports stay in memory until you quit the game."
 	elif app.room.mode=="client":
 		body="A bot will take your place in the room."
+	if closing and app.room.mode=="off" and (not app.reports.is_empty() or not app.last_clips.is_empty()):
+		body="Only exported clips and saved reports will be available after quitting."
 	paragraph(body,500,412,600,25,SILVER,BODY,M)
 	button("resume",Rect2(485,523,300,68),"Stay",true)
 	button("end_app" if closing else "return_title",Rect2(808,523,304,68),"Quit" if closing else "Leave")
@@ -404,22 +406,32 @@ func cinema() -> void:
 	button("export_clip",Rect2(1305,816,250,56),"Rendering…" if writing else "Export AVI",false,not writing,22,COOL,true)
 
 func summary() -> void:
-	var report=app.session
+	var report=app.report_view()
 	var b=report.book
 	draw_rect(ALL,Color("021322f5"))
-	banner("HOST COPY",67,57,185)
-	text("MATCH REPORT",63,136,931,74,WHITE,BIG)
+	banner("AUTOMATED TEST" if b.automated else "HOST COPY",67,57,214)
+	text("MATCH REPORT",63,136,609,74,WHITE,BIG)
+	if app.page=="home":
+		var slot=app.report_index
+		var total=app.reports.size()
+		text("THIS SESSION    /    NEWEST FIRST",693,58,568,19,COOL,BOLD,M)
+		knob("report-",741,129,-1,total>1,56)
+		text("%d of %d     •     %s"%[slot+1,total,b.day],780,128,391,26,WHITE,BOLD,M)
+		knob("report+",1213,129,1,total>1,56)
 	var bots=b.seats-b.human_seats
 	var seats="1 human seat" if b.human_seats==1 else "%d human seats"%b.human_seats
 	var ai="1 bot" if bots==1 else "%d bots"%bots
 	var headline="%d rounds    •    %s at launch    •    %s"%[b.rounds,seats,ai]
 	if b.get("fast_bots",false):headline+="    •    2× bot turns"
+	if b.get("extra_time",false):headline+="    •    2× decisions"
 	text(headline,65,204,875,25,SILVER,BODY)
 	var attendance=""
 	if b.get("lineup_changes",0)>0:
 		attendance="%d player changes    •    %d human seats at finish"%[b.lineup_changes,b.human_finish]
 	elif b.get("seat_interruptions",0)>0:
 		attendance="Seat interruptions    /    %d     •     %d human seats at finish"%[b.seat_interruptions,b.human_finish]
+	elif b.get("extra_time",false):
+		attendance="Extended time   /   Excluded from the time check"
 	elif b.human_seats==8 and b.rounds==12:
 		attendance="Full table    /    12 rounds with 8 people"
 	elif b.human_seats==1:

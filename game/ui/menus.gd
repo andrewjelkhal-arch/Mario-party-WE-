@@ -33,6 +33,16 @@ func home() -> void:
 	for x in [239,386]:
 		if x==386 and app.browser: continue
 		sparkle(Vector2(x,809),4)
+	if not app.reports.is_empty():
+		var y=752 if app.last_clips.is_empty() else 677
+		var report_box=Rect2(1142,y,385,63)
+		var lit=hit("recent_reports",report_box)
+		slash(report_box.grow(2),WHITE if lit else COOL,9)
+		slash(report_box,COOL if lit else NAVY,9)
+		var ink=BLACK if lit else WHITE
+		icon("tower",Vector2(1180,y+31),15,BLACK if lit else COOL)
+		text("MATCH REPORTS",1206,y+29,233,31,ink,BIG)
+		text(str(app.reports.size()),1455,y+29,47,30,BLACK if lit else COOL,BIG,M)
 	if not app.last_clips.is_empty():
 		var box=Rect2(1142,752,385,63)
 		var hot=hit("previous_match",box)

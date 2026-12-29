@@ -160,7 +160,7 @@ func setup(mode: String):
 			var face=cast[0] if i==2 else (cast[1] if i==0 else unused.pop_front())
 			s.seats[i].face=face
 			s.seats[i].name=C.CAST[face]
-	if mode in ["summary","trend"]:
+	if mode in ["summary","trend","reports","shelf"]:
 		app.goto("match")
 		var seconds=0.0
 		app.session.id=-1
@@ -174,6 +174,10 @@ func setup(mode: String):
 			seconds+=dt
 		app._sync()
 		if mode=="summary":app.show_menu("summary")
+		elif mode in ["reports","shelf"]:
+			app.room.stop()
+			app.goto("home","recent_reports")
+			if mode=="reports":app.activate("recent_reports")
 		else:app.activate("trend")
 		return
 	if game_id<0:

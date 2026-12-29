@@ -563,6 +563,14 @@ func start() -> void:
 	tap(KEY_ESCAPE)
 	await draw()
 	expect(app.page=="home","leave lobby and setup")
+	expect(app.reports.size()==1 and app.reports.front()==report,"reports survive leaving a room")
+	mouse("recent_reports")
+	await draw()
+	validate_menu()
+	expect(app.modal=="summary" and app.report_view()==report and app.ui.focus=="save_stats","reopen after file removed")
+	tap(KEY_ESCAPE)
+	await draw()
+	expect(app.ui.focus=="recent_reports" and app.modal=="","back to previous reports")
 	var count_before=app.last_clips.size()
 	expect(count_before>=3,"retain settled clips after leaving")
 	mouse("previous_match")
@@ -651,7 +659,37 @@ func start() -> void:
 			expect(app.page=="home","return from a partial clip")
 	expect(modes.size()==3,"all games and views loaded")
 	expect(visited.has("tap_miner"),"tap-to-dig scenario ran")
+	expect(app.reports.size()==1,"lessons and practices never replace reports")
+	await report_pages(report)
 	await finish()
+
+func report_pages(fixture) -> void:
+	# Exercise paging with anonymous copies of the completed test report.
+	var prior=app.session
+	for i in 7:
+		app.session=preload("res://core/report.gd").new()
+		app.session.book=fixture.book.duplicate(true)
+		app.session.book.code="%016x"%i
+		app.session.closed=true
+		app._keep_report()
+		app._keep_report()
+		app._keep_report()
+	app.session=prior
+	await draw()
+	expect(app.reports.size()==fixture.ARCHIVE_LIMIT,"bounded report history")
+	mouse("recent_reports")
+	await draw()
+	validate_menu()
+	for i in [6,5,4,3,2,6]:
+		expect(app.report_view().book.code=="%016x"%i,"newest first, then wrap")
+		mouse("report+")
+		await draw()
+	mouse("report-")
+	await draw()
+	expect(app.report_view().book.code=="%016x"%6,"reverse")
+	mouse("resume")
+	await draw()
+	expect(app.modal=="" and app.ui.focus=="recent_reports","reports return to title")
 
 func check_swing(feed) -> void:
 	# All split-screen variants use the same camera-space half plane.

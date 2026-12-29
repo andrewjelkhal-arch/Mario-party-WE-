@@ -24,6 +24,8 @@ var save_target=""
 var restore_pending=false
 var resumed=false
 var session=preload("res://core/report.gd").new()
+var reports=[]
+var report_index=0
 var reel=preload("res://replay/highlights.gd").new()
 # One finished game's public, in-memory cuts. Starting another round or
 # being sent back to the lobby must not take away the chance to export.
@@ -392,6 +394,23 @@ func goto(next: String,focus: String="") -> void:
 		_update_seats()
 	_sync()
 
+func report_view():
+	if page=="home" and report_index>=0 and report_index<reports.size():
+		return reports[report_index]
+	return session
+
+func _report_focus() -> String:
+	var copy=report_view()
+	if not copy.path.is_empty() and not FileAccess.file_exists(copy.path):copy.path=""
+	return "open_stats" if copy.path!="" else "save_stats"
+
+func _keep_report() -> void:
+	if not session.closed or session.book.is_empty() or (not reports.is_empty() and reports.front()==session):return
+	for prior in reports:
+		if prior.book.code==session.book.code:return
+	reports.push_front(session)
+	if reports.size()>session.ARCHIVE_LIMIT:reports.pop_back()
+
 func show_menu(which: String,focus: String="") -> void:
 	if which in ["guide","settings","leave","quit","details","players","controls"] and which!=modal:
 		origin=modal
@@ -407,7 +426,7 @@ func show_menu(which: String,focus: String="") -> void:
 			saves.suppressed=false
 			_checkpoint(true)
 	if which=="summary":
-		focus="save_stats" if session.path=="" else "open_stats"
+		focus=_report_focus()
 	reaction_tray=false
 	if which=="players":
 		subject=0
@@ -564,6 +583,7 @@ func _sync(returning: bool=false) -> void:
 	if room.manages() and not room.download_book.is_empty() and not session.closed:
 		session.book=room.download_book
 		session.closed=true
+	_keep_report()
 	if not reel.current.is_empty() or s.phase in ["live","result"]:
 		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
@@ -788,6 +808,9 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="summary" and page=="home":
+		show_menu("","recent_reports")
+		return
 	if modal=="access":
 		modal="" if page=="settings" else "settings"
 		_focus("access")
@@ -1166,19 +1189,31 @@ func activate(id: String) -> void:
 		"open_clips":
 			if not exporter.show_folder():
 				toast("Highlights folder at "+exporter.directory())
-		"summary":show_menu("summary")
+		"recent_reports":
+			if page!="home" or reports.is_empty():return
+			report_index=0
+			show_menu("summary")
+		"report-","report+":
+			if modal!="summary" or page!="home" or reports.is_empty():return
+			report_index=posmod(report_index+step,reports.size())
+			_report_focus()
+			_focus(id)
+		"summary":
+			if session.closed:show_menu("summary")
 		"save_stats":
-			if browser and session.closed:
-				JavaScriptBridge.download_buffer((JSON.stringify(session.book,"  ")+"\n").to_utf8_buffer(),session.filename(),"application/json")
+			var copy=report_view()
+			if browser and copy.closed:
+				JavaScriptBridge.download_buffer((JSON.stringify(copy.book,"  ")+"\n").to_utf8_buffer(),copy.filename(),"application/json")
 				toast("Report download requested.")
-			elif session.write():
+			elif copy.write():
 				_focus("open_stats")
 				toast("Report saved on this device.")
 			else:
 				toast("Could not write the report. Check disk space.")
 		"open_stats":
-			if session.path!="" and OS.shell_open(session.path.get_base_dir())!=OK:
-				toast(session.path.get_base_dir())
+			var path=report_view().path
+			if path!="" and OS.shell_open(path.get_base_dir())!=OK:
+				toast(path.get_base_dir())
 		"medals":
 			if medal_page<0: medal_page=0 if prefs.motion else floori((t-finish_time)/5.5)
 			medal_page+=1

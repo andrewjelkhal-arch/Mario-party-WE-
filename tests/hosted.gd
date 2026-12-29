@@ -208,10 +208,36 @@ func _initialize() -> void:
 	room._full_state()
 	step(58)
 	check(room.state.arena.actors[0].lane==0 and spectator.state.arena.t>0.4,"input reaches server and motion reaches the guests")
+	room.state.round=room.state.rounds
 	room.game._stage("finish",0)
 	room._full_state()
 	step()
 	check(boss.download_book.get("human_seats")==8 and spectator.download_book.is_empty(),"only organizer gets the service's private report")
+	var report=preload("res://core/report.gd")
+	var source=room.host_report.book.duplicate(true)
+	var valid=report.receive(source,boss.state)
+	check(valid==source and not valid.is_empty(),"every approved metric travels")
+	source["invite"]="test-only"
+	source["name"]="sample"
+	check(report.receive(source,boss.state)==valid,"ignore unknown fields")
+	for key in valid.keys():
+		var candidate=valid.duplicate(true)
+		candidate[key]=null
+		check(report.receive(candidate,boss.state).is_empty(),"reject invalid report field "+key)
+	for row in [["rounds",1],["day","0000-01-zz"],["code","name.json"],["human_finish",9],
+			["sold",7],["correct",9999],["fast_bots",true],["extra_time",true],
+			["phase_times",{"lobby":5.0}],["games",[1,0,-1]],["round_times",[]]]:
+		var candidate=valid.duplicate(true)
+		candidate[row[0]]=row[1]
+		check(report.receive(candidate,boss.state).is_empty(),"inconsistent "+row[0])
+	if not valid.is_empty():
+		var incomplete=valid.duplicate(true)
+		incomplete.round_times[0]=NAN
+		boss._client_packet(["book",boss.game_number,incomplete])
+		check(boss.download_book==valid,"bad update preserves prior valid report")
+		valid.phase_times.clear()
+		valid.games[0]=999
+		check(not source.phase_times.is_empty() and source.games[0]!=999,"report vectors belong to the organizer")
 	check(boss.rematch(),"return to lobby")
 	step()
 	check(spectator.state.is_empty() and boss.state.is_empty() and boss.manages(),"all players return")
