@@ -192,7 +192,7 @@ func _window() -> void:
 		get_window().mode=Window.MODE_FULLSCREEN if prefs.fullscreen else Window.MODE_WINDOWED
 
 func _notification(what: int) -> void:
-	if not is_node_ready() or hub:
+	if not is_node_ready() or hub or closing_app:
 		return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		if movie_mode:
@@ -210,14 +210,19 @@ func _notification(what: int) -> void:
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
 			show_menu("pause")
 
-func shutdown(code: int=0) -> void:
+var closing_app=false
+
+func prepare_exit() -> void:
+	closing_app=true
 	set_process_input(false)
 	set_physics_process(false)
 	set_process(false)
-	audio.quiet()
 	room.stop()
-	# Give the audio thread a final callback to release active streams.
-	await get_tree().create_timer(0.24,true,false,true).timeout
+	await audio.drain()
+
+func shutdown(code: int=0) -> void:
+	if closing_app:return
+	await prepare_exit()
 	get_tree().quit(code)
 
 func _exit_tree() -> void:

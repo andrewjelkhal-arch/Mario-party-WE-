@@ -172,6 +172,5 @@ func mix() -> void:
 	for p in m.tracks+m.fx+[m.drive]:
 		check(p.volume_db<=-79,"every channel quiet")
 	await create_timer(0.12,true,false,true).timeout
-	m.quiet()
-	await process_frame
+	await m.drain()
 	m.queue_free()

@@ -53,9 +53,9 @@ func start() -> void:
 		print(C.TITLES[i]," / ",size," bytes / ",target)
 		app._close_reel()
 		app._close()
-	app.audio.quiet()
+	await app.prepare_exit()
 	app.queue_free()
-	await create_timer(0.32,true,false,true).timeout
+	await process_frame
 	if failures==0:
 		print("PASS movie export")
 	quit(int(failures>0))

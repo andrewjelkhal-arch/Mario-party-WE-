@@ -327,3 +327,20 @@ func quiet() -> void:
 		p.stream_paused=false
 		p.stop()
 		p.stream=null
+
+## Fixed-rate scene tests and stalled graphics can advance a whole timer
+## while the mixer has not run once. Let the audio server retire the active
+## streams before removing their players. Bound this wait on silent devices.
+func drain() -> void:
+	quiet()
+	var start=Time.get_ticks_usec()
+	var last_mix=start
+	var cycles=0
+	while true:
+		await get_tree().process_frame
+		var now=Time.get_ticks_usec()
+		var latest=now-roundi(AudioServer.get_time_since_last_mix()*1000000.0)
+		if latest-last_mix>500:
+			cycles+=1
+			last_mix=latest
+		if now-start>=480000 or (cycles>=5 and now-start>=120000):return

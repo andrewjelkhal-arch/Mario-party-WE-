@@ -115,8 +115,8 @@ func start():
 	await capture("speedway",2,1,false)
 	await capture("traffic",2,4,true)
 	await back_to_city()
-	app.audio.quiet()
+	await app.prepare_exit()
 	app.queue_free()
-	await create_timer(0.25,true,false,true).timeout
+	await process_frame
 	print("PASS renderer")
 	quit()

@@ -422,7 +422,7 @@ func paint():
 			quit(1)
 			return
 		print(mode," • ",app.room.state.get("phase","")," • draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," • ",path)
-	app.audio.quiet()
+	await app.prepare_exit()
 	app.queue_free()
-	await create_timer(0.24,true,false,true).timeout
+	await process_frame
 	quit()

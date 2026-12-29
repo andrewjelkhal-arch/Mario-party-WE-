@@ -324,7 +324,7 @@ func through_menu() -> void:
 	check(app.page=="home" and not app.saves.has_entries(),"clear unreadable generations on request")
 	await process_frame
 	await process_frame
-	app.audio.quiet()
+	await app.prepare_exit()
 	app.queue_free()
-	await create_timer(0.24,true,false,true).timeout
+	await process_frame
 	cleanup()
