@@ -19,7 +19,8 @@ func check(ok: bool,message: String) -> void:
 
 func _initialize() -> void:
 	ring()
-	for game in [0]:
+	seams()
+	for game in [0,1]:
 		rotation(game)
 		for duo in [false,true]:
 			for hazard in [false,true]:
@@ -60,9 +61,19 @@ func simulate(game: int,duo: bool,hazard: bool) -> void:
 			var encoded=var_to_bytes(Wire.pack(a))
 			check(Wire.unpack(copy,bytes_to_var(encoded)),"recreate from a single packet")
 			check(Arena.standings(copy).rank==Arena.standings(a).rank,"replay ranks")
-			for i in 8:check(copy.actors[i].score==a.actors[i].score,"replay points")
+			for i in 8:
+				check(copy.actors[i].score==a.actors[i].score,"replay points")
+				if game==1:check(copy.actors[i].gold==a.actors[i].gold,"gold round trip")
 		if done:break
 	check(a.t>=30 and a.t<=C.DURATION[game],"play within time budget")
+	if game==1:
+		for i in 8:
+			var f=a.actors[i]
+			check(f.gold>=f.score and f.gold<=Mine.depth(a)+Mine.depth(a)/2*Mine.SEAM_BONUS+Mine.EXIT_BONUS,"gold bounded")
+		for k in m.s.contest.sides.size():
+			var sum=0
+			for seat in m.s.contest.sides[k]:sum+=a.actors[seat].gold
+			check(Arena.standings(a).points[k]==sum,"team gold total")
 	if game==0:
 		for i in 8:check(predicted[i]==a.actors[i].score,"only time in the ring scores")
 		check(predicted.max()>8,"bots chase ring")
@@ -86,3 +97,34 @@ func ring() -> void:
 	f.face=Vector2.RIGHT
 	Roof._resolve_attacks(a,[0])
 	check(f.hits==1 and f.score==2,"shove displaces without adding hit points")
+
+func seams() -> void:
+	var m=Game.new()
+	for hazard in [true,false]:
+		m.start(2,false,C.ROUNDS,48723,[],1,hazard,C.NORMAL,true)
+		var a=m.s.arena
+		for row in Mine.depth(a):
+			var target=Mine.seam(a,row)
+			check(target<0 or a.rows[3*row+target] in [2,3,4,5,6],"only mark solid rock")
+		var lane=Mine.seam(a,1)
+		check(lane>=0,"first gold in row two")
+		for i in 2:
+			var miner=a.actors[i]
+			miner.rock=1
+			miner.z=2
+			miner.x=lane
+			miner.lane=lane
+			miner.hp=[1,1,1]
+		Arena.step(a,{0:{"dir":Vector2.ZERO,"a":true,"b":false},1:{"dir":Vector2.ZERO,"a":false,"b":true}},C.TICK)
+		check(a.actors[0].gold==Mine.ROW_GOLD+Mine.SEAM_BONUS,"pick earns seam bonus")
+		check(a.actors[1].gold==Mine.ROW_GOLD,"blast sacrifices gold")
+		check(a.actors[0].shine>0 and a.actors[1].shine==0,"only pick claims star")
+		var end=a.actors[1]
+		end.z=Mine.depth(a)+0.999
+		end.score=Mine.depth(a)
+		check(Arena.step(a,{0:IDLE,1:IDLE},C.TICK),"first to exit stops the race")
+		check(end.gold==Mine.ROW_GOLD+Mine.EXIT_BONUS,"exit bonus exact")
+		a.actors[0].gold=end.gold+1
+		check(Arena.standings(a).winners==[0],"gold outranks exit time")
+		a.actors[0].gold=end.gold
+		check(Arena.standings(a).winners.size()==2,"shared gold win")

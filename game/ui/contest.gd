@@ -121,6 +121,9 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("special",false) and game==0:
 		tip="Hold the ring. Shoves move rivals out. Only time in the ring scores."
 		if s.contest.twist:tip+="    /    Dodge the swinging safe!"
+	if s.contest.get("special",false) and game==1:
+		tip="+%d per row. Dig a star for +%d extra. Blasts lose the bonus. First to the gem gets +%d."%[Dig.ROW_GOLD,Dig.SEAM_BONUS,Dig.EXIT_BONUS]
+		if s.duo:tip+=" Team gold adds up."
 	if s.contest.rig>=0:
 		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
@@ -401,11 +404,18 @@ func _survey(a: Dictionary,actor: Dictionary,x: float,y: float) -> void:
 	for k in 3:
 		var code=a.rows[row*3+k]
 		var at=x+136+k*65
-		var dye=GOLD if code==7 else COOL if code==0 else TOP
+		var rich=k==Dig.seam(a,row)
+		var dye=GOLD if rich else COOL if code==0 or code==7 else TOP
 		var box=Rect2(at,y+9,57,43)
 		panel(box,dye,8)
 		var txt="GO" if code==0 else "2+" if code==7 else str(code)
-		text(txt,at+3,y+30,51,25,BLACK if code in [0,7] else WHITE,BOLD,M)
+		if rich:
+			var star=PackedVector2Array()
+			for k2 in 10:
+				var spike=Vector2.UP.rotated(TAU*k2/10)
+				star.append(Vector2(at+15,y+30)+spike*(12 if k2%2==0 else 5))
+			draw_colored_polygon(star,BLACK)
+		text(txt,at+3+(18 if rich else 0),y+30,33 if rich else 51,25,BLACK if rich or code in [0,7] else WHITE,BOLD,M)
 		if actor.lane==k:
 			stroke(Vector2(at+7,y+56),Vector2(at+50,y+56),WHITE,3)
 
@@ -434,8 +444,15 @@ func mine(s: Dictionary) -> void:
 			label+="  /  Temp"
 		panel(Rect2(x,top,371,61),NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
-		text(label,x+77,top+20,135,20,col,BOLD)
-		text("#%d    /    %d of %d"%[rank,actor.score,Dig.depth(a)],x+216,top+20,135,18,WHITE,BOLD,R)
+		var record="#%d    /    %d of %d"%[rank,actor.score,Dig.depth(a)]
+		if a.get("special",false):record="#%d    /    %d gold"%[rank,actor.gold]
+		var joint=a.get("special",false) and s.duo
+		if joint:
+			label="P%d   %d gold"%[i+1,actor.gold]
+			record="Team %d    %d    /    #%d"%[1+actor.side,order.points[actor.side],rank]
+		var split_x=199 if joint else 216
+		text(label,x+77,top+20,split_x-83,20,col,BOLD)
+		text(record,x+split_x,top+20,351-split_x,18,GOLD if a.get("special",false) else WHITE,BOLD,R)
 		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.depth(a)+1),col)
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
@@ -461,6 +478,8 @@ func mine(s: Dictionary) -> void:
 			banner(sign,target_x-99,footer-54,198,HOT,BLACK,20)
 			var until=(Dig.QUAKE_INTERVAL-fmod(a.t,Dig.QUAKE_INTERVAL))/Dig.ALERT
 			valuebar(Rect2(target_x-89,footer-29,178,7),until,HOT)
+		elif actor.get("shine",0.0)>0.0:
+			banner("STAR    +%d GOLD"%Dig.SEAM_BONUS,mid-118,footer-52,236,GOLD)
 		elif actor.supply>0.0:
 			banner("+1 FROM PARTNER",mid-119,footer-52,238,COOL)
 		elif actor.crate>0.0:
@@ -477,15 +496,18 @@ func mine(s: Dictionary) -> void:
 			keycap(input_name(i,Pad.B),left+span-151,footer+26,47,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
-	_ident(s,"VAULT" if a.get("twist",false) else "MINE")
+	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
 	_clock(s)
 	var leader=order.order[0]
 	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1057,43),17,GOLD)
 	var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
+	if a.get("special",false) and order.winners.size()==1:
+		pace=(("Team %d"%(order.sides[0]+1)) if s.duo else side_name(s,order.sides[0]))+" leads"
 	text(pace,1090,43,213,21,WHITE,BOLD)
 	var remaining=maxi(0,Dig.depth(a)-a.actors[leader].score)
 	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
+	if a.get("special",false):distance="%d gold"%order.points[order.sides[0]]
 	text(distance,1307,43,163,22,GOLD,BOLD,R)
 	_spectators(s)
 
@@ -496,6 +518,7 @@ func _score_text(s: Dictionary,idx: int) -> String:
 	match a.game:
 		0:return str(order.points[idx])+" pts"
 		1:
+			if a.get("special",false):return "%d gold"%order.points[idx]
 			for i in order.order:
 				if a.actors[i].side==idx:
 					actor=a.actors[i]

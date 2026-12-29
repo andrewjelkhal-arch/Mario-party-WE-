@@ -15,6 +15,7 @@ static func make(contest: Dictionary) -> Dictionary:
 	if not contest.get("finale",true):
 		arena.duration=C.DUEL_SECONDS[contest.game]
 		if arena.game==1: arena.rows=arena.rows.slice(0,3*C.DUEL_DEPTH)
+	if arena.game==1 and arena.special:Mine.mark_gold(arena)
 	return arena
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:
@@ -26,11 +27,12 @@ static func standings(arena: Dictionary) -> Dictionary:
 	var order = MODES[arena.game].ranking(arena)
 	var sides = []
 	var points = {}
+	var mining=arena.game==1 and arena.get("special",false)
 	for i in order:
 		var actor = arena.actors[i]
 		if actor.side not in sides:
 			sides.append(actor.side)
-		points[actor.side] = points.get(actor.side,0)+actor.score
+		points[actor.side] = points.get(actor.side,0)+(actor.gold if mining else actor.score)
 	# Ordering the rows is separate from assigning a finish. Equal results
 	# never turn an incidental array index into a deciding vote on money.
 	# Duos score as one crew. A miner's best crossing represents their pair.
@@ -40,7 +42,7 @@ static func standings(arena: Dictionary) -> Dictionary:
 		if a.side in marks: continue
 		match arena.game:
 			0: marks[a.side]=points[a.side]
-			1: marks[a.side]=roundi(a.z*1000)*100+a.score
+			1: marks[a.side]=points[a.side] if mining else roundi(a.z*1000)*100+a.score
 			2: marks[a.side]=roundi(arena.cars[a.side].dist*1000)
 	sides.sort_custom(func(a,b):
 		if marks[a]==marks[b]: return a<b

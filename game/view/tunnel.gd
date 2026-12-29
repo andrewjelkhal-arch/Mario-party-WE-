@@ -26,6 +26,7 @@ var rim_light: DirectionalLight3D
 var camera: Camera3D
 var terrain: Node3D
 var ore=[]
+var medallion: Node3D
 var passages=[]
 var tool: Node3D
 # The camera looks down -Z. Keep all tool geometry below the lane labels
@@ -75,6 +76,7 @@ func setup(aspect: float) -> void:
 	camera.fov=111.0 if aspect>2.0 else (92.8 if aspect<1.1 else 91.0)
 	terrain=S.group(self)
 	_carve()
+	_badge()
 	for j in 4:
 		for k in 3:
 			ore.append(_vein(j==0))
@@ -291,6 +293,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	terrain.position.z=fposmod(damp_z,2.0)*DEPTH
 	_strata(damp_z)
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
+	medallion.visible=false
 	for door in doors: door.root.visible=false
 	for go in passages: go.visible=false
 	for depth in 4:
@@ -313,16 +316,20 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 					passages[k].position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
 				continue
 			var blink=a.blink>0 and depth==0 and k==a.lane
-			var key=kind*100+hp*2+int(blink)
+			var rich=Mine.seam(s,row)==k
+			var key=kind*100+hp*2+int(blink)+(1000 if rich else 0)
 			if wall.key!=key:
 				wall.key=key
 				wall.bars.visible=kind==7
 				wall.amount.text=str(hp)
 				wall.hp.scale.x=float(hp)/maxi(1,Mine.hp_for(kind))
 				for j in 6:
-					var shade=Color(TEXTURES[kind]).lightened(float(j%3)*0.039)
+					var shade=Color("ed9225" if rich else TEXTURES[kind]).lightened(float(j%3)*0.039)
 					wall.blocks.set_instance_color(j,shade.lightened(0.37) if blink else shade)
 			wall.base.position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
+			if rich and depth==0:
+				medallion.visible=true
+				medallion.position=wall.base.position+Vector3(0.785 if k==0 else -0.785,1.542,0.824)
 			if blink and not reduced:
 				wall.base.position.x+=sin(t*87)*0.061
 	for k in lamps.size():
@@ -426,3 +433,15 @@ func _gate(k: int,distance: float,open: bool) -> void:
 	door.root.visible=true
 	door.free.visible=open
 	door.shutter.visible=not open
+
+func _badge() -> void:
+	medallion=S.group(self)
+	S.drum(medallion,Vector3.ZERO,0.384,0.392,0.082,"202039","satin",32).rotation.x=PI/2
+	S.ring(medallion,Vector3.BACK*0.047,0.373,0.036,"ffbf39","lit",32).rotation.x=PI/2
+	for k in 5:
+		var spike=S.drum(medallion,Vector3.UP.rotated(Vector3.BACK,k*TAU/5)*0.154+Vector3.BACK*0.079,0.137,0.0,0.32,"ffe264","lit",5)
+		spike.rotation.z=k*TAU/5
+		spike.scale.z*=0.30
+	MeshPart.join(medallion,"gold_seam_mark")
+	medallion.scale=Vector3.ONE*0.81
+	medallion.visible=false

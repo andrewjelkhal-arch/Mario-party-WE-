@@ -6,7 +6,7 @@ const ROOF_VECTOR=["p","v","face"]
 const ROOF_SCALAR=["cd","guard","gcd","stun","safe","out","rescue","charge",
 	"score","falls","hits","kos","parries","chute","recent","hit_by","wave","damage","shove","block"]
 const MINE_SCALAR=["z","x","lane","step_cd","pick","stun","blink","boom",
-	"rock","score","finish","blasts","last_hit","hits","crate","dir","supply","armed","was_b"]
+	"rock","score","finish","blasts","last_hit","hits","crate","dir","supply","armed","was_b","gold","shine"]
 const RACE_VECTOR=["p","v","f","turret"]
 const RACE_SCALAR=["theta","dist","hits","stun","safe","cd","pcd","gcd","boost",
 	"pad","wave","crash","turbo_key","wave_key","fire_key"]

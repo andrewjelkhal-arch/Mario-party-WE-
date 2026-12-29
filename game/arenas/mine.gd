@@ -15,6 +15,10 @@ const SUPPLY_FLASH = 0.86
 const QUAKE_INTERVAL = 6.5
 const ALERT = 1.72
 const STUN_TIME = 1.18
+const ROW_GOLD=1
+const SEAM_BONUS=3
+const EXIT_BONUS=8
+const SHINE_TIME=0.62
 
 static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
@@ -39,7 +43,7 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 			var start=C.RIG_MINE_START if i==rig else 0
 			actors[i] = {"z":float(start),"x":1.0,"lane":1,"step_cd":0.0,"pick":0.0,
 				"stun":0.0,"blink":0.0,"boom":0.0,"left":0,"dir":0,
-				"hp":[0,0,0],"rock":-1,"score":start,"finish":-1.0,
+				"hp":[0,0,0],"rock":-1,"score":start,"finish":-1.0,"gold":0,"shine":0.0,
 				"side":k,"blasts":START_BLASTS,
 				"last_hit":-1.0,"dust_at":Vector2.ZERO,"choice":1,"hits":0,
 				"crate":0.0,"supply":0.0,"armed":0.0,"was_b":false,"pace":C.bot_style(seed_value,i,12)}
@@ -51,6 +55,22 @@ static func depth(s: Dictionary) -> int:
 
 static func hp_for(code: int) -> int:
 	return 2 if code==7 else code
+
+# The full seam layout travels with the cave once. Every player gets the
+# same choice on a given row. No bonus can hide inside a gate or empty lane.
+static func mark_gold(s: Dictionary) -> void:
+	s.seams=PackedInt32Array()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=s.seed+19531
+	for row in depth(s):
+		var options=[]
+		if row%2==1:
+			for k in 3:
+				if s.rows[row*3+k] in [2,3,4,5,6]:options.append(k)
+		s.seams.append(options[rng.randi_range(0,options.size()-1)] if not options.is_empty() else -1)
+
+static func seam(s: Dictionary,row: int) -> int:
+	return s.seams[row] if s.has("seams") and row>=0 and row<s.seams.size() else -1
 
 static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 	var level=s.get("difficulty",C.NORMAL)
@@ -64,10 +84,12 @@ static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 	var costly = false
 	if a.rock>=0:
 		n = a.rock
+	var pay=seam(s,n)
 	for lane in 3:
 		var hp = a.hp[lane] if a.rock>=0 else hp_for(s.rows[n*3+lane])
 		var rate = hp+absf(lane-a.x)*0.72
 		rate += sin(n*5.67+i*3.777+lane*2.8)*([1.92,1.42,0.87][level]-float(a.pace)*0.062)
+		if lane==pay:rate-=[1.7,3.4,5.2][level]
 		if lane == s.alarm:
 			rate += 5.0
 		if rate < best:
@@ -78,7 +100,7 @@ static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 		target = a.lane
 	a.plan={"dir":Vector2(signi(target-a.lane),0),
 		"a":sin(s.t*3.1+i) > [-0.54,-0.64,-0.94][level]-a.pace*0.024,
-		"b":costly and a.rock>=0 and a.blasts>0 and target==a.lane}
+		"b":costly and target!=pay and a.rock>=0 and a.blasts>0 and target==a.lane}
 	return a.plan
 
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
@@ -91,7 +113,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.alarm = (s.seed + wave*5)%3 if not s.get("twist",false) and fmod(s.t,QUAKE_INTERVAL) >= QUAKE_INTERVAL-ALERT else -1
 	for i in s.actors:
 		var a = s.actors[i]
-		for key in ["step_cd","pick","stun","blink","boom","crate","supply"]:
+		for key in ["step_cd","pick","stun","blink","boom","crate","supply","shine"]:
 			a[key]=maxf(0,a[key]-dt)
 		if fall and a.lane==warned:
 			a.stun=STUN_TIME
@@ -122,6 +144,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 					a.finish = s.t
 					s.cleared = true
 					a.score = depth(s)
+					if s.get("special",false):a.gold+=EXIT_BONUS
 					continue
 				a.rock=next-1
 				for lane in 3:
@@ -145,12 +168,16 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				else:
 					a.hp[lane]-=1
 					a.blink=0.14
+					if a.hp[lane]==0 and seam(s,a.rock)==lane:
+						a.gold+=SEAM_BONUS
+						a.shine=SHINE_TIME
 				if a.hp[lane]==0 and s.rows[a.rock*3+lane]==7:
 					a.blasts=mini(RELOAD,a.blasts+1)
 					a.crate=0.55
 					supply.append(i)
 				s.event={"type":"blast" if blast else "dig","i":i,"t":s.t}
 			if a.hp[lane]<=0:
+				if s.get("special",false):a.gold+=ROW_GOLD
 				a.score=a.rock+1
 				a.rock=-1
 				a.armed=0.0
@@ -168,6 +195,7 @@ static func ranking(s: Dictionary) -> Array:
 	order.sort_custom(func(i,j):
 		var a = s.actors[i]
 		var b = s.actors[j]
+		if s.get("special",false) and a.gold!=b.gold:return a.gold>b.gold
 		if a.z != b.z:
 			return a.z>b.z
 		if a.score != b.score:
