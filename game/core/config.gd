@@ -81,7 +81,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 5
+const PROTOCOL = 6
 
 const CALL_TIMES = [2.5, 18.0]
 const CALL_PICK = 5.0

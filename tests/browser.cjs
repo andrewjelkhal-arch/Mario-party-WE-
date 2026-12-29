@@ -66,6 +66,13 @@ async function party(browser) {
   await until(()=>g.stats.received>=3 && h.stats.received>=5,'two participants joined')
   await sleep(2000)
   await g.shot('guest-lobby')
+  await h.click(404,398) // Move players
+  await h.click(514,231) // guest in seat 2
+  await h.click(312,286) // seat 3
+  await sleep(1000)
+  await h.shot('host-order')
+  await g.shot('guest-moved')
+  await h.click(618,76)
   const prev=g.stats.heavy
   await h.click(590,398)
   await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')

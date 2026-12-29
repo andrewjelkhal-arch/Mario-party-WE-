@@ -111,7 +111,8 @@ func lobby() -> void:
 		paragraph(copy,right+13,top,746,24,SILVER)
 	var button_text="Play "+C.TITLES[l.practice] if l.practice>=0 else "Start match"
 	if room.manages():
-		button("launch",Rect2(right,759,840,72),button_text,true,true,29,GOLD,true)
+		button("arrange",Rect2(right,759,257,72),"Edit teams" if l.duo else "Move players",false,true,24)
+		button("launch",Rect2(right+277,759,563,72),button_text,true,true,29,GOLD,true)
 	else:
 		lift(Rect2(right,759,840,72))
 		text("Waiting for the host to start…",right+20,794,800,26,WHITE,BOLD,M)
@@ -674,3 +675,54 @@ func _build_mark(index: int,built: bool) -> void:
 	stroke(center.lerp(loc,0.47),loc,color,4)
 	panel(area,BLACK,11,2,color)
 	text("+1 FLOOR" if built else "BUILD",area.position.x,loc.y-1,extent,21,color,BOLD,M)
+
+func seating() -> void:
+	var room=app.room
+	var l=room.lobby
+	if l.is_empty(): return
+	draw_rect(ALL,Color("020c1dd9"))
+	lift(Rect2(193,65,1214,763),DARK,23,STROKE)
+	banner("PRIVATE PARTY" if room.mode!="couch" else "COUCH PARTY",243,113,214)
+	text("EDIT TEAMS" if l.duo else "MOVE PLAYERS",238,178,832,74,WHITE,BIG)
+	button("back",Rect2(1113,117,240,66),"Done",true,true,25)
+	var src=app.selected_player if app.arrange_version==room.lobby_version else -1
+	var instruction="Select anyone, then another seat to swap. Their controls and executive move with them."
+	if src>=0:
+		instruction="Choose a seat for "+C.CAST[l.players[src].face]+". Select P%d again to cancel."%(src+1)
+	elif app.selected_player>=0:
+		instruction="The lobby changed. Pick a player again."
+	text(instruction,245,253,1100,25,COOL if src>=0 else SILVER,BODY)
+	var rows=ceili(l.count/2.0)
+	for n in rows:
+		var mid=515.0+(n-(rows-1)*0.5)*112.0
+		var col=pc(n*2) if l.duo else SILVER
+		if l.duo:
+			banner("TEAM "+str(n+1),239,mid,129,col)
+		else:
+			var turn=str(n*2+1)+("–"+str(n*2+2) if n*2+2<=l.count else "")
+			text(turn,238,mid,102,40,SILVER,BIG,M)
+			chevron(Vector2(345,mid),1,SILVER,8)
+		for k in 2:
+			var j=2*n+k
+			if j>=l.count: continue
+			var p=l.players[j]
+			var x=386+k*497
+			var box=Rect2(x,mid-48,473,96)
+			var hot=hit("slot"+str(j),box)
+			var active=j==src
+			panel(box,TOP if active or hot else TILE,14,4 if active else 2,GOLD if active else WHITE if hot else STROKE)
+			avatar(p.face,j,Vector2(x+57,mid),36)
+			text("P%d"%(j+1),x+113,mid-16,53,26,pc(j),BOLD)
+			text(C.CAST[p.face],x+175,mid-17,237,28,WHITE,BOLD)
+			var input="Open seat" if room.mode!="couch" else "Bot"
+			if j in room.seats:
+				input=app.device_name(app.device(j),true)
+			elif p.group>0:
+				input="Guest %d   /   Controller %d"%[p.group-1,p.slot+1] if p.online else "Rejoining…"
+			text(input,x+113,mid+19,297,20,COOL if j in room.seats else SILVER,BODY)
+			if active:
+				icon("crown",Vector2(x+429,mid),17,GOLD)
+			elif src>=0:
+				chevron(Vector2(x+432,mid),1,WHITE if hot else GOLD,9)
+	var foot="One wallet per row. Put couch players on separate rows to compete." if l.duo else "Rows set the starting order. The opening seat rotates every round."
+	text(foot,243,778,1115,23,SILVER,BODY,M)

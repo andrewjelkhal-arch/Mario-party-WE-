@@ -44,6 +44,7 @@ func _draw() -> void:
 			"guide":guide()
 			"details":details(app.room.state)
 			"players":players()
+			"seating":seating()
 			"summary":summary()
 			"remove":remove_confirm()
 			"pause":pause_menu()

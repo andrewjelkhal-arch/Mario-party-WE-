@@ -40,6 +40,8 @@ var online=false
 var practice=-1
 var join_code=""
 var showing=0
+var selected_player=-1
+var arrange_version=-1
 var latest_device=-2
 var before_lesson={}
 var sheet=0
@@ -543,6 +545,10 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="seating":
+		selected_player=-1
+		show_menu("","arrange")
+		return
 	if reaction_tray:
 		reaction_tray=false
 		return
@@ -608,6 +614,23 @@ func activate(id: String) -> void:
 	if id.is_empty():
 		return
 	var step=1 if id.ends_with("+") else -1
+	if page=="lobby" and room.manages():
+		if id=="arrange":
+			selected_player=-1
+			show_menu("seating","slot"+str(room.seats.front()))
+			return
+		if modal=="seating" and id.begins_with("slot"):
+			var dest=int(id.trim_prefix("slot"))
+			if selected_player==dest:
+				selected_player=-1
+			elif selected_player<0 or arrange_version!=room.lobby_version:
+				selected_player=dest
+				arrange_version=room.lobby_version
+			else:
+				if room.swap_seats(selected_player,dest,arrange_version):
+					audio.play("select",0.51)
+				selected_player=-1
+			return
 	if id.begins_with("react") and reaction_tray:
 		_cheer(reaction_from,int(id.right(1)))
 		return

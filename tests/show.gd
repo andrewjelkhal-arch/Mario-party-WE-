@@ -54,6 +54,10 @@ func setup(mode: String):
 		return
 	app.room.open(count,locals,duo,12,game_id,false)
 	app.goto("lobby")
+	if mode=="seating":
+		app.activate("arrange")
+		app.activate("slot1")
+		return
 	if mode=="lobby":
 		return
 	if mode.begins_with("alt"):

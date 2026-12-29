@@ -163,7 +163,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		_rotate_key()
 	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"ready":false}
 	for i in count:
-		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals})
+		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1})
 	seats=range(locals)
 	seat_count=locals
 	lobby_version+=1
@@ -187,6 +187,7 @@ func open_hosted(options: Array,send: Callable) -> bool:
 		return false
 	for i in seats:
 		lobby.players[i].group=0
+		lobby.players[i].slot=-1
 		lobby.players[i].online=false
 	seats=[]
 	seat_count=0
@@ -335,6 +336,7 @@ func _release(who: int) -> void:
 		if seat.group==who:
 			table.forget(i)
 			seat.group=0
+			seat.slot=-1
 			seat.online=false
 	for key in credentials.keys():
 		if credentials[key].group==who:
@@ -372,9 +374,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 			return
 		who=credentials[secret].group
 		credentials[secret].wait=-1.0
-		for i in lobby.count:
-			if lobby.players[i].group==who:
-				chosen.append(i)
+		chosen=_for_device(lobby,who)
 	else:
 		if not state.is_empty():
 			_reject(id,"This match is already running.")
@@ -396,16 +396,18 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 			who+=1
 		secret=Crypto.new().generate_random_bytes(24).hex_encode()
 		credentials[secret]={"group":who,"wait":-1.0}
-	for seat in chosen:
+	for slot in chosen.size():
+		var seat=chosen[slot]
+		lobby.players[seat].slot=slot
 		lobby.players[seat].group=who
 		lobby.players[seat].online=true
 	owners[id]=who
 	deadlines.erase(id)
 	sequence[id]=-1
 	_send(id,["welcome",who,chosen,secret])
+	_lobby_changed()
 	if deliver.is_valid() and who==1:
 		_send(id,["admin",pin,table.reports.keys()])
-	_lobby_changed()
 	if not state.is_empty():
 		_send(id,["match",game_number,ticks,state])
 		if who==1 and host_report and host_report.closed:
@@ -427,13 +429,15 @@ func _host_packet(id: int,p: Array) -> void:
 		"ping":
 			if p.size()==2 and p[1] is int and deliver.is_valid():
 				_send(id,["pong",p[1]])
-		"launch","rematch","remove":
+		"launch","rematch","remove","swap":
 			if not deliver.is_valid() or owners[id]!=1 or p.size()<2 or not p[1] is int or game_number!=p[1]:
 				return
 			if p[0]=="launch" and state.is_empty():
 				launch()
 			elif p[0]=="rematch" and state.get("phase")=="finish":
 				rematch()
+			elif p[0]=="swap" and p.size()==5 and p[2] is int and p[3] is int and p[4] is int:
+				swap_seats(p[3],p[4],p[2])
 			elif p[0]=="remove" and p.size()==5 and p[2] is int and p[3] is int and p[4] is int and p[2]==lobby_version:
 				if remove_guest(p[3],p[4]):
 					_send(id,["admin",pin,table.reports.keys()])
@@ -443,13 +447,13 @@ func _host_packet(id: int,p: Array) -> void:
 			_release(who)
 			if peer: peer.disconnect_peer(id)
 		"face":
-			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
+			if p.size()==4 and p[1] is int and p[2] is int and p[3] is int and _owns(id,p[1]) and lobby.players[p[1]].slot==p[3]:
 				_face(p[1],p[2])
 		"cheer":
 			if p.size()==4 and p[1]==game_number and p[2] is int and p[3] is int and _owns(id,p[2]):
 				_publish(p[2],p[3])
 		"flag":
-			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
+			if p.size()==4 and p[1] is int and p[2] is int and p[3] is int and lobby_version==p[3] and _owns(id,p[1]):
 				if table.flag(lobby.players,p[1],p[2]) and deliver.is_valid():
 					for host_id in owners:
 						if owners[host_id]==1:
@@ -512,10 +516,11 @@ func _client_packet(p: Array) -> void:
 				table.accept(p[2],p[3],ticks)
 		"lobby":
 			if connected and p.size()==3 and p[1] is Dictionary and p[2] is int:
-				if not lobby.is_empty() and p[1].players.size()==lobby.players.size():
-					for i in lobby.count:
-						if p[1].players[i].group!=lobby.players[i].group:
-							table.forget(i)
+				var assigned=_for_device(p[1],group)
+				if assigned.is_empty() or assigned.size()!=seat_count: return
+				if not lobby.is_empty():
+					table.realign(lobby.players,p[1].players)
+				seats=assigned
 				lobby=p[1]
 				lobby_version=p[2]
 				serial+=1
@@ -640,6 +645,40 @@ func _keep_alive(dt: float) -> void:
 	elif handshake>=HELLO_TIMEOUT or link==MultiplayerPeer.CONNECTION_DISCONNECTED:
 		_fail("No answer. Check the invitation and UDP reachability." if endpoint=="" else "Room service unavailable. Check the playtest link or try local play.")
 
+static func _for_device(info: Dictionary,who: int) -> Array:
+	if not info.get("players") is Array or info.players.size()>C.MAX_PLAYERS:
+		return []
+	var indices=[]
+	var slots=[]
+	for i in info.players.size():
+		var p=info.players[i]
+		if not p is Dictionary or not p.get("slot") is int or not p.get("group") is int:
+			return []
+		if p.group==who:
+			if p.slot<0 or p.slot>=C.MAX_LOCAL or p.slot in slots:
+				return []
+			slots.append(p.slot)
+			indices.append(i)
+	indices.sort_custom(func(a,b):return info.players[a].slot<info.players[b].slot)
+	return indices
+
+func swap_seats(a: int,b: int,version: int) -> bool:
+	if not manages() or not state.is_empty() or lobby.is_empty() or version!=lobby_version:
+		return false
+	if a<0 or b<0 or a==b or a>=lobby.count or b>=lobby.count:
+		return false
+	if mode=="client":
+		_send(1,["swap",game_number,version,a,b])
+		return true
+	var before=lobby.players.duplicate()
+	lobby.players[a]=before[b]
+	lobby.players[b]=before[a]
+	table.realign(before,lobby.players)
+	if not deliver.is_valid():
+		seats=_for_device(lobby,group)
+	_lobby_changed()
+	return true
+
 func _face(i: int,face: int) -> bool:
 	if not state.is_empty() or face<0 or face>=C.MAX_PLAYERS:
 		return false
@@ -660,7 +699,7 @@ func face(i: int, choice: int) -> void:
 	if authority():
 		_face(i,choice)
 	elif connected:
-		_send(1,["face",i,choice])
+		_send(1,["face",i,choice,lobby.players[i].slot])
 
 func rematch() -> bool:
 	if manages() and mode=="client" and state.get("phase")=="finish":
@@ -840,7 +879,7 @@ func report(i: int) -> bool:
 		return false
 	if lobby.players[i].group<=1 or table.sent.has(i):
 		return false
-	_send(1,["flag",seats[0],i])
+	_send(1,["flag",seats[0],i,lobby_version])
 	table.sent[i]=true
 	return true
 

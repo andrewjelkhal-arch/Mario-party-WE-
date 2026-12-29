@@ -67,3 +67,23 @@ func flag(players: Array,source: int,target: int) -> bool:
 	reports[target].append(from)
 	notice="A guest flagged P%d. See Players in the room menu."%(target+1)
 	return true
+
+# A player keeps the same slot on their device when the host moves them.
+# Follow that player, including in snapshots after a reconnect.
+func realign(before: Array,after: Array) -> void:
+	var moved={}
+	for j in after.size():
+		var p=after[j]
+		if p.group<=0:
+			continue
+		for i in before.size():
+			var old=before[i]
+			if old.group==p.group and old.slot==p.slot:
+				moved[i]=j
+				break
+	for dict in [next,bubbles,muted,blocked,reports,sent]:
+		var kept=dict.duplicate()
+		dict.clear()
+		for i in kept:
+			if moved.has(i):
+				dict[moved[i]]=kept[i]
