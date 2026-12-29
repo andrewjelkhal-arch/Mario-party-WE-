@@ -9,7 +9,7 @@ const MINE_SCALAR=["z","x","lane","step_cd","pick","stun","blink","boom",
 	"rock","score","finish","blasts","last_hit","hits","crate","dir","supply","armed","was_b","gold","shine"]
 const RACE_VECTOR=["p","v","f","turret"]
 const RACE_SCALAR=["theta","dist","hits","stun","safe","cd","pcd","gcd","boost",
-	"pad","wave","crash","turbo_key","wave_key","fire_key"]
+	"pad","wave","crash","turbo_key","wave_key","fire_key","stamps","next_gate","gate_flash"]
 const SHOT_WORDS=6
 const SHOT_CAP=48
 const C=preload("res://core/config.gd")
@@ -124,7 +124,7 @@ static func unpack(a: Dictionary,payload: Array) -> bool:
 				car.gunner=car.crew[0] if a.swap else car.crew[-1]
 				for i in car.crew:
 					a.actors[i].p=car.p
-					a.actors[i].score=floori(car.dist*100)
+					a.actors[i].score=car.stamps if a.get("special",false) else floori(car.dist*100)
 			for prop in a.props:
 				prop.cd=data[n]
 				n+=1

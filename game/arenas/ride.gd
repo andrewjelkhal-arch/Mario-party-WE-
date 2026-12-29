@@ -25,6 +25,43 @@ const MIN_AIM_DOT = 0.906
 const PULSE_CD = 3.5
 const TIRE = 0.66
 const BARRIER = 0.7
+const GATES_PER_LAP=4
+const GATE_LANE=1.24
+const GATE_HALF=1.14
+const GATE_COAST=0.49
+const GATE_FLASH=0.76
+# Separate the lap tiebreak from gate points. A race lasts at most 42 s
+# and a lap covers more than 40 m even along the inside edge.
+const LAP_WEIGHT=1000
+const GATE_WEIGHT=100*LAP_WEIGHT
+
+static func gate_angle(index: int) -> float:
+	return (float(index)+0.5)*TAU/GATES_PER_LAP
+
+static func gate_lane(s: Dictionary,index: int) -> float:
+	return GATE_LANE if posmod(index+s.seed,2) else -GATE_LANE
+
+static func cross_gate(s: Dictionary,car: Dictionary,old: Vector2) -> void:
+	# Move on after every crossing, including a miss. Backing up never
+	# rewinds this car's progress. Other cars have independent gates.
+	var angle=gate_angle(car.next_gate)
+	if car.theta<angle:return
+	var center=point(angle)
+	var aim=tangent(angle)
+	var delta=car.p-old
+	var alignment=delta.dot(aim)
+	var u=clampf((center-old).dot(aim)/alignment,0.0,1.0) if alignment>0.0001 else 1.0
+	var offset=(old.lerp(car.p,u)-center).dot(normal(angle))
+	var lane=gate_lane(s,car.next_gate)
+	car.next_gate+=1
+	car.gate_flash=-GATE_FLASH
+	if absf(offset-lane)<=GATE_HALF:
+		car.stamps+=1
+		car.gate_flash=GATE_FLASH
+		car.boost=maxf(car.boost,GATE_COAST)
+
+static func mark(car: Dictionary) -> int:
+	return car.get("stamps",0)*GATE_WEIGHT+roundi(car.dist*LAP_WEIGHT)
 
 static func point(t: float, lane: float=0.0) -> Vector2:
 	var radial = Vector2(sin(t),cos(t))
@@ -69,6 +106,7 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 			lane = (slot-0.5)*2.4
 		cars.append({"p":point(start,lane),"f":tangent(start),"v":Vector2.ZERO,
 			"turret":tangent(start),"start":start,"theta":start,"dist":0.0,
+			"stamps":0,"next_gate":0,"gate_flash":0.0,
 			"crew":side,"driver":side[0],"gunner":side[-1],"hits":0,"stun":0.0,
 			"safe":1.1, "turbo_key":0.0,"wave_key":0.0,"fire_key":0.0, "cd":0.0, "gcd":0.0,"pcd":0.0, "wave":0.0,
 			"rig":rig in side,"boost":0.0,"pad":0.0,"crash":0.0,"side":k,
@@ -89,6 +127,11 @@ static func _drive_ai(s: Dictionary, a: Dictionary) -> Dictionary:
 	var drift=sin(s.t*1.57+a.line)
 	var lane = [1.52,1.13,0.58][level]*drift+[0.18,-0.34,-0.93][level]
 	var ahead = a.theta+[0.49,0.39,0.31][level]
+	if s.get("special",false):
+		var gap=gate_angle(a.next_gate)-a.theta
+		var prep=1.0-smoothstep(0.21,1.03,gap)
+		lane=lerpf(lane,gate_lane(s,a.next_gate)+[1.94,1.28,1.11][level]*drift,prep)
+		ahead=a.theta+[0.42,0.31,0.23][level]
 	var target = point(ahead,lane)
 	var dir = a.p.direction_to(target)
 	var pulse=false
@@ -217,9 +260,13 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			c.turbo_key=0.0
 		for key in ["stun","safe","cd","gcd","pcd","wave","boost","pad","crash","turbo_key","wave_key","fire_key"]:
 			c[key] = maxf(0.0,c[key]-dt)
+	var previous=[]
 	var driving=[]
 	var pulsing=[]
 	for c in s.cars:
+		if s.get("special",false):
+			previous.append(c.p)
+			c.gate_flash=move_toward(c.gate_flash,0,dt)
 		var drive = moves[c.driver] if moves.has(c.driver) else _drive_ai(s,c)
 		driving.append(drive)
 		var gun = moves.get(c.gunner,{})
@@ -299,8 +346,9 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			a.p = center+side*signf(offset)*limit
 			a.v -= side*side.dot(a.v)*1.1
 		a.dist = (a.theta-a.start)/TAU
+		if s.get("special",false):cross_gate(s,a,previous[i])
 		for seat in a.crew:
-			s.actors[seat].score = floori(a.dist*100)
+			s.actors[seat].score = a.stamps if s.get("special",false) else floori(a.dist*100)
 			s.actors[seat].p = a.p
 	for k in range(s.shots.size()-1,-1,-1):
 		var shot = s.shots[k]
@@ -329,6 +377,7 @@ static func ranking(s: Dictionary) -> Array:
 	order.sort_custom(func(i,j):
 		var a = s.cars[s.actors[i].side]
 		var b = s.cars[s.actors[j].side]
+		if a.stamps!=b.stamps:return a.stamps>b.stamps
 		if a.dist != b.dist:
 			return a.dist > b.dist
 		return i<j)

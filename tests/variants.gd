@@ -20,7 +20,8 @@ func check(ok: bool,message: String) -> void:
 func _initialize() -> void:
 	ring()
 	seams()
-	for game in [0,1]:
+	gates()
+	for game in C.TITLES.size():
 		rotation(game)
 		for duo in [false,true]:
 			for hazard in [false,true]:
@@ -63,9 +64,17 @@ func simulate(game: int,duo: bool,hazard: bool) -> void:
 			check(Arena.standings(copy).rank==Arena.standings(a).rank,"replay ranks")
 			for i in 8:
 				check(copy.actors[i].score==a.actors[i].score,"replay points")
+				if game==2:
+					var idx=copy.actors[i].side
+					check(copy.cars[idx].stamps==a.cars[idx].stamps and copy.cars[idx].next_gate==a.cars[idx].next_gate,"gate progress round trip")
 				if game==1:check(copy.actors[i].gold==a.actors[i].gold,"gold round trip")
 		if done:break
 	check(a.t>=30 and a.t<=C.DURATION[game],"play within time budget")
+	if game==2:
+		var stats=Arena.standings(a)
+		for car in a.cars:
+			check(car.stamps<=car.next_gate and car.stamps>0,"route progress")
+			check(stats.points[car.side]==car.stamps,"count one delivery per vehicle")
 	if game==1:
 		for i in 8:
 			var f=a.actors[i]
@@ -128,3 +137,42 @@ func seams() -> void:
 		check(Arena.standings(a).winners==[0],"gold outranks exit time")
 		a.actors[0].gold=end.gold
 		check(Arena.standings(a).winners.size()==2,"shared gold win")
+
+func gates() -> void:
+	var m=Game.new()
+	m.start(8,false,C.ROUNDS,22421,[],2,false,C.NORMAL,true)
+	var a=m.s.arena
+	check(a.pads.is_empty(),"only scored gates give automatic boost")
+	for car in a.cars:
+		for j in range(Road.GATES_PER_LAP*3):
+			var lane=Road.gate_lane(a,j)
+			var angle=Road.gate_angle(j)
+			var hit=j%3!=1
+			var offset=lane if hit else -lane
+			var from=Road.point(angle-0.027,offset)
+			car.theta=angle+0.029
+			car.p=Road.point(car.theta,offset)
+			var before=car.stamps
+			Road.cross_gate(a,car,from)
+			var expected=before+int(hit)
+			check(car.next_gate==j+1 and car.stamps==expected,"forward gate or miss")
+			check((car.gate_flash>0)==hit,"feedback matches result")
+			var rollback=car.p
+			car.theta=angle-0.18
+			car.p=Road.point(car.theta,lane)
+			Road.cross_gate(a,car,rollback)
+			car.theta=angle+0.09
+			car.p=Road.point(car.theta,lane)
+			Road.cross_gate(a,car,from)
+			check(car.next_gate==j+1 and car.stamps==expected,"cannot farm or undo a miss")
+	for car in a.cars:
+		car.stamps=4
+		car.dist=5.114
+	a.cars[2].dist=5.115
+	check(Arena.standings(a).winners==[2],"distance breaks delivery tie")
+	a.cars[0].stamps=5
+	a.cars[0].dist=1.0
+	check(Arena.standings(a).winners==[0],"an extra gate beats a longer drive")
+	a.cars[1].stamps=5
+	a.cars[1].dist=1.0003
+	check(Arena.standings(a).winners.size()==2,"shared finish on equal gate and displayed distance")

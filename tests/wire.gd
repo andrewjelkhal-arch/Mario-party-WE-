@@ -6,10 +6,10 @@ const Match=preload("res://core/match.gd")
 
 func _initialize() -> void:
 	var checked=0
-	for series in 6:
+	for series in 12:
 		var g=series%3
 		var m=Match.new()
-		m.start(8,false,12,43532,[],g,series>=3)
+		m.start(8,false,12,43532,[],g,series%6>=3,C.NORMAL,series>=6)
 		var s=m.s
 		m._stage("live",s.arena.duration)
 		var baseline=s.arena.duplicate(true)
@@ -38,11 +38,13 @@ func _initialize() -> void:
 				var source=s.arena.actors[i]
 				var target=copy.actors[i]
 				if g==1:
+					assert(target.gold==source.gold and is_equal_approx(target.shine,source.shine))
 					assert(is_equal_approx(target.z,source.z) and target.hp==source.hp and target.lane==source.lane)
 				else:
 					assert(target.p.is_equal_approx(source.p))
 				assert(target.score==source.score)
 				if g==2:
+					assert(copy.cars[i].stamps==s.arena.cars[i].stamps and copy.cars[i].next_gate==s.arena.cars[i].next_gate)
 					assert(is_equal_approx(copy.cars[i].dist,s.arena.cars[i].dist))
 					assert(copy.cars[i].driver==s.arena.cars[i].driver and copy.shots.size()==s.arena.shots.size())
 			if g==2 and s.arena.twist:
@@ -50,7 +52,7 @@ func _initialize() -> void:
 					assert(copy.props[index].p.distance_to(s.arena.props[index].p)<0.001)
 			checked+=1
 		sizes.sort()
-		print(C.TWISTS[g] if series>=3 else C.TITLES[g]," bytes raw ",raw_sizes.max()," max ",sizes.max()," p95 ",sizes[floori(sizes.size()*0.95)]," p50 ",sizes[sizes.size()/2]," mean packet µs ",microseconds(micros,sizes.size())," mean tick µs ",microseconds(Time.get_ticks_usec()-start,sizes.size()*3))
+		print(C.course(g,s.arena.twist,s.arena.special,C.TITLES[g])," bytes raw ",raw_sizes.max()," max ",sizes.max()," p95 ",sizes[floori(sizes.size()*0.95)]," p50 ",sizes[sizes.size()/2]," mean packet µs ",microseconds(micros,sizes.size())," mean tick µs ",microseconds(Time.get_ticks_usec()-start,sizes.size()*3))
 	print("PASS wire ",checked," random-access frames")
 	quit()
 

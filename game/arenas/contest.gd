@@ -16,6 +16,7 @@ static func make(contest: Dictionary) -> Dictionary:
 		arena.duration=C.DUEL_SECONDS[contest.game]
 		if arena.game==1: arena.rows=arena.rows.slice(0,3*C.DUEL_DEPTH)
 	if arena.game==1 and arena.special:Mine.mark_gold(arena)
+	if arena.game==2 and arena.special:arena.pads.clear()
 	return arena
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:
@@ -43,7 +44,9 @@ static func standings(arena: Dictionary) -> Dictionary:
 		match arena.game:
 			0: marks[a.side]=points[a.side]
 			1: marks[a.side]=points[a.side] if mining else roundi(a.z*1000)*100+a.score
-			2: marks[a.side]=roundi(arena.cars[a.side].dist*1000)
+			2:
+				marks[a.side]=Ride.mark(arena.cars[a.side])
+				if arena.get("special",false):points[a.side]=arena.cars[a.side].stamps
 	sides.sort_custom(func(a,b):
 		if marks[a]==marks[b]: return a<b
 		return marks[a]>marks[b])

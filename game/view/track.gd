@@ -11,6 +11,7 @@ const FX=preload("res://view/particles.gd")
 const W=Road.HALF_ROAD
 const CAM=Vector3(0,32.0,16.4)
 var world: WorldEnvironment
+var express=false
 var camera: Camera3D
 var cars=[]
 var local=[]
@@ -40,11 +41,21 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	env.ambient_light_color=Color("babcff")
 	env.tonemap_white=2.48
 	env.adjustment_saturation=1.23
+	express=s.arena.get("special",false)
+	if express:
+		env.ambient_light_color=Color("e6bcff")
+		env.ambient_light_energy=0.50
+		for child in get_children():
+			if child is DirectionalLight3D and child.name=="RimLight":
+				child.light_color=Color("ff7144")
 	camera=L.camera(self,CAM,Vector3(0,0,0.43),22.86)
 	rng.seed=5433
 	var static_set=S.group(self)
 	_environment(static_set)
 	_road(static_set)
+	if express:
+		for i in Road.GATES_PER_LAP:
+			_gold_gate(static_set,s.arena,i)
 	S.batch(static_set)
 	for pos in s.arena.pads:
 		var pad=S.group(self,v(pos,0.046))
@@ -71,7 +82,8 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		add_child(treads)
 
 func _environment(root: Node3D) -> void:
-	City.water(self,-1.41)
+	var sea=City.water(self,-1.41)
+	if express:sea.material_override.set_shader_parameter("dusk",0.93)
 	for k in 44:
 		var t=TAU*k/44
 		var p=v(Road.point(t,W+1.12))
@@ -110,8 +122,8 @@ func _environment(root: Node3D) -> void:
 	S.box(root,Vector3(0,0.174,0),Vector3(6.338,0.485,3.768),"0b192c",0.198)
 	S.box(root,Vector3(0,0.432,0),Vector3(6.046,0.074,3.475),"f98f47",0.033,"lit")
 	S.box(root,Vector3(0,0.486,0),Vector3(5.936,0.058,3.362),"12203b",0.026)
-	S.text3(root,"BULLION",Vector3(0,0.553,-0.361),1.15,"ffe8c2").rotation.x=-PI/2
-	S.text3(root,"B A Y   •   S P E E D W A Y",Vector3(0,0.555,0.844),0.347,"62f6df").rotation.x=-PI/2
+	S.text3(root,"EXPRESS" if express else "BULLION",Vector3(0,0.553,-0.361),1.15,"ffe8c2").rotation.x=-PI/2
+	S.text3(root,"H I T    T H E    G A T E S" if express else "B A Y   •   S P E E D W A Y",Vector3(0,0.555,0.844),0.347,"62f6df").rotation.x=-PI/2
 	for k in 7:
 		for side in [-1,1]:
 			S.box(root,Vector3((k-3)*0.807,0.526,side*1.377),Vector3(0.392,0.032,0.083),"ea5250",0.0,"lit")
@@ -160,7 +172,7 @@ func _ribbon(root: Node3D, low: float, high: float, y: float, col: String) -> vo
 
 func _road(root: Node3D) -> void:
 	_ribbon(root,-W-0.75,W+0.75,-0.12,"172039")
-	_ribbon(root,-W,W,0.0,"354158")
+	_ribbon(root,-W,W,0.0,"2d274a" if express else "354158")
 	for dir in [-1,1]:
 		_ribbon(root,(W-0.091)*dir,(W-0.024)*dir,0.026,"f6d49f")
 		for k in 112:
@@ -268,6 +280,9 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var aim=yaw(c.turret)
 		var f=1.0 if not n.init else 1.0-exp(-36*dt)
 		n.root.position=n.root.position.lerp(target,f)
+		if express and not reduced and c.next_gate>n.get("passed",0) and n.init and c.gate_flash>0:
+			sparks.burst(target+Vector3.UP*0.63,["ffad36","ffd36c","fff892"],12,0.68)
+		n.passed=c.next_gate
 		n.hull.rotation.y=lerp_angle(n.hull.rotation.y,turn,f)
 		var lateral=c.f.cross(c.v)
 		if treads and not reduced:
@@ -345,3 +360,20 @@ func _van(pos: Vector2) -> Node3D:
 	S.batch(root)
 	S.text3(root,"$",Vector3(-0.32,1.482,0),0.73,"ffdd4f",9).rotation.x=-PI*0.5
 	return root
+
+func _gold_gate(parent: Node3D,a: Dictionary,index: int) -> void:
+	var angle=Road.gate_angle(index)
+	var pad=S.group(parent,v(Road.point(angle,Road.gate_lane(a,index)),0.05))
+	pad.rotation.y=yaw(Road.tangent(angle))
+	var edge=Road.GATE_HALF
+	S.box(pad,Vector3.ZERO,Vector3(1.926,0.048,edge*2),"a24d19",0.022)
+	S.box(pad,Vector3(0,0.027,0),Vector3(1.743,0.028,edge*2-0.122),"e48a26")
+	for side in [-1,1]:
+		for n in range(-1,2):
+			S.box(pad,Vector3(n*0.532,0.079,0.343*side),Vector3(0.149,0.062,0.823),"fff28b",0.0,"neon").rotation.y=-side*0.56
+		S.box(pad,Vector3(0,0.078,edge*side),Vector3(1.907,0.09,0.113),"ffd045",0.0,"neon")
+		var post=S.group(pad,Vector3(0,0,(edge+0.09)*side))
+		S.drum(post,Vector3.UP*0.062,0.228,0.187,0.141,S.INK,"satin",8)
+		S.drum(post,Vector3.UP*0.459,0.113,0.113,0.817,"ffba25","neon",8)
+		S.drum(post,Vector3.UP*0.872,0.135,0.136,0.095,S.INK,"satin",8)
+		S.ball(post,Vector3.UP*1.031,Vector3(0.329,0.338,0.329),"ffe686","neon",10)

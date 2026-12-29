@@ -442,7 +442,7 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 		roster.append_array(side)
 	s.desk={}
 	var twist=finale and venues.get(game,0)%2==1
-	var special=finale and venues.get(game,0)%4>=2 and game<=1
+	var special=finale and venues.get(game,0)%4>=2
 	if finale: venues[game]=venues.get(game,0)+1
 	s.contest = {"game":game,"skill":s.skill,"twist":twist,"special":special,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
 		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}

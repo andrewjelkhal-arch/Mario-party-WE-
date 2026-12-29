@@ -124,6 +124,9 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("special",false) and game==1:
 		tip="+%d per row. Dig a star for +%d extra. Blasts lose the bonus. First to the gem gets +%d."%[Dig.ROW_GOLD,Dig.SEAM_BONUS,Dig.EXIT_BONUS]
 		if s.duo:tip+=" Team gold adds up."
+	if s.contest.get("special",false) and game==2:
+		tip="Aim between gold posts for a point and a boost. Each gate counts once per lap."
+		if s.contest.sides[0].size()>1:tip+=" Swap roles halfway."
 	if s.contest.rig>=0:
 		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
@@ -308,6 +311,9 @@ func roof(s: Dictionary) -> void:
 			_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],left,span-10)
 	_spectators(s)
 
+func _gates(n: int) -> String:
+	return "1 gate" if n==1 else "%d gates"%n
+
 func ride(s: Dictionary) -> void:
 	var a=s.arena
 	var table=Arena.standings(a)
@@ -332,7 +338,8 @@ func ride(s: Dictionary) -> void:
 			_plate(app.stage.tags[i],car.crew[0],focus)
 		else:
 			_tag(app.stage.tags[i],car.crew[0],tag,focus,duos,compact)
-	_ident(s,"RUSH" if a.get("twist",false) else "RACE")
+	var express=a.get("special",false)
+	_ident(s,"GATES" if express else "RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
 	var lead=a.cars[order[0]]
 	var km=lead.dist
@@ -341,7 +348,8 @@ func ride(s: Dictionary) -> void:
 	panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1074,43),17,GOLD)
 	text(txt,1107,43,227,21,WHITE,BOLD)
-	text("%.2f laps"%km if a.t>0 else "Go right   > ",1324,42,156,22,GOLD,BOLD,R)
+	var course_lead=(_gates(lead.stamps) if express else "%.2f laps"%km) if a.t>0 else "Go right   > "
+	text(course_lead,1324,42,156,22,GOLD,BOLD,R)
 	if duos:
 		var before=a.duration/2.0-a.t
 		var phrase="SWAP IN "+str(ceili(before))+"s" if before>0 else "SEATS SWAPPED"
@@ -365,6 +373,14 @@ func ride(s: Dictionary) -> void:
 		var role="DRIVE" if drive else "AIM"
 		var display="%s   /   #%d    •    %.2f laps"%[role,table.rank[idx],c.dist]
 		var accent=pc(i)
+		if express:
+			display="%s    /   #%d    •    %s"%[role,table.rank[idx],_gates(c.stamps)]
+			if c.gate_flash>0:
+				display="+1 GATE    /    %d total"%c.stamps
+				accent=GOLD
+			elif c.gate_flash<0:
+				display="MISSED    /    "+_gates(c.stamps)
+				accent=HOT
 		if c.stun>0:
 			display="HIT!     /     "+role
 			accent=GOLD
@@ -524,7 +540,10 @@ func _score_text(s: Dictionary,idx: int) -> String:
 					actor=a.actors[i]
 					break
 			return "%.2fs"%actor.finish if actor.finish>0 else str(actor.score)+" rows"
-		_:return "%.3f laps"%a.cars[idx].dist
+		_:
+			var c=a.cars[idx]
+			if a.get("special",false):return "%s • %.3f laps"%[_gates(c.stamps),c.dist]
+			return "%.3f laps"%c.dist
 
 func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: bool) -> void:
 	var r=s.settlement
