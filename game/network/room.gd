@@ -971,8 +971,30 @@ func rematch(choice: String="lobby") -> bool:
 	_lobby_changed()
 	return true
 
+const Drill=preload("res://core/drill.gd")
+
+func training() -> bool:
+	return mode=="couch" and game is Drill
+
+func launch_drill(which: int) -> bool:
+	if mode not in ["off","couch"] or which not in [0,1,2]:return false
+	if not open(4 if which==2 else 2,1,which==2,C.ROUNDS,which):return false
+	game_number+=1
+	game=Drill.new()
+	game.teach(which)
+	state=game.s
+	_full_state()
+	return true
+
+func exercise(retry: bool=false) -> bool:
+	if not training():return false
+	if not (game.repeat_step() if retry else game.run_step()):return false
+	state.drill.release=true
+	_full_state()
+	return true
+
 func practice_skip() -> bool:
-	return mode=="couch" and seats.size()==1 and state.get("practice",-1)>=0 and state.get("phase")=="brief" and state.duration-state.timer>=C.PRACTICE_SKIP_AFTER
+	return not training() and mode=="couch" and seats.size()==1 and state.get("practice",-1)>=0 and state.get("phase")=="brief" and state.duration-state.timer>=C.PRACTICE_SKIP_AFTER
 
 func start_practice() -> bool:
 	if not practice_skip():return false
