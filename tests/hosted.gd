@@ -5,6 +5,15 @@ const Hub=preload("res://network/hub.gd")
 const Room=preload("res://network/room.gd")
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
+const TabReceipt=preload("res://network/browser_seat.gd")
+
+class MemoryTab:
+	var data=""
+	var origin=""
+	func keepSeat(value: String) -> void:data=value
+	func restoreSeat() -> String:return data
+	func forgetSeat() -> void:data=""
+
 var hub=Hub.new()
 var boss=Room.new()
 var friend=Room.new()
@@ -57,6 +66,17 @@ func _initialize() -> void:
 	check(boss.table.reports.has(3) and other.table.reports.is_empty() and friend.table.reports.is_empty(),"flag seen only by host")
 	spectator.table.block(spectator.lobby.players,3)
 	spectator.table.mute(3)
+	var tab=MemoryTab.new()
+	tab.origin=origin
+	var receipt=TabReceipt.new()
+	receipt.remember(tab,spectator,[-1,-2],C.TICK)
+	var record=JSON.parse_string(tab.data)
+	check(TabReceipt.inputs(record)==[-1,-2] and record.size()==4 and not "pin" in tab.data,"only the return credential, assigned pads, social settings and protocol")
+	var bad=record.duplicate(true)
+	bad.pads=[-1,-1]
+	check(TabReceipt.inputs(bad).is_empty(),"reject duplicate inputs")
+	bad.pads=[-2,"invalid"]
+	check(TabReceipt.inputs(bad).is_empty(),"reject malformed input data")
 	friend._send(1,["swap",0,friend.lobby_version,1,3])
 	step(22)
 	check(boss.seats==[0,1],"only a host can move another player")
@@ -67,6 +87,17 @@ func _initialize() -> void:
 	check(boss.table.reports.has(1) and not boss.table.reports.has(3),"flag follows its player")
 	check(spectator.table.blocked.has(1) and not spectator.table.blocked.has(3),"group block survives a seat swap")
 	check(spectator.table.muted.has(1) and spectator.table.sent.has(1),"individual mute and report stay on target")
+	# Repeat the transition from a saved tab, with a seat swap mid-reload.
+	receipt.loading=true
+	receipt.marks=record.marks
+	spectator.table.muted.clear()
+	spectator.table.blocked.clear()
+	spectator.table.sent.clear()
+	receipt.remember(tab,spectator,[-1,-2],C.TICK)
+	check(spectator.table.muted.has(1) and spectator.table.blocked.has(1) and spectator.table.sent.has(1),"moderation returns to the same player after reload")
+	check(spectator.table.blocked.size()==4 and not spectator.table.blocked.has(3),"never block the new occupant of the same chair")
+	receipt.clear(tab)
+	check(tab.data.is_empty() and not receipt.loading,"leaving clears the short-lived tab credential")
 	check(boss.swap_seats(1,3,boss.lobby_version),"put partners back together")
 	step(20)
 	check(friend.seats==[2,3,4,5] and boss.table.reports.has(3),"revert assignments")
@@ -101,7 +132,8 @@ func _initialize() -> void:
 	check(reload.resume_web(origin,secret,1),"request with stale seat count")
 	step(25)
 	check(not reload.connected and not reload.error.is_empty() and boss.connected,"a wrong seat count never takes over")
-	check(reload.resume_web(origin,secret,2),"same-tab rejoin")
+	receipt.remember(tab,boss,[-2,-1],C.TICK)
+	check(TabReceipt.new().recall(tab,reload)==[-2,-1],"same-tab rejoin with the original devices")
 	step(62)
 	check(boss.connected and not reload.connected and reload.token==secret and reload.waiting_for_link,"do not steal from a responsive tab")
 	var old_id=room.owners.find_key(1)

@@ -20,7 +20,7 @@ async function until(predicate,label,timeout=18000) {
 }
 async function open(browser,url,label) {
   const page=await browser.newPage({viewport:{width:800,height:450}})
-  const stats={sent:0,received:0,closed:false,heavy:0}
+  const stats={sent:0,received:0,closed:false,heavy:0,links:0}
   page.on('console',m=>{if(m.type()==='error')errors.push(label+' '+m.text().slice(0,360))})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',req=>{
@@ -28,12 +28,16 @@ async function open(browser,url,label) {
     if(req.url().includes('#'))errors.push('Key sent with request')
   })
   page.on('websocket',ws=>{
+    const link=++stats.links
+    stats.closed=false
+    assert.equal(new URL(ws.url()).pathname,'/room')
+    assert.equal(new URL(ws.url()).search,'')
     ws.on('framesent',()=>stats.sent++)
     ws.on('framereceived',m=>{
       stats.received++
       if(m.payload.length>240)stats.heavy++
     })
-    ws.on('close',()=>{stats.closed=true})
+    ws.on('close',()=>{if(link===stats.links)stats.closed=true})
   })
   await page.goto(url)
   await page.waitForSelector('#loading',{state:'detached'})
@@ -49,6 +53,24 @@ async function open(browser,url,label) {
     if(captures)await page.screenshot({path:resolve(captures,name+'.png'),timeout:25000})
   }
   return {page,click,shot,stats}
+}
+async function resumeTab(h, label, board=false) {
+  const old=h.stats.links, before=h.stats.heavy
+  const hasSeat=()=>h.page.evaluate(()=>{
+    const saved=JSON.parse(sessionStorage.getItem('bullion-bay-seat-v1')||'null')
+    if(!saved)return false
+    const r=JSON.parse(saved.room)
+    return r.token.length===48 && !r.pin && !r.state && !r.wallet && r.pads.length===1 && saved.expires>Date.now()
+  })
+  assert.ok(await hasSeat(),'private tab has a short-lived seat before reload')
+  await h.page.reload()
+  await h.page.waitForSelector('#loading',{state:'detached',timeout:40000})
+  await until(()=>h.stats.links>old && (!board || h.stats.heavy>before),'reload '+label,24000)
+  await sleep(1800)
+  await h.shot(label+'-resumed')
+  assert.equal(h.page.url(),base)
+  assert.ok(await hasSeat(),'seat remembered after reload')
+  assert.equal(h.stats.closed,false)
 }
 async function party(browser) {
   const h=await open(browser,base,'organizer')
@@ -73,6 +95,7 @@ async function party(browser) {
   await h.shot('host-order')
   await g.shot('guest-moved')
   await h.click(618,76)
+  await resumeTab(g,'guest-lobby')
   const prev=g.stats.heavy
   await h.click(590,398)
   await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')
@@ -80,10 +103,11 @@ async function party(browser) {
   await h.page.keyboard.press('Space')
   await until(()=>g.stats.heavy>=prev+2,'new turn state on second browser')
   await g.shot('guest-board')
+  await resumeTab(h,'organizer-board',true)
   assert.ok(!g.stats.closed&&!h.stats.closed)
   await g.page.close()
   await h.page.close()
-  console.log('PASS browser / private invite, guest lobby, launch and roll')
+  console.log('PASS browser / private invite, reload guest, launch, roll, reload organizer')
 }
 // Read visible pixels from an ordinary browser screenshot. The guided
 // lesson waits for input, so the checks can also run on software WebGL.

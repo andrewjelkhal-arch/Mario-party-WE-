@@ -78,7 +78,7 @@ func realign(before: Array,after: Array) -> void:
 			continue
 		for i in before.size():
 			var old=before[i]
-			if old.group==p.group and old.slot==p.slot:
+			if old.group==p.group and old.slot==p.slot and old.get("stamp",0)==p.get("stamp",0):
 				moved[i]=j
 				break
 	for dict in [next,bubbles,muted,blocked,reports,sent]:

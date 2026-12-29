@@ -81,6 +81,7 @@ var confirming_version=-1
 var test_mode=false
 var hub=null
 var browser=null
+var tab_seat=preload("res://network/browser_seat.gd").new()
 var launching_room=false
 
 func _ready() -> void:
@@ -126,6 +127,13 @@ func _ready() -> void:
 		join_code=browser.key
 		online=true
 		goto("join","connect")
+	elif browser and not test_mode:
+		var saved=tab_seat.recall(browser,room)
+		if not saved.is_empty():
+			devices=saved
+			locals=devices.size()
+			online=true
+			goto("waiting")
 	if movie_mode:
 		set_process_input(false)
 		set_physics_process(false)
@@ -376,6 +384,7 @@ func _join() -> void:
 	goto("waiting" if room.mode=="client" else "lobby")
 
 func _close(next: String="home") -> void:
+	tab_seat.clear(browser)
 	room.stop()
 	restore_pending=false
 	saves.suppressed=false
@@ -393,7 +402,9 @@ func _poll_room() -> void:
 	if not room.error.is_empty():
 		var reason=room.error
 		room.error=""
-		if online and page=="waiting":
+		var restoring=tab_seat.loading
+		tab_seat.clear(browser)
+		if online and page=="waiting" and not restoring:
 			goto("setup" if launching_room else "join","connect")
 		else:
 			goto("home")
@@ -570,6 +581,7 @@ func _physics_process(dt: float) -> void:
 		room.tick(dt,moves)
 		if not resumed and not session.book.is_empty(): session.book.fast_bots=true
 	_poll_room()
+	if browser and not test_mode: tab_seat.remember(browser,room,devices,dt)
 	_sync()
 	if room.mode=="client" and room.connected:
 		predictor.advance(room.state,room.seats,moves,room.ticks,room.acknowledged)
@@ -688,7 +700,11 @@ func back() -> void:
 		"saves":goto("home","continue" if not saves.slots.is_empty() else "local")
 		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
 		"setup":goto("arcade","game"+str(practice)) if practice>=0 else goto("home","host" if online else "local")
-		"waiting":room.stop(); goto("setup" if launching_room else "join","connect")
+		"waiting":
+			if tab_seat.loading: _close()
+			else:
+				room.stop()
+				goto("setup" if launching_room else "join","connect")
 		"lobby":
 			if room.mode!="couch":
 				show_menu("leave")

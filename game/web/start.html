@@ -42,8 +42,28 @@ const bar = document.querySelector('progress');
 // The key is in the fragment, never in an HTTP request. Remove it before play.
 const key = /^#[A-F0-9]{8}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 if (location.hash) history.replaceState(null,'',location.pathname);
+// The server owns the game. Keep only a short-lived return credential and
+// local input / moderation choices for an accidental reload of this tab.
+const seatKey='bullion-bay-seat-v1';
+function forgetSeat(){try{sessionStorage.removeItem(seatKey)}catch{}}
+const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
+if(key || !reload)forgetSeat();
 window.Party = {
   origin: location.origin, key,
+  forgetSeat,
+  keepSeat(room){
+    try{sessionStorage.setItem(seatKey, JSON.stringify({expires: Date.now()+45000, room}))}catch{}
+  },
+  restoreSeat(){
+    if(key || !reload)return '';
+    try{
+      const entry=JSON.parse(sessionStorage.getItem(seatKey));
+      const remaining=entry?.expires-Date.now();
+      if(remaining>0 && remaining<=45000 && typeof entry.room==='string' && entry.room.length<=2048)return entry.room;
+    }catch{}
+    forgetSeat();
+    return '';
+  },
   ask(){const answer=prompt('Paste the private invitation or type a room key.');stage.focus();return answer||''},
   copy(value) {
     // Non-HTTPS LAN hosts can still copy with a user gesture.

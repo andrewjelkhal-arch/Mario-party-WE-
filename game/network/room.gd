@@ -173,7 +173,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		_rotate_key()
 	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
-		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1})
+		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
 	seat_count=locals
 	lobby_version+=1
@@ -209,6 +209,7 @@ func open_hosted(options: Array,send: Callable) -> bool:
 	for i in seats:
 		lobby.players[i].group=0
 		lobby.players[i].slot=-1
+		lobby.players[i].stamp=0
 		lobby.players[i].online=false
 	seats=[]
 	seat_count=0
@@ -367,6 +368,7 @@ func _release(who: int) -> void:
 		if seat.group==who:
 			table.forget(i)
 			seat.group=0
+			seat.stamp=0
 			seat.slot=-1
 			seat.online=false
 	for key in credentials.keys():
@@ -448,6 +450,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 		credentials[secret]={"group":who,"wait":-1.0}
 	for slot in chosen.size():
 		var seat=chosen[slot]
+		if p[4]=="":lobby.players[seat].stamp=lobby_version+1
 		lobby.players[seat].slot=slot
 		lobby.players[seat].group=who
 		lobby.players[seat].online=true
