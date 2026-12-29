@@ -340,6 +340,7 @@ func start() -> void:
 	expect(app.modal=="pause","safe return from disconnected couch pad")
 	mouse("settings")
 	await draw()
+	await check_quality()
 	tap(KEY_ESCAPE)
 	await draw()
 	expect(app.modal=="pause","return to pause")
@@ -514,6 +515,32 @@ func check_swing(feed) -> void:
 	expect(feed.tool_bounds.size()>=8 and highest<=0.0001,"pick never obscures a lane cost")
 	expect(nearest < -feed.camera.near,"entire swing stays beyond the near clip plane")
 
+func check_quality() -> void:
+	var world=app.stage
+	var state=var_to_bytes(app.room.state)
+	var scene=app.scene
+	var book=app.parked
+	for low in [true,false]:
+		mouse("set_low")
+		mouse("set_motion")
+		await draw()
+		expect(app.stage==world and app.parked==book,"retain every scene on a graphics change")
+		expect(world.reduced==low and app.stage_low==low,"graphics and motion switch immediately")
+		if book!=null:expect(book.high!=low and app.parked_low==low and book.lamps[0].shadow_enabled!=low,"cached board quality")
+		if scene!=3:
+			expect(world.get_node("KeyLight").shadow_enabled!=low,"main shadow setting")
+		else:
+			for feed in world.feeds.values():
+				expect(feed.get_viewport().get_parent().stretch_shrink==(2 if low else 1),"mine resolution changes in place")
+				expect(feed.reduced==low,"motion for each split-screen camera")
+		if scene==1:
+			expect(world.high!=low,"board quality")
+			if world.rivals!=null:
+				expect(world.rivals.size.x==(576 if low else 864),"wagering portrait resolution")
+		elif scene==4:
+			expect((world.treads==null)==low,"tire marks follow graphics quality")
+		expect(var_to_bytes(app.room.state)==state,"graphics do not change the paused match")
+
 func run_match() -> void:
 	last_epoch=-1
 	var city=0
@@ -565,6 +592,17 @@ func run_match() -> void:
 					expect(app.session.book.human_min==1 and app.session.book.seat_interruptions==0,"handoff is not a network interruption")
 				if s.contest.game==1 and not modes.has(1):
 					check_swing(app.stage.feeds.values()[0])
+				if not modes.has(s.contest.game):
+					tap(KEY_ESCAPE)
+					await draw()
+					mouse("settings")
+					await draw()
+					await check_quality()
+					tap(KEY_ESCAPE)
+					await draw()
+					tap(KEY_ESCAPE)
+					await draw()
+					expect(app.modal=="","leave settings during a live game")
 				modes[s.contest.game]=true
 				expect(app.stage!=null and app.scene==s.contest.game+2,"correct 3D scene")
 				key(KEY_SPACE)
@@ -575,6 +613,17 @@ func run_match() -> void:
 				for which in [KEY_SPACE,KEY_D,KEY_ENTER,KEY_LEFT]:
 					key(which,false)
 			elif s.phase=="bet" or s.phase=="market":
+				if s.phase=="bet" and not s.contest.finale and not visited.has("portraits"):
+					visited.portraits=true
+					tap(KEY_ESCAPE)
+					await draw()
+					mouse("settings")
+					await draw()
+					await check_quality()
+					tap(KEY_ESCAPE)
+					await draw()
+					tap(KEY_ESCAPE)
+					await draw()
 				tap(KEY_UP)
 				tap(KEY_S)
 				for i in [1,0]:

@@ -180,7 +180,8 @@ func _save() -> void:
 	for k in prefs:
 		file.set_value("user",k,prefs[k])
 	file.set_value("inputs","map",pad.save_map())
-	file.save(CONFIG)
+	if file.save(CONFIG)!=OK:
+		toast("Settings changed for this session. Check storage to keep them.")
 
 func _window() -> void:
 	if DisplayServer.get_name()=="headless" or test_mode:
@@ -811,6 +812,16 @@ func back() -> void:
 			else:
 				show_menu("pause")
 
+func _graphics() -> void:
+	var lighting=preload("res://view/light.gd")
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if prefs.low else Viewport.MSAA_2X
+	if stage!=null:
+		stage_low=prefs.low
+		lighting.set_quality(stage,not prefs.low)
+	if parked!=null:
+		parked_low=prefs.low
+		lighting.set_quality(parked,not prefs.low)
+
 func _setting(key: String) -> void:
 	var last=key.right(1)
 	if last in ["-","+"]:
@@ -821,6 +832,8 @@ func _setting(key: String) -> void:
 		prefs[name_key]=not prefs[name_key]
 		if name_key=="fullscreen":
 			_window()
+		elif name_key=="low":
+			_graphics()
 	audio.settings(prefs)
 	_save()
 

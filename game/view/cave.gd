@@ -43,6 +43,13 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		feeds[i]=tunnel
 	refresh(s,0.0,0.0)
 
+func quality(high: bool) -> void:
+	low=not high
+	for lens in feeds.values():
+		var vp=lens.get_viewport()
+		vp.msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+		vp.get_parent().stretch_shrink=1 if high else 2
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	for i in feeds:
 		feeds[i].reduced=reduced

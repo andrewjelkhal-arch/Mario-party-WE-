@@ -10,11 +10,14 @@ var calls=[0,0]
 var applause=[-10.0,-10.0]
 var epoch=-1
 
+func quality(high: bool) -> void:
+	size=Vector2i(864,333) if high else Vector2i(576,222)
+	msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+
 func setup(high: bool) -> void:
 	own_world_3d=true
 	transparent_bg=true
-	size=Vector2i(864,333) if high else Vector2i(576,222)
-	msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+	quality(high)
 	render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var world=Node3D.new()
 	add_child(world)

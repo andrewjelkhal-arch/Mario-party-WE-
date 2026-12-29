@@ -11,6 +11,7 @@ const FX=preload("res://view/particles.gd")
 const W=Road.HALF_ROAD
 const CAM=Vector3(0,32.0,16.4)
 var world: WorldEnvironment
+var water: ShaderMaterial
 var express=false
 var camera: Camera3D
 var cars=[]
@@ -77,13 +78,21 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		shots.append(shot)
 	add_child(sparks)
 	sparks.setup(96)
-	if shadows:
+	quality(shadows)
+
+func quality(high: bool) -> void:
+	if not high and treads!=null:
+		treads.free()
+		treads=null
+		for car in cars:car.erase("axle")
+	elif high and treads==null:
 		treads=preload("res://view/treads.gd").new()
 		add_child(treads)
 
 func _environment(root: Node3D) -> void:
 	var sea=City.water(self,-1.41)
-	if express:sea.material_override.set_shader_parameter("dusk",0.93)
+	water=sea.material_override
+	if express:water.set_shader_parameter("dusk",0.93)
 	for k in 44:
 		var t=TAU*k/44
 		var p=v(Road.point(t,W+1.12))
@@ -266,6 +275,8 @@ func _car(data: Dictionary) -> Dictionary:
 
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
+	water.set_shader_parameter("tide_scale",0.0 if reduced else 1.0)
+	sparks.visible=not reduced
 	if treads: treads.fade(dt)
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
@@ -314,7 +325,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 			for dash in n.dots:
 				dash.visible=dash.position.x<dist-0.495
 		n.jets.visible=c.boost>0
-		n.jets.scale.x=0.93+sin(t*34.5)*0.17
+		n.jets.scale.x=1.0 if reduced else 0.93+sin(t*34.5)*0.17
 		n.exhaust=maxf(0.0,n.exhaust-dt)
 		if c.boost>0 and not reduced and n.exhaust<=0:
 			sparks.burst(n.root.position-v(c.f, -0.3),["65ffff",n.color],1,0.33)
@@ -335,7 +346,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if shot.visible:
 			shot.position=v(a.shots[i].p,1.03)
 			shot.rotation.y=yaw(a.shots[i].v)
-	shake=maxf(0,shake-dt)
+	shake=0.0 if reduced else maxf(0,shake-dt)
 	camera.position=CAM+shake*Vector3(0.43*sin(t*83),cos(t*50)*0.13,0.16)
 	sparks.step(dt)
 

@@ -97,6 +97,10 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 		players.append({"base":base,"figure":figure,"init":false})
 	refresh(s,0.0,0.0)
 
+func quality(enabled: bool) -> void:
+	high=enabled
+	if rivals:rivals.quality(high)
+
 func _land(parent: Node3D, y: float, height: float, expand: float, col: String) -> void:
 	var top=SurfaceTool.new()
 	top.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -364,8 +368,9 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	_light(s,dt)
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)
+	var ambient=0.0 if reduced else t
 	for j in buses.size():
-		var k=fmod(j*5.3+t*0.985,32.0)
+		var k=fmod(j*5.3+ambient*0.985,32.0)
 		var n=floori(k)
 		var a=path(n)*Vector3(0.792,1,0.687)
 		var b=path(n+1)*Vector3(0.792,1,0.687)
@@ -373,10 +378,10 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		buses[j].rotation.y=atan2(a.z-b.z,b.x-a.x)
 	for i in boats.size():
 		var boat=boats[i]
-		boat.position=Vector3(fposmod(t*(1.5+i*0.35)+i*16.14,54.0)-27.0,WATER+0.024,
+		boat.position=Vector3(fposmod(ambient*(1.5+i*0.35)+i*16.14,54.0)-27.0,WATER+0.024,
 			[-13.6,13.42,15.8,-17.09][i])
-		boat.rotation.z=sin(t*1.69+i)*0.048
-	coin.rotation.y=sin(t*0.78)*0.748
+		boat.rotation.z=sin(ambient*1.69+i)*0.048
+	coin.rotation.y=sin(ambient*0.78)*0.748
 	coin.rotation.x=0.94
 	var selected=s.actor if s.actor>=0 else s.turn
 	_gather(s,selected)
@@ -394,18 +399,18 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		p.base.position=_place(s,i,group)
 		p.base.scale=Vector3.ONE*size
 		p.figure.visible=not stacked or group[0]==i
-		p.base.rotation.y=0.12*cos(0.8*t+float(i))
+		p.base.rotation.y=0.12*cos(0.8*ambient+float(i))
 		if p.figure.visible:p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
 		if current:
 			marker.visible=moving
-			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(t*4.58))
+			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(ambient*4.58))
 			active_ring.position=p.base.position+Vector3.UP*0.046
 			active_ring.scale=Vector3.ONE*(size*1.59)
 			active_ring.visible=not moving
 	var delta=Vector3.ZERO
 	if not reduced:
 		delta=players[selected].base.position*Vector3(0.036,0.0,0.034)
-	camera.position=camera.position.lerp(VIEW+delta,1.0-exp(-dt*4.12))
+	camera.position=VIEW if reduced else camera.position.lerp(VIEW+delta,1.0-exp(-dt*4.12))
 
 func projected(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
@@ -419,7 +424,7 @@ func _light(s: Dictionary,dt: float) -> void:
 	var night=smoothstep(0.67,1.0,daylight)
 	sea.set_shader_parameter("dusk",dusk)
 	sea.set_shader_parameter("night",night)
-	sea.set_shader_parameter("tide_scale",0.19 if reduced else 0.88)
+	sea.set_shader_parameter("tide_scale",0.0 if reduced else 0.88)
 	lamps[0].light_color=Color("ffe1b7").lerp(Color("ffac7f"),dusk).lerp(Color("94bfff"),night)
 	lamps[0].light_energy=1.42+0.16*dusk-0.61*night
 	lamps[0].rotation_degrees.x=-49+16*dusk-24*night

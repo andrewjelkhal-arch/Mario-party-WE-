@@ -176,7 +176,8 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a = s.arena
 	var scale_arena=a.radius/Arena.RADIUS
 	platform.scale=Vector3(scale_arena,1,scale_arena)
-	airship.position=Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
+	effects.visible=not reduced
+	airship.position=Vector3(-5.0,-4.34,-12.54) if reduced else Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
 	if zone:
 		var center=Arena.zone(a)
 		zone.position=Vector3(center.x,0.068,center.y)
@@ -258,12 +259,12 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.face.visible=n.circle.visible
 		var screen=n.root.position+Vector3.UP*2.37-Vector3.BACK*0.28
 		tags[i]=camera.unproject_position(screen)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
-	shake=maxf(0,shake-dt)
+	shake=0.0 if reduced else maxf(0,shake-dt)
 	var camera_bias=Vector3.ZERO
 	if not reduced:
 		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
 	camera.position=CAM+camera_bias
-	camera.fov=lerpf(31.0,39.59,scale_arena*scale_arena)
+	camera.fov=39.59 if reduced else lerpf(31.0,39.59,scale_arena*scale_arena)
 	wind=a.gust
 	for i in papers.size():
 		var bill=papers[i]

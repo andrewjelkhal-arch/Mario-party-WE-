@@ -193,7 +193,7 @@ func settings() -> void:
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
 			button("set_"+key,Rect2(x,y+21,604,54),value,false,true,24)
 	text("Auto roll waits one second. It always stops for a building permit, purchase, challenge or bet.",108,757,1376,21,SILVER)
-	text("Streamer mode hides room invitations. Graphics settings take effect at the next scene.",69,844,1400,22,SILVER)
+	text("Streamer mode hides room invitations. Performance mode reduces shadows and detail.",69,844,1400,22,SILVER)
 
 func guide() -> void:
 	bg("How to play","FIELD GUIDE")

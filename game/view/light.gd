@@ -17,10 +17,16 @@ static func studio(parent: Node3D, bg: String="0d425a", cold: bool=false, shadow
 	env.adjustment_contrast=1.05
 	w.environment=env
 	parent.add_child(w)
-	sun(parent,Vector3(-49,-42,-10),"ffe1b7" if not cold else "aaddff",1.43,shadows)
+	sun(parent,Vector3(-49,-42,-10),"ffe1b7" if not cold else "aaddff",1.43,shadows).name="KeyLight"
 	sun(parent,Vector3(-28,138,35),"ffaf5e" if not cold else "38dffa",1.71).name="RimLight"
 	sun(parent,Vector3(-12,55,0),"8cd7ff",0.50)
 	return w
+
+# Quality is local. Leave the active scene, animation and match clock alone.
+static func set_quality(stage: Node3D,high: bool) -> void:
+	var light=stage.get_node_or_null("KeyLight")
+	if light:light.shadow_enabled=high
+	if stage.has_method("quality"):stage.quality(high)
 
 static func sun(parent: Node3D, turn: Vector3, color: String, energy: float, shadows: bool=false) -> DirectionalLight3D:
 	var n=DirectionalLight3D.new()

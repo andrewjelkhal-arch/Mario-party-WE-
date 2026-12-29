@@ -380,7 +380,7 @@ func board(s: Dictionary) -> void:
 				_build_mark(s.built,true)
 			var age=s.duration-s.timer
 			var spin=s.phase=="move" and age<C.MOVE_START*C.DIE_REVEAL
-			var face=1+floori(t*17)%6 if spin else 0 if s.phase=="roll" else s.die
+			var face=0 if spin or s.phase=="roll" else s.die
 			var angle=-0.117
 			if not app.prefs.motion:
 				angle=age*14 if spin else -0.117+0.11*sin(t*2.42)
