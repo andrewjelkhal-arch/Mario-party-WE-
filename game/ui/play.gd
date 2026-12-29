@@ -1,6 +1,7 @@
 extends "res://ui/bulletin.gd"
 ## Cast selection, city turns, portfolio and markets.
 const Auction=preload("res://core/auction.gd")
+const Turns=preload("res://core/match.gd")
 const Pad=preload("res://controls.gd")
 
 func side_name(s: Dictionary,k: int) -> String:
@@ -246,6 +247,11 @@ func board_header(s: Dictionary) -> void:
 	var gap=40 if pace else 47
 	if s.contract.get("sponsored",false) and s.phase in ["notice","owner"]:
 		banner("CITY LEASE    /    DRAW",start,54,284,GOLD)
+	elif s.phase=="owner" and (s.turn!=s.contract.guest or s.contract.has("representative")):
+		var who=s.seats[s.contract.owner].name
+		var who_for=s.seats[s.contract.owner^1].name if s.duo else ""
+		var intro=who+" represents "+who_for if s.contract.has("representative") else "Duel called   /   "+C.space(s.contract.lot).name
+		banner(intro.to_upper(),start,54,378,COOL)
 	elif s.phase not in ["bet","market"]:
 		var box=Rect2(start,29,71+s.seats.size()*gap,51)
 		panel(box,NAVY,15,1,STROKE)
@@ -260,7 +266,9 @@ func board_header(s: Dictionary) -> void:
 				avatar(s.seats[i].face,i,pos,(19 if j==s.number else 14) if pace else (21 if j==s.number else 15),j==s.number)
 		var claims=B.pending(s).size()
 		if claims>0:
-			button("claims",Rect2(box.end.x+10,27,102 if pace else 154,53),("1 claim" if pace else "1 rent claim") if claims==1 else str(claims)+" claims",true,true,19,HOT)
+			var queued=Turns.waiting(s)
+			var tag=("1 claim" if pace else "1 rent claim") if claims==1 else str(claims)+" claims"
+			button("claims",Rect2(box.end.x+10,27,102 if pace else 154,53),"On hold" if queued else tag,true,true,19,GOLD if queued else HOT)
 	if pace:
 		button("speed",Rect2(966,27,106,53),"Bots 2×" if app.prefs.fast_cpu else "Bots 1×",app.prefs.fast_cpu,true,19,COOL)
 	button("details",Rect2(1284,27,208,53),"Standings",false,true,22)
@@ -344,7 +352,7 @@ func _turn_flag(s: Dictionary) -> int:
 	if app.stage.trim.inspect>=0:return app.stage.trim.inspect
 	if s.phase=="roll" and not s.projects.is_empty() and s.actor in app.room.seats and app.stage.pointing<0:return -1
 	var stage=app.stage
-	var seat=s.contract.guest if s.contract.get("sponsored",false) else s.turn
+	var seat=Turns.visitor(s)
 	if stage.pointing>=0 and stage.pointing<s.seats.size():seat=stage.pointing
 	var index=s.seats[seat].pos
 	var p=stage.projected(stage.points[index]+Vector3.UP*0.62)
@@ -418,7 +426,7 @@ func board(s: Dictionary) -> void:
 	var device_group=app.room.lobby.players[i].group
 	var tag="YOUR TURN" if i in app.room.seats else "BOT TURN" if device_group==0 else "HOST TURN" if device_group==1 else "GUEST TURN"
 	if s.phase=="owner":
-		tag="LANDLORD"
+		tag="CO-OWNER" if s.contract.has("representative") else "LANDLORD"
 	if s.phase=="roll" and not s.projects.is_empty() and i in app.room.seats:
 		tag="CITY PERMIT"
 	if s.phase=="notice":
@@ -496,12 +504,19 @@ func board(s: Dictionary) -> void:
 				text(("RENT   /   "+space.name).to_upper(),a,by,bw,18,HOT,BOLD)
 				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
 				var terms="Beat "+owner+" to skip rent. Lose and pay up to "+cost+"."
-				if not d.featured:
+				if d.get("waiting",false):
+					terms="Duel within %d turns or face %s in the finale. Lose up to %s."%[C.MAX_DUEL_WAIT,owner,cost]
+				elif not d.featured:
 					terms="Beat "+owner+" in the finale or pay up to "+cost+"."
+				elif d.has("representative"):
+					terms="%s defends for %s. Win to skip rent. Lose up to %s."%[s.seats[d.representative].name,owner,cost]
+				elif Turns.waiting(s):
+					terms="First time for "+owner+". Take the duel now or pay rent. Risk "+cost+"."
 				paragraph(terms,a,by+91,bw,23,SILVER)
 				if d.bounty:
 					text("Leader bounty    +"+str(C.BOUNTY),a,by+190,bw,21,GOLD,BOLD)
-				_pick(s,"challenge","Challenge",x,y+377,w,true)
+				var label="Claim duel" if d.featured and Turns.waiting(s) else "Challenge"
+				_pick(s,"challenge",label,x,y+377,w,true)
 				var due=mini(d.amount,B.account(s,d.guest).cash)
 				_pick(s,"pay",("Pay rent   " if due==d.amount else "Pay last   ")+amount(due),x,y+449,w,false)
 			else:
@@ -544,7 +559,8 @@ func board(s: Dictionary) -> void:
 
 func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	var deal=s.contract
-	banner("FINALE CLAIM",x+23,y+167,199,HOT)
+	var held=deal.get("waiting",false)
+	banner("DUEL ON HOLD" if held else "FINALE CLAIM",x+23,y+167,199,GOLD if held else HOT)
 	for j in 2:
 		var id=deal.guest if j==0 else deal.owner
 		var left=x+23+170*j
@@ -552,7 +568,10 @@ func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 		text(s.seats[id].name,left,y+339,142,26,pc(id),BOLD,M)
 	text("VS",x+139,y+262,81,36,SILVER,BIG,M)
 	text("RENT    "+amount(deal.amount)+"  ×"+str(C.CHALLENGE_MULT),x+24,y+398,w-48,40,GOLD,BIG,M)
-	text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,19,WHITE,BOLD,M)
+	if held:
+		text("First-time landlords get priority",x+17,y+443,w-34,20,GOLD,BOLD,M)
+		text("Up to %d turns or the finale"%C.MAX_DUEL_WAIT,x+17,y+472,w-34,19,WHITE,BODY,M)
+	else:text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,19,WHITE,BOLD,M)
 	valuebar(Rect2(x+25,y+502,w-50,6),s.timer/s.duration,HOT)
 
 func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:

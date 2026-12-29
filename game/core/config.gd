@@ -104,6 +104,8 @@ static func motion_age(s: Dictionary) -> float:
 
 const NOTICE_SECONDS = 2.45
 const LARGE_TABLE = 6
+# Only wait when an unserved landlord is actually in reach at a busy table.
+const MAX_DUEL_WAIT = 2
 const LARGE_DECISION_SECONDS = 8.0
 const FULL_DECISION_SECONDS = 6.0
 const REPEAT_RESULTS_SECONDS = 5.0
@@ -138,7 +140,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 15
+const PROTOCOL = 16
 
 const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0

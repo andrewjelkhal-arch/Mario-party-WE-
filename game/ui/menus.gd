@@ -305,7 +305,7 @@ func guide() -> void:
 		button("learn",Rect2(1035,125,486,60),"Try a guided Rent Duel",true,true,24,GOLD,true)
 	var rows=[
 		[["Buy the block","Buy lots and add floors when you visit. In rounds %s, a permit also lets you build or buy a suggested lot before rolling. Own all three lots for double rent."%", ".join(C.PERMIT_ROUNDS)],
-		["Fight the rent","On a rival’s lot, pay rent or challenge. Win to pay nothing. Lose and pay double. A draw costs normal rent. After one duel, the round finale settles any more challenges."],
+		["Fight the rent","Pay or challenge. Win to skip rent. Lose and pay double. Ties cost normal rent. One duel per round, then the finale settles claims. First-time landlords get priority at busy tables."],
 		["Win the city","Everyone plays the round finale. The district with the most floors hosts it. Finish with the most cash plus property and floors, minus debt. You stay in even if you run out of cash."]],
 		[["Cut or rig","Send a temp to defend your rent and collect a cut of losing bets, at least %d chips. Or play with a perk instead. Pass on a lot to auction it when offered. A sale earns you %d%%."%[C.HOST_GUARANTEE,C.SALE_LISTING]],
 		["Back a winner","Bet at least %d, up to %d%% of your wallet. Contestants can only back their side. Winners get their stake plus a share of losses after fees. Tied or unmatched pools get refunds."%[C.MIN_STAKE,C.MAX_STAKE_PCT]],

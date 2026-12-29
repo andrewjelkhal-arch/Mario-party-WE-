@@ -209,10 +209,14 @@ static func _markets(s: Dictionary) -> bool:
 		if B.same(s,deal.owner,deal.guest) or not _index(deal.get("lot"),C.SPACES,-1):return false
 		if not _ints(deal,["amount","cut"]) or not deal.get("featured") is bool or not deal.get("bounty") is bool:return false
 		if not _index(deal.get("course",0),4):return false
+		if not deal.get("waiting",false) is bool:return false
+		if deal.has("representative"):
+			if not s.duo or not _index(deal.representative,count) or not B.same(s,deal.owner,deal.representative):return false
 		if not deal.get("sponsored") is bool or deal.sponsored!=(deal.lot==-1): return false
 	if s.overflow.size()>count:return false
 	var tenants=[]
 	for claim in s.overflow:
+		if claim.get("waiting",false) and (not tenants.is_empty() or s.spotlight or claim.featured):return false
 		if claim.guest in tenants:return false
 		tenants.append(claim.guest)
 	if s.phase=="owner" and (not _index(s.contract.get("game"),C.TITLES.size()) or s.actor!=s.contract.owner):return false

@@ -25,6 +25,7 @@ func _initialize() -> void:
 	archived()
 	permits()
 	wait_restore()
+	held_claim()
 	for game in C.TITLES.size():
 		for course in 4: arena_checkpoint(game,course)
 	for duo in [false,true]:
@@ -109,6 +110,27 @@ func integrity() -> void:
 	room.open(4,1,false,4,2)
 	room.launch(345)
 	check(not after.save("manual",room,dev),"practice never saved")
+	room.stop()
+
+func held_claim() -> void:
+	var room=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	room.open(8,4,false,12,-1)
+	room.assign_couch([0,1,4,5])
+	room.launch(20484)
+	preload("res://../tests/held.gd").prepare(room.game)
+	room.choose(0,room.state.epoch,"challenge")
+	if check(store.save("manual",room,[-2,-1,6,7]),"save dispute on hold"):
+		room.stop()
+		check(store.restore("manual",room,[-2,-1,6,7])==[-2,-1,6,7],"keep all four inputs")
+		room.tick(room.state.timer)
+		check(room.state.phase=="roll" and room.game.waiting(room.state),"first-time player still in range")
+		room.stop()
+		check(store.restore("manual",room,[-2,-1,6])==[-2,-1,6],"restore with missing input")
+		check(room.game.seated==[0,1,4],"restore uses real seats immediately")
+		room.tick(room.state.timer)
+		check(room.state.phase=="owner" and room.state.actor==4,"never wait on the missing player")
 	room.stop()
 
 func wait_restore() -> void:

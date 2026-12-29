@@ -149,6 +149,16 @@ func _turn() -> void:
 	_stage("roll",C.FAST_ROLL_SECONDS if fast else C.ROLL_SECONDS,s.turn)
 
 func _advance() -> void:
+	if waiting(s):
+		var first=s.round_order.find(s.overflow.front().guest)
+		if not _reachable(first,B.Bills.served(s)):
+			# Keep the cursor on the just-finished board turn. The stored
+			# guest and locked rent, not the cursor, define this contest.
+			s.contract=s.overflow.pop_front()
+			s.contract.erase("waiting")
+			s.contract.featured=true
+			_challenge()
+			return
 	if not s.spotlight and s.duels==0 and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:
 		# The city leases a vacant venue, even if nobody has bought a property.
 		# The last player to roll has finished. Draw two rival seats
@@ -377,10 +387,56 @@ func _market_result() -> void:
 		"%d + %d + %d     /     %d correct predictions" % [s.market.dice[0],
 			s.market.dice[1],s.market.dice[2],s.market.won.size()],"market","advance",true)
 
+# The turn cursor stays put while a held challenge is heard. Point to
+# the actual guest even when a different player rolled most recently.
+static func visitor(s: Dictionary) -> int:
+	if s.phase=="owner" or s.contract.get("sponsored",false):return s.contract.guest
+	return s.turn
+
+static func waiting(s: Dictionary) -> bool:
+	return not s.spotlight and not s.overflow.is_empty() and s.overflow.front().get("waiting",false)
+
+func _wait_limit() -> int:
+	return C.MAX_DUEL_WAIT if s.seats.size()>=C.LARGE_TABLE else 0
+
+func _represent(owner: int,handled: Array) -> int:
+	if not s.duo:return owner
+	var other=owner^1
+	if (owner in seated)!=(other in seated):return owner if owner in seated else other
+	return other if owner in handled and other not in handled else owner
+
+func _debut(owner: int,handled: Array) -> bool:
+	return owner not in handled and (seated.is_empty() or owner in seated)
+
+# Only public positions and existing deeds enter this decision. The
+# future die and event deck are never inspected. Check again after each
+# intervening turn in case a lot changed hands or a player left.
+func _reachable(start: int,handled: Array) -> bool:
+	var stop=mini(s.seats.size(),start+_wait_limit()+1)
+	for k in range(s.number+1,stop):
+		var guest=s.round_order[k]
+		for step in range(1,C.DIE+1):
+			var owner=s.lots[(s.seats[guest].pos+step)%C.SPACES].owner
+			if owner<0 or B.same(s,owner,guest):continue
+			if _debut(_represent(owner,handled),handled):return true
+	return false
+
 func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 	s.contract = {"owner":owner,"lot":lot,"amount":amount,"guest":s.turn,
 		"featured":not s.spotlight,"sponsored":sponsored,"cut":B.cut(s,lot),
 		"bounty":B.same(s,B.sole_leader(s),owner)}
+	if s.spotlight:return
+	var handled=B.Bills.served(s)
+	var representative=_represent(owner,handled)
+	if not sponsored and not _debut(representative,handled):
+		if waiting(s):
+			s.contract.featured=false
+			return
+		if representative in handled and _reachable(s.number,handled):
+			s.contract.featured=false
+			s.contract.waiting=true
+			return
+	if owner!=representative:s.contract.representative=representative
 
 func _pay() -> void:
 	var deal = s.contract
@@ -419,11 +475,25 @@ func _choose_game(finale: bool) -> int:
 	return choice
 
 func _challenge() -> void:
-	if s.spotlight:
+	if s.spotlight or not s.contract.featured:
 		s.overflow.append(s.contract.duplicate())
-		_news("Finale claim","%s vs %s for %d rent. Lose and pay double." % [
+		var held=s.contract.get("waiting",false)
+		var title="Duel on hold" if held else "Finale claim"
+		_news(title,"%s vs %s for %d rent. Lose and pay double." % [
 			s.seats[s.turn].name,s.seats[s.contract.owner].name,s.contract.amount],"duel")
 	else:
+		# The new landlord gets the duel. Earlier claims now settle in
+		# the finale at the price recorded when the tenant landed.
+		if waiting(s):s.overflow.front().erase("waiting")
+		# The role belongs to the team. If a designated partner went
+		# offline before acceptance, let the other person answer.
+		if s.duo:
+			var chosen=s.contract.get("representative",s.contract.owner)
+			if chosen not in seated and (chosen^1) in seated:chosen=chosen^1
+			if chosen==s.contract.owner:s.contract.erase("representative")
+			else:
+				s.contract.representative=chosen
+				s.contract.owner=chosen
 		s.contract.game = _choose_game(false)
 		# Track duel courses separately so bystanders still get all four
 		# finales. Lock the terms before the landlord takes the decision.

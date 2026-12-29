@@ -62,6 +62,10 @@ func _update(board,s: Dictionary,t: float) -> void:
 	var complete=false
 	var upgrade=false
 	var permit=false
+	if s.phase in ["rent","owner"] and s.contract.lot>=0:
+		var color=Color(C.INK[s.contract.owner])
+		_light(board,s.contract.lot,color.lightened(0.2),0.2)
+		return
 	if s.phase in ["buy","upgrade"]:
 		index=s.seats[s.turn].pos
 	elif s.phase=="roll" and not s.projects.is_empty() and s.turn in board.local_seats:

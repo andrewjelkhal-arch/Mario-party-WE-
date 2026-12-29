@@ -9,6 +9,7 @@ const Light=preload("res://view/light.gd")
 const Actor=preload("res://view/actor.gd")
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
+const Turns=preload("res://core/match.gd")
 const QUADRANT=[Vector2(0,9.65),Vector2(2.68,9.65),Vector2(5.36,9.65),
 	Vector2(8.04,9.59),Vector2(10.73,9.28),Vector2(13.03,7.98),
 	Vector2(14.38,5.65),Vector2(14.69,2.83),Vector2(14.70,0)]
@@ -297,7 +298,7 @@ func _gather(s: Dictionary,selected: int) -> void:
 		var group=occupants[tile]
 		if group.size()<=2:continue
 		var front=group[0]
-		for i in [pointing,selected,s.turn]+local_seats:
+		for i in [pointing,Turns.visitor(s),selected]+local_seats:
 			if i in group:
 				front=i
 				break

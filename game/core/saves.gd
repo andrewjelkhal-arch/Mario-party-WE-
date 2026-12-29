@@ -194,6 +194,9 @@ func restore(id: String,room,available: Array) -> Array:
 	room.game.rng.seed=data.seed
 	room.game.rng.state=data.rng
 	for field in PRIVATE_FIELDS:room.game.set(field,data.private[field])
+	# Preserve the simulation's seat order. Only players whose controller
+	# cannot be replaced are absent from the restored human roster.
+	if not covered.is_empty():room.game.seated=room.game.seated.filter(func(i):return i in people)
 	room.state=s
 	# A decision saved while waiting can have a single simulation tick
 	# remaining. Give it a full window when restoring into timed play.

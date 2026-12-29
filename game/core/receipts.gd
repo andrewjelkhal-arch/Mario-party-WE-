@@ -46,6 +46,20 @@ static func unpack(a,n: int) -> Dictionary:
 		"fee":a[Head.FEE],"voided":bool(a[Head.VOIDED]),"sides":teams,"winners":winners,
 		"rows":lines,"claims":a.slice(t)}
 
+## A seat has acted as landlord if it chose the perk or sent its temp.
+## Use both old and compact bills without unpacking every wallet.
+static func served(s: Dictionary) -> Array:
+	var people=[]
+	for row in s.get("receipts",[]):
+		if row.get("finale",true):continue
+		var actor=maxi(row.get("rig",-1),row.get("proxy",-1))
+		if actor>=0 and actor not in people:people.append(actor)
+	for row in s.get("archive",[]):
+		if row[Head.FINALE]:continue
+		var actor=maxi(row[Head.RIG],row[Head.PROXY])
+		if actor>=0 and actor not in people:people.append(actor)
+	return people
+
 static func count(s: Dictionary) -> int:
 	return s.receipts.size()+s.get("archive",[]).size()
 

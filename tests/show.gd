@@ -198,6 +198,22 @@ func setup(mode: String):
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
+	if mode in ["first_offer","hold","waiting","waitbook","priority","given","handoff","acting"]:
+		m.seated=range(count)
+		preload("res://../tests/held.gd").prepare(m)
+		if mode not in ["first_offer","handoff"]:
+			m.decide(s.actor,s.epoch,"challenge")
+		if mode in ["waiting","waitbook","priority","given"]:
+			m.tick(s.duration,m.seated,{})
+			if mode=="priority":
+				s.seats[s.turn].pos=13
+				m._land()
+			if mode=="given":
+				s.lots[13].owner=4
+				m._advance()
+		app.goto("match")
+		if mode=="waitbook":app.activate("claims")
+		return
 	if not cast.is_empty():
 		var unused=range(8).filter(func(i):return i not in cast)
 		for i in count:

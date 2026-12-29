@@ -429,6 +429,7 @@ func _release(who: int) -> void:
 	_lobby_changed()
 
 func _lobby_changed() -> void:
+	if game and not state.is_empty() and mode=="host":game.seated=participants()
 	lobby_version+=1
 	serial+=1
 	if mode=="host":
