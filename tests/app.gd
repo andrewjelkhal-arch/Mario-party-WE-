@@ -502,6 +502,31 @@ func start() -> void:
 	await draw()
 	validate_menu()
 	expect(app.book_view=="ledger" and app.ledger_page==0,"latest entries from closing bell")
+	mouse("transaction0")
+	await draw()
+	validate_menu()
+	expect(app.book_view=="receipts" and app.receipt_index==0,"open the closing receipt directly from the ledger")
+	var rent_slip=-1
+	for i in B.Bills.count(final_book):
+		if not B.Bills.get_bill(final_book,i).claims.is_empty():
+			rent_slip=i
+			break
+	expect(rent_slip>=0,"real game posted rent details")
+	for i in rent_slip:
+		mouse("previous_bill")
+		await draw()
+	if rent_slip>=0:
+		expect(app.receipt_index==rent_slip,"browse to first rent bill")
+		mouse("bill_items")
+		await draw()
+		validate_menu()
+		expect(app.rent_items,"open claim details")
+		tap(KEY_ESCAPE)
+		await draw()
+		expect(not app.rent_items and app.receipt_index==rent_slip,"return to the same receipt")
+	tap(KEY_ESCAPE)
+	await draw()
+	expect(app.book_view=="ledger" and app.ui.focus=="transaction0","return to same highlighted line")
 	for i in final_book.accounts.size():
 		var seat=B.holder(final_book,i)
 		mouse("account"+str(seat))

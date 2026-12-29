@@ -332,14 +332,14 @@ func setup(mode: String):
 					if i>=locals or mode=="hammer": m.decide(i,s.epoch,"bid",0,140+i*10)
 				if mode=="hammer":m._hammer()
 				s.timer-=1
-			"claims","closing_bets","bill":
+			"claims","closing_bets","bill","rent_items":
 				for i in range(1,count):
 					if B.same(s,0,i): continue
 					s.overflow.append({"guest":i,"owner":0,"lot":1,"amount":76+i*9,"bounty":i%2==0})
 				if mode!="claims":
 					m._finale(0)
 					for i in range(locals if mode=="closing_bets" else 0,count):m._pick(i,true)
-				if mode=="bill":
+				if mode in ["bill","rent_items"]:
 					m._brief()
 					for i in count: s.arena.actors[i].score=(count-i)*10
 					m._resolve()
@@ -475,7 +475,8 @@ func setup(mode: String):
 	elif mode=="locate":
 		app.ui.use_mouse=false
 		app.ui.focus="sheet4"
-	if mode=="bill":app.activate("receipts")
+	if mode in ["bill","rent_items"]:app.activate("receipts")
+	if mode=="rent_items":app.activate("bill_items")
 	if mode=="claims":app.activate("claims")
 	if mode in ["pause","details","leave"]:
 		app.show_menu(mode)

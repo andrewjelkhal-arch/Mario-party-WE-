@@ -136,11 +136,11 @@ func _receipt_name(s: Dictionary,r: Dictionary,side: int) -> String:
 
 func receipts(s: Dictionary) -> void:
 	_books_title("RECEIPTS")
-	var n=s.receipts.size()
+	var n=B.Bills.count(s)
 	var idx=clampi(app.receipt_index,0,n-1)
-	var r=s.receipts[idx]
+	var r=B.Bills.get_bill(s,idx)
 	knob("previous_bill",463,91,-1,idx<n-1)
-	text("Latest" if idx==0 else str(idx)+" back",492,91,143,21,WHITE,BOLD,M)
+	text("%d of %d"%[idx+1,n],492,91,143,21,WHITE,BOLD,M)
 	knob("next_bill",665,91,1,idx>0)
 	var event="Finale" if r.finale else "Rigged duel" if r.rig>=0 else "Rent duel   /   Temp"
 	var layout=r.get("course",0)
@@ -153,6 +153,14 @@ func receipts(s: Dictionary) -> void:
 	elif r.voided:summary="Pool    "+amount(r.total)+"     /     All bets refunded"
 	if r.proxy>=0 and r.fee<C.HOST_GUARANTEE:summary+="     /     City paid "+amount(C.HOST_GUARANTEE-r.fee)+" toward the house minimum"
 	text(summary,70,217,1432,22,SILVER,BODY)
+	var claims=r.get("claims",PackedInt32Array())
+	if not claims.is_empty():
+		var count=claims.size()/B.Bills.Rent.size()
+		var label="1 rent claim" if count==1 else "%d rent claims"%count
+		button("bill_items",Rect2(1205,788,318,62),"Show payouts" if app.rent_items else label,true,true,23,COOL,true)
+		if app.rent_items:
+			_rent_items(s,claims)
+			return
 	var headers=["PLAYER","BACKED","STAKE","BET","INTEREST","HOUSE","PRIZE","RENT","BOUNTY","TOTAL"]
 	var x=[89,337,539,643,752,885,996,1106,1220,1352]
 	var w=[232,193,88,96,105,88,90,99,105,145]
@@ -179,8 +187,8 @@ func receipts(s: Dictionary) -> void:
 	var note="Total shows each player’s change to net worth from this game."
 	if s.duo: note="Add teammates’ totals for the shared wallet."
 	if personal:note+="   * Personal losses stay out of the shared total."
-	text(note,67,808,1460,21,WHITE,BODY)
-	text("Bets show profit or loss after the cut. Loan interest is separate. Rent includes all claims paid in this contest.",67,851,1460,21,SILVER,BODY)
+	text(note,67,808,1110,21,WHITE,BODY)
+	text("Bets show profit or loss after the cut. Rent combines every claim in this contest.",67,851,1110,21,SILVER,BODY)
 
 const STATEMENT_ROWS=7
 
@@ -251,7 +259,13 @@ func wallet_ledger(s: Dictionary) -> void:
 		var result=Ledger.change(line,wallet)
 		var copy=_line_copy(s,line,wallet)
 		var y=333+j*63
-		panel(Rect2(65,y-28,1465,56),TILE if j%2==0 else NAVY,9)
+		var area=Rect2(65,y-28,1465,56)
+		var bill=-1
+		if line[Col.KIND] in [Type.FINALE,Type.DUEL]:
+			bill=B.Bills.find(s,line[Col.ROUND],line[Col.KIND]==Type.FINALE)
+		var hot=bill>=0 and hit("transaction"+str(bill),area)
+		panel(area,TOP if hot else TILE if j%2==0 else NAVY,9,2 if hot else 0,GOLD)
+		if bill>=0:chevron(Vector2(cols[1]-23,y),1,GOLD if hot else COOL,7,3.0)
 		text(str(line[Col.ROUND]),cols[0],y-1,width[0],23,WHITE,BOLD,M)
 		text(copy[0],cols[1],y-1,width[1],23,copy[2],BOLD)
 		text(copy[1],cols[2],y-1,width[2],21,WHITE,BODY)
@@ -260,7 +274,7 @@ func wallet_ledger(s: Dictionary) -> void:
 			var effect=-amount_delta if k==2 else amount_delta
 			var tint=COOL if effect>0 else HOT if effect<0 else SILVER
 			text(plus(amount_delta) if amount_delta or k==3 else "—",cols[3+k],y-1,width[3+k],27 if k==3 else 22,tint,BOLD,R)
-	var note="Income clears debt first. Bets post at settlement."
+	var note="Select a duel or finale for its receipt. Income clears debt first."
 	if app.room.mode!="couch" and s.phase!="finish":note="Online clocks keep running. Bets post at settlement."
 	text(note,68,810,778,22,SILVER)
 	button("latest",Rect2(873,780,154,56),"Latest",false,page>0,21)
@@ -268,3 +282,37 @@ func wallet_ledger(s: Dictionary) -> void:
 	text("%d of %d"%[page+1,end+1],1133,807,143,24,WHITE,BOLD,M)
 	knob("ledger+",1328,807,1,page<end,56)
 	button("oldest",Rect2(1378,780,150,56),"Oldest",false,page<end,21)
+
+func _rent_items(s: Dictionary,items: PackedInt32Array) -> void:
+	const Rent=B.Bills.Rent
+	var cols=[85,354,701,967,1111,1300]
+	var width=[236,320,236,114,151,195]
+	var labels=["PROPERTY","CHALLENGER","OWNER","RENT","PAID","OUTCOME"]
+	for j in cols.size():
+		text(labels[j],cols[j],284,width[j],18,SILVER,BOLD,L if j<3 else R)
+	for k in range(0,items.size(),Rent.size()):
+		var guest=items[k+Rent.GUEST]
+		var owner=items[k+Rent.OWNER]
+		var lot=items[k+Rent.LOT]
+		var price=items[k+Rent.BASE]
+		var saved=items[k+Rent.SAVED]
+		var paid=items[k+Rent.PAID]
+		var tied=items[k+Rent.TIE]
+		var bounty=items[k+Rent.BOUNTY]
+		var y=335+56*(k/Rent.size())
+		var local=app.room.seats.any(func(i):return B.same(s,i,guest) or B.same(s,i,owner))
+		panel(Rect2(65,y-25,1465,50),TOP if local else NAVY,10,2,GOLD if local else STROKE)
+		text(C.space(lot).name if lot>=0 else "City lease",cols[0],y,width[0],21,WHITE,BOLD)
+		for j in [1,2]:
+			var who=guest if j==1 else owner
+			avatar(s.seats[who].face,who,Vector2(cols[j]+18,y),18)
+			text(team(s,who),cols[j]+52,y,width[j]-52,21,pc(who),BOLD)
+		text(amount(price),cols[3],y,width[3],22,SILVER,BOLD,R)
+		text(amount(paid),cols[4],y,width[4],25,HOT if paid else WHITE,BOLD,R)
+		var limited=paid<price*(1 if tied else C.CHALLENGE_MULT)
+		var caption="Tie" if tied else "Dodged" if saved else "Double"
+		if limited and not saved:caption+="   /   capped"
+		if bounty:caption+="   "+plus(bounty)
+		text(caption,cols[5],y,width[5],22,COOL if saved else SILVER if tied else GOLD,BOLD,R)
+	text("A win waives normal rent. A tie leaves normal rent due. A loss doubles it.",67,808,1100,21,WHITE)
+	text("Capped payments use the remaining cash. A plus sign marks a city bounty.",67,851,1100,21,SILVER)

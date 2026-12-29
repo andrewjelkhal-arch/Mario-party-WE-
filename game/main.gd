@@ -95,6 +95,8 @@ var finish_time=0.0
 var book_view=""
 var receipt_index=0
 var ledger_page=0
+var ledger_link=""
+var rent_items=false
 var history_view=false
 var history_round=0
 var history_single=false
@@ -491,6 +493,8 @@ func show_menu(which: String,focus: String="") -> void:
 		guide_page=2 if phase in ["brief","countdown","live"] else 1 if phase in ["sale","bet","owner","market"] else 0
 	if which=="details":
 		book_view=""
+		ledger_link=""
+		rent_items=false
 		history_view=false
 		sheet=room.seats.front()
 	if focus=="":
@@ -875,6 +879,15 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="details" and book_view=="receipts" and (rent_items or ledger_link!=""):
+		if rent_items:
+			rent_items=false
+			_focus("bill_items")
+		else:
+			book_view="ledger"
+			_focus(ledger_link)
+			ledger_link=""
+		return
 	if modal=="summary" and page=="home":
 		show_menu("","recent_reports")
 		return
@@ -1375,6 +1388,8 @@ func activate(id: String) -> void:
 			if modal!="details":show_menu("details")
 			history_view=false
 			book_view=id
+			ledger_link=""
+			rent_items=false
 			receipt_index=0
 			ledger_page=0
 			_focus("account"+str(B.holder(room.state,room.state.seats[sheet].team)) if id=="ledger" else "balances")
@@ -1384,9 +1399,14 @@ func activate(id: String) -> void:
 			var last=maxi(0,(rows.size()-1)/UI.STATEMENT_ROWS)
 			ledger_page=0 if id=="latest" else last if id=="oldest" else clampi(ledger_page+step,0,last)
 			if ledger_page in [0,last]:_focus("ledger+" if ledger_page==0 else "ledger-")
+		"bill_items":
+			if modal!="details" or book_view!="receipts":return
+			rent_items=not rent_items
+			_focus(id)
 		"previous_bill","next_bill":
 			if book_view=="receipts":
-				var total=room.state.receipts.size()
+				var total=B.Bills.count(room.state)
+				rent_items=false
 				receipt_index=clampi(receipt_index+(1 if id=="previous_bill" else -1),0,total-1)
 				if receipt_index in [0,total-1]:_focus("previous_bill" if receipt_index==0 else "next_bill")
 		"trend":
@@ -1401,6 +1421,8 @@ func activate(id: String) -> void:
 			history_view=false
 			_focus(book_view if book_view!="" else "trend")
 			book_view=""
+			ledger_link=""
+			rent_items=false
 		"round-","round+":
 			history_round=clampi(history_round+step,1,room.state.accounts[0].history.size()-1)
 			if history_round==1 or history_round==room.state.accounts[0].history.size()-1:
@@ -1442,6 +1464,14 @@ func activate(id: String) -> void:
 				_swap_cast(int(id[4]),step)
 			elif id.begins_with("view"):
 				showing=int(id[4])
+			elif id.begins_with("transaction") and modal=="details" and book_view=="ledger":
+				var which=int(id.trim_prefix("transaction"))
+				if which<0 or which>=B.Bills.count(room.state):return
+				receipt_index=which
+				book_view="receipts"
+				ledger_link=id
+				rent_items=false
+				_focus("resume")
 			elif id.begins_with("account") and modal=="details":
 				sheet=int(id.trim_prefix("account"))
 				ledger_page=0
