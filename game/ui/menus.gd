@@ -129,6 +129,7 @@ func options() -> void:
 			var pace="Fast turns from round %d"%C.FAST_ROLL_FROM_ROUND if app.count>=C.LARGE_TABLE else "Highest net worth wins"
 			text(C.planning_time(app.count,app.rounds)+"    /    "+pace,106,758,625,21,SILVER)
 	heading("On this screen",854,269)
+	button("bindings",Rect2(1267,236,218,49),"Keys & pads",false,true,21)
 	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())
 	_stepper("locals",853,323,630,"1 local player" if app.locals==1 else str(app.locals)+" local players",app.locals>1,app.locals<limit)
 	stroke(Vector2(852,371),Vector2(1484,371),STROKE)
@@ -173,6 +174,7 @@ func arcade() -> void:
 
 func settings() -> void:
 	bg("Settings","PREFERENCES")
+	button("bindings",Rect2(1079,48,253,52),"Keys & pads",false,true,22)
 	lift(Rect2(63,202,1470,598))
 	for k in 10:
 		var x=106+(k%2)*738
@@ -206,7 +208,7 @@ func guide() -> void:
 		["Share the damage","Duos share a wallet. Betrayal bets use your personal allowance. A broke player may borrow "+str(C.LOAN)+" and owe "+str(B.debt_due())+". Winnings and income repay the loan."]],
 		[["On the board","Choose with directions and confirm with the primary action. In betting, left and right change your pick. Up and down adjust your stake. The second action passes."],
 		["Action games","Brawl with a shove or counter. Mine with a pickaxe or dynamite. Point your car around the track and boost or pulse. A separate gunner can aim and shoot."],
-		["Controls","Keyboard 1 uses WASD, Space and F. Keyboard 2 uses arrows, Enter and /. Pads use the left stick, south and east. Esc or Start opens the menu. F11 toggles fullscreen."]]
+		["Controls","K1     "+app.device_name(-2)+"\nK2     "+app.device_name(-1)+"\nPad    Stick / "+app.pad.buttons()+"\nEsc or Start opens the menu. F11 toggles fullscreen."]]
 	]
 	for k in 3:
 		var x=65+497*k
@@ -275,3 +277,43 @@ func save_confirm() -> void:
 	paragraph(body,455,390,690,26,SILVER,BODY,M)
 	button("resume",Rect2(437,541,349,70),"Cancel",true)
 	button("save_approve",Rect2(812,541,349,70),yes)
+
+func key_setup() -> void:
+	var input=app.editing
+	var waiting=not app.listen_key.is_empty()
+	buttons_alive=not waiting
+	bg("Keys & pads","INPUT SETTINGS",false)
+	button("restore_keys",Rect2(1183,48,342,56),"Restore defaults",false,true,23)
+	lift(Rect2(63,207,870,531))
+	lift(Rect2(965,207,563,531))
+	for bank in 2:
+		text("KEYBOARD "+str(bank+1),325+292*bank,253,276,21,COOL,BOLD,M)
+		for k in 6:
+			var y=288+k*72
+			if bank==0:
+				text(input.ACTIONS[k],104,y+26,208,25,WHITE,BOLD)
+			var id="map%d%d"%[bank,k]
+			button(id,Rect2(326+292*bank,y,272,52),input.label(bank-2,k),false,true,25)
+	heading("Gamepads",1012,255,COOL)
+	text("Button order",1012,315,454,27,WHITE,BOLD)
+	button("pad_sides",Rect2(1012,346,467,58),input.buttons(),false,true,25)
+	text("Primary action first. Applies to every pad.",1012,440,460,21,SILVER,BODY)
+	stroke(Vector2(1012,479),Vector2(1480,479),STROKE)
+	text("Stick dead zone",1012,525,443,26,WHITE,BOLD)
+	_stepper("zone",1011,598,469,"%d%%"%input.deadzone,input.deadzone>input.ZONES.front(),input.deadzone<input.ZONES.back())
+	paragraph("Raise it to reduce drift. Lower it for smaller steering adjustments.",1011,662,460,22,SILVER)
+	var note="Pick a key to change it. Reusing one on the same keyboard swaps the two actions."
+	if app.page=="match" and app.room.mode!="couch":note="Online play continues while you edit. Save once to apply changes to this device."
+	paragraph(note,67,796,827,22,SILVER)
+	button("cancel",Rect2(965,783,225,68),"Cancel")
+	button("save_keys",Rect2(1213,783,315,68),"Save controls",true,true,25,GOLD,true)
+	if waiting:
+		buttons_alive=true
+		draw_rect(ALL,Color("011323d7"))
+		lift(Rect2(393,241,814,428),NAVY,24,STROKE)
+		text("PRESS A KEY",424,332,752,66,WHITE,BIG,M)
+		var title="Keyboard %d     /     %s"%[1+int(app.listen_key[3]),input.ACTIONS[int(app.listen_key[4])]]
+		text(title,435,410,730,29,COOL,BOLD,M)
+		var help="Use one key. Esc cancels." if app.binding_tip=="" else app.binding_tip
+		text(help,447,486,706,23,HOT if app.binding_tip!="" else SILVER,BODY,M)
+		button("cancel",Rect2(628,552,345,61),"Cancel",false,true,25)

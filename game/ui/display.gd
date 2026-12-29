@@ -43,6 +43,7 @@ func _draw() -> void:
 	if app.modal!="":
 		match app.modal:
 			"settings":settings()
+			"bindings":key_setup()
 			"controls":input_setup()
 			"guide":guide()
 			"details":details(app.room.state)

@@ -56,6 +56,10 @@ func text(txt: String, x: float, y: float, w: float, size_px: int=26, col: Color
 	draw_string(font,baseline,txt,align,w,h,col)
 
 func paragraph(txt: String,x: float,y: float,w: float,size_px: int=23,col: Color=WHITE,font: Font=BODY, align: int=L, line_spacing: float=1.26) -> float:
+	if txt.contains("\n"):
+		for part in txt.split("\n"):
+			y=paragraph(part,x,y,w,size_px,col,font,align,line_spacing)
+		return y
 	var line=""
 	for word in txt.split(" "):
 		var next=line+" "+word if line!="" else word

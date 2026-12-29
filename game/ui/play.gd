@@ -22,7 +22,7 @@ func side_name(s: Dictionary,k: int) -> String:
 	return title
 
 func input_name(i: int,action: int) -> String:
-	return Pad.label(app.device(i),action)
+	return app.pad.label(app.device(i),action)
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
 	fade(Rect2(600,0,331,900),Color("02132700"),Color("021327eb"))
@@ -401,14 +401,15 @@ func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,pri
 		return
 	var focus_now=hit("act_"+id,box)
 	var active=(focus_now if use_mouse else app.first==primary)
-	var bg=GOLD if primary else TOP if active else TILE
-	var fg=BLACK if primary else WHITE
+	var selected=active or (use_mouse and app.first==primary and not hover.begins_with("act_"))
+	var bg=GOLD if selected else TILE
+	var fg=BLACK if selected else WHITE
 	panel(Rect2(box.position+Vector2(0,5),box.size),bg.darkened(0.51),13)
-	panel(box,bg,13,3,WHITE if active else GOLD if primary else STROKE)
+	panel(box,bg,13,3,WHITE if active else GOLD if selected else STROKE)
 	var cap=input_name(s.actor,Pad.A if primary or not app.first else Pad.B)
 	if primary and not app.first:
-		cap="Up"
-	keycap(cap,x+31,y+29,67,31,WHITE if primary else SILVER)
+		cap=input_name(s.actor,Pad.U)
+	keycap(cap,x+31,y+29,67,31,WHITE if selected else SILVER)
 	text(label,x+106,y+28,w-145,24,fg,BOLD,M)
 
 func wagering(s: Dictionary) -> void:
@@ -869,6 +870,7 @@ func input_setup() -> void:
 	lift(Rect2(204,y,1192,high),NAVY,25,STROKE)
 	banner("ON THIS SCREEN",258,y+59,217,COOL)
 	text("CONTROLS",256,y+130,670,68,WHITE,BIG)
+	button("bindings",Rect2(831,y+54,251,60),"Keys & pads",false,true,23)
 	button("resume",Rect2(1102,y+54,230,60),"Done",true,true,25,GOLD,true)
 	text("Use the arrows to switch inputs. Choosing an input in use swaps two players.",259,y+202,1084,25,SILVER)
 	var available=app.available_devices()
@@ -890,7 +892,7 @@ func input_setup() -> void:
 		if not found:
 			detail=app.device_name(dev,true)+" disconnected"
 		text(detail,693,mid-15,526,24,WHITE if found else HOT,BOLD,M)
-		var actions=app.device_name(dev) if dev<0 else "Left stick   /   South (A)   /   East (B)"
+		var actions=app.device_name(dev) if dev<0 else "Left stick   /   "+app.pad.buttons()
 		text(actions if found else "Reconnect or select a free input",693,mid+16,526,21,COOL if found else SILVER,BODY,M)
 	var note="Two people can share the keyboard. Connect a controller for each extra player."
 	if missing:

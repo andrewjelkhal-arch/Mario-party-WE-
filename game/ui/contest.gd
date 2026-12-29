@@ -371,7 +371,9 @@ func ride(s: Dictionary) -> void:
 
 func _lane_keys(i: int) -> String:
 	var dev=app.device(i)
-	return "A / D" if dev==-2 else "Arrows" if dev==-1 else "Stick"
+	if dev>=0: return "Stick"
+	if app.device_name(dev,true)=="Arrows":return "Arrows"
+	return input_name(i,Pad.L)+" / "+input_name(i,Pad.R)
 
 # A one-row survey makes route planning available through an opaque wall.
 # The current obstacle is always in world space. Gates change with time,

@@ -28,6 +28,10 @@ var movie_mode=false
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
+var editing=Pad.new()
+var binding_origin=""
+var listen_key=""
+var binding_tip=""
 var orders=Orders.new()
 var inspection=preload("res://ui/inspection.gd").new()
 var audio=Mix.new()
@@ -161,6 +165,7 @@ func _load_prefs() -> void:
 	var file=ConfigFile.new()
 	if file.load(CONFIG)!=OK:
 		return
+	pad.load_map(file.get_value("inputs","map",{}))
 	for k in prefs:
 		var val=file.get_value("user",k,prefs[k])
 		if typeof(val)==typeof(prefs[k]):
@@ -172,6 +177,7 @@ func _save() -> void:
 	var file=ConfigFile.new()
 	for k in prefs:
 		file.set_value("user",k,prefs[k])
+	file.set_value("inputs","map",pad.save_map())
 	file.save(CONFIG)
 
 func _window() -> void:
@@ -196,8 +202,8 @@ func _notification(what: int) -> void:
 		else:
 			shutdown()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		pad.clear()
-		pad.held.clear()
+		pad.release()
+		listen_key=""
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
 			show_menu("pause")
 
@@ -224,9 +230,9 @@ func _exit_tree() -> void:
 
 func _joy_changed(id: int,connected: bool) -> void:
 	if connected:
-		toast(Pad.title(id,true)+" connected")
+		toast(pad.title(id,true)+" connected")
 	elif id in devices:
-		pad.clear()
+		pad.release()
 		if page=="match" and modal=="" and room.mode=="couch" and room.state.get("phase")!="finish":
 			show_menu("pause")
 			show_menu("controls","device%d+"%devices.find(id))
@@ -234,10 +240,10 @@ func _joy_changed(id: int,connected: bool) -> void:
 			show_menu("controls","device%d+"%devices.find(id))
 		if page not in ["lobby","match","waiting"]:
 			_update_seats()
-		toast(Pad.title(id,true)+" disconnected. Reconnect or choose another input under Controls.")
+		toast(pad.title(id,true)+" disconnected. Reconnect or choose another input under Controls.")
 
 func device_name(which: int,short_name: bool=false) -> String:
-	return Pad.title(which,short_name)
+	return pad.title(which,short_name)
 
 func available_devices() -> Array:
 	return Pad.available()
@@ -300,6 +306,8 @@ func goto(next: String,focus: String="") -> void:
 	reel.reset()
 	session=preload("res://core/report.gd").new()
 	page=next
+	listen_key=""
+	binding_origin=""
 	reaction_tray=false
 	modal=""
 	origin=""
@@ -665,6 +673,17 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="bindings":
+		if listen_key!="":
+			_focus(listen_key)
+			listen_key=""
+			binding_tip=""
+		else:
+			modal=binding_origin
+			binding_origin=""
+			_focus("bindings")
+			pad.release()
+		return
 	if modal=="save_confirm":
 		var target=save_target
 		save_target=""
@@ -763,6 +782,31 @@ func activate(id: String) -> void:
 	if id.is_empty():
 		return
 	var step=1 if id.ends_with("+") else -1
+	if id=="bindings" and (modal in ["settings","controls"] or (modal=="" and page in ["settings","setup","join"])):
+		binding_origin=modal
+		editing.load_map(pad.save_map())
+		binding_tip=""
+		listen_key=""
+		show_menu("bindings","map04")
+		return
+	if modal=="bindings":
+		if id.begins_with("map"):
+			listen_key=id
+			binding_tip=""
+			_focus("cancel")
+		elif id=="pad_sides":editing.flipped=not editing.flipped
+		elif id in ["zone+","zone-"]:
+			editing.zone(step)
+			if editing.deadzone in [Pad.ZONES.front(),Pad.ZONES.back()]:
+				_focus("zone-" if step>0 else "zone+")
+		elif id=="restore_keys":editing.reset()
+		elif id=="save_keys":
+			if pad.load_map(editing.save_map()):
+				_save()
+				back()
+		elif id in ["back","cancel"]:back()
+		audio.play("tap")
+		return
 	if page=="lobby" and room.manages():
 		if id=="rules" and modal=="":
 			proposal=room.Options.current(room.lobby)
@@ -1075,6 +1119,9 @@ func _key_input(e: InputEventKey) -> bool:
 	if not e.pressed:
 		return false
 	if e.keycode==KEY_ESCAPE and not e.echo:
+		if modal=="bindings":
+			back()
+			return true
 		if modal=="" and inspection.pinned>=0:
 			inspection.pinned=-1
 			return true
@@ -1106,6 +1153,7 @@ func _key_input(e: InputEventKey) -> bool:
 		if e.keycode==KEY_BACKSPACE:
 			join_code=join_code.left(-1)
 			return true
+		if ui.focus not in ["type","paste","connect","clear",""]:return false
 		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and not join_code.is_empty() and not e.echo:
 			activate("connect")
 			return true
@@ -1122,7 +1170,30 @@ func _key_input(e: InputEventKey) -> bool:
 		return true
 	return false
 
+func _capture_binding(e: InputEvent) -> bool:
+	if modal!="bindings" or listen_key.is_empty():return false
+	if e is InputEventKey:
+		if e.pressed and not e.echo:
+			var key=Pad.key_of(e)
+			if key==KEY_ESCAPE:
+				back()
+			elif e.ctrl_pressed or e.alt_pressed or e.meta_pressed:
+				binding_tip="Use a single key without modifiers."
+			else:
+				binding_tip=editing.assign(int(listen_key[3]),int(listen_key[4]),key)
+				if binding_tip=="":
+					_focus(listen_key)
+					listen_key=""
+					audio.play("select")
+		return true
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_START,pad.button_for(Pad.B)]:
+			back()
+		return true
+	return false
+
 func _input(e: InputEvent) -> void:
+	if _capture_binding(e):return
 	if e is InputEventMouseMotion:
 		if e.relative.length()>0.4:
 			ui.use_mouse=true
