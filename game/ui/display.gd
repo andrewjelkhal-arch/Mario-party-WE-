@@ -385,7 +385,19 @@ func summary() -> void:
 	var bots=b.seats-b.human_seats
 	var seats="1 human seat" if b.human_seats==1 else "%d human seats"%b.human_seats
 	var ai="1 bot" if bots==1 else "%d bots"%bots
-	text("%d rounds    •    %s    •    %s"%[b.rounds,seats,ai],65,204,906,25,SILVER,BODY)
+	var headline="%d rounds    •    %s at launch    •    %s"%[b.rounds,seats,ai]
+	if b.get("fast_bots",false):headline+="    •    2× bot turns"
+	text(headline,65,204,875,25,SILVER,BODY)
+	var attendance=""
+	if b.get("lineup_changes",0)>0:
+		attendance="%d player changes    •    %d human seats at finish"%[b.lineup_changes,b.human_finish]
+	elif b.get("seat_interruptions",0)>0:
+		attendance="Seat interruptions    /    %d     •     %d human seats at finish"%[b.seat_interruptions,b.human_finish]
+	elif b.human_seats==8 and b.rounds==12:
+		attendance="Full table    /    12 rounds with 8 people"
+	elif b.human_seats==1:
+		attendance="Solo run    /    For reference"
+	text(attendance,956,204,568,21,COOL if not b.get("seat_interruptions",0) else GOLD,BOLD,R)
 	button("resume",Rect2(1329,45,198,55),"Back",true)
 	for k in 4:
 		var x=66+k*369
@@ -408,9 +420,9 @@ func summary() -> void:
 		text(report.clock(b.round_times[j]),x,653-h,span,17,WHITE,BOLD,M)
 	lift(Rect2(938,431,589,300))
 	var entries=[["Took the cut",b.cut],["Played rigged",b.rig],["Rent claims in finales",b.queued],
-		["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Correct spectator calls",str(b.correct)+" / "+str(b.calls)]]
+		["Sold at auction",str(b.get("sold",0))+" / "+str(b.get("auctions",0))],["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Correct spectator calls",str(b.correct)+" / "+str(b.calls)]]
 	for k in entries.size():
-		_pair(entries[k][0],str(entries[k][1]),966,467+k*45,526,GOLD if k<2 else WHITE)
+		_pair(entries[k][0],str(entries[k][1]),966,462+k*39,526,GOLD if k<2 else WHITE)
 	paragraph("Longest wait estimates time between chances to act. A gold bar marks the first landlord choice. Saving writes a local JSON file without names or invitations.",65,793,841,21,SILVER)
 	if app.browser:
 		button("save_stats",Rect2(939,788,587,64),"Download report",true,true,24)

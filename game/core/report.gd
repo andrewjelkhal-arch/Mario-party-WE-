@@ -5,6 +5,7 @@ const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
 const FOLDER="user://playtests"
 const SCHEMA="bullion-bay.match.v1"
+const Press=preload("res://core/press.gd")
 var id=-1
 var start=-1.0
 var closed=false
@@ -21,6 +22,8 @@ var book={}
 var observed=[]
 var elapsed=0.0
 var active=0.0
+var roster_version=-1
+var spectator_window=""
 var clock_override=-1.0
 
 func now() -> float:
@@ -50,10 +53,12 @@ func _begin(room,test: bool) -> void:
 	begin=0.0
 	last_round=-1
 	last_phase=""
+	spectator_window=""
 	active=0.0
 	elapsed=0.0
 	var s=room.state
 	observed=room.participants()
+	roster_version=room.lobby_version
 	gap=[]
 	for i in s.seats.size():
 		gap.append(0.0)
@@ -62,6 +67,8 @@ func _begin(room,test: bool) -> void:
 		"version":ProjectSettings.get_setting("application/config/version"),
 		"day":Time.get_date_string_from_system(),"seats":s.seats.size(),
 		"bot_skill":C.DIFFICULTY[s.skill],"human_seats":observed.size(),"rounds":s.rounds,"duo":s.duo,"online":room.mode=="host",
+		"human_min":observed.size(),"seat_interruptions":0,"lineup_changes":0,"fast_bots":false,
+		"auctions":0,"sold":0,"specials":[0,0,0],"shared_wins":0,
 		"cut":0,"rig":0,"duels":0,"queued":0,"matched":0,
 		"calls":0,"correct":0,"orders":0,"betrayals":0,"rent_saved":0,"rent_paid":0,"fees":0,
 		"games":[0,0,0],"round_times":[],"phase_times":{},
@@ -69,11 +76,38 @@ func _begin(room,test: bool) -> void:
 
 func handoff(room) -> void:
 	if closed or book.is_empty() or room.game_number!=id:return
-	book.lineup_changes=book.get("lineup_changes",0)+1
-	observed=room.participants()
+	book.lineup_changes+=1
+	attendance(room)
+
+# A remote seat can disappear and rejoin between two decisions. Record
+# each change even if the game phase never changes. Store only counts.
+func attendance(room) -> void:
+	if closed or book.is_empty() or room.game_number!=id or roster_version==room.lobby_version:return
+	roster_version=room.lobby_version
+	var current=room.participants()
+	if room.mode=="host":
+		for i in observed:
+			if i not in current:book.seat_interruptions+=1
+	observed=current
+	book.human_min=mini(book.human_min,observed.size())
 	for seat in gap.size():
 		if seat not in observed:gap[seat]=-1.0
 		elif gap[seat]<0:gap[seat]=active
+
+func _opportunities(s: Dictionary) -> void:
+	# Estimate the gap between windows where a participant can act.
+	# This measures opportunities, never actual attention or button presses.
+	for seat in observed:
+		var prompt=s.actor==seat and s.phase in ["roll","buy","rent","upgrade","owner"]
+		var wager=s.phase in ["bet","market"] or (s.phase=="sale" and seat in s.sale.bidders)
+		var playing=s.phase=="live" and seat in s.contest.roster and seat!=s.contest.proxy
+		var calling=s.phase=="live" and s.desk.get("phase")=="open" and Press.watches(s,seat)
+		if prompt or wager or playing or calling or s.phase=="finish":
+			if gap[seat]>=0:
+				best=maxf(best,active-gap[seat])
+			gap[seat]=-1.0
+		elif gap[seat]<0:
+			gap[seat]=active
 
 func observe(room,test: bool=false) -> void:
 	var s=room.state
@@ -85,6 +119,13 @@ func observe(room,test: bool=false) -> void:
 		return
 	elapsed=maxf(0,now()-start)
 	active=maxf(0,elapsed-paused-(now()-opened_at if opened_at>=0 else 0.0))
+	attendance(room)
+	# Calls open during the same live epoch. Don't record extra time
+	# against the round or add the same settlement a second time.
+	var window=s.desk.get("phase","") if s.phase=="live" else ""
+	if s.epoch!=last or spectator_window!=window:
+		_opportunities(s)
+		spectator_window=window
 	if s.epoch==last:
 		return
 	if last_phase!="":
@@ -92,18 +133,6 @@ func observe(room,test: bool=false) -> void:
 		book.phase_times[last_phase]=book.phase_times.get(last_phase,0.0)+duration
 		if last_round>0:
 			book.round_times[last_round-1]+=duration
-	# Estimate the gap between windows where a participant can act.
-	# This measures opportunities, never actual attention or button presses.
-	for seat in observed:
-		var prompt=s.actor==seat and s.phase in ["roll","buy","rent","upgrade","owner"]
-		var wager=s.phase in ["bet","market"] or (s.phase=="sale" and seat in s.sale.bidders)
-		var playing=s.phase=="live" and seat in s.contest.roster and seat!=s.contest.proxy
-		if prompt or wager or playing or s.phase=="finish":
-			if gap[seat]>=0:
-				best=maxf(best,active-gap[seat])
-			gap[seat]=-1.0
-		elif gap[seat]<0:
-			gap[seat]=active
 	last=s.epoch
 	last_phase=s.phase
 	last_round=s.round
@@ -113,6 +142,9 @@ func observe(room,test: bool=false) -> void:
 	if s.phase=="owner" and book.first_duel_round==0:
 		book.first_duel_round=s.round
 		book.first_duel_s=roundi(active)
+	if s.phase=="hammer":
+		book.auctions+=1
+		if s.sale.winner>=0:book.sold+=1
 	if s.phase=="result":
 		_read_result(s)
 	if s.phase=="finish":
@@ -137,6 +169,8 @@ func observe(room,test: bool=false) -> void:
 
 func _read_result(s: Dictionary) -> void:
 	book.games[s.contest.game]+=1
+	if s.contest.get("special",false):book.specials[s.contest.game]+=1
+	if s.settlement.get("tie",false):book.shared_wins+=1
 	if not s.contest.finale:
 		book.duels+=1
 		if s.contest.rig>=0:

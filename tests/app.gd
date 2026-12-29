@@ -558,6 +558,7 @@ func run_match() -> void:
 					await draw()
 					expect(app.modal=="" and var_to_bytes(s)==raw,"handing off never changes the race")
 					expect(app.session.book.get("lineup_changes",0)==2,"count both handoffs in playtest")
+					expect(app.session.book.human_min==1 and app.session.book.seat_interruptions==0,"handoff is not a network interruption")
 				if s.contest.game==1 and not modes.has(1):
 					check_swing(app.stage.feeds.values()[0])
 				modes[s.contest.game]=true

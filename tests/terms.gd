@@ -20,6 +20,7 @@ func _initialize() -> void:
 	tied_tables()
 	dead_heats()
 	receipts()
+	report_wait()
 	if failed==0: print("PASS terms / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -215,3 +216,28 @@ func receipts() -> void:
 				if duo: got+=rows[member+1][B.Entry.NET]
 				check(got==B.worth(s,member)-before[group],"receipt equals wealth change for wallet %d"%group)
 			check(B.pending(s).is_empty(),"no stale claims after settlement")
+
+func report_wait() -> void:
+	var room=Room.new()
+	room.open(4,3,false,12,-1)
+	room.launch(981)
+	var s=room.state
+	room.game._prepare(0,[[0],[1]],false,1,-1,[],0,0)
+	room.game._brief()
+	room.game._stage("live",C.DUEL_SECONDS[0])
+	var report=preload("res://core/report.gd").new()
+	report.clock_override=0.0
+	report.observe(room,true)
+	check(report.gap[2]==0 and report.gap[0]<0,"spectator is waiting")
+	s.desk={"phase":"open","window":0,"picks":{}}
+	report.clock_override=3.0
+	report.observe(room,true)
+	check(report.gap[2]<0 and report.best==3.0,"free call closes a gap in the same phase")
+	s.desk.phase="watch"
+	report.clock_override=8.0
+	report.observe(room,true)
+	room.game._stage("finish",0.0)
+	report.clock_override=30.0
+	report.observe(room,true)
+	check(report.book.longest_gap_s==22 and report.book.round_times==[30.0],"count each opportunity without duplicating time")
+	room.stop()

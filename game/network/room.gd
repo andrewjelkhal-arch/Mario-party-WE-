@@ -383,6 +383,7 @@ func _lobby_changed() -> void:
 	lobby_version+=1
 	serial+=1
 	if mode=="host":
+		if host_report and not state.is_empty():host_report.attendance(self)
 		_broadcast(["lobby",lobby,lobby_version])
 
 func _reject(id: int,why: String) -> void:
@@ -1004,6 +1005,7 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 
 func _crowd() -> void:
 	if mode=="host":
+		if host_report:host_report.observe(self)
 		_broadcast(["crowd",game_number,state.epoch,state.desk])
 
 func snapshot_count() -> int:
