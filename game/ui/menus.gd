@@ -115,12 +115,13 @@ func options() -> void:
 		var note="Pairs share a wallet. A teammate can bet against you."
 		if is_practice:
 			note="Partners share a car and switch roles." if app.practice==2 else "Pairs compete as a team."
-		paragraph(note if app.duo else "One fortune per executive. Everyone for themselves.",106,545,626,21,SILVER)
+		paragraph(note if app.duo else "Play on your own against the other competitors." if is_practice else "One fortune per executive. Everyone for themselves.",106,545,626,21,SILVER)
 		stroke(Vector2(102,585),Vector2(736,585),STROKE)
 		if is_practice:
-			heading("The assignment",102,628)
+			heading("4 courses   /   Choose in lobby rules",102,628)
 			paragraph(C.LESSONS[app.practice],105,681,609,26,WHITE)
-			button("venue",Rect2(103,728,630,51),"Private online lobby" if app.online else "Couch practice",false,true,23)
+			button("practice_local",Rect2(103,728,303,51),"Local",not app.online,true,23,COOL)
+			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,true,23,COOL)
 		else:
 			heading("Match length",102,622)
 			for k in 4:
@@ -167,9 +168,9 @@ func arcade() -> void:
 		banner(names[i].to_upper(),x+20,500,262,[GOLD,COOL,HOT][i])
 		text(C.TITLES[i].to_upper(),x+25,562,424,57,WHITE,BIG)
 		paragraph(C.LESSONS[i],x+26,619,418,24,SILVER)
-		text("Play",x+26,725,320,29,GOLD,BOLD)
+		text("4 courses",x+26,725,320,27,GOLD,BOLD)
 		chevron(Vector2(x+424,724),1,GOLD,9)
-	text("Play a single contest. No bets, no rent, no paperwork.",66,841,924,24,WHITE,BODY)
+	text("Choose a game, then pick a course in the lobby under Rules.",66,841,924,24,WHITE,BODY)
 	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)
 
 func settings() -> void:

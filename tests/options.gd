@@ -45,18 +45,23 @@ func adjust_room(local: int,size: int,paired: bool) -> void:
 	if not allowed:
 		r.stop()
 		return
-	for change in ["arena1","alternate","bots+","seats+","single","pairs","board","rounds15"]:
+	for change in ["arena1","alternate","extra","combined","bots+","seats+","single","pairs","board","rounds15"]:
 		p=Options.current(r.lobby)
 		Options.edit(p,r.lobby,change)
 		check(r.apply_options(r.lobby_version,p),"apply "+change)
+		if change in ["extra","combined"]:check(r.lobby.special and r.lobby.twist==(change=="combined"),"select scoring variant and hazard")
 		for k in local:
 			var seat=r.lobby.players[r.seats[k]]
 			check(seat.slot==k and seat.face==k and seat.group==1,"my avatar and controller stay together")
 		var faces={}
 		for row in r.lobby.players:faces[row.face]=1
 		check(faces.size()==r.lobby.count,"distinct faces")
-	check(r.lobby.practice==-1 and not r.lobby.twist and r.lobby.duo and r.lobby.rounds==15,"board always clears alternate course")
+	check(r.lobby.practice==-1 and not r.lobby.twist and not r.lobby.special and r.lobby.duo and r.lobby.rounds==15,"board always clears alternate course")
 	var prev=r.lobby.duplicate(true)
+	for variant in ["twist","special"]:
+		p=Options.current(prev)
+		p[variant]=true
+		check(not r.apply_options(r.lobby_version,p),"board cannot force a practice course")
 	for key in Options.FIELDS:
 		p=Options.current(prev)
 		p[key]=null

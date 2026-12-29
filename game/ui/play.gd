@@ -60,7 +60,7 @@ func lobby() -> void:
 		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
 	var right=688
 	var n=l.count
-	var tag=(C.TWISTS[l.practice] if l.twist else C.TITLES[l.practice]) if l.practice>=0 else "%d rounds"%l.rounds
+	var tag=C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
 	if online:
@@ -118,8 +118,12 @@ func lobby() -> void:
 		var copy="Open seats automatically fill with bots. Friends can join until you start." if online else "Your local players use the controls chosen in setup. Everyone else is a bot."
 		if l.duo:
 			copy="Two teammates share a wallet. Each character still gets their own turn."
+		if l.practice>=0:
+			copy=C.OBJECTIVES[l.practice] if l.special else C.LESSONS[l.practice]
+			if l.twist:copy+=" "+C.TWIST_TIPS[l.practice]
+			if room.manages():copy+=" Choose a different course in Rules."
 		paragraph(copy,right+13,top,746,24,SILVER)
-	var button_text="Play "+(C.TWISTS[l.practice] if l.twist else C.TITLES[l.practice]) if l.practice>=0 else "Start match"
+	var button_text="Play "+C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "Start match"
 	if room.manages():
 		var waiting_on=room.unconfirmed().size()
 		if waiting_on:

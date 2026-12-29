@@ -87,6 +87,7 @@ func _initialize() -> void:
 	proposal.count=8
 	proposal.practice=2
 	proposal.twist=true
+	proposal.special=true
 	proposal.skill=0
 	proposal.rounds=12
 	check(not friend.apply_options(friend.lobby_version,proposal),"guests cannot change the game")
@@ -96,7 +97,7 @@ func _initialize() -> void:
 	var original=Room.Options.current(boss.lobby)
 	check(boss.apply_options(boss.lobby_version,proposal),"host can select a practice course in place")
 	step(22)
-	check(friend.lobby.practice==2 and friend.lobby.twist and spectator.lobby.skill==0,"course, rules and bot level reach every device")
+	check(friend.lobby.practice==2 and friend.lobby.twist and spectator.lobby.special and spectator.lobby.skill==0,"course, rules and bot level reach every device")
 	check(boss.apply_options(boss.lobby_version,original),"change back to a board without losing the group")
 	step(22)
 	check(boss.unconfirmed()==[2,3,4,5,6,7] and not boss.confirm_ready(true),"ready count excludes host")

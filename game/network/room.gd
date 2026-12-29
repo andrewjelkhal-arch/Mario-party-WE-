@@ -853,6 +853,7 @@ func rematch(choice: String="lobby") -> bool:
 		return false
 	if choice!="lobby":
 		if choice=="switch":
+			if lobby.twist:lobby.special=not lobby.special
 			lobby.twist=not lobby.twist
 			_lobby_changed()
 		launch()

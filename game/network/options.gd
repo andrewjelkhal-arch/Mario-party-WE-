@@ -2,7 +2,7 @@ extends RefCounted
 ## Shared by the lobby editor and the room authority. Settings can be changed
 ## while guests are present. Neither a local nor a reserved seat can be evicted.
 const C=preload("res://core/config.gd")
-const FIELDS=["count","duo","rounds","skill","practice","twist"]
+const FIELDS=["count","duo","rounds","skill","practice","twist","special"]
 
 static func current(lobby: Dictionary) -> Dictionary:
 	var copy={}
@@ -21,7 +21,7 @@ static func valid(lobby: Dictionary,proposal: Dictionary) -> bool:
 		if not proposal.has(key) or typeof(proposal[key])!=typeof(lobby[key]):return false
 	if not C.allowed(proposal.count,proposal.duo) or proposal.count<minimum(lobby,proposal.duo):return false
 	if not C.rounds_valid(proposal.rounds) or proposal.skill<0 or proposal.skill>=C.DIFFICULTY.size():return false
-	return proposal.practice>=-1 and proposal.practice<C.TITLES.size() and (not proposal.twist or proposal.practice>=0)
+	return proposal.practice>=-1 and proposal.practice<C.TITLES.size() and (proposal.practice>=0 or not (proposal.twist or proposal.special))
 
 static func replace(lobby: Dictionary,proposal: Dictionary) -> void:
 	# Keep valid indices stable. Move an occupied tail seat only when it
@@ -53,11 +53,14 @@ static func edit(p: Dictionary,lobby: Dictionary,command: String) -> void:
 			if p.duo:p.count=maxi(C.MIN_DUO,p.count+p.count%2)
 		"bots-","bots+":
 			p.skill=posmod(p.skill+step,C.DIFFICULTY.size())
-		"regular","alternate":
-			p.twist=command=="alternate"
+		"regular","alternate","extra","combined":
+			p.twist=command in ["alternate","combined"]
+			p.special=command in ["extra","combined"]
 		"board","arena0","arena1","arena2":
 			var choice=-1 if command=="board" else int(command[-1])
-			if choice!=p.practice:p.twist=false
+			if choice!=p.practice:
+				p.twist=false
+				p.special=false
 			p.practice=choice
 		"rounds4","rounds8","rounds12","rounds15":
 			p.rounds=int(command.trim_prefix("rounds"))

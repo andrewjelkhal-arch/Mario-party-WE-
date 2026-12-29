@@ -1001,7 +1001,7 @@ func activate(id: String) -> void:
 				guide_page+=1
 		"prev":guide_page=maxi(0,guide_page-1)
 		"arcade":goto("arcade","game0")
-		"venue":online=not online
+		"practice_local","practice_online":online=id=="practice_online"
 		"skill-","skill+":skill=posmod(skill+step,C.DIFFICULTY.size())
 		"ffa","duo":
 			duo=id=="duo"

@@ -27,12 +27,19 @@ func room_rules() -> void:
 			var n=[4,8,12,15][j]
 			button("rule_rounds%d"%n,Rect2(237+134*j,545,120,60),"%d rounds"%n,n==p.rounds,true,20,COOL)
 	else:
-		button("rule_regular",Rect2(237,545,218,60),"Standard",not p.twist,true,23,COOL)
-		button("rule_alternate",Rect2(471,545,290,60),C.TWISTS[p.practice],p.twist,true,23,COOL)
+		for j in 4:
+			var choice=["regular","alternate","extra","combined"][j]
+			var score_mode=j>=2
+			var hazard=j%2==1
+			var label=C.course(p.practice,hazard,score_mode)
+			button("rule_"+choice,Rect2(237+268*(j%2),536+50*(j/2),255,43),label,p.twist==hazard and p.special==score_mode,true,20,COOL)
 	heading("Bot difficulty",834,516)
 	_stepper("rule_bots",834,575,526,C.DIFFICULTY[p.skill])
 	var info=C.planning_time(p.count,p.rounds) if p.practice<0 else C.TWIST_TIPS[p.practice] if p.twist else C.LESSONS[p.practice]
 	if p.practice<0:info+="    /    "+("Each pair shares a wallet." if p.duo else "Highest net worth wins.")
+	if p.practice>=0 and p.special:
+		info=C.OBJECTIVES[p.practice]
+		if p.twist: info+="   "+C.TWIST_TIPS[p.practice].get_slice(".",0)+"."
 	var valid=room.Options.valid(current,p)
 	if not valid: info="A guest has joined. Increase the table size to keep all occupied seats."
 	text(info,236,659,1124,23,SILVER if valid else HOT,BODY)

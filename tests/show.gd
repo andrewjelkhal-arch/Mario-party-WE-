@@ -77,7 +77,7 @@ func setup(mode: String):
 		app.activate("rules")
 		if mode=="multirules":
 			app.activate("rule_arena2")
-			app.activate("rule_alternate")
+			app.activate("rule_combined")
 		return
 	if mode in ["controls","lineup"]:
 		app.activate("controls")

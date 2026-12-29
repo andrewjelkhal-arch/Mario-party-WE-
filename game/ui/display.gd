@@ -88,7 +88,7 @@ func finish(s: Dictionary) -> void:
 		return
 	var practice=s.practice>=0
 	var name_text=side_name(s,s.settlement.winner) if practice else team(s,s.winner)
-	var subtitle=C.TITLES[s.practice] if practice else amount(B.worth(s,s.winner))+" net worth"
+	var subtitle=C.course(s.practice,s.contest.twist,s.contest.special,C.TITLES[s.practice]) if practice else amount(B.worth(s,s.winner))+" net worth"
 	if practice and s.settlement.tie:
 		name_text="Shared win!"
 	if not practice and s.champions.size()>(2 if s.duo else 1):
@@ -160,12 +160,12 @@ func finish(s: Dictionary) -> void:
 	if app.session.closed:
 		button("summary",Rect2(369,839,293,46),"Match report",false,true,19)
 	if practice and app.room.manages():
-		var changed="Standard course" if s.contest.get("twist",false) else C.TWISTS[s.contest.game]
+		var changed=C.course(s.contest.game,not s.contest.twist,s.contest.special!=s.contest.twist,"Standard course")
 		button("again",Rect2(x,762,220,71),"Play again",true,true,24,GOLD,true)
 		button("switch_course",Rect2(x+236,762,260,71),changed,false,true,23)
 		button("practice_lobby",Rect2(x+512,762,153,71),"Lobby")
 		button("exit",Rect2(x+681,762,161,71),"Leave")
-		text("Current course    /    "+(C.TWISTS[s.contest.game] if s.contest.twist else "Standard"),x+5,865,758,20,SILVER,BODY)
+		text("Current course    /    "+C.course(s.contest.game,s.contest.twist,s.contest.special),x+5,865,758,20,SILVER,BODY)
 	else:
 		button("again",Rect2(x,762,512,71),"Back to lobby" if app.room.manages() else "Waiting for host…",true,app.room.manages(),26,GOLD,true)
 		button("exit",Rect2(x+531,762,311,71),"Main menu")
@@ -300,7 +300,7 @@ func cinema() -> void:
 	banner(stamp,43,53,220,GOLD)
 	var round_title="Practice" if info.practice>=0 else ("Finale" if s.contest.finale else "Rent duel")+"   /   Round "+str(s.round)
 	text(round_title.to_upper(),284,52,391,21,WHITE,BOLD,L,3)
-	text(C.TITLES[clip.game].to_upper(),43,113,618,57,WHITE,BIG,L,4)
+	text(C.course(clip.game,a.twist,a.get("special",false),C.TITLES[clip.game]).to_upper(),43,113,618,57,WHITE,BIG,L,4)
 	if not saved:
 		button("resume",Rect2(1357,32,201,50),"Back",false,true,20)
 	else:
