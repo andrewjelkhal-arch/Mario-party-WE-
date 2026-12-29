@@ -88,6 +88,9 @@ var selected_player=-1
 var arrange_version=-1
 var proposal={}
 var latest_device=-2
+# A solo player can go from the title to their first roll with one input.
+# Direct seat changes and couch groups take precedence over that convenience.
+var seats_chosen=false
 var before_lesson={}
 var sheet=0
 var medal_page=-1
@@ -335,22 +338,55 @@ func device(i: int) -> int:
 	var idx=room.seats.find(i)
 	return devices[idx] if idx>=0 and idx<devices.size() else -2
 
+func _menu_confirm(dev: int,id: String) -> void:
+	var starting=page=="home" and id in ["local","host","join"]
+	starting=starting or (page=="arcade" and (id.begins_with("game") or (id.begins_with("course") and id.length()==8)))
+	starting=starting or (page in ["setup","join"] and id=="connect")
+	var opening=page=="lobby" and id in ["launch","ready"]
+	if modal=="" and (starting or opening):
+		if dev not in available_devices():return
+		if not seats_chosen and locals==1 and pointer_mode()==Surface.KEYS:
+			devices=[dev]
+		elif opening and dev>=0 and dev not in devices:
+			toast("Choose %s under Controls before starting."%pad.title(dev,true))
+			_focus("controls")
+			return
+	activate(id)
+
+func _join_pad(dev: int) -> void:
+	if dev not in available_devices() or dev in devices:return
+	if pointer_mode()!=Surface.KEYS:
+		toast("Switch to Keys & pads to share this screen.")
+		return
+	if locals>=device_limit() or (page!="join" and locals>=count):
+		toast("All local seats are taken. Change a seat to use "+pad.title(dev,true)+".")
+		return
+	devices.append(dev)
+	locals=devices.size()
+	seats_chosen=true
+	latest_device=dev
+	pad.clear()
+	toast("%s joined as Seat %d."%[pad.title(dev,true),locals])
+
 func _update_seats() -> void:
 	var limit=device_limit() if page=="join" else mini(count,device_limit())
 	locals=clampi(locals,1,limit)
 	var available=available_devices()
-	devices=devices.filter(func(d):return d in available)
-	if devices.size()>locals:
-		devices.resize(locals)
-	for d in available:
-		if devices.size()<locals and d not in devices:
-			devices.append(d)
+	# A disconnect must not slide the second player into the first seat.
+	devices.resize(locals)
+	for j in locals:
+		if devices[j] in available:continue
+		for d in available:
+			if d not in devices:
+				devices[j]=d
+				break
 
 func _apply_lineup() -> void:
 	if modal!="lineup" or not room.couch_handoffs() or not lineup.valid(available_devices()):return
 	var change=room.seats!=lineup.players
 	if not room.assign_couch(lineup.players):return
 	devices=lineup.devices.duplicate()
+	seats_chosen=true
 	locals=devices.size()
 	pad.release()
 	if change and not room.state.is_empty():
@@ -370,6 +406,7 @@ func _switch_device(index: int,step: int) -> void:
 	if index<0 or index>=devices.size():
 		return
 	var all=available_devices()
+	seats_chosen=true
 	var old=devices[index]
 	if old not in all:
 		# Prefer any unused replacement. Never strand another local seat
@@ -422,6 +459,7 @@ func goto(next: String,focus: String="") -> void:
 	origin=""
 	_focus(focus)
 	if next=="home":
+		seats_chosen=false
 		resumed=false
 		if focus=="":
 			ui.focus="continue" if not saves.slots.is_empty() else "local"
@@ -1051,7 +1089,7 @@ func _train(index: int) -> void:
 	if page!="arcade" or modal!="":return
 	if not room.launch_drill(index):return
 	before_lesson={"devices":devices.duplicate(),"locals":locals}
-	devices=[latest_device if latest_device in Pad.available() else -2]
+	devices=[latest_device if latest_device in available_devices() else -2]
 	locals=1
 	online=false
 	goto("match","drill_go")
@@ -1270,7 +1308,7 @@ func activate(id: String) -> void:
 			if before_lesson.is_empty():
 				before_lesson={"devices":devices.duplicate(),"locals":locals}
 			var wanted=latest_device
-			devices=[wanted if wanted in Pad.available() else -2]
+			devices=[wanted if wanted in available_devices() else -2]
 			locals=1
 			online=false
 			if room.launch_lesson(role):
@@ -1307,6 +1345,7 @@ func activate(id: String) -> void:
 			count=clampi(count+(2 if duo else 1)*step,C.MIN_DUO if duo else C.MIN_PLAYERS,C.MAX_PLAYERS)
 			_update_seats()
 		"locals-","locals+":
+			seats_chosen=true
 			locals+=step
 			_update_seats()
 		"connect":_join()
@@ -1788,8 +1827,10 @@ func _input(e: InputEvent) -> void:
 			inspection.cycle(room.state,1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		return
 	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
-		if page=="lobby" and modal=="":
-			activate("launch" if room.manages() else "ready")
+		if page in ["setup","join"] and modal=="":
+			_join_pad(e.device)
+		elif page=="lobby" and modal=="":
+			_menu_confirm(e.device,"launch" if room.manages() else "ready")
 		elif page=="match" or modal!="":
 			back()
 		return
@@ -1858,7 +1899,7 @@ func _input(e: InputEvent) -> void:
 	elif action==Pad.A:
 		ui.use_mouse=false
 		if ui.cards.any(func(card):return card.id==ui.focus):
-			activate(ui.focus)
+			_menu_confirm(dev,ui.focus)
 		elif not ui.cards.is_empty():
 			ui.focus=ui.cards.front().id
 	elif action==Pad.B:

@@ -166,7 +166,7 @@ func options() -> void:
 				estimate="2× decision time    /    Allow longer for this match"
 			text(estimate,106,758,625,21,SILVER)
 	heading("On this screen",854,269)
-	button("bindings",Rect2(1267,236,218,49),"Keys & pads",false,true,21)
+	button("bindings",Rect2(1267,236,218,49),"Edit controls",false,true,21)
 	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())
 	_stepper("locals",853,323,630,"1 local player" if app.locals==1 else str(app.locals)+" local players",app.locals>1,app.locals<limit)
 	stroke(Vector2(852,371),Vector2(1484,371),STROKE)
@@ -182,11 +182,16 @@ func options() -> void:
 		text(app.device_name(app.devices[j]),1054,y,370,22,WHITE,BOLD,M)
 	if app.locals==1:
 		input_style(851,492,633)
-	var copy="Two people can share one keyboard. Connect gamepads for extra seats."
+	if app.pointer_mode()==Surface.KEYS and app.locals<limit and app.locals<4:
+		var free_pad=app.available_devices().any(func(id):return id>=0 and id not in app.devices)
+		var can_add=app.locals<C.MAX_LOCAL and (is_join or app.locals<app.count)
+		if can_add and (free_pad or app.locals==1):
+			text("Press Start on another controller to join." if free_pad else "Connect a controller and press Start to join.",859,612,609,21,COOL,BOLD,M)
+	var copy="Two people can share one keyboard."
 	if not is_join:
 		copy+=" Empty seats fill with bots."
 	if app.locals>2:
-		copy="Each player uses a different input. Empty seats fill with bots."
+		copy="Each player uses a different input." if is_join else "Each player uses a different input. Empty seats fill with bots."
 	if app.pointer_mode()==Surface.TOUCH:
 		copy="Play sideways. Use the left thumb to move and the right for actions. One touch player per screen."
 	elif app.pointer_mode()==Surface.MOUSE:
