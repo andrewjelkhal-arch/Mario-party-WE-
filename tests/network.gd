@@ -98,6 +98,17 @@ func _initialize() -> void:
 	b.choose(4,b.state.epoch,"bet",1,100)
 	spin()
 	check(B.bet_of(host.state,2).get("amount")==30,"remote stake")
+	# A lossy clock can overtake a reliable escrow snapshot on the wire.
+	var fixture=Room.new()
+	fixture.connected=true
+	fixture._client_packet(["match",1,1,host.state.duplicate(true)])
+	var newer=host.state.duplicate(true)
+	B.stake(newer,newer.contest.sides,5,1,60)
+	fixture._client_packet(["frame",1,newer.epoch,4,4.25,[]])
+	fixture._client_packet(["match",1,2,newer])
+	check(B.bet_of(fixture.state,5).get("amount")==60 and fixture.state.timer==4.25,"clock cannot swallow a late bet or rewind")
+	fixture._client_packet(["match",1,1,host.state.duplicate(true)])
+	check(B.bet_of(fixture.state,5).get("amount")==60,"ignore older reliable state")
 	var before=B.account(host.state,2).cash
 	var key=a.token
 	a.peer.disconnect_peer(1)
@@ -143,6 +154,18 @@ func _initialize() -> void:
 	a.peer.disconnect_peer(1)
 	spin(200)
 	check(a.connected and a.seats==[2,3],"unrelated reconnect still works after rotation")
+	a.peer.disconnect_peer(1)
+	for frame in 25:
+		host.tick(C.TICK)
+		OS.delay_usec(800)
+	check(not host.lobby.players[2].online,"remote temporarily away")
+	host.game._stage("finish",0)
+	check(host.rematch(),"host returns to lobby during guest outage")
+	spin(150)
+	check(a.connected and a.state.is_empty() and a.seats==[2,3] and a.lobby.players[2].online,"resuming after rematch gets the current lobby")
+	host.launch(445)
+	spin(25)
+	check(a.game_number==host.game_number and a.state.phase=="roll","new game starts after a lobby rejoin")
 	host.stop()
 	spin(20)
 	check(not a.connected,"host shutdown returns client")

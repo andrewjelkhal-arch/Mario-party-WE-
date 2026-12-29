@@ -318,6 +318,9 @@ func _admit(id: int,p: Array) -> void:
 	_lobby_changed()
 	if not state.is_empty():
 		_send(id,["match",game_number,ticks,state])
+	else:
+		# A resuming player may have missed a trip back to the lobby.
+		_send(id,["reset",game_number])
 
 func _owns(id: int, idx: int) -> bool:
 	return idx>=0 and idx<lobby.count and owners.get(id,-1)==lobby.players[idx].group
@@ -390,7 +393,11 @@ func _client_packet(p: Array) -> void:
 				lobby_version=p[2]
 				serial+=1
 		"reset":
+			if not connected or p.size()!=2 or not p[1] is int or p[1]<game_number:
+				return
 			state={}
+			table.clear()
+			acknowledged=-1
 			game_number=p[1]
 			serial+=1
 		"match":
@@ -398,13 +405,19 @@ func _client_packet(p: Array) -> void:
 				return
 			if p[1]<game_number or p[2]<last_snapshot:
 				return
+			var same_stage=game_number==p[1] and not state.is_empty() and state.epoch==p[3].epoch
 			if game_number!=p[1]:
 				table.clear()
 			game_number=p[1]
 			last_snapshot=p[2]
-			if not state.is_empty() and state.epoch==p[3].epoch and p[2]<last_frame:
-				return
-			if state.is_empty() or p[3].epoch!=state.epoch:
+			# Fast frames travel on a different channel. They carry the clock
+			# and live motion, never the bets, wallet, loans or side market.
+			# Apply a delayed authoritative change without rewinding play.
+			if same_stage and p[2]<last_frame:
+				p[3].timer=state.timer
+				if state.phase=="live":
+					p[3].arena=state.arena
+			if not same_stage:
 				acknowledged=-1
 			state=p[3]
 			serial+=1
