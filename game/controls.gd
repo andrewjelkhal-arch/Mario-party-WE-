@@ -21,6 +21,8 @@ const BUTTON_KEYS=[KEY_UP,KEY_LEFT,KEY_RIGHT,KEY_DOWN,KEY_ENTER,KEY_SPACE,KEY_SL
 var bindings=[KEYS.duplicate(),ARROWS.duplicate()]
 var deadzone=22
 var flipped=false
+const VIBRATION=["Off","Light","Full"]
+var vibration=0
 var latch={}
 var sticky={}
 var held={}
@@ -29,14 +31,17 @@ func reset() -> void:
 	bindings=[KEYS.duplicate(),ARROWS.duplicate()]
 	deadzone=22
 	flipped=false
+	vibration=0
 	release()
 
 func save_map() -> Dictionary:
-	return {"keys":bindings.duplicate(true),"deadzone":deadzone,"flipped":flipped}
+	return {"keys":bindings.duplicate(true),"deadzone":deadzone,"flipped":flipped,"vibration":vibration}
 
 func load_map(data) -> bool:
 	if not data is Dictionary or not data.get("keys") is Array or data["keys"].size()!=2:return false
 	if not data.get("deadzone") is int or data.deadzone not in ZONES or not data.get("flipped") is bool:return false
+	var level=data.get("vibration",0)
+	if not level is int or level<0 or level>=VIBRATION.size():return false
 	var seen=[]
 	for bank in data["keys"]:
 		if not bank is Array or bank.size()!=6:return false
@@ -46,6 +51,7 @@ func load_map(data) -> bool:
 	bindings=data["keys"].duplicate(true)
 	deadzone=data.deadzone
 	flipped=data.flipped
+	vibration=level
 	release()
 	return true
 

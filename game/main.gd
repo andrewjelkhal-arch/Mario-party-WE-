@@ -31,6 +31,7 @@ var movie_mode=false
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
+var feedback=preload("res://feedback.gd").new()
 var keypad=preload("res://ui/keypad.gd").new()
 var editing=Pad.new()
 var binding_origin=""
@@ -217,6 +218,7 @@ func _notification(what: int) -> void:
 			shutdown()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
 		reel.dragging=false
+		feedback.stop()
 		pad.release()
 		listen_key=""
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
@@ -225,6 +227,7 @@ func _notification(what: int) -> void:
 var closing_app=false
 
 func prepare_exit() -> void:
+	feedback.stop()
 	closing_app=true
 	set_process_input(false)
 	set_physics_process(false)
@@ -238,6 +241,7 @@ func shutdown(code: int=0) -> void:
 	get_tree().quit(code)
 
 func _exit_tree() -> void:
+	feedback.stop()
 	_discard_city()
 	if hub:
 		hub.close()
@@ -249,6 +253,7 @@ func _exit_tree() -> void:
 		ui.app=null
 
 func _joy_changed(id: int,connected: bool) -> void:
+	feedback.stop()
 	if connected:
 		toast(pad.title(id,true)+" connected")
 	elif id in devices:
@@ -388,6 +393,7 @@ func show_menu(which: String,focus: String="") -> void:
 	if which in ["pause","leave","quit"] and page=="match" and modal!=which:
 		_checkpoint(true)
 	modal=which
+	if modal!="":feedback.stop()
 	if browser:browser.canPaste=page=="join" and modal==""
 	if room.mode=="couch":
 		session.watch_pause(modal!="")
@@ -663,6 +669,11 @@ func _physics_process(dt: float) -> void:
 	_poll_room()
 	if browser and not test_mode: tab_seat.remember(browser,room,devices,dt)
 	_sync()
+	if pad.vibration and room.connected and modal=="" and room.state.get("phase")=="live" \
+			and not test_mode and not browser and get_window().has_focus():
+		feedback.frame(room.state,room.seats,devices,Input.get_connected_joypads(),pad.vibration)
+	else:
+		feedback.stop()
 	if room.mode=="client" and room.connected:
 		predictor.advance(room.state,room.seats,moves,room.ticks,room.acknowledged)
 	elif predictor.epoch!=-1:
@@ -938,6 +949,7 @@ func activate(id: String) -> void:
 			binding_tip=""
 			_focus("cancel")
 		elif id=="pad_sides":editing.flipped=not editing.flipped
+		elif id=="pad_vibe":editing.vibration=(editing.vibration+1)%Pad.VIBRATION.size()
 		elif id in ["zone+","zone-"]:
 			editing.zone(step)
 			if editing.deadzone in [Pad.ZONES.front(),Pad.ZONES.back()]:

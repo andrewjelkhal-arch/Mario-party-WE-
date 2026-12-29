@@ -1,5 +1,8 @@
 extends SceneTree
 const Pad=preload("res://controls.gd")
+const Haptics=preload("res://feedback.gd")
+const Games=preload("res://arenas/contest.gd")
+const Mix=preload("res://mix.gd")
 var pass_count=0
 var failed=0
 
@@ -82,6 +85,8 @@ func _initialize() -> void:
 	motion.axis_value=-1
 	check(p.event(motion)==[7,Pad.U],"return to neutral enables a new command")
 	var copy=Pad.new()
+	check(p.vibration==0,"vibration defaults off")
+	p.vibration=2
 	var file=ConfigFile.new()
 	file.set_value("inputs","map",p.save_map())
 	var loaded=ConfigFile.new()
@@ -89,8 +94,76 @@ func _initialize() -> void:
 	var data=p.save_map()
 	data["keys"][0][0]=data["keys"][1][0]
 	check(not copy.load_map(data) and copy.save_map()==p.save_map(),"ignore corrupt controls atomically")
+	var legacy=p.save_map()
+	legacy.erase("vibration")
+	check(copy.load_map(legacy) and copy.vibration==0 and copy.flipped==p.flipped,"old maps survive")
+	for bad in [false,1.0,-1,3,"1",null]:
+		legacy["vibration"]=bad
+		check(not copy.load_map(legacy) and copy.vibration==0,"reject corrupt vibration level")
 	copy.reset()
+	test_feedback()
 	check(p.title(-2,true)=="ZQSD" and copy.title(-2,true)=="WASD","maps never shared by reference")
 	print("Input checks ",pass_count," passed, ",failed," failed")
 	if failed==0:print("PASS input")
 	quit(1 if failed else 0)
+
+func test_feedback() -> void:
+	var controls=Haptics.new()
+	var cues=[]
+	controls.motor=func(id,cue):cues.append([id,cue])
+	var devices=[3,8,4,0,-1,-2]
+	var local=[6,2,0,5,7,4]
+	var pads=[0,3,4,8]
+	for game in 3:
+		var sides=[[4,1],[6,2],[3,7],[5,0]]
+		var a=Games.MODES[game].make(range(8),sides,-1,647)
+		var s={"epoch":game,"contest":{"proxy":5},"phase":"live","arena":a}
+		controls.frame(s,local,devices,pads,2)
+		check(cues.is_empty(),"no vibration on entry")
+		if game==0:
+			a.actors[6].hits+=1
+			a.actors[2].stun=0.3
+			a.actors[5].falls+=1
+			for i in [7,4,1,3]:a.actors[i].stun=0.25
+		elif game==1:
+			a.actors[6].gold=1
+			a.actors[2].boom=0.25
+			a.actors[5].hits=4
+		else:
+			a.cars[1].cd=4.0
+			a.cars[1].gcd=0.4
+			for i in 8:
+				check(Mix.involved(a,{"i":5,"j":1},[i])==(i in [6,2,0,5]),"crash considers actual crews")
+				check(Mix.involved(a,{"i":6,"j":-1},[i])==(i in [6,2]),"barrier strike")
+		a.t+=0.05
+		controls.frame(s,local,devices,pads,2)
+		if game!=2:
+			check(cues==[[3,Haptics.POP],[8,Haptics.BUMP]],"simultaneous impacts ignore proxies, remote seats and keyboards")
+		else:
+			check(cues==[[3,Haptics.BOOST],[8,Haptics.TAP]],"independent drive and gunner impulses")
+			a.cars[1].driver=2
+			a.cars[1].gunner=6
+			a.cars[1].gcd+=0.02
+			a.cars[1].cd+=0.02
+			a.t+=0.05
+			cues.clear()
+			controls.frame(s,local,devices,pads,1)
+			check(cues.size()==2 and cues[0][0]==3 and cues[0][1].is_equal_approx(Haptics.TAP*Vector3(0.44,0.44,1)) and cues[1][0]==8 and cues[1][1].is_equal_approx(Haptics.BOOST*Vector3(0.44,0.44,1)),"motors follow a seat swap at reduced intensity")
+		cues.clear()
+		controls.frame(s,local,devices,pads,2)
+		a.t+=0.05
+		controls.frame(s,local,devices,pads,2)
+		check(cues.is_empty(),"no repeats on identical or stale input")
+		a.t+=1.2
+		if game==2:a.cars[1].stun=0.22
+		else:a.actors[6].stun=0.22
+		controls.frame(s,local,devices,pads,2)
+		check(cues.is_empty(),"no delayed events after packet loss")
+		controls.stop()
+		check(cues==[[3,Vector3.ZERO],[8,Vector3.ZERO]],"stop only motors that were in use")
+		cues.clear()
+		controls.frame(s,local,devices,pads,0)
+		controls.frame(s,local,devices,[],2)
+		s.phase="result"
+		controls.frame(s,local,devices,pads,2)
+		check(cues.is_empty() and controls.epoch==-1,"off, absent or finished")

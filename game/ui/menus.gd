@@ -370,13 +370,19 @@ func key_setup() -> void:
 			var id="map%d%d"%[bank,k]
 			button(id,Rect2(326+292*bank,y,272,52),input.label(bank-2,k),false,true,25)
 	heading("Gamepads",1012,255,COOL)
-	text("Button order",1012,315,454,27,WHITE,BOLD)
-	button("pad_sides",Rect2(1012,346,467,58),input.buttons(),false,true,25)
-	text("Primary action first. Applies to every pad.",1012,440,460,21,SILVER,BODY)
-	stroke(Vector2(1012,479),Vector2(1480,479),STROKE)
-	text("Stick dead zone",1012,525,443,26,WHITE,BOLD)
-	_stepper("zone",1011,598,469,"%d%%"%input.deadzone,input.deadzone>input.ZONES.front(),input.deadzone<input.ZONES.back())
-	paragraph("Raise it to reduce drift. Lower it for smaller steering adjustments.",1011,662,460,22,SILVER)
+	text("Button order",1012,306,454,26,WHITE,BOLD)
+	button("pad_sides",Rect2(1012,327,467,54),input.buttons(),false,true,25)
+	text("Primary action first. Applies to every pad.",1012,409,460,21,SILVER,BODY)
+	stroke(Vector2(1012,435),Vector2(1480,435),STROKE)
+	text("Stick dead zone",1012,477,443,26,WHITE,BOLD)
+	_stepper("zone",1011,533,469,"%d%%"%input.deadzone,input.deadzone>input.ZONES.front(),input.deadzone<input.ZONES.back())
+	text("Raise it to reduce drift.",1012,583,460,21,SILVER,BODY)
+	stroke(Vector2(1012,608),Vector2(1480,608),STROKE)
+	if OS.has_feature("web"):
+		text("Vibration is available in the desktop game.",1012,674,460,22,SILVER,BODY)
+	else:
+		button("pad_vibe",Rect2(1012,631,467,54),"Vibration    /    "+input.VIBRATION[input.vibration],false,true,25)
+		text("During play on supported controllers.",1012,714,460,21,SILVER,BODY)
 	var note="Pick a key to change it. Reusing one on the same keyboard swaps the two actions."
 	if app.page=="match" and app.room.mode!="couch":note="Online play continues while you edit. Save once to apply changes to this device."
 	paragraph(note,67,796,827,22,SILVER)

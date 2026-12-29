@@ -214,6 +214,17 @@ func rewind(a: Dictionary) -> void:
 	motor=0.0
 	for voice in fx:voice.stop()
 
+static func involved(a: Dictionary,e: Dictionary,local: Array) -> bool:
+	if e.i in local:return true
+	var j=e.get("j",-1)
+	if a.game!=2:return j in local or e.get("blocked",-1) in local
+	# The crash packet names an attacking CAR. Either member of the car
+	# that fired, or the crew taking the hit, should hear a close impact.
+	var victim=a.actors[e.i].side
+	for i in local:
+		if a.actors.has(i) and a.actors[i].side in [victim,j]:return true
+	return false
+
 func game(s: Dictionary,local: Array) -> void:
 	if s.phase in ["roll","buy","upgrade","rent","owner","bet","market","sale"]:
 		var tick=ceili(s.timer)
@@ -236,12 +247,15 @@ func game(s: Dictionary,local: Array) -> void:
 	if s.phase!="live":
 		return
 	booth.action(s)
+	if s.contest.proxy in local:
+		local=local.duplicate()
+		local.erase(s.contest.proxy)
 	var a=s.arena
 	var e=a.event
 	# The first frame after a reconnect or replay seek can carry an old hit.
 	if not e.is_empty() and e.t>last_event and a.t-e.t<0.28:
 		last_event=e.t
-		var volume=1.0 if e.i in local or e.get("j",-1) in local else 0.47
+		var volume=1.0 if involved(a,e,local) else 0.47
 		match e.type:
 			"hit":play("clash",0.76*volume,rng.randf_range(0.9,1.2),0.14)
 			"counter":play("clash",0.92*volume,1.35)
