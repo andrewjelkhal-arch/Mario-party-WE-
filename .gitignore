@@ -12,3 +12,4 @@ node_modules/
 *.exe
 export_credentials.cfg
 __pycache__/
+game/web/local-host.json

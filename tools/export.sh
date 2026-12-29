@@ -5,8 +5,16 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/Mac build/Windows build/Linux build/Web build/logs
 ./tools/verify.sh import
-if [ "$#" = 0 ]; then set -- Mac Windows Linux Browser; fi
+if [ "${1:-}" = "--with-link" ] || { [ "$#" -eq 0 ] && [ -f game/web/local-host.json ]; }; then
+    set -- Browser Link Mac Windows Linux
+elif [ "$#" = 0 ]; then
+    set -- Mac Windows Linux Browser
+fi
 for target in "$@"; do
+    if [ "$target" = Link ]; then
+        python3 tools/link.py
+        continue
+    fi
     case "$target" in Mac|Windows|Linux|Browser) :;; *) echo "Unknown target $target"; exit 1;; esac
     log="build/logs/$target.log"
     echo "Exporting $target"

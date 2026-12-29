@@ -6,6 +6,7 @@ Packages remain local in build/packages. Only explicitly listed files ship.
 import base64
 import hashlib
 import json
+import link
 from pathlib import Path
 import plistlib
 import re
@@ -31,6 +32,8 @@ WEB = ["index.html", "index.js", "index.wasm", "index.pck", "index.icon.png",
 
 
 def verify():
+    if link.STAMP.is_file():
+        link.verify()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", VERSION):
         raise ValueError("Invalid version")
     if f'config/version="{VERSION}"' not in (ROOT / "game/project.godot").read_text():
@@ -46,6 +49,10 @@ def verify():
                ".godot" not in p.parts and p.suffix in (".gd", ".gdshader", ".tscn",
                ".png", ".ttf", ".mp3", ".ogg", ".wav", ".godot", ".html", ".tres", ".import", ".cfg")]
     latest = max(p.stat().st_mtime for p in sources)
+    if link.STAMP.is_file():
+        for os_name, item in (("Mac", mac / "Contents/Resources"), ("Linux", BUILD / "Linux"), ("Windows", BUILD / "Windows")):
+            if (item / (NAME + ".pck")).stat().st_mtime + 2 < link.STAMP.stat().st_mtime:
+                raise ValueError(f"Re-export {os_name} with the latest browser link")
     packs = [mac / "Contents/Resources" / (NAME + ".pck"), BUILD / "Web/index.pck"]
     packs.extend(BUILD / os_name / (NAME + ".pck") for os_name in ("Linux", "Windows"))
     for pack in packs:
@@ -77,6 +84,9 @@ def shared(dest):
     shutil.copy2(ROOT / "design/playtest.html", dest / "Playtest Scorecard.html")
     shutil.copy2(ROOT / "design/pacing.html", dest / "Match Timing.html")
     shutil.copy2(BUILD / "Notices.txt", dest)
+    if link.STAMP.is_file():
+        with (dest / "Notices.txt").open("a") as note:
+            note.write("\n\n" + (link.OUTPUT / "Notices.txt").read_text())
     server = dest / "server"
     web = server / "Web"
     web.mkdir(parents=True)
@@ -87,6 +97,8 @@ def shared(dest):
 
 
 def copy_game(os_name, dest):
+    if link.STAMP.is_file():
+        shutil.copy2(link.binary(os_name), dest / "server" / link.name(os_name))
     for item in GAME[os_name]:
         src = BUILD / os_name / item
         if src.is_dir():
