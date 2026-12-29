@@ -1,4 +1,5 @@
 extends SceneTree
+const Verdict=preload("res://ui/verdict.gd")
 const Summary=preload("res://ui/recap.gd")
 const Match=preload("res://core/match.gd")
 const B=Match.B
@@ -33,6 +34,7 @@ func _initialize() -> void:
 				for tick in 386:model.tick(C.TICK,[],{})
 				model._resolve()
 				var s=model.s
+				check(not Verdict.reason(s).is_empty(),"explain every outcome")
 				for side in s.settlement.stats.sides:
 					var row=Summary._practice_stats(s,side)
 					var contest=s.settlement.stats
@@ -56,5 +58,31 @@ func _initialize() -> void:
 		miner.score=[4,5,4,3][i]
 	race._resolve()
 	check(s.settlement.stats.winners==[0] and Summary._practice_stats(s,0)==[0,5,"5.000"],"displayed depth and wall count select the same partner")
+	check(Verdict.reason(s).contains("5 walls to 4"),"explain same-depth win")
+	for mode in [0,1,2]:
+		for special in [true,false]:
+			var event=Match.new()
+			event.start(4,true,12,284391,[],mode,false,C.NORMAL,special)
+			var world=event.s
+			var a=world.arena
+			for i in 4:
+				var person=a.actors[i]
+				if mode==1:
+					person.z=[33.0,40.0,29.0,39.0][i]
+					person.score=mini(int(person.z),39)
+					person.gold=[40,47,57,38][i]
+					if i==1:person.finish=36.67
+			if mode==2:
+				for i in 2:a.cars[i].dist=[3.0,3.00067][i]
+			event._resolve()
+			var line=Verdict.reason(world)
+			match mode:
+				0:check(line.contains("Equal scores"),"shared knockout and ring finish")
+				1:
+					if special:
+						check(line.contains(world.seats[1].name) and line.contains("+8") and line.contains("by 8 gold") and world.settlement.winner==1,"the team that ends Pay Dirt can still lose")
+					else:check(line.contains("36.67") and world.settlement.winner==0,"gem crossing ends the race")
+				2:
+					check(line.contains("0.001 of a lap") and line.contains("Equal gates")==special,"explain gate tiebreak by distance")
 	if not problems:print("PASS recap / ",checked," checks")
 	quit(int(problems>0))

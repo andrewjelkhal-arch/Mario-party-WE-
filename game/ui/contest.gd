@@ -4,6 +4,7 @@ const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
 const Dig=preload("res://arenas/mine.gd")
 const Pace=preload("res://ui/mine_pace.gd")
+const Verdict=preload("res://ui/verdict.gd")
 const Roof=preload("res://arenas/rooftop.gd")
 const Ride=preload("res://arenas/ride.gd")
 const TIP=[
@@ -842,7 +843,8 @@ func result(s: Dictionary) -> void:
 		header=side_name(s,r.winner)+" win!"
 	if r.tie:
 		header="Dead heat!" if not s.contest.finale else "Shared first place!"
-	text(header.to_upper(),64,173,1270,91,GOLD,BIG)
+	text(header.to_upper(),64,165,1270,86,GOLD,BIG)
+	text(Verdict.reason(s),69,233,1431,26,WHITE,BOLD)
 	clock_arc(Vector2(1409,118),s,47)
 	menu_icon()
 	if practice:
