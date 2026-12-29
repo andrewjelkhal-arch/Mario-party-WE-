@@ -309,6 +309,19 @@ func through_menu() -> void:
 		app.activate("delete_"+id)
 		app.activate("save_approve")
 	check(app.saves.slots.is_empty() and app.page=="home","deleting last save opens title")
+	for copy in 2:
+		var invalid=FileAccess.open(app.saves._path("auto",copy),FileAccess.WRITE)
+		invalid.store_8(0)
+		invalid.close()
+	app.saves.read("auto")
+	app.activate("continue")
+	check(app.saves.damage.has("auto") and app.page=="saves" and app.ui.focus=="back","unreadable slot defaults to back")
+	app.activate("delete_auto")
+	app.back()
+	check(app.modal=="" and app.ui.focus=="delete_auto" and app.saves.damage.has("auto"),"cancel without deleting")
+	app.activate("delete_auto")
+	app.activate("save_approve")
+	check(app.page=="home" and not app.saves.has_entries(),"clear unreadable generations on request")
 	await process_frame
 	await process_frame
 	app.audio.quiet()

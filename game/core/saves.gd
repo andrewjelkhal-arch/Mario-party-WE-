@@ -29,6 +29,14 @@ func setup(path: String="user://") -> void:
 	folder=path
 	for id in SLOTS: read(id)
 
+func has_entries() -> bool:
+	return not slots.is_empty() or not damage.is_empty()
+
+func initial_focus() -> String:
+	for id in SLOTS:
+		if slots.has(id):return "read_"+id
+	return "back"
+
 static func eligible(room) -> bool:
 	return room.mode=="couch" and room.game!=null and room.state.get("practice")==-1 and not room.state.get("lesson",false)
 
@@ -118,7 +126,9 @@ func _write(id: String,entry: Dictionary) -> bool:
 	failure="Could not save. Check free space and storage access."
 	entry.format=FORMAT
 	entry.serial=serials.get(id,0)+1
-	if not _valid(entry):return false
+	if not _valid(entry):
+		failure="Could not verify match data. Kept the previous save."
+		return false
 	var raw=var_to_bytes(entry)
 	if raw.size()+32>LIMIT: return false
 	var file=FileAccess.open(_path(id,entry.serial),FileAccess.WRITE)

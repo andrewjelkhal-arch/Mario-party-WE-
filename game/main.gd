@@ -571,6 +571,8 @@ func load_local(id: String) -> void:
 	if page!="saves" or id not in saves.slots:return
 	var assigned=saves.restore(id,room,available_devices())
 	if assigned.is_empty():
+		if saves.has_entries():_focus(saves.initial_focus())
+		else:goto("home","local")
 		toast("Could not open that match. The other slot is unchanged.")
 		return
 	online=false
@@ -742,7 +744,7 @@ func back() -> void:
 		elif target=="manual_write":
 			show_menu("pause","bookmark")
 		else:
-			show_menu("","read_"+target.trim_prefix("delete_"))
+			show_menu("",target if target.begins_with("delete_") else "read_"+target)
 		return
 	if modal=="lineup":
 		modal="controls"
@@ -939,8 +941,8 @@ func activate(id: String) -> void:
 		return
 	match id:
 		"continue":
-			if page=="home" and not saves.slots.is_empty():
-				goto("saves","read_auto" if saves.slots.has("auto") else "read_manual")
+			if page=="home" and saves.has_entries():
+				goto("saves",saves.initial_focus())
 		"read_auto","read_manual":
 			if page=="saves":
 				var slot=id.trim_prefix("read_")
@@ -969,10 +971,10 @@ func activate(id: String) -> void:
 				toast("Manual save updated." if success else saves.failure)
 			elif target.begins_with("delete_"):
 				var success=saves.erase(target.trim_prefix("delete_"))
-				if saves.slots.is_empty():
+				if not saves.has_entries():
 					goto("home","local")
 				else:
-					show_menu("","read_auto" if saves.slots.has("auto") else "read_manual")
+					show_menu("",saves.initial_focus())
 				toast("Saved match removed." if success else saves.failure)
 			else: load_local(target)
 		"local","host","join":

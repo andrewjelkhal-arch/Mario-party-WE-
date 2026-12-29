@@ -6,8 +6,8 @@ func home() -> void:
 	fade(Rect2(0,667,1600,233),Color("04162900"),Color("021427d6"),true)
 	_wordmark()
 	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
-	var saved=not app.saves.slots.is_empty()
-	if saved: opts.push_front(["continue","CONTINUE","gamepad"])
+	var saved=app.saves.has_entries()
+	if saved: opts.push_front(["continue","SAVED GAMES" if app.saves.slots.is_empty() else "CONTINUE","gamepad"])
 	for k in opts.size():
 		var x=84.0
 		var y=395.0+k*74 if saved else 410.0+k*83
@@ -225,8 +225,9 @@ func guide() -> void:
 		draw_circle(Vector2(760+40*k,792),9 if k==page else 6,GOLD if k==page else STROKE,true,-1,true)
 
 func saved_matches() -> void:
-	bg("Continue","LOCAL MATCHES")
-	text("Choose a match to open it paused.",480,149,853,25,SILVER,BOLD)
+	bg("Saved games","LOCAL MATCHES")
+	var tip="Choose a match to open it paused." if not app.saves.slots.is_empty() else "No readable matches on this device."
+	text(tip,530,149,792,25,SILVER,BOLD)
 	for k in 2:
 		var id=app.saves.SLOTS[k]
 		var slot=app.saves.slots.get(id,{})
@@ -234,6 +235,11 @@ func saved_matches() -> void:
 		var accent=COOL if k==0 else GOLD
 		lift(Rect2(x,234,705,462),NAVY,20,accent)
 		banner("AUTOMATIC" if k==0 else "MANUAL SAVE",x+36,287,229,accent)
+		if slot.is_empty() and app.saves.damage.has(id):
+			text("Save unavailable",x+36,396,629,39,WHITE,BOLD)
+			paragraph("This file is damaged or from another version. No backup could be opened. You can keep it, delete it or start a new match.",x+36,458,601,25,SILVER)
+			button("delete_"+id,Rect2(x+35,587,321,68),"Delete file",false,true,22)
+			continue
 		if slot.is_empty():
 			text("No match here",x+36,396,629,39,WHITE,BOLD)
 			var hint="Starting a new local board match fills this slot." if k==0 else "Choose Save a copy from the pause menu. This slot stays until you replace or delete it."
@@ -248,7 +254,7 @@ func saved_matches() -> void:
 		if app.device_limit()<slot.locals:
 			text("Connect %d more or let bots fill in."%(slot.locals-app.device_limit()),x+39,540,622,21,GOLD,BOLD)
 		elif app.saves.damage.has(id):
-			text("Recovered the previous copy.",x+39,540,622,21,GOLD,BOLD)
+			text("One copy failed. This one passed checks.",x+39,540,622,21,GOLD,BOLD)
 		button("read_"+id,Rect2(x+35,587,413,68),"Open match",true,true,24,accent,true)
 		button("delete_"+id,Rect2(x+470,587,198,68),"Delete",false,true,22)
 	paragraph("New local matches replace the automatic save. Your board, wallets and controls carry over. Highlights start fresh and resumed games are excluded from playtest reports.",105,756,1390,23,SILVER,BODY,M)
