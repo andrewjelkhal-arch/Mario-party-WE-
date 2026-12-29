@@ -1,4 +1,4 @@
-extends "res://ui/statement.gd"
+extends "res://ui/recap.gd"
 
 func _draw() -> void:
 	if not app:
@@ -106,8 +106,7 @@ func finish(s: Dictionary) -> void:
 	var x=695
 	var w=842
 	if practice:
-		text("Final order",x+7,77,w,36,WHITE,BOLD)
-		_ranks(s,x,141,w,70,false)
+		_practice_order(s,x,w)
 	else:
 		text("STANDINGS",x+4,64,218,46,WHITE,BIG)
 		if not s.get("receipts",[]).is_empty():
@@ -128,10 +127,12 @@ func finish(s: Dictionary) -> void:
 			if s.duo:
 				avatar(s.seats[i+1].face,i+1,Vector2(x+137,center),22)
 			var left=177 if s.duo else 141
-			text(team(s,i),x+left,center-2,316,24,WHITE,BOLD)
+			text(team(s,i),x+left,center-2,383-left,24,WHITE,BOLD)
+			_local_flag([i,i+1] if s.duo else [i],x+398,center)
 			var number=B.portfolio(s,i).size()
 			text("1 lot" if number==1 else str(number)+" lots",x+507,center-1,120,20,SILVER,BODY)
 			text(amount(ranking[k].worth),x+650,center-2,167,27,GOLD if first else WHITE,BOLD,R)
+		if ranking.size()<=4:_closing_margin(s,ranking,Rect2(x,124+h*ranking.size(),w,450-h*ranking.size()))
 		var medals=awards(s)
 		# Manual paging also exposes every award when motion is reduced.
 		var pages=maxi(1,ceili(medals.size()/3.0))
@@ -139,24 +140,36 @@ func finish(s: Dictionary) -> void:
 		var offset=posmod(which,pages)*3
 		if pages>1:
 			button("medals",Rect2(1263,840,270,44),"Awards    %d / %d"%[1+offset/3,pages],false,true,19,GOLD,true)
-		for k in mini(3,medals.size()-offset):
+		var shown=mini(3,medals.size()-offset)
+		var stride=856/maxi(1,shown)
+		var width=stride-14
+		for k in shown:
 			var item=medals[k+offset]
-			var left=x+k*285
+			var left=x+k*stride
 			var people=item[1]
 			var i=people.front()
 			var color=GOLD if people.size()>1 else pc(i)
-			lift(Rect2(left,596,271,121),NAVY,15,color,4)
-			text(item[0].to_upper(),left+18,625,241,18,color,BOLD)
+			lift(Rect2(left,596,width,121),NAVY,15,color,4)
+			if shown==1:
+				text(item[0].to_upper(),left+24,654,303,33,GOLD,BIG)
+				var step=minf(54,316.0/maxi(1,people.size()-1))
+				for j in people.size():
+					var who=people[j]
+					avatar(s.seats[who].face,who,Vector2(left+375+step*j,656),mini(36,roundi(step*0.48)))
+				if people.size()==1:text(s.seats[i].name,left+427,653,203,25,WHITE,BOLD)
+				text(item[2],left+714,657,width-742,33,color,BOLD,R)
+				continue
+			text(item[0].to_upper(),left+18,625,width-34,18,color,BOLD)
 			if people.size()==1:
 				avatar(s.seats[i].face,i,Vector2(left+45,674),24)
-				text(s.seats[i].name,left+88,655,162,20,WHITE,BOLD)
-				text(item[2],left+88,686,155,24,GOLD,BOLD)
+				text(s.seats[i].name,left+88,655,width-108,20,WHITE,BOLD)
+				text(item[2],left+88,686,width-108,24,GOLD,BOLD)
 			else:
-				var step=minf(39,129.0/(people.size()-1))
+				var step=minf(46,(width-142)/float(people.size()-1))
 				for j in people.size():
 					var who=people[j]
 					avatar(s.seats[who].face,who,Vector2(left+36+step*j,674),mini(21,roundi(step*0.47)))
-				text(item[2],left+172,674,83,22,GOLD,BOLD,R)
+				text(item[2],left+width-99,674,83,22,GOLD,BOLD,R)
 	if not app.reel.collection.is_empty():
 		var count=app.reel.collection.size()
 		var suffix=" clip" if count==1 else " clips"
@@ -169,7 +182,7 @@ func finish(s: Dictionary) -> void:
 	if practice and app.room.manages():
 		var changed=C.course(s.contest.game,not s.contest.twist,s.contest.special!=s.contest.twist,"Standard course")
 		button("again",Rect2(x,762,220,71),"Play again",true,true,24,GOLD,true)
-		button("switch_course",Rect2(x+236,762,260,71),changed,false,true,23)
+		button("switch_course",Rect2(x+236,762,260,71),"Play "+changed,false,true,23)
 		button("practice_lobby",Rect2(x+512,762,153,71),"Lobby")
 		button("exit",Rect2(x+681,762,161,71),"Leave")
 		text("Current course    /    "+C.course(s.contest.game,s.contest.twist,s.contest.special),x+5,865,758,20,SILVER,BODY)

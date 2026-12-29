@@ -193,14 +193,21 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				other.blasts+=1
 				other.supply=SUPPLY_FLASH
 
+static func depth_milli(actor: Dictionary) -> int:
+	return roundi(actor.z*1000)
+
+static func mark(actor: Dictionary) -> int:
+	# Depth wins, then whether the last wall has actually been cleared.
+	return depth_milli(actor)*100+actor.score
+
 static func ranking(s: Dictionary) -> Array:
 	var order = s.actors.keys()
 	order.sort_custom(func(i,j):
 		var a = s.actors[i]
 		var b = s.actors[j]
 		if s.get("special",false) and a.gold!=b.gold:return a.gold>b.gold
-		if a.z != b.z:
-			return a.z>b.z
+		if depth_milli(a)!=depth_milli(b):
+			return depth_milli(a)>depth_milli(b)
 		if a.score != b.score:
 			return a.score>b.score
 		if a.hits!=b.hits:

@@ -43,7 +43,7 @@ static func standings(arena: Dictionary) -> Dictionary:
 		if a.side in marks: continue
 		match arena.game:
 			0: marks[a.side]=points[a.side]
-			1: marks[a.side]=points[a.side] if mining else roundi(a.z*1000)*100+a.score
+			1: marks[a.side]=points[a.side] if mining else Mine.mark(a)
 			2:
 				marks[a.side]=Ride.mark(arena.cars[a.side])
 				if arena.get("special",false):points[a.side]=arena.cars[a.side].stamps

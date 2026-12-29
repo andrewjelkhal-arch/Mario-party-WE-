@@ -60,8 +60,11 @@ static func cross_gate(s: Dictionary,car: Dictionary,old: Vector2) -> void:
 		car.gate_flash=GATE_FLASH
 		car.boost=maxf(car.boost,GATE_COAST)
 
+static func distance_units(car: Dictionary) -> int:
+	return roundi(car.dist*LAP_WEIGHT)
+
 static func mark(car: Dictionary) -> int:
-	return car.get("stamps",0)*GATE_WEIGHT+roundi(car.dist*LAP_WEIGHT)
+	return car.get("stamps",0)*GATE_WEIGHT+distance_units(car)
 
 static func point(t: float, lane: float=0.0) -> Vector2:
 	var radial = Vector2(sin(t),cos(t))
@@ -378,8 +381,8 @@ static func ranking(s: Dictionary) -> Array:
 		var a = s.cars[s.actors[i].side]
 		var b = s.cars[s.actors[j].side]
 		if a.stamps!=b.stamps:return a.stamps>b.stamps
-		if a.dist != b.dist:
-			return a.dist > b.dist
+		if distance_units(a)!=distance_units(b):
+			return distance_units(a)>distance_units(b)
 		return i<j)
 	return order
 

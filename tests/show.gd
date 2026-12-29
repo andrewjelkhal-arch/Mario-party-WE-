@@ -116,7 +116,9 @@ func setup(mode: String):
 		app.activate("arrange")
 		app.activate("slot1")
 		return
-	if mode=="lobby":
+	if mode in ["lobby","courselobby"]:
+		app.room.lobby.twist=mode=="courselobby"
+		app.room.lobby.special=mode=="courselobby"
 		return
 	if mode in ["private-ready","start-check","guest-ready"]:
 		app.room.mode="host"
@@ -160,7 +162,7 @@ func setup(mode: String):
 			var face=cast[0] if i==2 else (cast[1] if i==0 else unused.pop_front())
 			s.seats[i].face=face
 			s.seats[i].name=C.CAST[face]
-	if mode in ["summary","trend","reports","shelf"]:
+	if mode in ["summary","trend","reports","shelf","finalboard"]:
 		app.goto("match")
 		var seconds=0.0
 		app.session.id=-1
@@ -173,6 +175,7 @@ func setup(mode: String):
 			m.tick(dt,[],{})
 			seconds+=dt
 		app._sync()
+		if mode=="finalboard":return
 		if mode=="summary":app.show_menu("summary")
 		elif mode in ["reports","shelf"]:
 			app.room.stop()

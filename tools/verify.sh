@@ -37,6 +37,9 @@ case "${1:-all}" in
         check_godot --script ../tests/variants.gd
         cat "$out"
         grep -q '^PASS objectives' "$out"
+        check_godot --script ../tests/recap.gd
+        cat "$out"
+        grep -q '^PASS recap' "$out"
         check_godot --script ../tests/saves.gd
         cat "$out"
         grep -q '^PASS saves' "$out"

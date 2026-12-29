@@ -566,11 +566,12 @@ func _score_text(s: Dictionary,idx: int) -> String:
 				if a.actors[i].side==idx:
 					actor=a.actors[i]
 					break
-			return "%.2fs"%actor.finish if actor.finish>0 else str(actor.score)+" rows"
+			return "%.2f s"%actor.finish if actor.finish>0 else "%.3f • %d clear"%[Dig.depth_milli(actor)*0.001,actor.score]
 		_:
 			var c=a.cars[idx]
-			if a.get("special",false):return "%s • %.3f laps"%[_gates(c.stamps),c.dist]
-			return "%.3f laps"%c.dist
+			var distance=Ride.distance_units(c)/float(Ride.LAP_WEIGHT)
+			if a.get("special",false):return "%s • %.3f laps"%[_gates(c.stamps),distance]
+			return "%.3f laps"%distance
 
 func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: bool) -> void:
 	var r=s.settlement
@@ -587,9 +588,9 @@ func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: b
 			var i=pair[j]
 			avatar(s.seats[i].face,i,Vector2(x+81+j*44,mid),21)
 		var left=111 if pair.size()==1 else 165
-		var gap=253 if show_prizes else 180
+		var gap=316 if show_prizes else 248
 		text(side_name(s,idx),x+left,mid-1,w-left-gap,22,WHITE,BOLD)
-		text(_score_text(s,idx),x+w-gap,mid-1,144,21,SILVER,BOLD,R)
+		text(_score_text(s,idx),x+w-gap,mid-1,208,21,SILVER,BOLD,R)
 		if show_prizes and r.prizes.has(pair[0]):
 			text(plus(r.prizes[pair[0]]),x+w-92,mid-1,73,21,COOL,BOLD,R)
 
