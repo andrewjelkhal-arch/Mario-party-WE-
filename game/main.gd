@@ -41,14 +41,7 @@ var stage=null
 var scene=-1
 var shown_game=-1
 var shown_epoch=-1
-var synced_page=""
-var click_epoch=-1
-var ui_epoch=-1
-var connection_started=false
 var test_mode=false
-var last_slot=-1
-var return_page="home"
-var blocked_hold=false
 
 func _ready() -> void:
 	if not test_mode:
@@ -172,7 +165,6 @@ func _focus(key: String) -> void:
 	ui.hover=""
 	ui.cards.clear()
 	ui.queue_redraw()
-	ui_epoch=-1
 
 func goto(next: String,focus: String="") -> void:
 	page=next
@@ -180,7 +172,6 @@ func goto(next: String,focus: String="") -> void:
 	origin=""
 	_focus(focus)
 	if next=="home":
-		return_page="home"
 		if focus=="":
 			ui.focus="local"
 	elif next=="lobby":

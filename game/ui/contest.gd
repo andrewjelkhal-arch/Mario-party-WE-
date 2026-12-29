@@ -1,0 +1,424 @@
+extends "res://ui/play.gd"
+const Arena=preload("res://arenas/contest.gd")
+const Dig=preload("res://arenas/mine.gd")
+const Roof=preload("res://arenas/rooftop.gd")
+const Ride=preload("res://arenas/ride.gd")
+const TIP=[
+	"Hit for %d points. Knock a rival off for %d. A well-timed counter sends the attacker flying.",
+	"The number is hits left. Hold to dig. Grab striped crates for dynamite. Dodge red lanes.",
+	"Point where you want to go. Turbo smashes crates. A pulse hits nearby cars."
+]
+var occupied_tags=[]
+
+func _locals(s: Dictionary) -> Array:
+	return app.room.seats.filter(func(i):return i in s.contest.roster and i!=s.contest.proxy)
+
+func contest(s: Dictionary) -> void:
+	match s.phase:
+		"brief":brief(s)
+		"countdown","live":
+			match s.contest.game:
+				0:roof(s)
+				1:mine(s)
+				2:ride(s)
+			if s.phase=="countdown":
+				countdown(s)
+			elif s.arena.t<0.57:
+				text("GO!",640,365,320,116,GOLD,BIG,M,10)
+			menu_icon(1519,16)
+		"result":result(s)
+
+func _scheme(s: Dictionary,i: int) -> Array:
+	if s.contest.game==0:
+		return ["Move","Shove","Counter"]
+	elif s.contest.game==1:
+		return ["Lane","Dig","Blast"]
+	var c=s.arena.cars[s.arena.actors[i].side]
+	return ["Drive","Turbo","Pulse"] if c.driver==i else ["Aim","Fire","Pulse"]
+
+func _brief_controls(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
+	var side=s.arena.actors[i].side
+	var pair=s.contest.sides[side]
+	var labels=_scheme(s,i)
+	lift(Rect2(x,y,w,176),NAVY,15,pc(i))
+	avatar(s.seats[i].face,i,Vector2(x+52,y+43),31)
+	text(id_name(s,i,true)+"   "+s.seats[i].name,x+101,y+35,w-119,24,pc(i),BOLD)
+	var note="On your own"
+	if pair.size()>1:
+		var mate=pair[1] if i==pair[0] else pair[0]
+		note="With "+s.seats[mate].name
+		if s.contest.game==2:
+			note=("Driver" if labels[0]=="Drive" else "Gunner")+"   /   "+s.seats[mate].name
+	elif s.contest.game==2:
+		note="Driving   /   Auto fire"
+	text(note,x+101,y+63,w-121,17,SILVER,BODY)
+	for k in 3:
+		var mid=x+12+(w-24)*(k+0.5)/3.0
+		var name_text=input_name(i,[6,Pad.A,Pad.B][k])
+		if s.contest.game==1 and k==0:
+			name_text="A / D" if app.device(i)==-2 else "L / R"
+		keycap(name_text,mid-40,y+108,80,33)
+		text(labels[k],mid-52,y+145,104,19,WHITE,BOLD,M)
+
+func brief(s: Dictionary) -> void:
+	var game=s.contest.game
+	var accent=[GOLD,COOL,HOT][game]
+	fade(Rect2(0,0,1600,477),Color("030f25e8"),Color("05122200"),true)
+	fade(Rect2(0,291,1600,609),Color("05122100"),Color("031328f7"),true)
+	var type="PRACTICE" if s.practice>=0 else ("ROUND "+str(s.round)+" FINALE" if s.contest.finale else "RENT DUEL")
+	banner(type,54,61,249,accent)
+	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
+	text(C.LESSONS[game],55,226,1355,32,WHITE,BOLD,L,4)
+	menu_icon()
+	clock_arc(Vector2(1409,101),s,55)
+	var active=_locals(s)
+	if active.is_empty():
+		var line=side_name(s,0)+"    vs    "+side_name(s,1)
+		text(line,185,499,1230,55,WHITE,BOLD,M,7)
+		lift(Rect2(329,614,943,160))
+		banner("SPECTATING",686,611,228,COOL)
+		var instruction="Follow your bet from the sidelines."
+		if s.contest.proxy in app.room.seats:
+			instruction="Your temp is playing for the rent. You take the cut."
+		text(instruction,360,695,880,28,WHITE,BOLD,M)
+	else:
+		var w=minf(567,1498.0/active.size())
+		for k in active.size():
+			_brief_controls(s,active[k],807+(k-active.size()*0.5)*w,600,w-14)
+	var tip=TIP[game] if game!=0 else TIP[0]%[Roof.HIT,Roof.KO]
+	if game==2 and s.contest.sides[0].size()>1:
+		tip="Drive or aim using screen directions. Swap seats halfway. Pulse to hit nearby cars."
+	if s.contest.rig>=0:
+		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
+	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
+
+func countdown(s: Dictionary) -> void:
+	var v=ceili(s.timer)
+	var progress=1.0-(v-s.timer)
+	var size_px=roundi(131+progress*progress*34) if not app.prefs.motion else 147
+	var p=Vector2(800,425) if s.contest.game!=1 else Vector2(800,150)
+	draw_circle(p,77,Color("07162cce"),true,-1,true)
+	draw_arc(p,77,-PI*0.5,-PI*0.5+TAU*maxf(0.001,progress),64,GOLD,6,true)
+	text(str(v),p.x-118,p.y-7,236,size_px,GOLD,BIG,M,6)
+
+func _clock(s: Dictionary,x: float=740,y: float=18) -> void:
+	var left=s.timer if s.phase=="live" else s.arena.duration
+	var color=HOT if left<=5.0 else WHITE
+	panel(Rect2(x,y,120,65),NAVY,16,2,color)
+	text("0:%02d"%ceili(left),x+6,y+28,108,43,color,BIG,M)
+	valuebar(Rect2(x+14,y+52,92,5),left/s.arena.duration,color)
+
+func _ident(s: Dictionary,tag: String) -> void:
+	lift(Rect2(18,17,355,63),NAVY,13,STROKE,4)
+	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
+	banner(tag,266,48,95,GOLD,BLACK,15)
+
+func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false) -> void:
+	var width=89.0 if wide else 57.0
+	var center=Vector2(clampf(pos.x,width*0.5+4,1596-width*0.5),clampf(pos.y-14,93,778))
+	var box=Rect2(center-Vector2(width/2,15),Vector2(width,29))
+	var initial=box
+	for k in 8:
+		var blocked=false
+		for other in occupied_tags:
+			if box.intersects(other):
+				blocked=true
+				break
+		if not blocked:
+			break
+		box=initial
+		box.position.y-=31*(1.0+floorf(k/3.0))
+		box.position.x+=width*(k%3-1)*0.53
+		box.position.y=maxf(71,box.position.y)
+	occupied_tags.append(box)
+	if box.get_center().distance_to(pos)>22:
+		stroke(box.get_center(),pos,BLACK,4)
+		stroke(box.get_center(),pos,pc(i),2)
+	var col=pc(i)
+	if is_local:
+		panel(box.grow(2),BLACK,10,2,WHITE)
+	panel(box,col if is_local else NAVY,8,2,col)
+	text(caption,box.position.x+2,box.get_center().y-1,width-4,17,BLACK if is_local else col,BOLD,M)
+	if is_local:
+		draw_colored_polygon(PackedVector2Array([pos+Vector2(-7,-2),pos+Vector2(7,-2),pos+Vector2(0,6)]),col)
+
+func _spectators(s: Dictionary) -> void:
+	if not _locals(s).is_empty():
+		return
+	var bets=[]
+	for i in app.room.seats:
+		var ticket=B.bet_of(s,i)
+		if not ticket.is_empty() and ticket.amount>0:
+			bets.append("%s   %d on %s"%[s.seats[i].name,ticket.amount,side_name(s,ticket.pick)])
+	var txt="Spectating" if bets.is_empty() else "     •     ".join(bets)
+	var width=minf(1280,BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+80)
+	panel(Rect2(800-width/2,826,width,52),NAVY,13,2,GOLD)
+	text(txt,812-width/2,851,width-24,20,WHITE,BOLD,M)
+
+func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
+	var top=814
+	panel(Rect2(x,top,w,71),NAVY,11,2,pc(i))
+	banner("P"+str(i+1),x+13,top+34,55,pc(i))
+	var width=(w-99)*0.5
+	for j in 2:
+		var left=x+79+(width+9)*j
+		var value=a if j==0 else b
+		var c=WHITE if value>=0.99 else SILVER
+		keycap(input_name(i,Pad.A+j),left,top+27,52,27,c)
+		text(names[j],left+58,top+26,width-58,19,c,BOLD)
+		valuebar(Rect2(left,top+49,width,7),value,COOL if value>=0.99 else GOLD)
+
+func roof(s: Dictionary) -> void:
+	var a=s.arena
+	var stats=Arena.standings(a)
+	var local=_locals(s)
+	occupied_tags.clear()
+	for i in app.stage.tags:
+		if a.actors[i].out>0.01:
+			continue
+		_tag(app.stage.tags[i],i,"TEMP" if s.contest.proxy==i else "P"+str(i+1),i in local)
+	_ident(s,"BRAWL")
+	_clock(s)
+	for k in stats.sides.size():
+		var idx=stats.sides[k]
+		var i=s.contest.sides[idx][0]
+		var y=104+k*57
+		var x=21
+		panel(Rect2(x,y,218,50),NAVY,13,2,pc(i) if k==0 else STROKE)
+		text(str(k+1),x+8,y+23,25,19,GOLD if k==0 else SILVER,BOLD,M)
+		var pair=s.contest.sides[idx]
+		for j in pair.size():
+			var f=pair[j]
+			avatar(s.seats[f].face,f,Vector2(x+56+38*j,y+24),18)
+		if pair.size()==1:
+			text("Temp" if s.contest.proxy==i else s.seats[i].name,x+83,y+23,67,17,pc(i),BOLD)
+		else:
+			text("T"+str(1+idx),x+121,y+23,27,17,pc(i),BOLD)
+		text(amount(stats.points[idx]),x+150,y+23,58,22,WHITE,BOLD,R)
+	if not a.event.is_empty():
+		var e=a.event
+		if a.t-e.t<0.79 and e.type!="hit":
+			var call="COUNTER!" if e.type=="counter" else "SAVED!" if e.type=="rescue" else "KNOCKOUT!" if e.j>=0 else "OUT!"
+			var i=e.j if e.j>=0 else e.i
+			banner(call,1273,150,281,pc(i),BLACK,26)
+			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)
+	if a.gust.length_squared()>0.009:
+		var source=Vector2(1444,396)
+		draw_circle(source,65,NAVY,true,-1,true)
+		var dir=a.gust.normalized()
+		draw_set_transform(source,dir.angle())
+		stroke(Vector2(-38,0),Vector2(40,0),GOLD,7)
+		chevron(Vector2(30,0),1,GOLD,26,7)
+		draw_set_transform(Vector2.ZERO)
+		text("GUST",1321,484,245,27,WHITE,BOLD,M,4)
+	var span=minf(461.0,1544.0/maxi(1,local.size()))
+	for k in local.size():
+		var i=local[k]
+		var f=a.actors[i]
+		_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],805+(k-0.5*local.size())*span,span-10)
+	_spectators(s)
+
+func ride(s: Dictionary) -> void:
+	var a=s.arena
+	var order=Arena.standings(a).sides
+	var local=_locals(s)
+	var duos=a.cars[0].crew.size()>1
+	occupied_tags.clear()
+	for i in app.stage.tags:
+		var car=a.cars[i]
+		var focus=car.driver in local or car.gunner in local
+		var tag="P%d"%[car.driver+1]
+		if duos:
+			tag+=" + P%d"%(car.gunner+1)
+		elif car.driver==s.contest.proxy:
+			tag="TEMP"
+		_tag(app.stage.tags[i],car.crew[0],tag,focus,duos)
+	_ident(s,"RACE")
+	_clock(s)
+	var lead=a.cars[order[0]]
+	var km=lead.dist
+	var txt=side_name(s,lead.side)
+	panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
+	icon("crown",Vector2(1074,43),17,GOLD)
+	text(txt,1107,43,227,21,WHITE,BOLD)
+	text("%.2f laps"%km,1324,42,156,22,GOLD,BOLD,R)
+	if duos:
+		var before=a.duration/2.0-a.t
+		if absf(before)<3.3:
+			var phrase="SWAP IN "+str(ceili(before)) if before>0 else "SWAP SEATS!"
+			slash(Rect2(528,366,545,128),BLACK,27)
+			text(phrase,548,420,509,65,GOLD,BIG,M)
+		else:
+			banner("SEATS SWAPPED" if a.swap else "SWAP IN "+str(ceili(before))+"s",691,109,219,COOL)
+	var span=minf(500.0,1544.0/maxi(1,local.size()))
+	for k in local.size():
+		var i=local[k]
+		var idx=a.actors[i].side
+		var c=a.cars[idx]
+		var left=805+(k-local.size()*0.5)*span
+		var drive=c.driver==i
+		var first="Turbo" if drive else "Fire"
+		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/(Ride.FIRE_RATE*0.74)
+		_powers(i,charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
+		var role="DRIVE" if drive else "AIM"
+		panel(Rect2(left+7,770,span-24,38),NAVY,9)
+		text("%s   /   #%d    •    %.2f laps"%[role,order.find(idx)+1,c.dist],left+18,788,span-47,19,pc(i),BOLD,M)
+	_spectators(s)
+
+func mine(s: Dictionary) -> void:
+	var a=s.arena
+	var order=Arena.standings(a)
+	var local=_locals(s)
+	var split=app.stage.areas.size()
+	for i in app.stage.areas:
+		var box=app.stage.areas[i]
+		var p=box.position
+		var top=p.y+14 if p.y>0 else 93
+		var w=box.size.x
+		var bottom=box.end.y
+		var x=p.x+18
+		var mid=box.get_center().x
+		var feed=app.stage.feeds[i]
+		var actor=a.actors[i]
+		var col=pc(i)
+		if split>1:
+			draw_rect(box.grow(-2),BLACK,false,4.0)
+			draw_rect(box.grow(-4),col,false,1.5)
+		var rank=order.order.find(i)+1
+		var label="P%d   %s"%[i+1,s.seats[i].name]
+		if i==s.contest.proxy:
+			label+="  /  Temp"
+		panel(Rect2(x,top,371,61),NAVY,13,2,col)
+		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
+		text(label,x+77,top+20,185,20,col,BOLD)
+		text("#%d    /    %d of %d"%[rank,actor.score,Dig.ROWS],x+210,top+20,141,18,WHITE,BOLD,R)
+		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.ROWS+1),col)
+		var target=feed.target*box.size+p
+		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+89,bottom-114))
+		var tri=PackedVector2Array([center+Vector2(-13,-10),center+Vector2(13,-10),center+Vector2(0,8)])
+		draw_colored_polygon(tri,col)
+		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
+		var footer=bottom-68
+		if actor.stun>0.0:
+			banner("CAVE-IN!",mid-156,footer-60,312,HOT,BLACK,25)
+		elif a.alarm>=0:
+			var target_x=clampf(p.x+w*feed.cross[a.alarm].x,p.x+101,box.end.x-101)
+			var warning=["LEFT","CENTER","RIGHT"][a.alarm]
+			var sign=warning+"   UNSAFE"
+			banner(sign,target_x-99,footer-54,198,HOT,BLACK,20)
+		elif actor.crate>0.0:
+			banner("+ DYNAMITE",mid-101,footer-52,202,COOL)
+		if i in local:
+			var span=572.0 if split==1 else 464.0
+			var left=mid-span*0.5
+			panel(Rect2(left,footer,span,52),NAVY,12,2,col)
+			var lane="A / D" if app.device(i)==-2 else "L / R"
+			keycap(lane,left+11,footer+26,65,30)
+			text("Lane",left+86,footer+25,67,18,WHITE,BOLD)
+			keycap(input_name(i,Pad.A),mid-91,footer+26,61,30)
+			text("Dig",mid-21,footer+25,54,18,WHITE,BOLD)
+			keycap(input_name(i,Pad.B),left+span-151,footer+26,47,30)
+			text("Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,GOLD if actor.blasts>0 else SILVER,BOLD)
+	_ident(s,"MINE")
+	_clock(s)
+	var leader=order.order[0]
+	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
+	icon("crown",Vector2(1057,43),17,GOLD)
+	text(s.seats[leader].name+" leads",1090,43,213,21,WHITE,BOLD)
+	text("%d rows left"%[maxi(0,Dig.ROWS-a.actors[leader].score)],1307,43,163,22,GOLD,BOLD,R)
+	_spectators(s)
+
+func _score_text(s: Dictionary,idx: int) -> String:
+	var a=s.arena
+	var actor=a.actors[s.contest.sides[idx][0]]
+	var order=s.settlement.stats
+	match a.game:
+		0:return str(order.points[idx])+" pts"
+		1:
+			for i in order.order:
+				if a.actors[i].side==idx:
+					actor=a.actors[i]
+					break
+			return "%.2fs"%actor.finish if actor.finish>0 else str(actor.score)+" rows"
+		_:return "%.2f laps"%a.cars[idx].dist
+
+func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: bool) -> void:
+	var r=s.settlement
+	for k in r.stats.sides.size():
+		var idx=r.stats.sides[k]
+		var pair=s.contest.sides[idx]
+		var top=y+k*spacing
+		var mid=top+(spacing-6)*0.5
+		var accent=GOLD if k==0 else STROKE
+		panel(Rect2(x,top,w,spacing-6),TILE if k==0 else NAVY,11,2,accent)
+		text(str(k+1),x+8,mid-1,45,24,GOLD if k==0 else SILVER,BOLD,M)
+		for j in pair.size():
+			var i=pair[j]
+			avatar(s.seats[i].face,i,Vector2(x+81+j*44,mid),21)
+		var left=111 if pair.size()==1 else 165
+		var gap=253 if show_prizes else 180
+		text(side_name(s,idx),x+left,mid-1,w-left-gap,22,WHITE,BOLD)
+		text(_score_text(s,idx),x+w-gap,mid-1,144,21,SILVER,BOLD,R)
+		if show_prizes and r.prizes.has(pair[0]):
+			text(plus(r.prizes[pair[0]]),x+w-92,mid-1,73,21,COOL,BOLD,R)
+
+func _ledger(s: Dictionary) -> Array:
+	var r=s.settlement
+	var rows=[]
+	for d in r.deals:
+		var name_text=s.seats[d.guest].name
+		if d.saved>0:
+			rows.append([name_text+" dodged rent",amount(d.saved),COOL])
+		else:
+			rows.append([name_text+" paid "+s.seats[d.owner].name,amount(d.amount),HOT])
+		if d.bounty>0:
+			rows.append([name_text+" beat the leader",plus(d.bounty),GOLD])
+	if not r.pool.is_empty():
+		for i in r.pool.hosts:
+			if r.pool.hosts[i]>0:
+				rows.append([s.seats[i].name+" took a cut",plus(r.pool.hosts[i]),GOLD])
+		if r.pool.voided:
+			rows.append(["Bets refunded",amount(r.pool.total),SILVER])
+		else:
+			var shown=[]
+			for i in app.room.seats+r.pool.net.keys():
+				var net=r.pool.net.get(i,0)
+				if i in shown or net==0:
+					continue
+				shown.append(i)
+				rows.append([s.seats[i].name+"   /   Bet",plus(net),COOL if net>0 else HOT])
+	return rows
+
+func result(s: Dictionary) -> void:
+	var r=s.settlement
+	var practice=s.practice>=0
+	draw_rect(ALL,Color("02112bd5"))
+	banner(C.TITLES[s.contest.game].to_upper(),67,80,251,COOL)
+	var header=side_name(s,r.winner)+" wins!"
+	if s.finalists.size()>1:
+		header=side_name(s,r.winner)+" win!"
+	text(header.to_upper(),64,173,1270,91,GOLD,BIG)
+	clock_arc(Vector2(1409,118),s,47)
+	menu_icon()
+	if practice:
+		_ranks(s,326,274,943,65,false)
+		text("Practice complete",325,833,942,25,SILVER,BODY,M)
+		return
+	_ranks(s,67,272,776,66,true)
+	var rows=_ledger(s)
+	var size_px=clampi(382/maxi(rows.size(),1),18,49)
+	var y=271
+	lift(Rect2(865,y,666,515))
+	var title="Pool   "+amount(r.pool.total)
+	text(title,898,y+48,577,30,WHITE,BOLD)
+	stroke(Vector2(898,y+86),Vector2(1495,y+86),STROKE)
+	for k in rows.size():
+		var row=rows[k]
+		var mid=y+101+size_px*(k+0.4)
+		text(row[0],898,mid,423,mini(23,size_px-4),SILVER,BOLD)
+		text(row[1],1324,mid,163,mini(25,size_px-3),row[2],BOLD,R)
+	var after="Back to the city"
+	if s.contest.finale:
+		after="Final standings" if s.round==s.rounds else "Round "+str(s.round+1)
+	text(after,69,836,1412,22,SILVER,BOLD,R)
+	valuebar(Rect2(68,862,1459,7),s.timer/s.duration,COOL)

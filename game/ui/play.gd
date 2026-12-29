@@ -37,7 +37,7 @@ func cast_title(name_text: String,subtitle: String,winner: bool=false,accent: Co
 	text(name_text.to_upper(),127,y-21,472,63,DARK,BIG,M)
 	text(subtitle,49,y+66,632,27,WHITE,BOLD,M,4)
 	if winner:
-		for dx in [-259,259]:
+		for dx in [-230,230]:
 			sparkle(Vector2(366+dx,y-17),11,BLACK)
 
 func lobby() -> void:
@@ -86,7 +86,7 @@ func lobby() -> void:
 		text("P"+str(j+1),right+21,cy-1,58,21,BLACK,BOLD,M)
 		avatar(p.face,j,Vector2(right+130,cy),30 if taller else 24)
 		text(C.CAST[p.face],right+179,cy-1,170,27,WHITE,BOLD)
-		var loc="Available" if online else "Auto"
+		var loc="Available" if online else C.ROLES[p.face]
 		if p.group!=0:
 			loc="Remote" if p.online else "Rejoining…"
 		if mine:

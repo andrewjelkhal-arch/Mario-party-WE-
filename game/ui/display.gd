@@ -1,10 +1,11 @@
-extends "res://ui/play.gd"
+extends "res://ui/contest.gd"
 
 func _draw() -> void:
 	if not app:
 		return
 	cards.clear()
-	buttons_alive=app.modal==""
+	var disconnected=app.room.mode=="client" and app.page in ["match","lobby"] and not app.room.connected
+	buttons_alive=app.modal=="" and not disconnected
 	match app.page:
 		"home":home()
 		"setup","join":options()
@@ -18,13 +19,172 @@ func _draw() -> void:
 			if not s.is_empty():
 				match s.phase:
 					"market","bet":wagering(s)
-					"brief","countdown","live","result","finish":pass
+					"brief","countdown","live","result":contest(s)
+					"finish":finish(s)
 					_:board(s)
 	buttons_alive=true
-	if app.modal!="":
+	if disconnected and app.modal=="":
 		draw_rect(ALL,SHADE)
-		button("resume",Rect2(605,355,390,74),"Back",true)
+		lift(Rect2(331,301,938,304))
+		text(app.room.status,352,398,896,31,WHITE,BOLD,M)
+		button("leave",Rect2(613,490,374,60),"Leave room")
+	if app.modal!="":
+		match app.modal:
+			"settings":settings()
+			"guide":guide()
+			"details":details(app.room.state)
+			"pause":pause_menu()
+			"quit","leave":confirm()
 	if app.message_time>0.0 and not app.message.is_empty():
-		panel(Rect2(394,801,812,67),BLACK,16,2,GOLD)
-		text(app.message,417,834,766,24,WHITE,BOLD,M)
-	app.ui_epoch=app.shown_epoch
+		var width=clampf(BOLD.get_string_size(app.message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+78,345,966)
+		panel(Rect2(800-width/2,801,width,66),BLACK,16,2,GOLD)
+		text(app.message,823-width/2,833,width-46,23,WHITE,BOLD,M)
+
+func awards(s: Dictionary) -> Array:
+	var prize_names=[["big_win","Biggest bet profit"],["dodged","Most rent dodged"],["fees","Best bookie"],
+		["kos","Most knockouts"],["rent","Rent collected"],["wins","Most wins"]]
+	var medals=[]
+	for pair in prize_names:
+		var best=-1
+		var top=0
+		for i in s.seats.size():
+			var n=s.seats[i][pair[0]]
+			if n>top:
+				top=n
+				best=i
+		if best>=0:
+			medals.append([pair[1],best,amount(top)])
+	var deals=0
+	var owner=0
+	for i in s.seats.size():
+		var n=B.portfolio(s,i).size()
+		if n>deals:
+			deals=n
+			owner=i
+	if deals>0:
+		medals.append(["Property baron",owner,str(deals)])
+	return medals
+
+func finish(s: Dictionary) -> void:
+	var practice=s.practice>=0
+	var name_text=side_name(s,s.settlement.winner) if practice else team(s,s.winner)
+	var subtitle=C.TITLES[s.practice] if practice else amount(B.worth(s,s.winner))+" net worth"
+	vault_title("Closing bell" if not practice else "Winner","FINAL RESULT" if not practice else "PRACTICE")
+	cast_title(name_text,subtitle,true)
+	var x=695
+	var w=842
+	if practice:
+		text("Final order",x+7,77,w,36,WHITE,BOLD)
+		_ranks(s,x,141,w,70,false)
+	else:
+		text("STANDINGS",x+4,64,483,46,WHITE,BIG)
+		text("NET WORTH",x+586,68,231,20,GOLD,BOLD,R)
+		var ranking=B.standing(s)
+		var h=mini(80,463/ranking.size())
+		for k in ranking.size():
+			var i=ranking[k].seat
+			var y=110+h*k
+			var center=y+(h-6)*0.5
+			panel(Rect2(x,y,w,h-6),TOP if k==0 else NAVY,12,2,GOLD if k==0 else STROKE)
+			text(str(k+1),x+12,center,45,23,GOLD if k==0 else SILVER,BOLD,M)
+			avatar(s.seats[i].face,i,Vector2(x+91,center),22)
+			if s.duo:
+				avatar(s.seats[i+1].face,i+1,Vector2(x+137,center),22)
+			var left=177 if s.duo else 141
+			text(team(s,i),x+left,center-2,316,24,WHITE,BOLD)
+			var number=B.portfolio(s,i).size()
+			text(str(number)+" lots",x+507,center-1,120,20,SILVER,BODY)
+			text(amount(ranking[k].worth),x+650,center-2,167,27,GOLD if k==0 else WHITE,BOLD,R)
+		var medals=awards(s)
+		for k in mini(3,medals.size()):
+			var item=medals[k]
+			var left=x+k*285
+			var i=item[1]
+			lift(Rect2(left,596,271,121),NAVY,15,pc(i),4)
+			text(item[0].to_upper(),left+18,625,241,18,pc(i),BOLD)
+			avatar(s.seats[i].face,i,Vector2(left+45,674),24)
+			text(s.seats[i].name,left+88,655,162,20,WHITE,BOLD)
+			text(item[2],left+88,686,155,24,GOLD,BOLD)
+	var rematch="Play again" if practice else "Back to lobby"
+	button("again",Rect2(x,762,512,71),rematch if app.room.authority() else "Waiting for host…",true,app.room.authority(),26,GOLD,true)
+	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
+	button("exit",Rect2(x+531,762,311,71),label)
+	if not practice:
+		text("Cash + real estate + upgrades − debt",x+5,865,811,19,SILVER,BODY,M)
+
+func pause_menu() -> void:
+	draw_rect(ALL,Color("041229b9"))
+	lift(Rect2(485,88,630,709),NAVY,23,STROKE)
+	var offline=app.room.mode=="couch"
+	var intro="Game paused" if offline else "Room menu"
+	text(intro.to_upper(),511,180,578,70,WHITE,BIG,M)
+	text("Local game" if offline else "The match continues while this menu is open.",531,245,538,22,COOL if offline else HOT,BOLD,M)
+	var list=[["resume","Resume"],["details","Standings"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
+	if app.room.state.practice>=0:
+		list.remove_at(1)
+	for k in list.size():
+		var row=list[k]
+		button(row[0],Rect2(546,296+89*k,508,63),row[1],k==0)
+
+func confirm() -> void:
+	draw_rect(ALL,Color("021021ce"))
+	lift(Rect2(425,238,750,408))
+	var closing=app.modal=="quit"
+	var label="Quit game?" if closing else "Leave the room?"
+	text(label.to_upper(),453,323,694,67,WHITE,BIG,M)
+	var body="Return to the desktop." if closing else "You will return to the main menu."
+	if app.room.mode=="host":
+		body="This closes the room for everyone. The session cannot be restored."
+	elif app.room.mode=="couch" and not app.room.state.is_empty():
+		body="Your current session will end. Match progress is not saved."
+	elif app.room.mode=="client":
+		body="A bot will take your place in the room."
+	paragraph(body,500,412,600,25,SILVER,BODY,M)
+	button("resume",Rect2(485,523,300,68),"Stay",true)
+	button("end_app" if closing else "return_title",Rect2(808,523,304,68),"Quit" if closing else "Leave")
+
+func details(s: Dictionary) -> void:
+	if s.is_empty():
+		return
+	draw_rect(ALL,Color("031427ed"))
+	text("STANDINGS",64,91,640,72,WHITE,BIG)
+	button("resume",Rect2(1313,56,214,55),"Back",true)
+	var standings=B.standing(s)
+	var left=66
+	var col=["Executive","Cash","Debt","Net worth"]
+	for j in 4:
+		text(col[j].to_upper(),left+[20,381,507,625][j],177,[227,100,107,168][j],18,SILVER,BOLD,L if j==0 else R)
+	for k in standings.size():
+		var entry=standings[k]
+		var i=entry.seat
+		var money=B.account(s,i)
+		var y=207+k*76
+		var box=Rect2(left,y,826,69)
+		var chosen=B.same(s,app.sheet,i)
+		var hot=hit("sheet"+str(i),box)
+		panel(box,TOP if hot or chosen else TILE,13,2,GOLD if chosen else STROKE)
+		text(str(k+1),left+11,y+33,45,23,SILVER,BOLD,M)
+		avatar(s.seats[i].face,i,Vector2(left+87,y+34),26)
+		text(team(s,i),left+134,y+33,234,23,WHITE,BOLD)
+		for j in 3:
+			text(amount([money.cash,money.debt,entry.worth][j]),left+[366,492,619][j],y+34,[115,122,174][j],24,[WHITE,HOT if money.debt>0 else SILVER,GOLD][j],BOLD,R)
+	var i=app.sheet
+	var title=team(s,i)
+	var properties=B.portfolio(s,i)
+	lift(Rect2(929,165,599,645))
+	text(title.to_upper(),963,218,525,44,pc(i),BIG)
+	text("Portfolio   /   "+str(properties.size())+" properties",963,271,515,24,WHITE,BOLD)
+	if properties.is_empty():
+		paragraph("No deeds yet. Buy a vacant lot to earn rent when a rival lands on it.",963,367,521,23,SILVER)
+	else:
+		var row_size=mini(49,417/properties.size())
+		for j in 4:
+			text(["LOT","RENT","CUT","VALUE"][j],963+[0,191,300,403][j],325,[163,104,98,125][j],17,SILVER,BOLD,L if j==0 else R)
+		for k in properties.size():
+			var index=properties[k]
+			var y=359+row_size*k
+			var space=C.space(index)
+			for j in 4:
+				var value=[space.name,str(B.rent(s,index)),str(B.cut(s,index))+"%",str(B.value(s,index))][j]
+				text(value,963+[0,191,300,403][j],y,[183,104,98,125][j],mini(22,row_size-1),Color(C.DISTRICTS[space.district][1]) if j==0 else WHITE,BOLD,L if j==0 else R)
+	text("Net worth includes real estate and outstanding wagers, less debt. Select a player to inspect their holdings.",67,858,1462,22,SILVER)

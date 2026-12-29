@@ -37,7 +37,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	env.ambient_light_color=Color("babcff")
 	env.tonemap_white=2.48
 	env.adjustment_saturation=1.23
-	camera=L.camera(self,CAM,Vector3(0,0,0),20.71)
+	camera=L.camera(self,CAM,Vector3(0,0,0.43),22.86)
 	rng.seed=5433
 	var static_set=S.group(self)
 	_environment(static_set)
