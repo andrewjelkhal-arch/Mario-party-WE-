@@ -22,7 +22,6 @@ var obstacles=[]
 var shots=[]
 var pads=[]
 var tokens=[]
-var tags={}
 var reduced=false
 var sparks=FX.new()
 var treads=null
@@ -409,7 +408,6 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if c.boost>0 and not reduced and n.exhaust<=0:
 			sparks.burst(n.root.position-v(c.f, -0.3),["65ffff",n.color],1,0.33)
 			n.exhaust=0.061
-		tags[i]=camera.unproject_position(n.root.position+Vector3.UP*1.524+Vector3.FORWARD*0.72)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
 		n.init=true
 	for i in obstacles.size():obstacles[i].refresh(a.props[i],a.t,reduced)
 	for i in shots.size():

@@ -24,8 +24,6 @@ var effects=Sparks.new()
 var last_event=-1.0
 var shake=0.0
 var reduced=false
-var tags={}
-var tag_bounds={}
 var wind=Vector2.ZERO
 var impact=Vector3.ZERO
 const CAM=Vector3(0,21.6,17.4)
@@ -97,7 +95,6 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 			streak.rotation.y=(j-3)*0.345
 		actors[i]={"root":root,"character":figure,"circle":band,"shadow":shadow,"face":face,
 			"tell":tell,"sweep":sweep,"shield":shell,"swipe":swipe,"init":false,"prev_out":false}
-		tags[i]=Vector2.ZERO
 	for k in 54:
 		var bill=S.box(self,Vector3.ZERO,Vector3(0.414,0.022,0.206),
 			["f9e5a2","e0fce7","52ecaa","ffeaae"][k%4],0,"satin")
@@ -217,9 +214,6 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
 	camera.position=CAM+camera_bias
 	camera.fov=39.59 if reduced else lerpf(21.0,39.59,scale_arena*scale_arena)
-	# All anchors use this frame's camera, including impact and zoom.
-	var layout=Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
-	var lens=450.0/tan(deg_to_rad(camera.fov)*0.5)
 	for i in actors:
 		var n=actors[i]
 		var f=a.actors[i]
@@ -276,13 +270,6 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
 		n.face.rotation.y=target
 		n.face.visible=n.circle.visible
-		var head=figure.head.global_position
-		var center=camera.unproject_position(head)*layout
-		var ppm=lens/maxf(1.0,(camera.position-head).dot(camera.basis.z))
-		var radius=Vector2(0.612,0.54)*ppm
-		tags[i]=Vector2(center.x,center.y-radius.y-3.5)
-		var foot=camera.unproject_position(n.root.position+Vector3.UP*0.22)*layout
-		tag_bounds[i]=Rect2(center-radius,2.0*radius).expand(foot).grow(1.5)
 	wind=a.gust
 	for i in papers.size():
 		var bill=papers[i]

@@ -15,9 +15,9 @@ Run `npm run test:tracking` after `npm run import` to repeat the current side of
 
 ## Closer rooftop camera
 
-That reference comparison predates the randomized starting marks and the new zoom. The [current measurements](tracking-zoom.csv) follow each animated head in the current camera transform and protect a projected rectangle through the lower torso. At the end of a fight the field of view falls to about 26° instead of 33°. Reduced motion stays fixed at the original 39.59°. The scoreboard, knockout feed and expanded automatic handoff sign now have dedicated exclusion areas.
+That reference comparison predates the randomized starting marks and the new zoom. The [first zoom measurements](tracking-zoom.csv) follow each animated head in the current camera transform and protect a projected rectangle through the lower torso. At the end of a fight the field of view falls to about 26° instead of 33°. Reduced motion stays fixed at the original 39.59°. The scoreboard, knockout feed and expanded automatic handoff sign now have dedicated exclusion areas.
 
-Across 175,706 placements, there were no tag intersections, body rectangle hits or out-of-bounds labels. There were 1,859 jumps and 190 long offsets. Counts differ from the original comparison because seats can start in different positions and the last frame before a player returns no longer shows a label for an invisible fighter. The final figures use the same two seeds and the same 12 layouts as the reference. To repeat, run `npm run test:tracking`.
+Across 175,706 placements, there were no tag intersections, body rectangle hits or out-of-bounds labels. There were 1,859 jumps and 190 long offsets. Counts differ from the original comparison because seats can start in different positions and the last frame before a player returns no longer shows a label for an invisible fighter. The final figures use the same two seeds and the same 12 layouts as the reference. `npm run test:tracking` now checks the larger protected area below.
 
 ## First-person signs
 
@@ -33,3 +33,11 @@ The final four rows send a shared audio and text warning. Each tunnel has its ow
 
 * `tests/actions.gd` compares 302 last-row runs at two route lengths. It moves the collapse across both sides of each possible arrival tick. Every prediction matched both the guest packet and the simulation. The collapse resolves first on the same tick. A small allowance covers floating point precision at a tick boundary.
 * `tests/treasure.gd` projects gem vertices after the reveal begins through each of the ten splits across one to four players. It sweeps three lanes, 70 distances and two motion settings. The original upper rank panel could cover the gem. The compact dash card and separate hazard alert cleared the 147,000 projected vertices across 4,200 views, including low resolution. This checks the gem against the HUD and viewport, not other scenery or moving fragments.
+
+## Model bounds
+
+The previous live tests protected a region around the head and torso or car center. That allowed some tall ears and gun orientations outside the region. The current projector uses corners of each animated head and suit, including hats and parachutes, and separately considers car bodies, turrets and barrels. This conservatively reserves some empty space near the corners too. We sample the corners again through Godot's camera projection every 23 ticks to check the orthographic shortcut.
+
+On the original two seeds the tightened test covering [175,706 labels](tracking-models.csv) had no protected-area hits, tag collisions or out-of-bounds tags. Making more room for models cost some motion. There were 2,200 jumps above 24 px and 714 offsets longer than 110 px. Four additional seeds tested 350,111 placements with no intersections against the protected rectangles. Across all six seeds, 6,426 jumps and 1,700 long offsets remained. Lines connect displaced tags to the people or vehicles under them. The tests cover boxes, not line segments, hands, briefcases or particle effects.
+
+Repeat with `npm run test:tracking` for the reference pair and `./tools/godot.sh --headless --path game --script ../tests/tracking.gd -- 334129 561042 29035 152228` for the four additional seeds.

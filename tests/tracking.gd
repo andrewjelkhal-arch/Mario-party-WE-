@@ -53,8 +53,7 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 		stage.refresh(s,a.t,C.TICK)
 		var moved={}
 		var occupied=[]
-		var bodies={} if race else stage.tag_bounds
-		var labels=ui.arrange(s,stage.tags,local,stage.get_instance_id(),C.TICK,bodies)
+		var labels=ui.arrange(s,stage,local,C.TICK)
 		if race and labels.size()!=a.cars.size():errors+=1
 		if not race and labels.size()!=a.actors.values().filter(func(p):return p.out<=0.0).size():errors+=1
 		for label in labels:
@@ -64,12 +63,13 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 				if label.seat!=car.crew[int(a.swap)] or label.partner!=car.crew[1-int(a.swap)]:errors+=1
 				if a.swap:crew_switch=true
 			if label.focus!=(label.seat in local or label.partner in local):errors+=1
+			if roundi(a.t/C.TICK)%23==0:
+				verify_corners(stage,race,id,ui.frame.bounds[id])
 			var box=label.box
 			for old in occupied:
 				if box.intersects(old):hits+=1
 			for neighbor in labels:
-				var collider=Placards.BODY[int(race)]
-				var body=bodies.get(neighbor.id,Rect2(neighbor.point+collider.position,collider.size))
+				var body=ui.frame.bounds[neighbor.id]
 				if box.intersects(body):blocked+=1
 			if not Placards.LIMITS.encloses(box):outside+=1
 			if duo and absf(a.duration/2-a.t)<3.1 and box.intersects(Placards.HANDOFF.grow(5)):blocked+=1
@@ -87,3 +87,22 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 	if total<9000 or jumps*30>total or far*60>total or duo!=crew_switch:errors+=1
 	samples+=total
 	print(test_seed,",",mode,",",int(combined),",",total,",",hits,",",blocked,",",jumps,",",far,",",outside,",",roundi(longest))
+
+# Validate the orthographic shortcut against the engine's projection and
+# catch a changed scene hierarchy before it silently moves the anchors.
+func verify_corners(stage,race: bool,id: int,box: Rect2):
+	var parts=[]
+	if race:
+		var model=stage.cars[id]
+		parts=[model.hull.get_child(0),model.gun.get_child(0),model.barrel.get_child(0)]
+	else:
+		var figure=stage.actors[id].character
+		parts=[figure.head.get_child(0).get_child(0),figure.body.get_child(0).get_child(0)]
+	for mesh in parts:
+		var bounds=mesh.get_aabb()
+		var pose=mesh.global_transform
+		for k in 8:
+			var p=stage.camera.unproject_position(pose*bounds.get_endpoint(k))
+			if not box.has_point(p):
+				if errors<4:printerr("Corner outside ",box," / ",p)
+				errors+=1

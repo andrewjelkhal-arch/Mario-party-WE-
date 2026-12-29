@@ -202,8 +202,7 @@ func _ident(s: Dictionary,tag: String) -> void:
 # Place every card before drawing any of them. A leader can never cut
 # across another number, even when two vehicles come together at speed.
 func _markers(s: Dictionary,local: Array) -> void:
-	var bodies=app.stage.tag_bounds if s.arena.game==0 else {}
-	var labels=placards.arrange(s,app.stage.tags,local,app.stage.get_instance_id(),step,bodies)
+	var labels=placards.arrange(s,app.stage,local,step)
 	for label in labels:
 		var pos=label.point
 		var accent=pc(label.partner) if label.partner in local and label.seat not in local else pc(label.seat)
