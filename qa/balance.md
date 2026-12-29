@@ -23,3 +23,26 @@ The timing of one shove, turn or landing can make a perk turn a win into a loss.
 ```
 
 Each trial uses two bots. Selfish play, input latency and learning curves need observation in real matches. Ask what tipped the decision, whether the challenger understood the perk and whether the other players wanted to keep betting.
+
+## Keyboard strategy probes
+
+Each cell gives first-place percentages with two players, first for a simple strategy, then for a more deliberate one. A tied first counts. Every strategy uses the same 128 seeds per layout, eight directions and two buttons. The second player always uses the Regular bot. The standard column uses duel length. Other columns use full contests.
+
+| Game | Standard | Hazard | New objective | Both |
+|---|---:|---:|---:|---:|
+| Hostile Takeover | 48.4 / 78.9 | 43.8 / 72.7 | 39.1 / 82.8 | 33.6 / 71.9 |
+| Gem Rush | 37.5 / 99.2 | 65.6 / 99.2 | 47.7 / 96.1 | 60.2 / 96.9 |
+| Two-Seater | 36.7 / 98.4 | 39.8 / 100.0 | 46.9 / 98.4 | 46.1 / 99.2 |
+
+The simple strategy samples every 15 frames and uses little anticipation. The deliberate one samples every nine frames, reads the game state precisely, and uses counters, explosives or pulses. The latter can exploit a very predictable driving line. It is a useful challenge for the higher bot levels. It overstates the ability of a new player to read cues. An idle strategy won zero of 1,536 games. Holding primary without steering only placed first on the plain and crane roofs and in the combined mine, at most 7.0% in any layout.
+
+Express Lane initially rewarded bot steering too heavily. The simple strategy scored about 22 gates against the bot’s 30 in the first pass. After slowing Regular alignment, the simple strategy averaged 22.90 with a deficit of 0.24 against its opponent. This does not establish the right difficulty for friends on a couch or a remote connection.
+
+```sh
+mkdir -p build
+for layout in std alt special both
+do
+  ./tools/godot.sh --headless --path game --script ../tests/field.gd -- 128 2 -1 "$layout" 927811 1 > "build/field-$layout.csv"
+done
+python3 tools/field.py build/field-*.csv
+```
