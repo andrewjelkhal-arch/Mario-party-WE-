@@ -1,6 +1,8 @@
 extends SceneTree
 const Booth=preload("res://booth.gd")
 const Match=preload("res://core/match.gd")
+const Mix=preload("res://mix.gd")
+const C=preload("res://core/config.gd")
 var failures=0
 var checks=0
 
@@ -14,6 +16,8 @@ func check(pass_check: bool,why: String) -> void:
 		printerr(why)
 
 func run():
+	await process_frame
+	await mix()
 	var mic=Booth.new()
 	root.add_child(mic)
 	mic.settings({"voice":0,"subtitles":true})
@@ -59,6 +63,115 @@ func run():
 	mic.settings({"voice":0,"subtitles":false})
 	check(not mic.say("welcome",0.0,0.0) and not mic.playing and mic.subtitle=="","mute both")
 	mic.queue_free()
+	await create_timer(0.32,true,false,true).timeout
 	print("Announcer ",checks," checks, ",failures," failures")
 	if failures==0: print("PASS booth")
 	quit(int(failures>0))
+
+func mix() -> void:
+	var m=Mix.new()
+	root.add_child(m)
+	m.settings({"music":80,"fx":80,"voice":0,"subtitles":false})
+	m.export_time=0
+	check(m.tracks.size()==9 and m.MUSIC.size()==9,"separate objectives and city shifts")
+	for p in m.tracks:
+		check(p.stream.get_length()>44 and p.stream.loop,"intact looping score")
+	for key in ["pass","cheer","crystal","dice","victory","clash","coins"]:
+		check(m.sounds.has(key) and m.sounds[key].get_length()>0.59,"loaded sound "+key)
+	var g=Match.new()
+	g.start(4,false,C.ROUNDS,2093)
+	var s=g.s
+	m.cue({})
+	check(m.selected==0,"title music")
+	for r in range(1,C.ROUNDS+1):
+		s.round=r
+		m.cue(s)
+		check(m.selected==[0,4,5][(r-1)/4],"daylight and score advance together")
+	var player=s.turn
+	var other=(player+1)%4
+	s.timer=2.99
+	m.game(s,[other])
+	check(not m.last_sound.has("tap"),"no countdown off turn")
+	m.cue(s)
+	m.game(s,[player])
+	check(m.last_sound.get("tap")==0.0,"urgent turn reminder")
+	m.export_time=0.15
+	m.game(s,[player])
+	check(m.last_sound.tap==0.0,"no repeated beat")
+	s.timer=1.99
+	m.game(s,[player])
+	check(m.last_sound.tap==0.15,"next beat")
+	s.duration=C.FAST_ROLL_SECONDS
+	check(not Mix.waiting(s,[player]),"no deadline sound on auto rolls")
+	g._civic(16)
+	check(Mix.waiting(s,[player]),"open prop")
+	g.decide(player,s.epoch,"prop",-1)
+	check(not Mix.waiting(s,[player]) and Mix.waiting(s,[other,player]),"wait for local partners only")
+	g._list(1)
+	var bidder=s.sale.bidders.front()
+	check(Mix.waiting(s,[bidder]) and not Mix.waiting(s,[player]),"seller sits out")
+	g.decide(bidder,s.epoch,"bid",0,0)
+	check(not Mix.waiting(s,[bidder]),"bid received")
+	g._finale(1)
+	check(Mix.waiting(s,[player]),"ticket time")
+	g.decide(player,s.epoch,"bet",0,0)
+	check(not Mix.waiting(s,[player]),"pass is final")
+	for game in 3:
+		for course in 4:
+			g.start(4,false,C.QUICK,415,[],game,course%2==1,C.NORMAL,course>=2)
+			s=g.s
+			m.cue(s)
+			check(m.selected==(Mix.ALTERNATES if course>=2 else Mix.SPORTS)[game],"theme for course")
+			if course!=2:continue
+			g._stage("live",s.arena.duration)
+			m.export_time+=5.0
+			m.cue(s)
+			m.game(s,[0])
+			var sound=["crystal","crystal","pass"][game]
+			var a=s.arena
+			match game:
+				0:a.actors[0].score+=1
+				1:
+					a.actors[0].hits+=1
+					a.actors[0].shine=0.60
+					a.actors[0].last_hit=0.0
+				2:
+					a.cars[0].next_gate+=1
+					a.cars[0].gate_flash=0.64
+			m.game(s,[0])
+			check(m.last_sound.get(sound)==m.export_time,"objective sound "+sound)
+			m.export_time+=1.0
+			m.game(s,[0])
+			check(m.last_sound.get(sound)!=m.export_time,"repeat frame stays quiet")
+			if game==2:
+				a.cars[0].next_gate+=1
+				a.cars[0].gate_flash=-0.67
+				m.game(s,[0])
+				check(m.last_sound.get("brake")==m.export_time,"missed gate cue")
+	m.settings({"music":80,"fx":80,"voice":65,"subtitles":true})
+	m.booth.reset()
+	m.booth.say("rent",0)
+	m.paused=true
+	m.hold_voice=true
+	var before=m.booth.remaining
+	m._process(0.5)
+	check(m.booth.stream_paused and m.booth.remaining==before,"pause speech with subtitles")
+	m.hold_voice=false
+	m._process(5.0)
+	check(not m.booth.stream_paused and m.booth.subtitle=="","online speech expires during a menu")
+	m.paused=false
+	m.cue({"phase":"finish","practice":-1})
+	var line=m.last_sound.get("victory")
+	m.export_time+=2.0
+	m.cue({"phase":"finish","practice":-1},true)
+	check(m.last_sound.get("victory")==line and m.booth.subtitle=="","return from replay is quiet")
+	m.settings({"music":0,"fx":0,"voice":0})
+	m.cue({})
+	m._process(0.19)
+	check(m.gain_music==0.0 and m.gain_sfx==0.0,"score and effects mute")
+	for p in m.tracks+m.fx+[m.drive]:
+		check(p.volume_db<=-79,"every channel quiet")
+	await create_timer(0.12,true,false,true).timeout
+	m.quiet()
+	await process_frame
+	m.queue_free()

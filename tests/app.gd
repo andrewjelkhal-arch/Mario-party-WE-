@@ -412,6 +412,7 @@ func start() -> void:
 		DirAccess.remove_absolute(report.path)
 	tap(KEY_ESCAPE)
 	await draw()
+	var previous_win=app.audio.last_sound.get("victory")
 	mouse("moments")
 	await draw()
 	for i in app.reel.collection.size():
@@ -430,6 +431,7 @@ func start() -> void:
 	tap(KEY_ESCAPE)
 	await draw()
 	expect(app.modal=="" and app.room.state==final_book,"replays cannot change settlement")
+	expect(app.audio.last_sound.get("victory")==previous_win and app.audio.selected==0,"returning to the standings does not repeat the fanfare")
 	mouse("again")
 	await draw()
 	expect(app.page=="lobby","rematch lobby")

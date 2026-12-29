@@ -41,3 +41,21 @@ Sound supplied a single English performance through its read-only VoiceCaster li
 > Clean, dry studio recording of a single performer delivering separate short announcements for a satirical party game. Play to the room with a confident, lively grin. The exciting calls have strong first consonants and satisfying full stops, the jokes are understated asides. Crisp, consistent close mic, natural conversational timing, articulate and projected. Each cue is its own complete take. Hold a full silent beat between lines. Let each final consonant finish cleanly. Say each line exactly once.
 
 The private gameplay preview uses the game's own renderers, an edited timeline and the in-game follow camera for the parachute shot. A script repeats the same rent duel with seed 476 and the same six decisions on wagers. Music comes from the opening theme and the victory fanfare. Run `tools/preview.sh` on a desktop with the Godot project imported and FFmpeg with libx264 installed. The output is `build/Capitalist Party - Gameplay.mp4`.
+
+## Music shifts and scoring feedback
+
+The city score now changes in thirds across a match. The game pauses the outgoing city track after its crossfade to an arena so the following return continues that arrangement. First and second visits to a sport use the original theme. Its alternate scoring objective has a separate arrangement. This is also true in practice and saved highlights. The local music slider controls all nine loops.
+
+Sound supplied the following five new original instrumentals. Each stereo mix uses a 48 kHz Ogg Vorbis file at quality 5. I edited out repeated sections, checked downbeat joins and adjusted the level of each final file against the game mix. The duration and loudness columns describe the shipped edit as decoded by FFmpeg.
+
+| Score | Direction | Duration | Integrated loudness |
+|---|---|---:|---:|
+| Dusk | Sly 120 BPM bossa nova with upright bass, muted brass, flute and nylon guitar | 47.99 s | −16.9 LUFS |
+| Night | 125 BPM funk with strings and baritone sax over bass and congas | 46.04 s | −17.8 LUFS |
+| Market Share | Rooftop electro swing with brass, distorted bass and breaks at 150 BPM | 57.60 s | −16.9 LUFS |
+| Pay Dirt | Playful 135 BPM fiddle and banjo chase with a bass and drum break | 64.00 s | −17.3 LUFS |
+| Express Lane | Racing breaks at 176 BPM with synth chords and an electric guitar lead | 60.00 s | −17.5 LUFS |
+
+Three new mono effects were made with Sound. A short jewel clink rewards a gold seam. A lower version confirms time scored in the rooftop ring, throttled to protect the other cues. A metal stamp with a quick high tone confirms a successful gate. A burst of studio applause accompanies a local roof knockout or the final standings. Pending choices get a quiet wooden countdown during their last three seconds. It stops as soon as everyone on this device has answered. The announcer and captions pause with local play. Online they follow the match clock through menus.
+
+The source WAVs and private continuation files stay in the developer's workspace. The [mix](../game/mix.gd) selects the game assets. [Audio tests](../tests/announcer.gd) exercise the nine music routes, clock, scoring, replays, mute behavior and announcer.

@@ -1,7 +1,13 @@
 extends Node
-## Four original scores, a fanfare and a small pool of interruptible foley
-## voices. No network message selects a file or an audio parameter directly.
-const MUSIC=["opening","rooftop","mine","ride"]
+## The local mix chooses from nine instrumental tracks. Return to the current
+## city groove after each contest and start each action track on a downbeat.
+const B=preload("res://core/bank.gd")
+const Mine=preload("res://arenas/mine.gd")
+const MUSIC=["opening.mp3","rooftop.mp3","mine.mp3","ride.mp3","dusk.ogg","night.ogg",
+	"ring.ogg","paydirt.ogg","express.ogg"]
+const CITY=[0,4,5]
+const SPORTS=[1,2,3]
+const ALTERNATES=[6,7,8]
 const VOICES=14
 var tracks=[]
 var gains=[]
@@ -14,6 +20,7 @@ var gain_sfx=0.0
 var fx_scale=1.0
 var duck=0.0
 var paused=false
+var hold_voice=false
 var rng=RandomNumberGenerator.new()
 var next_voice=0
 var last_sound={}
@@ -36,13 +43,13 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(0,ceiling)
 	for key in MUSIC:
 		var p=AudioStreamPlayer.new()
-		p.stream=load("res://assets/audio/"+key+".mp3")
+		p.stream=load("res://assets/audio/"+key)
 		p.stream.loop=true
 		p.volume_db=-80
 		add_child(p)
 		tracks.append(p)
 		gains.append(0.0)
-	for key in ["dice","clash","coins","victory"]:
+	for key in ["dice","clash","coins","victory","crystal","pass","cheer"]:
 		sounds[key]=load("res://assets/audio/"+key+".wav")
 	for key in ["tap","select","slam","chip","start","buzz","boom","nitro","fire","brake","engine","tumble"]:
 		sounds[key]=_noise(key)
@@ -124,7 +131,7 @@ func song(track: int) -> void:
 	if track<0:
 		return
 	var p=tracks[track]
-	if p.stream_paused and track==0:
+	if p.stream_paused and track in CITY:
 		p.stream_paused=false
 	else:
 		p.stream_paused=false
@@ -147,19 +154,24 @@ func play(key: String,level: float=0.65,pitch: float=1.0,interval: float=0.045) 
 	if key=="victory":
 		duck=3.9
 
-func cue(s: Dictionary) -> void:
-	booth.cue(s)
+static func theme(s: Dictionary) -> int:
+	if s.is_empty() or s.phase=="finish":return CITY[0]
+	if s.phase in ["brief","countdown","live","result"]:
+		var themes=ALTERNATES if s.contest.get("special",false) else SPORTS
+		return themes[s.contest.game]
+	if s.get("lesson",false) or s.get("practice",-1)>=0:return CITY[0]
+	var shift=(s.round-1)*CITY.size()/s.rounds
+	return CITY[clampi(shift,0,CITY.size()-1)]
+
+func cue(s: Dictionary,returning: bool=false) -> void:
+	if returning:booth.clear()
+	else:booth.cue(s)
 	last_tick=0
 	last_event=-1.0
 	previous.clear()
 	speed=0.0
-	if s.is_empty():
-		song(0)
-		return
-	if s.phase in ["brief","countdown","live","result"]:
-		song(1+s.contest.game)
-	else:
-		song(0)
+	song(theme(s))
+	if s.is_empty() or returning:return
 	match s.phase:
 		"move": play("dice",0.81)
 		"notice":
@@ -177,9 +189,28 @@ func cue(s: Dictionary) -> void:
 		"brief":play("nitro",0.43,0.91)
 		"live":play("start",0.69,1.27)
 		"result":play("coins",0.71,1.0)
-		"finish":play("victory",0.78)
+		"finish":
+			play("victory",0.78)
+			if s.get("practice",-1)<0:play("cheer",0.32,1.0,3.0)
+
+# Time pressure belongs only to seats that can still act. Use a quiet
+# wooden click, distinct from the three loud arena starting signals.
+static func waiting(s: Dictionary,local: Array) -> bool:
+	if s.get("lesson",false) or s.duration<4.0:return false
+	if s.phase in ["roll","buy","upgrade","rent","owner"]:return s.actor in local
+	for seat in local:
+		if s.phase=="bet" and B.bet_of(s,seat).is_empty():return true
+		if s.phase=="market" and not s.market.picks.has(seat):return true
+		if s.phase=="sale" and seat in s.sale.bidders and seat not in s.sale.ready:return true
+	return false
 
 func game(s: Dictionary,local: Array) -> void:
+	if s.phase in ["roll","buy","upgrade","rent","owner","bet","market","sale"]:
+		var tick=ceili(s.timer)
+		if tick>0 and tick<=3 and tick!=last_tick:
+			last_tick=tick
+			if waiting(s,local):play("tap",0.37,0.71 if tick>1 else 0.96)
+		return
 	if s.phase=="result" and not s.contest.finale and last_tick==0:
 		var elapsed=s.duration-s.timer
 		if elapsed>=0.24:
@@ -206,13 +237,21 @@ func game(s: Dictionary,local: Array) -> void:
 			"counter":play("clash",0.92*volume,1.35)
 			"vault":play("slam",0.86*volume,0.72,0.25)
 			"brace":play("clash",0.80*volume,1.42,0.25)
-			"fall":play("tumble",0.48*volume,rng.randf_range(0.86,1.24),0.41)
+			"fall":
+				play("tumble",0.48*volume,rng.randf_range(0.86,1.24),0.41)
+				if e.get("j",-1) in local:play("cheer",0.31,1.01,5.0)
 			"wave":play("boom",0.43,0.94,0.25)
 			"rescue":play("nitro",0.53,1.73,0.25)
 			"collapse":play("boom",0.90*volume,0.94)
 			"smash":play("clash",0.57*volume,1.24)
 			"crash":play("boom",0.53*volume,1.28,0.23)
-	if a.game==1:
+	if a.game==0 and a.get("special",false):
+		for i in local:
+			if not a.actors.has(i) or i==s.contest.proxy:continue
+			var score=a.actors[i].score
+			if score>previous.get(i,score):play("crystal",0.35,0.70,0.88)
+			previous[i]=score
+	elif a.game==1:
 		var miners=local.filter(func(i):return i in a.actors and i!=s.contest.proxy)
 		if miners.is_empty():
 			miners=s.contest.roster.slice(0,1)
@@ -224,8 +263,9 @@ func game(s: Dictionary,local: Array) -> void:
 					play("boom",0.9)
 				else:
 					play("chip",0.42,rng.randf_range(0.77,1.18))
-				if actor.crate>0.44:
-					play("coins",0.47,1.27)
+				if actor.crate>0.44:play("coins",0.47,1.27)
+				if a.get("special",false) and actor.shine>Mine.SHINE_TIME-0.22:
+					play("crystal",0.78,1.13,0.26)
 		if a.alarm!=previous.get("alarm",-1):
 			previous.alarm=a.alarm
 			if a.alarm>=0:
@@ -243,10 +283,16 @@ func game(s: Dictionary,local: Array) -> void:
 				play("fire",0.27,rng.randf_range(0.8,1.15))
 			if car.wave>old.wave:
 				play("boom",0.51,1.97)
-			previous[car.side]={"cd":car.cd,"wave":car.wave,"gcd":car.gcd}
+			if a.get("special",false) and car.next_gate>old.get("gate",car.next_gate):
+				if car.gate_flash>0.42:play("pass",0.73,1.0,0.16)
+				elif car.gate_flash< -0.42:play("brake",0.26,0.77,0.16)
+			previous[car.side]={"cd":car.cd,"wave":car.wave,"gcd":car.gcd,"gate":car.next_gate}
 
 func _process(dt: float) -> void:
-	booth.advance(dt,paused)
+	# Local pause freezes both the line and its text. Online clocks run
+	# behind menus, so a dated announcement expires there as usual.
+	if booth.stream_paused!=hold_voice:booth.stream_paused=hold_voice
+	booth.advance(dt,hold_voice)
 	var speaking=booth.audible and booth.remaining>0.14
 	duck=maxf(0.0,duck-dt)
 	var music_scale=(0.13 if duck>0.0 else 1.0)*(0.38 if paused else 1.0)
@@ -262,7 +308,7 @@ func _process(dt: float) -> void:
 		gains[i]=move_toward(gains[i],music_scale if i==selected else 0.0,dt*2.2)
 		p.volume_db=db(gain_music*gains[i])
 		if gains[i]==0.0 and selected!=i and p.playing:
-			if i==0:
+			if i in CITY:
 				p.stream_paused=true
 			else:
 				p.stop()

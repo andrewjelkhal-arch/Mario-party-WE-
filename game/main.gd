@@ -503,7 +503,7 @@ func _world(target: int,rebuild: bool=false) -> void:
 		stage.local=[] if review else room.seats
 	stage.build(reel.state if review else room.state,not prefs.low)
 
-func _sync() -> void:
+func _sync(returning: bool=false) -> void:
 	var s=room.state
 	if page!="match" or s.is_empty():
 		if page=="lobby" and not room.lobby.is_empty() and not room.seats.is_empty():
@@ -539,7 +539,7 @@ func _sync() -> void:
 	automatic_sent=false
 	reaction_tray=false
 	pad.clear()
-	audio.cue(s)
+	audio.cue(s,returning and s.phase=="finish")
 	first=true
 	project_index=0
 	orders.reset(s,room.seats)
@@ -668,7 +668,8 @@ func _process(delta: float) -> void:
 		_project(delta)
 		return
 	audio.paused=modal!=""
-	var dt=0.0 if modal!="" and room.mode=="couch" else delta
+	audio.hold_voice=audio.paused and room.mode=="couch"
+	var dt=0.0 if audio.hold_voice else delta
 	t+=dt
 	_sync()
 	if stage!=null:
@@ -1411,7 +1412,7 @@ func _close_reel() -> void:
 	modal=""
 	shown_epoch=-1
 	_world(-1)
-	_sync()
+	_sync(true)
 	if page=="match" and room.state.get("phase")=="finish":
 		_focus("moments")
 
@@ -1435,6 +1436,7 @@ func _project(delta: float) -> void:
 			get_tree().quit()
 			return
 	audio.paused=reel.paused
+	audio.hold_voice=false
 	var s=reel.state
 	stage.reduced=prefs.motion
 	stage.refresh(s,s.arena.t,dt*speed)
