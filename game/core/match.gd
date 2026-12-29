@@ -1,0 +1,531 @@
+extends RefCounted
+## One authoritative finite-state machine for couch, online and headless play.
+## s is safe to replicate. Random state, deck order and pending inputs stay here.
+const C = preload("res://core/config.gd")
+const B = preload("res://core/bank.gd")
+const Arena = preload("res://arenas/contest.gd")
+var s: Dictionary
+var rng = RandomNumberGenerator.new()
+var deck = []
+var bag = []
+var recent_game = -1
+var last_finale = -1
+var cont = ""
+var decisive_at = {}
+var previous_deck = -1
+
+func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1) -> void:
+	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
+	assert(practice>=-1 and practice<C.TITLES.size())
+	rng.seed = seed_value
+	deck.clear()
+	bag.clear()
+	recent_game = -1
+	last_finale = -1
+	previous_deck = -1
+	s = B.book(count,duo,cast)
+	s.merge({"epoch":0,"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
+		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
+		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
+		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
+		"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
+	if practice>=0:
+		_finale(practice)
+	else:
+		_round()
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size()-1,0,-1):
+		var j = rng.randi_range(0,i)
+		var tmp = a[i]
+		a[i] = a[j]
+		a[j] = tmp
+
+func _stage(phase: String, duration: float, actor: int = -1) -> void:
+	s.phase = phase
+	s.timer = duration
+	s.duration = duration
+	s.actor = actor
+	s.epoch += 1
+	decisive_at.clear()
+	for i in s.seats.size():
+		decisive_at[i] = C.BOT_TIME + rng.randf_range(0.0,0.55)
+
+func _log(entry: String) -> void:
+	s.log.push_front(entry)
+	if s.log.size()>6:
+		s.log.pop_back()
+
+func _news(title: String, body: String, kind: String = "cash", after: String = "advance", long: bool = false) -> void:
+	s.title = title
+	s.body = body
+	s.notice_key = kind
+	cont = after
+	_log(title+"   "+body)
+	_stage("notice",C.LONG_NOTICE if long else C.NOTICE_SECONDS,s.turn)
+
+func _round() -> void:
+	s.spotlight = false
+	s.round_order = []
+	s.overflow = []
+	s.number = 0
+	# Rotate opening priority, even when two partners share a wallet.
+	for j in s.seats.size():
+		s.round_order.append((j+s.round-1)%s.seats.size())
+	_turn()
+
+func _turn() -> void:
+	s.turn = s.round_order[s.number]
+	s.die = 0
+	s.passed = false
+	s.contract = {}
+	s.arena = {}
+	s.contest = {}
+	s.settlement = {}
+	_stage("roll",C.ROLL_SECONDS,s.turn)
+
+func _advance() -> void:
+	if not s.spotlight and s.duels==0 and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:
+		# The city leases a vacant venue, even if nobody has bought a property.
+		var landlord = s.round_order[0]
+		if B.same(s,s.turn,landlord):
+			landlord = (s.turn+2)%s.seats.size()
+		_contract(landlord,-1,C.OPENING_RENT,true)
+		_news("Citywide takeover","%s gets a one-night lease. %s must fight for the rent." % [
+			s.seats[landlord].name,s.seats[s.turn].name],"duel","owner",true)
+		return
+	s.number += 1
+	if s.number == s.seats.size():
+		_finale()
+	else:
+		_turn()
+
+func _roll() -> void:
+	s.die = rng.randi_range(1,C.DIE)
+	s.from = s.seats[s.turn].pos
+	s.passed = s.from+s.die>=C.SPACES
+	s.seats[s.turn].pos=(s.from+s.die)%C.SPACES
+	if s.passed:
+		B.credit(s,s.turn,C.PAYDAY)
+		_log("%s passed Payday  +%d" % [s.seats[s.turn].name,C.PAYDAY])
+	_stage("move",C.MOVE_START+C.MOVE_STEP*s.die,s.turn)
+
+func _land() -> void:
+	var i = s.turn
+	var index = s.seats[i].pos
+	var lot = s.lots[index]
+	var space = C.space(index)
+	match space.type:
+		"lot":
+			if lot.owner == -1:
+				if B.account(s,i).cash < space.cost:
+					_news("Credit declined","%s needs %d more to buy %s." % [
+						s.seats[i].name,space.cost-B.account(s,i).cash,space.name],"audit")
+				else:
+					_stage("buy",C.DECISION_SECONDS,i)
+			elif B.same(s,lot.owner,i):
+				if lot.level<C.MAX_LEVEL and B.account(s,i).cash>=C.UPGRADE_COST[lot.level]:
+					_stage("upgrade",C.DECISION_SECONDS,i)
+				else:
+					_news("Home turf","%s keeps the keys to %s." % [s.seats[i].name,space.name],"deed")
+			else:
+				_contract(lot.owner,index,B.rent(s,index),false)
+				_stage("rent",C.DECISION_SECONDS,i)
+		"civic":
+			_civic(index)
+		"event":
+			_event()
+
+func _civic(index: int) -> void:
+	var name = s.seats[s.turn].name
+	match index:
+		0:
+			_news("Payday","%s collects %d. The printers are still warm." % [name,C.PAYDAY])
+		8:
+			var amount = B.debit(s,s.turn,C.AUDIT)
+			_news("Tax audit","%s wrote off a yacht as office supplies. Fine of %d." % [name,amount],"audit")
+		16:
+			s.market={"picks":{},"dice":[],"high":false,"won":[]}
+			_stage("market",C.SIDE_SECONDS)
+		24:
+			var i = B.standing(s).back().seat
+			B.credit(s,i,C.BAILOUT)
+			_news("Too small to fail","%s gets a %d bailout for impeccable losses." % [s.seats[i].name,C.BAILOUT])
+
+func _event() -> void:
+	if deck.is_empty():
+		deck=range(C.EVENTS.size() if s.duo else C.EVENTS.size()-2)
+		_shuffle(deck)
+		if deck.back()==previous_deck:
+			deck.push_front(deck.pop_back())
+	var event = deck.pop_back()
+	previous_deck = event
+	var title = C.EVENTS[event]
+	var i = s.turn
+	var name = s.seats[i].name
+	var body = ""
+	var places = B.standing(s)
+	var top = places.front().seat
+	var last = places.back().seat
+	match event:
+		0:
+			var amount = B.debit(s,top,B.account(s,top).cash*C.EVENT_CRASH_PCT/100)
+			body = "%s loses %d in the crash. Perfect timing." % [s.seats[top].name,amount]
+		1:
+			var amount = B.debit(s,i,C.EVENT_EXPENSE)
+			body = "Lunch with yourself? %s pays back %d." % [name,amount]
+		2:
+			B.credit(s,i,C.EVENT_GRANT)
+			body = "%s gets a %d signing bonus for showing up." % [name,C.EVENT_GRANT]
+		3:
+			var amount = maxi(1,B.portfolio(s,i).size())*C.EVENT_DIVIDEND
+			B.credit(s,i,amount)
+			body = "%s earns %d in passive income. Exhausting." % [name,amount]
+		4:
+			var amount = B.transfer(s,top,last,C.EVENT_AWARD)
+			body = "%s reluctantly hands %d to %s." % [s.seats[top].name,amount,s.seats[last].name]
+		5:
+			var a = B.portfolio(s,top)
+			var b = B.portfolio(s,last)
+			if not a.is_empty() and not b.is_empty():
+				a.sort_custom(func(x,y): return B.value(s,x)>B.value(s,y))
+				b.sort_custom(func(x,y): return B.value(s,x)<B.value(s,y))
+				var temp = s.lots[a[0]].owner
+				s.lots[a[0]].owner=s.lots[b[0]].owner
+				s.lots[b[0]].owner=temp
+				body = "%s and %s swap owners." % [C.space(a[0]).name,C.space(b[0]).name]
+			else:
+				B.credit(s,last,C.EVENT_AWARD)
+				body = "Deal scuttled. %s pockets a %d breakup fee." % [s.seats[last].name,C.EVENT_AWARD]
+		6:
+			var take = 0
+			for row in places:
+				take += B.transfer(s,row.seat,i,C.EVENT_CHARITY)
+			body = "%s sells bad advice for %d. No refunds." % [name,take]
+		7:
+			for j in B.portfolio(s,i):
+				if B.upgrade(s,i,j,true):
+					body = "The city pays for a new floor at "+C.space(j).name+"."
+					break
+			if body.is_empty():
+				B.credit(s,i,C.EVENT_AWARD)
+				body = "%s sells the building permit for %d." % [name,C.EVENT_AWARD]
+		8:
+			B.credit(s,i,C.EVENT_TEAM)
+			body = "%s takes credit for %s's work. Team bonus of %d." % [name,s.seats[i^1].name,C.EVENT_TEAM]
+		9:
+			var amount = B.debit(s,i,C.EVENT_TEAM)
+			body = "%s blames %s. Both lose %d from the team fund." % [name,s.seats[i^1].name,amount]
+	_news(title,body,"card","advance",true)
+
+func _market_result() -> void:
+	var total = 0
+	for _n in C.PROP_DICE:
+		var d = rng.randi_range(1,C.DIE)
+		total+=d
+		s.market.dice.append(d)
+	s.market.high = total>=C.PROP_LINE
+	for i in s.market.picks:
+		if s.market.picks[i]==int(s.market.high):
+			B.credit(s,i,C.PROP_PAY)
+			s.market.won.append(i)
+	_news("Market %s  •  %d" % ["up" if s.market.high else "down",total],
+		"%d + %d + %d     /     %d correct predictions" % [s.market.dice[0],
+			s.market.dice[1],s.market.dice[2],s.market.won.size()],"market","advance",true)
+
+func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
+	s.contract = {"owner":owner,"lot":lot,"amount":amount,"guest":s.turn,
+		"featured":not s.spotlight,"sponsored":sponsored,"cut":B.cut(s,lot),
+		"bounty":B.same(s,B.standing(s)[0].seat,owner)}
+
+func _pay() -> void:
+	var deal = s.contract
+	var paid = B.transfer(s,deal.guest,deal.owner,deal.amount)
+	s.seats[deal.owner].rent += paid
+	_news("Rent collected","%s hands %d to %s." % [s.seats[deal.guest].name,paid,s.seats[deal.owner].name])
+
+func _choose_game(finale: bool) -> int:
+	if bag.is_empty():
+		bag = range(C.TITLES.size())
+		_shuffle(bag)
+	var options = bag.filter(func(g): return g!=recent_game and (not finale or g!=last_finale))
+	if options.is_empty():
+		options = bag.filter(func(g): return g!=recent_game)
+	if options.is_empty():
+		var candidates = range(C.TITLES.size()).filter(func(g): return g!=recent_game and (not finale or g!=last_finale))
+		var replacement = candidates[rng.randi_range(0,candidates.size()-1)]
+		bag.append(replacement)
+		options = [replacement]
+	var choice = options.front()
+	bag.erase(choice)
+	recent_game = choice
+	if finale:
+		last_finale = choice
+	return choice
+
+func _challenge() -> void:
+	if s.spotlight:
+		s.overflow.append(s.contract.duplicate())
+		_news("See you at the bell","%s vs %s. Finish ahead in the finale to settle the rent." % [
+			s.seats[s.turn].name,s.seats[s.contract.owner].name],"duel")
+	else:
+		s.contract.game = _choose_game(false)
+		_stage("owner",C.DECISION_SECONDS,s.contract.owner)
+
+func _duel(rigged: bool) -> void:
+	s.spotlight = true
+	s.duels += 1
+	var d = s.contract
+	_prepare(d.game,[[d.guest],[d.owner]],false, d.owner if rigged else -1,
+		-1 if rigged else d.owner, [] if rigged else [d.owner],0 if rigged else d.cut,
+		d.lot/4 if d.lot>=0 else (s.round-1)%C.DISTRICTS.size())
+
+func _venue() -> Dictionary:
+	# Highest total improvements. Prefer an occupied venue and rotate ties.
+	var best = -1
+	var venue = {}
+	for off in C.DISTRICTS.size():
+		var d = (off+s.round-1)%C.DISTRICTS.size()
+		var owners = []
+		var score = 0
+		var pct = 0
+		for j in range(d*4+1,d*4+4):
+			var lot = s.lots[j]
+			if lot.owner>=0:
+				owners.append(lot.owner)
+				score += lot.level*(C.SET_SIZE+1)+1
+				pct = maxi(pct,B.cut(s,j))
+		if score > best:
+			best=score
+			venue={"district":d,"owners":owners,"cut":pct}
+	return venue
+
+func _finale(practice_game: int = -1) -> void:
+	var game = _choose_game(true) if practice_game<0 else practice_game
+	var venue = _venue()
+	var sides = []
+	var mixed_pairs = not s.duo and game==2 and s.seats.size()>=4 and s.seats.size()%2==0 and s.overflow.is_empty() and s.practice<0 and s.round%2==0
+	var roster = range(s.seats.size())
+	if mixed_pairs:
+		_shuffle(roster)
+	for i in roster.size():
+		if s.duo or mixed_pairs:
+			if i%2==0:
+				sides.append([roster[i],roster[i+1]])
+		else:
+			sides.append([roster[i]])
+	_prepare(game,sides,true,-1,-1,venue.owners,venue.cut,venue.district)
+
+func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Array,pct: int,district: int) -> void:
+	var roster = []
+	for side in sides:
+		roster.append_array(side)
+	s.contest = {"game":game,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
+		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}
+	s.settlement = {}
+	s.arena = {}
+	if s.practice>=0:
+		_brief()
+	else:
+		B.open_market(s)
+		_stage("bet",C.BET_SECONDS)
+
+func _brief() -> void:
+	s.arena=Arena.make(s.contest)
+	_stage("brief",C.BRIEF_SECONDS)
+
+func _resolve_deal(deal: Dictionary, winner: int) -> Dictionary:
+	var result = {"guest":deal.guest,"owner":deal.owner,"amount":0,"saved":0,"bounty":0}
+	if winner==deal.owner:
+		result.amount=B.transfer(s,deal.guest,deal.owner,deal.amount*C.CHALLENGE_MULT)
+		s.seats[deal.owner].rent += result.amount
+	else:
+		s.seats[deal.guest].dodged += deal.amount
+		result.saved = deal.amount
+		if deal.bounty:
+			B.credit(s,deal.guest,C.BOUNTY)
+			result.bounty=C.BOUNTY
+	return result
+
+func _resolve() -> void:
+	var contest=s.contest
+	var stats=Arena.standings(s.arena)
+	var win=stats.sides[0]
+	var result={"stats":stats,"winner":win,"prizes":{},"deals":[],"pool":{}}
+	s.played+=1
+	s.finalists=contest.sides[win]
+	for i in s.finalists:
+		s.seats[i].wins+=1
+	if contest.game==0:
+		for i in contest.roster:
+			s.seats[i].kos+=s.arena.actors[i].kos
+	if s.practice<0:
+		var floor_fee=C.HOST_GUARANTEE if contest.proxy>=0 else 0
+		result.pool=B.settle(s,win,contest.hosts,contest.cut,floor_fee)
+		if contest.finale:
+			for place in mini(2,stats.sides.size()):
+				var award=C.FIRST_PRIZE if place==0 else C.SECOND_PRIZE
+				if place>0 and stats.sides.size()==2:
+					continue
+				var side = contest.sides[stats.sides[place]]
+				for i in side:
+					if s.duo and i!=side[0]:
+						continue
+					result.prizes[i]=award
+					B.credit(s,i,award)
+			for d in s.overflow:
+				var guest=B.side_of(contest.sides,d.guest)
+				var owner=B.side_of(contest.sides,d.owner)
+				result.deals.append(_resolve_deal(d,d.guest if stats.sides.find(guest)<stats.sides.find(owner) else d.owner))
+		else:
+			result.deals.append(_resolve_deal(s.contract,s.finalists[0]))
+	s.settlement=result
+	_log("%s wins %s" % [s.seats[s.finalists[0]].name,C.TITLES[contest.game]])
+	_stage("result",C.RESULTS_SECONDS)
+
+func _after_game() -> void:
+	if s.practice>=0 or (s.contest.finale and s.round==s.rounds):
+		s.winner = s.finalists.front() if s.practice>=0 else B.standing(s).front().seat
+		_stage("finish",0)
+		return
+	if s.contest.finale:
+		s.round+=1
+		_round()
+	else:
+		_advance()
+
+## A decision belongs to one epoch. Replays and forged votes are ignored.
+func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) -> bool:
+	if i<0 or i>=s.seats.size() or epoch!=s.epoch:
+		return false
+	if s.phase=="bet":
+		if cmd!="bet":
+			return false
+		return B.stake(s,s.contest.sides,i,option,value)
+	if s.phase=="market":
+		if cmd!="prop" or option < -1 or option>1 or s.market.picks.has(i):
+			return false
+		if option!=-1:
+			if B.account(s,i).cash<C.PROP_COST:
+				return false
+			B.debit(s,i,C.PROP_COST)
+		s.market.picks[i]=option
+		return true
+	if i!=s.actor:
+		return false
+	var index=s.seats[i].pos
+	match s.phase:
+		"roll":
+			if cmd!="roll":
+				return false
+			_roll()
+		"buy","upgrade":
+			if cmd=="pass":
+				_advance()
+			elif cmd=="buy" and s.phase=="buy" and B.buy(s,i,index):
+				_news("Deed secured","%s buys %s. Rent is %d." % [s.seats[i].name,
+					C.space(index).name,B.rent(s,index)],"deed")
+			elif cmd=="upgrade" and s.phase=="upgrade" and B.upgrade(s,i,index):
+				_news("New floor","%s now charges %d rent with a %d%% cut." % [
+					C.space(index).name,B.rent(s,index),B.cut(s,index)],"deed")
+			else:
+				return false
+		"rent":
+			if cmd=="pay":
+				_pay()
+			elif cmd=="challenge":
+				_challenge()
+			else:
+				return false
+		"owner":
+			if cmd!="rig" and cmd!="cut":
+				return false
+			_duel(cmd=="rig")
+		_:
+			return false
+	return true
+
+func _pick(i: int, bot: bool) -> void:
+	var cmd=""
+	match s.phase:
+		"roll":cmd="roll"
+		"buy","upgrade":
+			cmd="pass"
+			if bot:
+				var pos=s.seats[i].pos
+				var cost=C.space(pos).cost if s.phase=="buy" else C.UPGRADE_COST[s.lots[pos].level]
+				if B.account(s,i).cash>=cost+C.BOT_RESERVE and rng.randf()<C.BOT_BUY:
+					cmd=s.phase
+		"rent":
+			cmd="challenge" if bot and rng.randf()<C.BOT_CHALLENGE else "pay"
+		"owner":
+			cmd="rig" if bot and rng.randf()<C.BOT_RIG else "cut"
+		"market":
+			var option=-1
+			if bot and B.account(s,i).cash>=C.PROP_COST:
+				option=rng.randi_range(0,1)
+			decide(i,s.epoch,"prop",option)
+			return
+		"bet":
+			var sides=s.contest.sides
+			var pick = B.side_of(sides,i)
+			if pick<0:
+				pick=rng.randi_range(0,sides.size()-1)
+			var limit=B.ceiling(s,sides,i,pick)
+			var amount=0
+			if bot and not B.loan_available(s,i) and limit>=C.MIN_STAKE and rng.randf()<C.BOT_BET:
+				amount=mini(limit,C.STAKES[rng.randi_range(0,3)])
+			decide(i,s.epoch,"bet",pick,amount)
+			return
+	if cmd!="":
+		decide(i,s.epoch,cmd)
+
+func tick(dt: float, humans: Array, moves: Dictionary) -> void:
+	if s.phase=="finish":
+		return
+	s.timer=maxf(0.0,s.timer-dt)
+	var age=s.duration-s.timer
+	match s.phase:
+		"roll","buy","rent","upgrade","owner":
+			var bot=not humans.has(s.actor)
+			if s.timer<=0 or (bot and age>=decisive_at[s.actor]):
+				_pick(s.actor,bot)
+		"move":
+			if s.timer<=0:
+				_land()
+		"notice":
+			if s.timer<=0:
+				if cont=="owner":
+					_challenge()
+				else:
+					_advance()
+		"bet","market":
+			var wager=s.phase=="bet"
+			for i in s.seats.size():
+				if (wager and not B.bet_of(s,i).is_empty()) or (not wager and s.market.picks.has(i)):
+					continue
+				var bot=not humans.has(i)
+				if s.timer<=0 or (bot and age>=decisive_at[i]):
+					_pick(i,bot)
+			var answered=s.bets.size() if wager else s.market.picks.size()
+			if s.timer<=0 or (answered>=s.seats.size() and age>1.6):
+				if wager:
+					_brief()
+				else:
+					_market_result()
+		"brief":
+			if s.timer<=0:
+				_stage("countdown",C.COUNTDOWN)
+		"countdown":
+			if s.timer<=0:
+				_stage("live",s.arena.duration)
+		"live":
+			var active={}
+			for seat in humans:
+				if seat!=s.contest.proxy and seat in s.contest.roster:
+					active[seat]=moves.get(seat,{"dir":Vector2.ZERO,"a":false,"b":false})
+			if Arena.step(s.arena,active,dt):
+				_resolve()
+		"result":
+			if s.timer<=0:
+				_after_game()

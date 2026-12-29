@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_economy()
 	test_markets()
 	test_games()
+	test_matches()
 	if failed == 0:
 		print("PASS ",passed," checks")
 	else:
@@ -143,3 +144,53 @@ func test_games() -> void:
 					for car in a.cars:
 						verify(car.dist>1.0,"AI finishes a lap")
 						verify(car.driver==car.crew[-1],"crew swaps")
+
+const Match = preload("res://core/match.gd")
+
+func test_matches() -> void:
+	var m=Match.new()
+	m.start(4,false,C.ROUNDS,2708)
+	var e=m.s.epoch
+	verify(not m.decide(1,e,"roll"),"out-of-turn roll")
+	verify(not m.decide(0,e,"buy"),"cannot bypass roll")
+	verify(m.decide(0,e,"roll"),"actor can roll")
+	verify(not m.decide(0,e,"roll"),"stale epoch rejected")
+	for count in [2,3,4,5,6,7,8]:
+		var duo=count==4 or count==6
+		var everyone_idle=range(count) if count==2 else []
+		m.start(count,duo,C.QUICK,90+count)
+		var elapsed=0.0
+		var seen={}
+		var games=[]
+		var last_epoch=0
+		while elapsed < 2000 and m.s.phase!="finish":
+			var dt=C.TICK if m.s.phase=="live" else 0.20
+			m.tick(dt,everyone_idle,{})
+			elapsed+=dt
+			if m.s.epoch!=last_epoch:
+				seen[m.s.phase]=true
+				last_epoch=m.s.epoch
+				if m.s.phase=="brief":
+					games.append(m.s.contest.game)
+				for wallet in m.s.accounts:
+					verify(wallet.cash>=0 and wallet.debt>=0,"nonnegative account")
+				if m.s.round>2:
+					verify(m.s.duels>0,"opening duel guaranteed")
+		verify(m.s.phase=="finish","four rounds finish even with empty inputs")
+		verify(not m.s.market_open and m.s.bets.is_empty(),"settled on finish")
+		verify(m.s.round==C.QUICK,"round cap")
+		verify(m.s.winner==B.standing(m.s)[0].seat,"net worth trophy")
+		verify(seen.has("owner") and seen.has("bet") and seen.has("result"),"loop coverage")
+		verify(m.s.duels<=C.QUICK,"one rent fight per round")
+		for k in range(1,games.size()):
+			verify(games[k]!=games[k-1],"different consecutive modes")
+		print("Seats ",count,"   pairs ",duo,"   seconds ",roundi(elapsed),"   games ",games)
+	for game in 3:
+		m.start(4,true,C.ROUNDS,9032,[],game)
+		for _k in 5000:
+			m.tick(C.TICK,[],{})
+			if m.s.phase=="finish":
+				break
+		verify(m.s.phase=="finish" and m.s.played==1,"practice ends")
+		verify(m.s.winner in m.s.finalists,"practice winner")
+		verify(B.worth(m.s,0)==C.PAIR_CASH,"no payouts in practice")
