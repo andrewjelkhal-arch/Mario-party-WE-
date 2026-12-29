@@ -78,7 +78,7 @@ func brief(s: Dictionary) -> void:
 	var accent=[GOLD,COOL,HOT][game]
 	fade(Rect2(0,0,1600,477),Color("030f25e8"),Color("05122200"),true)
 	fade(Rect2(0,291,1600,609),Color("05122100"),Color("031328f7"),true)
-	var type="PRACTICE" if s.practice>=0 else ("ROUND "+str(s.round)+" FINALE" if s.contest.finale else "RENT DUEL")
+	var type="PRACTICE" if s.practice>=0 else ("ROUND "+str(s.round)+" FINALE" if s.contest.finale else "RENT DUEL   /   %ds"%int(s.arena.duration))
 	banner(type,54,61,249,accent)
 	if s.contest.get("twist",false):
 		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
@@ -375,7 +375,7 @@ func _lane_keys(i: int) -> String:
 # so their preview describes the obstacle without promising a free lane.
 func _survey(a: Dictionary,actor: Dictionary,x: float,y: float) -> void:
 	var row=actor.score+1
-	if row>=Dig.ROWS: return
+	if row>=Dig.depth(a): return
 	var width=336
 	panel(Rect2(x,y,width,61),NAVY,12,2,STROKE)
 	text("NEXT ROW",x+17,y+30,109,19,SILVER,BOLD)
@@ -419,8 +419,8 @@ func mine(s: Dictionary) -> void:
 		panel(Rect2(x,top,371,61),NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
 		text(label,x+77,top+20,135,20,col,BOLD)
-		text("#%d    /    %d of %d"%[rank,actor.score,Dig.ROWS],x+216,top+20,135,18,WHITE,BOLD,R)
-		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.ROWS+1),col)
+		text("#%d    /    %d of %d"%[rank,actor.score,Dig.depth(a)],x+216,top+20,135,18,WHITE,BOLD,R)
+		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.depth(a)+1),col)
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
 		var target=feed.target*box.size+p
@@ -468,7 +468,7 @@ func mine(s: Dictionary) -> void:
 	icon("crown",Vector2(1057,43),17,GOLD)
 	var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
 	text(pace,1090,43,213,21,WHITE,BOLD)
-	var remaining=maxi(0,Dig.ROWS-a.actors[leader].score)
+	var remaining=maxi(0,Dig.depth(a)-a.actors[leader].score)
 	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
 	text(distance,1307,43,163,22,GOLD,BOLD,R)
 	_spectators(s)

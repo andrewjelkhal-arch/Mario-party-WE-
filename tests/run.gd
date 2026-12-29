@@ -283,6 +283,19 @@ func test_press_box() -> void:
 			m.tick(C.TICK,[],{})
 		verify(not m.decide(1,s.epoch,"call",1,0),"old window remains locked")
 		verify(m.decide(1,s.epoch,"call",0,1),"next window accepts a fresh choice")
+		verify(s.duration==C.DUEL_SECONDS[sport],"duel uses sprint duration")
+		verify(s.duration>C.CALL_TIMES.back()+C.CALL_PICK+C.CALL_LENGTH,"last crowd call resolves before the final horn")
+		if sport==1:
+			var runner=s.arena.actors[2]
+			var depth=Arena.Mine.depth(s.arena)
+			verify(depth==C.DUEL_DEPTH and depth<Arena.Mine.ROWS,"a shorter mine has a closer gem")
+			runner.z=depth+0.99
+			runner.rock=-1
+			runner.stun=0.0
+			verify(Arena.step(s.arena,{},C.TICK) and runner.score==depth and runner.finish>0.0,"sprint mine reaches the actual gem")
+		var full=Arena.make({"game":sport,"finale":true,"roster":[1,3],"sides":[[1],[3]],"rig":-1,"seed":3})
+		verify(full.duration==C.DURATION[sport] and full.duration>C.DUEL_SECONDS[sport],"two-person finales keep the full course")
+		if sport==1:verify(Arena.Mine.depth(full)==Arena.Mine.ROWS,"complete finale mine")
 
 func test_permits() -> void:
 	var m=Match.new()

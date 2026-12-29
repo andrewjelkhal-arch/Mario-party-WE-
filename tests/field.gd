@@ -59,7 +59,7 @@ static func sample(a: Dictionary,i: int,style: String,frame: int) -> Dictionary:
 		var value=100.0
 		var best_cost=10
 		var row=f.rock if f.rock>=0 else floori(f.z)
-		if row<Mine.ROWS and (f.rock>=0 or precise):
+		if row<Mine.depth(a) and (f.rock>=0 or precise):
 			for lane in 3:
 				var hp=f.hp[lane] if f.rock>=0 else Mine.hp_for(a.rows[row*3+lane])
 				var cost=hp+0.5*absi(f.lane-lane)
@@ -84,7 +84,7 @@ static func measure(a: Dictionary,k: int) -> float:
 	return a.actors[k].score
 
 func play(game: int,n: int,nonce: int,i: int,style: String,alt: bool,level: int) -> void:
-	var cfg={"game":game,"roster":range(n),"sides":range(n).map(func(k):return [k]),"rig":-1,"seed":nonce,"twist":alt,"skill":level}
+	var cfg={"finale":n!=2 or alt,"game":game,"roster":range(n),"sides":range(n).map(func(k):return [k]),"rig":-1,"seed":nonce,"twist":alt,"skill":level}
 	var a=Arena.make(cfg)
 	var frame=0
 	var keys={}

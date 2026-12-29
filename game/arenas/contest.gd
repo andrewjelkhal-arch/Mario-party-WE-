@@ -11,6 +11,9 @@ static func make(contest: Dictionary) -> Dictionary:
 	arena.difficulty=clampi(contest.get("skill",C.NORMAL),0,C.DIFFICULTY.size()-1)
 	arena.twist=contest.get("twist",false)
 	if arena.twist: mode.alternate(arena)
+	if not contest.get("finale",true):
+		arena.duration=C.DUEL_SECONDS[contest.game]
+		if arena.game==1: arena.rows=arena.rows.slice(0,3*C.DUEL_DEPTH)
 	return arena
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:

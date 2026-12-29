@@ -121,10 +121,10 @@ const NET_HZ = 20
 const NET_PORT = 26142
 const PROTOCOL = 7
 
-const CALL_TIMES = [2.5, 18.0]
+const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0
 const CALL_LENGTH = 6.0
-const CALL_SHOW = 3.1
+const CALL_SHOW = 2.6
 
 const CAST = ["Hampton", "Vix", "Cash", "Pip", "Chomp", "Penny", "Rocco", "Gus"]
 const ROLES = ["Chief of Beef", "Risk & Reward", "Tax Evasion", "Growth Hacker",
@@ -170,6 +170,9 @@ const TWIST_TIPS=[
 	"Avoid oncoming cash vans. Shoot, boost or pulse to clear them."
 ]
 const DURATION = [39.0, 48.0, 42.0]
+# Rent duels put two players in focus while the rest of the table watches.
+const DUEL_SECONDS = [30.0, 34.0, 30.0]
+const DUEL_DEPTH = 31
 
 static func space(index: int) -> Dictionary:
 	if index % 8 == 0:

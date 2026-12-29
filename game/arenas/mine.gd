@@ -46,6 +46,9 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 	return {"game":1,"t":0.0,"duration":C.DURATION[1],"actors":actors,
 		"rows":rows,"seed":seed_value,"event":{},"alarm":-1,"cleared":false}
 
+static func depth(s: Dictionary) -> int:
+	return s.rows.size()/3
+
 static func hp_for(code: int) -> int:
 	return 2 if code==7 else code
 
@@ -55,7 +58,7 @@ static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 	if frame<a.get("think_at",0):
 		return a.plan
 	a.think_at=frame+C.MINE_REACTION[level]+(a.pace%3)-1
-	var n = mini(ROWS-1,floori(a.z))
+	var n = mini(depth(s)-1,floori(a.z))
 	var target = a.lane
 	var best = 100.0
 	var costly = false
@@ -115,10 +118,10 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			var next = floori(a.z)+1
 			a.z = minf(a.z+dt*SPEED,next)
 			if a.z>=next:
-				if next > ROWS:
+				if next > depth(s):
 					a.finish = s.t
 					s.cleared = true
-					a.score = ROWS
+					a.score = depth(s)
 					continue
 				a.rock=next-1
 				for lane in 3:
@@ -182,6 +185,7 @@ static func alternate(s: Dictionary) -> void:
 	# A vault door row replaces the collapse event. Always leave one lane
 	# open, including when the player has spent all dynamite.
 	for row in GATES:
+		if row>=depth(s):break
 		for lane in 3:
 			s.rows[row*3+lane]=DOOR
 

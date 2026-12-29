@@ -29,7 +29,7 @@ func run_pair(g: int,seed_value: int) -> void:
 		guest=(owner+rng.randi_range(1,7))%8
 		seed_value=rng.randi()
 	var lineup=[guest,owner]
-	var d={"game":g,"roster":lineup,"sides":[[guest],[owner]],"rig":-1,"seed":seed_value}
+	var d={"finale":false,"game":g,"roster":lineup,"sides":[[guest],[owner]],"rig":-1,"seed":seed_value}
 	var results=[]
 	for rig in [-1,owner]:
 		d.rig=rig

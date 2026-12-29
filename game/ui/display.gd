@@ -308,8 +308,8 @@ func cinema() -> void:
 			avatar(s.seats[i].face,i,Vector2(x+38,y+31),24)
 			var name_text=s.seats[i].name if i!=s.contest.proxy else "Temp"
 			text(name_text,x+78,y+29,112,22,pc(i),BOLD)
-			text(str(player.score)+" / "+str(Dig.ROWS),x+187,y+30,95,20,WHITE,BOLD,R)
-			valuebar(Rect2(x+70,y+51,213,6),player.z/(Dig.ROWS+1),pc(i))
+			text(str(player.score)+" / "+str(Dig.depth(a)),x+187,y+30,95,20,WHITE,BOLD,R)
+			valuebar(Rect2(x+70,y+51,213,6),player.z/(Dig.depth(a)+1),pc(i))
 	else:
 		var seen={}
 		for k in [event.i,event.j]:

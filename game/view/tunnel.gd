@@ -279,7 +279,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 		var row=nearest+depth
 		for k in 3:
 			var wall=ore[depth*3+k]
-			if row>=Mine.ROWS:
+			if row>=Mine.depth(s):
 				wall.base.visible=false
 				continue
 			var kind=s.rows[row*3+k]
@@ -309,12 +309,12 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				wall.base.position.x+=sin(t*87)*0.061
 	for k in lamps.size():
 		lamps[k].light_energy=2.921+sin(t*8.71+k)*0.19
-	token.visible=damp_z>Mine.ROWS-5
+	token.visible=damp_z>Mine.depth(s)-5
 	if token.visible:
 		var glint=0.0 if reduced else sin(t*5)*0.115
-		token.position=Vector3(0,1.92+glint,(damp_z-Mine.ROWS-1)*DEPTH)
+		token.position=Vector3(0,1.92+glint,(damp_z-Mine.depth(s)-1)*DEPTH)
 		token.rotation.y=t*(0.58 if reduced else 1.63)
-		token.scale=Vector3.ONE*lerpf(1.16,1.49,smoothstep(Mine.ROWS-0.26,Mine.ROWS+0.75,damp_z))
+		token.scale=Vector3.ONE*lerpf(1.16,1.49,smoothstep(Mine.depth(s)-0.26,Mine.depth(s)+0.75,damp_z))
 	lane.position.x=(damp_x-1)*SPAN
 	var jitter=0.0 if reduced else a.stun*0.135+a.boom*0.31
 	var bob=0.0 if reduced else sin(t*6)*0.022+jitter*sin(t*56)
