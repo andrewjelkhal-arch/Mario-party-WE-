@@ -89,7 +89,7 @@ static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 		var hp = a.hp[lane] if a.rock>=0 else hp_for(s.rows[n*3+lane])
 		var rate = hp+absf(lane-a.x)*0.72
 		rate += sin(n*5.67+i*3.777+lane*2.8)*([1.92,1.42,0.87][level]-float(a.pace)*0.062)
-		if lane==pay:rate-=[1.7,3.4,5.2][level]
+		if lane==pay:rate-=[1.38,2.20,5.2][level]
 		if lane == s.alarm:
 			rate += 5.0
 		if rate < best:

@@ -9,12 +9,15 @@ const Roof=Arena.Roof
 const IDLE={"dir":Vector2.ZERO,"a":false,"b":false}
 const NAMES=["roof","mine","ride"]
 
+var special=false
+
 func _initialize() -> void:
 	var args=OS.get_cmdline_user_args()
 	var count=clampi(int(args[0]),1,2048) if args.size() else 12
 	var seats=int(args[1]) if args.size()>1 else 2
 	var target=int(args[2]) if args.size()>2 else -1
-	var variants=args.size()>3 and args[3]=="alt"
+	var variants=args.size()>3 and args[3] in ["alt","both"]
+	special=args.size()>3 and args[3] in ["special","both"]
 	var seed_offset=int(args[4]) if args.size()>4 else 927811
 	var level=int(args[5]) if args.size()>5 else 1
 	var rng=RandomNumberGenerator.new()
@@ -53,6 +56,10 @@ static func sample(a: Dictionary,i: int,style: String,frame: int) -> Dictionary:
 		if f.p.length()>a.radius-1.5:
 			aim=-f.p
 		var guarding=precise and foe!=null and distance<3.4 and foe.cd<0.18 and f.gcd<=0
+		if a.special:
+			var goal=Roof.zone(a,0.26 if precise else 0.0)-f.p
+			if goal.length()>1.05: return {"dir":direct(goal),"a":false,"b":guarding}
+			if distance>3.35:return IDLE
 		return {"dir":direct(aim),"a":distance<3.35,"b":guarding}
 	if a.game==1:
 		var target=f.lane
@@ -63,15 +70,19 @@ static func sample(a: Dictionary,i: int,style: String,frame: int) -> Dictionary:
 			for lane in 3:
 				var hp=f.hp[lane] if f.rock>=0 else Mine.hp_for(a.rows[row*3+lane])
 				var cost=hp+0.5*absi(f.lane-lane)
+				if a.special and lane==Mine.seam(a,row):cost-=5.0
 				if lane==a.alarm: cost+=5.0
 				if cost<value:
 					value=cost
 					target=lane
 					best_cost=hp
-		var blast=precise and f.rock>=0 and best_cost>=2
+		var blast=precise and f.rock>=0 and best_cost>=2 and target!=Mine.seam(a,row)
 		return {"dir":Vector2(signi(target-f.lane),0),"a":true,"b":blast}
 	var car=a.cars[f.side]
 	var point=Ride.point(car.theta+(0.31 if precise else 0.42),-1.2 if precise else 0.0)
+	if a.special:
+		var offset=Ride.gate_lane(a,car.next_gate) if Ride.gate_angle(car.next_gate)-car.theta<(1.1 if precise else 0.73) else 0.0
+		point=Ride.point(car.theta+(0.25 if precise else 0.42),offset)
 	var pulse=false
 	if precise:
 		for rival in a.cars:
@@ -79,12 +90,14 @@ static func sample(a: Dictionary,i: int,style: String,frame: int) -> Dictionary:
 	return {"dir":direct(point-car.p),"a":true,"b":pulse}
 
 static func measure(a: Dictionary,k: int) -> float:
+	if a.special and a.game==1: return a.actors[k].gold
+	if a.special and a.game==2: return a.cars[a.actors[k].side].stamps
 	if a.game==1: return a.actors[k].z
 	if a.game==2: return a.cars[a.actors[k].side].dist
 	return a.actors[k].score
 
 func play(game: int,n: int,nonce: int,i: int,style: String,alt: bool,level: int) -> void:
-	var cfg={"finale":n!=2 or alt,"game":game,"roster":range(n),"sides":range(n).map(func(k):return [k]),"rig":-1,"seed":nonce,"twist":alt,"skill":level}
+	var cfg={"special":special,"finale":n!=2 or alt or special,"game":game,"roster":range(n),"sides":range(n).map(func(k):return [k]),"rig":-1,"seed":nonce,"twist":alt,"skill":level}
 	var a=Arena.make(cfg)
 	var frame=0
 	var keys={}
