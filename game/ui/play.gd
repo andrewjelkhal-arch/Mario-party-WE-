@@ -138,7 +138,8 @@ func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
 		draw_circle(pos,r,BLACK,true,-1,true)
 		icon("crown",pos,r*0.60,GOLD)
 		return
-	var accent=HOT if s.timer<3.05 else GOLD
+	var express=s.phase=="roll" and s.duration<C.ROLL_SECONDS
+	var accent=COOL if express else HOT if s.timer<3.05 else GOLD
 	draw_circle(pos,r,BLACK,true,-1,true)
 	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,s.timer/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
 	text(str(ceili(s.timer)),pos.x-r+5,pos.y-1,r*2-10,roundi(r),accent,BOLD,M)
@@ -254,9 +255,11 @@ func board(s: Dictionary) -> void:
 			else:
 				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
-				text("AUTO ROLL" if app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false) else "ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
+				var fast=s.duration<C.ROLL_SECONDS
+				var automatic=fast or (app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false))
+				text("AUTO ROLL" if automatic else "ROLL FOR PROFIT",a,y+338,bw,42,COOL if fast else WHITE,BIG,M)
 				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
-				_pick(s,"roll","Roll die",x,y+428,w,true)
+				_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
 			else:
 				var out="In motion" if spin else "Rolled "+str(s.die)
 				text(out.to_upper(),a,y+345,bw,52,GOLD,BIG,M)

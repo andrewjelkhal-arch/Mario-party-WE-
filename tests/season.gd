@@ -10,7 +10,7 @@ func _initialize() -> void:
 	var args=OS.get_cmdline_user_args()
 	if not args.is_empty():
 		repeats=clampi(int(args[0]),1,200)
-	print("SEASON,seats,duo,seed,seconds,duels,queued,events,roof,mine,ride,rig,cut,matched,markets,mean_net,spread,rolls,choices,main_orders,prop_orders,fixed_seconds,action_seconds,permits")
+	print("SEASON,seats,duo,seed,seconds,duels,queued,events,roof,mine,ride,rig,cut,matched,markets,mean_net,spread,rolls,choices,main_orders,prop_orders,fixed_seconds,action_seconds,permits,fast_rolls,fast_ms,paired_finishes")
 	for seats in [2,4,8]:
 		for duo in [false,true]:
 			if not C.allowed(seats,duo):
@@ -34,6 +34,8 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var decision_seconds=0.0
 	var board=[0,0,0,0]
 	var permits=0
+	var fast=0
+	var paired=0
 	var phase=""
 	while s.phase!="finish" and seconds<4000:
 		var dt=C.TICK if s.phase=="live" else 0.1
@@ -43,6 +45,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 			if phase!=s.phase:
 				board[k]+=1
 				if k==0 and not s.projects.is_empty(): permits+=1
+				if k==0 and s.duration<C.ROLL_SECONDS: fast+=1
 		phase=s.phase
 		m.tick(dt,[],{})
 		seconds+=dt
@@ -57,6 +60,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 				rig+=1
 			if s.contest.finale:
 				queue+=s.overflow.size()
+				if s.contest.game==2 and s.contest.sides.front().size()==2: paired+=1
 			if not s.settlement.pool.voided:
 				matched+=1
 		if s.phase=="notice" and s.notice_key=="card":
@@ -69,7 +73,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var worth=0
 	for place in places:
 		worth+=place.worth
-	print("SEASON,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [seats,int(duo),
+	print("SEASON,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [seats,int(duo),
 		rng_seed,roundi(seconds),s.duels,queue,events,modes[0],modes[1],modes[2],
 		rig,s.duels-rig,matched,s.played,worth/places.size(),places[0].worth-places[-1].worth,
-		board[0],board[1],board[2],board[3],roundi(seconds-decision_seconds),roundi(decision_seconds),permits])
+		board[0],board[1],board[2],board[3],roundi(seconds-decision_seconds),roundi(decision_seconds),permits,fast,roundi(C.FAST_ROLL_SECONDS*1000),paired])

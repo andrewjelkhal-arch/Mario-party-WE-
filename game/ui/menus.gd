@@ -121,7 +121,8 @@ func options() -> void:
 			for k in 4:
 				var n=[4,8,12,15][k]
 				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
-			text({4:"Quick game",8:"Short session",12:"Classic",15:"Long game"}[app.rounds]+"   /   Highest net worth wins",106,758,625,21,SILVER)
+			var pace="Fast rolls from round %d"%C.FAST_ROLL_FROM_ROUND if app.count>=C.LARGE_TABLE else "Highest net worth wins"
+			text({4:"Quick game",8:"Short session",12:"Classic",15:"Long game"}[app.rounds]+"   /   "+pace,106,758,625,21,SILVER)
 	heading("On this screen",854,269)
 	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())
 	_stepper("locals",853,323,630,"1 local player" if app.locals==1 else str(app.locals)+" local players",app.locals>1,app.locals<limit)

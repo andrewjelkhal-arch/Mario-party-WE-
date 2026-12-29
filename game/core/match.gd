@@ -96,7 +96,10 @@ func _turn() -> void:
 	s.arena = {}
 	s.contest = {}
 	s.settlement = {}
-	_stage("roll",C.ROLL_SECONDS,s.turn)
+	# After everyone has handled the die, take the wait out of a full
+	# table. Never shorten a player's opportunity to invest.
+	var fast=s.seats.size()>=C.LARGE_TABLE and s.round>=C.FAST_ROLL_FROM_ROUND and s.projects.is_empty()
+	_stage("roll",C.FAST_ROLL_SECONDS if fast else C.ROLL_SECONDS,s.turn)
 
 func _advance() -> void:
 	if not s.spotlight and s.duels==0 and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:

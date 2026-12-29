@@ -318,6 +318,16 @@ func test_tempo() -> void:
 	var m=Match.new()
 	for n in [4,7,8]:
 		m.start(n,false,C.ROUNDS,7742)
+		verify(m.s.duration==C.ROLL_SECONDS,"everyone gets a regular first roll")
+		m.s.round=C.FAST_ROLL_FROM_ROUND
+		m._round()
+		verify(m.s.duration==(C.FAST_ROLL_SECONDS if n>=C.LARGE_TABLE else C.ROLL_SECONDS),"fast rolls at large tables")
+		m.s.round=C.PERMIT_ROUNDS.front()
+		m._round()
+		verify(B.buy(m.s,m.s.turn,1),"permit fixture")
+		m._turn()
+		verify(m.s.duration==C.ROLL_SECONDS and not m.s.projects.is_empty(),"permit gets full time")
+		m.start(n,false,C.ROUNDS,7742)
 		for k in 2:
 			m._prepare(0,[[1],[2]],false,2,-1,[],0,0)
 			m._brief()
