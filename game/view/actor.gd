@@ -1,6 +1,7 @@
 extends Node3D
 ## Articulated executives. Local +Z is forward. The planted foot is y = 0.
 const S=preload("res://view/sculpt.gd")
+const MeshPart=preload("res://view/rigid_mesh.gd")
 const C=preload("res://core/config.gd")
 const SKIN=["f48079","ec7025","303140","f9eaeb","558dba","232841","8e8281","73ae4d"]
 const TAILOR=["253055","ca3938","08756e","7f499d","194b82","b7346c","365d48","aa542e"]
@@ -40,14 +41,17 @@ func build(who: int, with_case: bool=false, temp: bool=false) -> void:
 		5:_penguin(face)
 		6:_raccoon(face)
 		7:_gator(face)
-	S.batch(face)
+	MeshPart.join(face,"face%d"%who)
+	for i in eyes.size():MeshPart.join(eyes[i],"eyes%d-%d"%[who,i])
 	if temp:
 		hat=S.group(head,Vector3(0,0.47,0))
 		S.ball(hat,Vector3.ZERO,Vector3(1.4,0.55,1.12),S.GOLD)
 		S.box(hat,Vector3(0,-0.055,0.2),Vector3(1.53,0.13,1.00),S.GOLD,0.06)
 		S.box(hat,Vector3(0,0.08,0.34),Vector3(0.33,0.14,0.34),S.BRASS,0.04)
+		MeshPart.join(hat,"proxy")
 	if with_case:
 		_case()
+		MeshPart.join(case_prop,"case")
 		_chute()
 
 func _suit() -> void:
@@ -77,7 +81,10 @@ func _suit() -> void:
 		var paw = EYE if face_id==1 or face_id==6 else pigment
 		S.ball(arm,Vector3(0,-0.641,0.088),Vector3(0.362,0.364,0.41),paw)
 		S.ball(arm,Vector3(-side*0.10,-0.6,0.208),Vector3(0.18,0.20,0.19),paw)
-	S.batch(suit)
+		var wardrobe="%d.%d.%s"%[face_id,side,coat]
+		MeshPart.join(leg,"leg"+wardrobe)
+		MeshPart.join(arm,"arm"+wardrobe)
+	MeshPart.join(suit,"suit%d.%s"%[face_id,coat])
 
 func _case() -> void:
 	case_prop=S.group(arms[0],Vector3(0,-0.704,0.095))

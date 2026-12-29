@@ -58,6 +58,9 @@ case "${1:-all}" in
         check_godot --script ../tests/announcer.gd
         cat "$out"
         grep -q '^PASS booth' "$out"
+        check_godot --script ../tests/parts.gd
+        cat "$out"
+        grep -q '^PASS parts' "$out"
         check_godot --script ../tests/app.gd
         cat "$out"
         grep -q '^PASS app' "$out"
