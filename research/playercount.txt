@@ -1,0 +1,7 @@
+20261229T094254 4183130 {"response":{"player_count":199,"result":1}}
+20261229T094255 4108000 {"response":{"player_count":371,"result":1}}
+20261229T094255 3892270 {"response":{"player_count":2263,"result":1}}
+20261229T094255 880940 {"response":{"player_count":846,"result":1}}
+20261229T094255 3097560 {"response":{"player_count":679,"result":1}}
+20261229T094255 1810050 {"response":{"player_count":0,"result":1}}
+20261229T094256 1969370 {"response":{"player_count":32,"result":1}}

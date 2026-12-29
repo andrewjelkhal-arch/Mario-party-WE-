@@ -42,17 +42,22 @@ From the user, close to their own words:
 | # | Decision | Why | Status |
 |---|---|---|---|
 | D1 | Pursue as a staged bet with kill gates | Median Steam game made $249 gross in 2025; outcomes are lottery-shaped | Agreed in analysis |
-| D2 | **Hook = "Own the block. Rig the game. Take the house cut."** | The only element with no existing competitor found | Recommended, pending [USER] confirmation |
+| D2 | **Hook = "Own the block. Rig the game. Take the house cut."** | [Narrowest distinguishing choice](research/new-entrants.md) | Adopted under founder delegation |
 | D3 | **Don't use the Monopoly board, names or look**: an original loop board with original districts, cards and corners | Hasbro trademark and trade-dress risk; mechanics (roll/buy/rent) are free to use | Recommended, firm on legal grounds |
-| D4 | **No player elimination**, hard round cap (10–15 rounds), 30–45 min matches | Monopoly's pacing kills party games and streams | Recommended |
+| D4 | **No player elimination**, hard round cap (10–15 rounds), target ≤45 min at 8 | Monopoly's pacing kills party games and streams | Recommended |
 | D5 | **12–15 minigames at launch** (~10 free-for-all + 3–5 duo), expanding to 30–40 via updates | Machine Party hit 1M copies with 15; each minigame takes 2–6 weeks | Recommended, [USER] wants 40 eventually |
 | D6 | Minigames riff on **genres/modes**, never named franchises or their assets | Legal, and a more durable identity | Recommended, firm on legal grounds |
-| D7 | Betting presented as **sports book / stock market / bookie**, not casino slots or roulette | Simulated casino gambling = PEGI 18 on consoles | Recommended |
+| D7 | Betting presented as **sports book / stock market / bookie**, not casino slots or roulette | Simulated casino gambling = a [rating risk](https://pegi.info/index.php/what-do-the-labels-mean) | Recommended |
 | D8 | **In-game currency only. Never sell randomized items for real money** | Legal and ratings (PEGI 16+ for paid loot boxes from mid-2026) | Firm |
 | D9 | Launch price around **$7.99**, possibly with a 4-pack | Matches the price band of 2024–26 social hits | Recommended |
 | D10 | One main bet per minigame (10-second UI); dice prop bets are occasional "side market" events | Avoid overloading new players with betting choices | Recommended |
 
 ---
+
+| D11 | Native 3D, local and online, AI-developed, no assumed budget | Founder response Dec 29 supersedes the web prototype | [USER] |
+| D12 | Stylized 3D, satirical adult comedy, physical gags and genuine genre changes | New mechanics, controls and camera language matter | [USER] |
+| D13 | Guarantee a showdown by round two, cap dedicated duels at one per round, settle overflow by finish order | [Timing model](design/pacing.html) | Test |
+| D14 | Return winning stakes first, refund one-sided markets, use a host floor | Avoid negative returns on a correct prediction | Test |
 
 ## 3. Game design spec v0.1 (build to this, tune numbers in playtest)
 
@@ -78,7 +83,7 @@ All numbers are **placeholders to tune**. Put them in a single config file.
    - **Someone else's lot → RENT DUEL:**
      - The lander chooses **pay rent**, or **challenge**: a 1v1 minigame, **double or nothing** on the rent.
      - If challenged, the **landlord chooses:**
-       - 🏦 **TAKE THE HOUSE CUT:** a substitute (bot or random player) plays the duel for them. The landlord sits out and earns X% of all bets placed (default 10%, +5% per upgrade level).
+       - 🏦 **TAKE THE HOUSE CUT:** a substitute (bot or random player) plays the duel for them. The landlord sits out and earns X% of lost stakes (default 10%, +5% per upgrade level, charged only on losing stakes).
        - 🎯 **PLAY RIGGED:** the landlord plays the duel with an advantage (head start, extra life, bigger hitbox for the opponent…).
      - **Everyone else bets** on the winner (pari-mutuel pool, 10 s betting window).
    - **Event space:** a quirky random event card (market crash, tax audit, bribe, swap two lots, lightning sale, bounty on the leader).
@@ -164,32 +169,13 @@ Note: earlier in this project, fetches to `store.steampowered.com` and some news
 
 ## 7. Tech approach
 
-**Phase 1 (prototype): browser-based**, so it can be built and tested in a cloud container and playtested by sending friends a link:
-- **TypeScript** throughout.
-- **Server:** Node + **Colyseus** (authoritative rooms, lobby/room codes, reconnection), or a similar authoritative WebSocket server.
-- **Client:** **Phaser 3** (2D) for the board and minigames. Keep the art as placeholder shapes.
-- **Shared:** game rules and economy as pure, deterministic, unit-tested functions (`/shared`). The server is authoritative for money, bets and dice; clients only send inputs.
-- **Bots:** simple AI players so 1 human can test 8-player flows.
-- Deploy: a static client host plus one small Node host for the server (ask the [USER] which host and account to use; don't create accounts on your own).
-
-**Phase 2 (production): engine decision [USER] at Gate G2.** The default recommendation is to choose between **Godot 4 + GodotSteam** and **Unity + Steamworks.NET**, based on R5. Port the proven rules from `/shared` (keep them engine-agnostic and data-driven).
-
-Suggested repo layout for Phase 1:
-```
-/shared     rules, economy, betting math, config (pure TS + tests)
-/server     Colyseus rooms: lobby, match, minigame sub-states
-/client     Phaser scenes: lobby, board, betting UI, minigames/*
-/design     GDD notes, minigame backlog, tuning sheets
-/research   market and competitor notes
-```
-
----
+**December decision.** Develop in native Godot 4.8 from day one. Use the same deterministic rules for local and online play with a host-authoritative transport. All-player games and a dedicated duel each round are a ceiling, not a quota. See the [engine comparison](research/tech-options.md) and [content slate](design/minigame-backlog.md). Build private direct connections before the user chooses a hosting account. Do not create accounts or publish a Steam page.
 
 ## 8. Build plan
 
 ### Phase 0: setup (≤1 day)
-- Scaffold the monorepo above, plus lint, typecheck and a test runner (Vitest).
-- `/shared/config.ts` holds every tunable number from §3.
+- Create a Godot project with a headless test runner and native script checks.
+- `game/core/config.gd` holds every tunable number from §3.
 - CI-style checks run locally: `npm test`, `npm run typecheck`.
 
 ### Phase 1: core loop prototype ("fun test") (about 6–8 weeks of human-equivalent work)
@@ -231,15 +217,12 @@ Exit criteria (**Gate G1**, judged by the [USER] with real playtests):
 
 ---
 
-## 10. Open questions for the user (ask, don't assume)
+## 10. Founder answers · Dec 29
 
-1. Confirm the hook (D2) and the Rent Duel loop (§3.3). Any changes?
-2. Working title? ("Capitalist Party" is a placeholder.)
-3. Team size, budget and timeline: solo, or do they have artists and programmers?
-4. Is the browser prototype OK for Phase 1, or do they want to start straight in an engine (and which)?
-5. Which 3 minigames go in the prototype?
-6. Hosting for playtests: which provider and account?
-7. Art direction preference (low-poly, cartoon 2D, paper cut-out…)?
+- Preserve the property, betting, house choice, chaotic games, Duos and online 2–8-player core. Lead developer has creative authority including naming. Capitalist Party remains the working title.
+- AI development. No spend, contracted artists, account creation or public release assumed. Hosting provider and Steam app credentials remain open for later.
+- Prioritize distinct games, stylized premium 3D, satirical adult humor and both couch and online play. Start in a production engine. Prototype the rooftop fight, excavation race and co-op vehicle escape.
+- Real replay demand remains the first gate. Automated results cannot establish it.
 
 ---
 

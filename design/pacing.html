@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capitalist Party • Lead developer review</title>
+<style>
+:root{--ink:#102d28;--muted:#4a665e;--lime:#ddfc82;--cream:#f8f6ed;--rule:#ced4c5;--red:#be4f35;--green:#107966}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main,header>div,footer{width:min(1100px,92%);margin:auto}
+header{background:var(--ink);color:var(--cream);border-bottom:5px solid var(--lime)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #3e5850;padding:16px 0}
+.tag,.top,th,button,output,.legend{font:700 12px/1.4 'SF Mono',Menlo,monospace;letter-spacing:.05em;text-transform:uppercase}
+.top,.tag,output{color:var(--green)}.top{color:var(--lime)}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:28px 0 32px}
+h1,h2,h3,p{margin:0}
+h1,h2{font:600 clamp(44px,7vw,82px)/1 Georgia,serif;letter-spacing:-.058em}
+h2{font-size:clamp(30px,4vw,42px);letter-spacing:-.04em}
+.hero p{color:#e3e9d8;font-size:clamp(16px,2vw,20px);max-width:680px;margin-top:14px}
+svg{width:200px;flex-shrink:0}
+section{padding:30px 0;border-bottom:1px solid var(--rule)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+button{padding:8px 14px;border:1px solid var(--ink);border-radius:22px;cursor:pointer;color:var(--ink);background:transparent}
+button:hover{background:var(--lime)}
+.small,footer{color:var(--muted);font-size:14px}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin:20px 0 15px}
+label{font-weight:600;font-size:14px}
+output{float:right;font-size:14px}
+input{display:block;width:100%;margin:10px 0 0;accent-color:var(--green);cursor:pointer}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);padding:12px 9px;text-align:right}
+th{font-size:11px;color:var(--muted);vertical-align:bottom}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left;padding-left:0}
+td:nth-child(2){width:39%}
+td{font-size:18px}
+td:first-child{font-weight:700}
+.bar{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:650}
+.bar+.bar{margin-top:4px}
+.bar i{display:block;height:9px;border-radius:0 3px 3px 0}
+.bar span{white-space:nowrap}
+.orig{background:var(--red)}.new{background:var(--green)}
+.legend{display:flex;gap:20px;font-size:11px;flex-wrap:wrap;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:10px;margin-right:6px}
+.hot{color:var(--red)}.cool{color:var(--green)}
+#readout{background:#e5efcf;padding:14px 16px;font-size:16px;margin:16px 0 12px}
+details{margin-top:12px;font-size:14px;color:var(--muted)}
+summary{font-weight:700;cursor:pointer;color:var(--ink)}
+details p,.notes p{margin-top:8px}
+.notes{display:grid;grid-template-columns:1fr 1fr;column-gap:36px;row-gap:20px;margin-top:22px}
+h3{font-size:19px;letter-spacing:-.025em}.notes p{color:var(--muted);font-size:15px}
+footer{padding:20px 0 30px}a{color:var(--green)}
+@media(max-width:750px){.hero svg{display:none}.controls{grid-template-columns:1fr 1fr;gap:18px}.notes{grid-template-columns:1fr}td,th{padding:10px 3px}td{font-size:15px}th{font-size:10px;letter-spacing:0}td:nth-child(2){width:37%}.bar{font-size:11px;gap:3px}.top{font-size:10px}.legend{gap:10px}section{padding:22px 0}.hero{padding:22px 0}}
+@media print{header{print-color-adjust:exact}body{print-color-adjust:exact}button{display:none}section{break-inside:avoid}}
+</style>
+<header><div>
+<div class="top"><span>Game design &nbsp; / &nbsp; Lead developer review</span><span>29 Dec 2026</span></div>
+<div class="hero"><div><h1>Capitalist Party</h1>
+<p>Give every group a landlord showdown by round two. Let the first dispute take center stage and settle the rest in the round finale.</p></div>
+<svg viewBox="0 0 212 145" aria-hidden="true">
+<path fill="#ddfc82" d="M12 120V79h32V43h28v77zm66 0V28l30-17 25 17v92zm61 0V55h23V40h16v80zm45 0V70h17v50zM4 126h204v5H4z"/>
+<path stroke="#102d28" stroke-width="5" stroke-dasharray="6 5" d="M21 87v28m13-28v28m20-64v65m9-65v65m26-80v80m12-80v80m12-80v80m10-80v80m26-54v54m18-54v54m25-38v35"/>
+<path stroke="#102d28" stroke-width="12" fill="none" d="m5 107 48-37 24 20 38-35 24 20 56-58"/>
+<path stroke="#ff8f70" stroke-width="6" fill="none" d="m5 107 48-37 24 20 38-35 24 20 56-58m-24 0h24v24"/>
+</svg></div></div></header>
+<main>
+<section>
+<div class="row"><h2>Will eight players finish in 45 minutes?</h2><button type="button" id="reset">Reset model</button></div>
+<p class="small" style="margin-top:9px">10,000 simulated free-for-all matches per group size. Adjust the assumptions to test the schedule. Human playtests are still required.</p>
+<div class="controls">
+<label>Rounds <output for="rounds"></output><input id="rounds" type="range" min="8" max="15" value="12"></label>
+<label>Buy an open lot <output for="buy"></output><input id="buy" type="range" min="0" max="100" value="80" step="5"></label>
+<label>Challenge rent <output for="duel"></output><input id="duel" type="range" min="0" max="100" value="50" step="5"></label>
+<label>Game length <output for="seconds"></output><input id="seconds" type="range" min="30" max="90" value="45" step="5"></label>
+</div>
+<div class="legend"><span><i class="orig"></i>Original rules</span><span><i class="new"></i>One separate duel per round at most</span></div>
+<table aria-label="Modeled duration and percentage of matches longer than 45 minutes">
+<thead><tr><th>Players</th><th>Average match</th><th>Zero duels<br>original</th><th>Over 45 min<br>original</th><th>Over 45 min<br>proposed</th></tr></thead>
+<tbody id="results"></tbody></table>
+<p id="readout" aria-live="polite"></p>
+<p class="small">If no one challenges rent by the end of round two, the city sponsors a duel on a temporary lease. The proposed rules therefore always include a showdown.</p>
+<details><summary>How the model works and what it leaves out</summary>
+<p>Each player starts at space zero on a 32-space loop. Every fourth space is a corner or event. Players roll one six-sided die, take turns in order and buy vacant lots or challenge rivals at the rates above. Ownership persists. Both schedules use the same rolls and choices, with a fixed random seed for repeatable comparisons.</p>
+<p>Each move takes 3 seconds. Add 5 seconds on a lot or 3 on an event. Each round ends in a group game. Each standalone duel or group game takes the selected game length plus 10 seconds for bets and 5 for results. Each challenge adds 5 seconds for the owner to decide. Extra conflicts in the proposed schedule use relative placement in the same finale, with no additional gameplay or betting window. The sponsored duel adds the full duel time.</p>
+<p>This tests time pressure only. It omits budgets, strategy, special movement, networking, loading, tutorials and interruptions. It assumes the game is ready immediately and every minigame lasts the same time. Test tie resolution, repeated disputes and team games separately. A displayed 0% or 100% is a sample result rounded to one decimal place.</p>
+</details>
+</section>
+<section>
+<h2>What the first playtest must prove</h2>
+<div class="notes">
+<article><h3>01 &nbsp; The owner has a real choice</h3><p>On a rooftop, the landlord can hire a stand-in and take a fee or fight with a very visible golden parachute that saves them once. Show the perk before betting starts. Record how often each choice wins and how often players pick it.</p></article>
+<article><h3>02 &nbsp; A correct bet can’t lose money</h3><p>With 95 coins on the winner and 5 on the loser, a 10% fee on the whole pool returns just 90 to the winning side. Protect winning stakes, take the fee from losing stakes and refund unmatched markets. In tiny groups, offer a visible city-funded hosting fee.</p></article>
+<article><h3>03 &nbsp; Every player can contribute</h3><p>Keep shared team wealth, with a small separate allowance for predicting a partner’s loss. Give Two-Seater a solo steering mode with automatic fire for short-handed groups. Use Hostile Takeover and Gem Rush to test both duels and group finales.</p></article>
+<article><h3>04 &nbsp; Players want another match</h3><p>Log unprompted rematch requests in at least three of five real sessions, one memorable moment per match and a 45-minute ceiling for eight players. Track the longest gap between meaningful player decisions. Revisit the match structure before adding more games.</p></article>
+</div></section>
+<footer>Based on the founder’s handoff, <a href="https://github.com/andrewjelkhal-arch/Mario-party-WE-/blob/claude/capitalist-party-game-analysis-9x80ca/MARKET_ANALYSIS.md">Market Analysis</a> and <a href="https://github.com/andrewjelkhal-arch/Mario-party-WE-/blob/claude/capitalist-party-game-analysis-9x80ca/CONCEPT_DEEP_DIVE.md">Concept Deep Dive</a>. <a href="https://store.steampowered.com/app/4183130/WERE_ALL_IN/">WE’RE ALL IN! on Steam</a> already advertises betting on friends and Twitch participation. Make property ownership visible in the first trailer shot.</footer>
+</main>
+<script>
+const trials=10000, sizes=[2,4,8];
+function simulate(players,rounds,buy,challenge,seconds){
+  let seed=90368+players;
+  const draw=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  let noDuel=0,oldTime=0,newTime=0,oldLong=0,newLong=0;
+  const owners=new Uint8Array(32), position=new Uint8Array(players), game=seconds+15;
+  for(let match=0;match<trials;match++){
+    owners.fill(0);position.fill(0);
+    let common=rounds*game,duels=0,featured=0,sponsored=0;
+    for(let r=1;r<=rounds;r++){
+      let conflicts=0;
+      for(let i=0;i<players;i++){
+        const lot=position[i]=(position[i]+1+Math.floor(draw()*6))%32;
+        if(lot%4===0){common+=6;continue}
+        common+=8;
+        const decision=draw();
+        if(!owners[lot]){if(decision<buy)owners[lot]=i+1}
+        else if(owners[lot]!==i+1 && decision<challenge)conflicts++;
+      }
+      duels+=conflicts;
+      if(conflicts>0)featured++;
+      if(r===2 && duels===0)sponsored=1;
+    }
+    if(!duels)noDuel++;
+    const original=common+duels*(game+5);
+    const proposed=common+duels*5+featured*game+sponsored*(game+5);
+    oldTime+=original;newTime+=proposed;
+    if(original>2700)oldLong++;
+    if(proposed>2700)newLong++;
+  }
+  return {players,oldTime:oldTime/trials/60,newTime:newTime/trials/60,noDuel,oldLong,newLong};
+}
+const sliders=[...document.querySelectorAll('input')];
+const percent=n=>(n*100/trials).toFixed(1)+'%';
+function render(){
+  const [rounds,buy,duel,seconds]=sliders.map((el,i)=>{
+    el.previousElementSibling.value=el.value+['','%','%',' s'][i];return +el.value;
+  });
+  const data=sizes.map(n=>simulate(n,rounds,buy/100,duel/100,seconds));
+  const ceiling=Math.max(45,...data.flatMap(d=>[d.oldTime,d.newTime]));
+  const bar=(value,name)=>'<div class="bar"><i class="'+name+'" style="width:'+value*60/ceiling+'%"></i><span>'+value.toFixed(1)+' min</span></div>';
+  document.getElementById('results').innerHTML=data.map(d=>'<tr><td>'+d.players+'</td><td>'+bar(d.oldTime,'orig')+bar(d.newTime,'new')+'</td><td>'+percent(d.noDuel)+'</td><td class="hot">'+percent(d.oldLong)+'</td><td class="cool">'+percent(d.newLong)+'</td></tr>').join('');
+  const d=data[2];
+  document.getElementById('readout').textContent='At eight players the proposed schedule averages '+d.newTime.toFixed(1)+' minutes. '+percent(d.newLong)+' of these simulated matches exceed 45 minutes. '+(d.newLong>0?'Test shorter games or fewer rounds to protect the time limit.':'Measure loading time and real player decisions in the next test.');
+}
+let timer;
+sliders.forEach(el=>el.oninput=()=>{clearTimeout(timer);timer=setTimeout(render,50)});
+document.getElementById('reset').onclick=()=>{sliders.forEach(el=>el.value=el.defaultValue);render()};
+render();
+</script>
+</html>

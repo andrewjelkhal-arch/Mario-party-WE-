@@ -1,5 +1,21 @@
 # Concept Deep Dive: Property Board + Minigames + Betting
 
+## Current comparison · 29 December 2026
+
+| Game | Live CCU | Peak CCU | Raw positive share | Estimated owners | Why compare |
+|---|---:|---:|---:|---:|---|
+| [WE'RE ALL IN!](https://steamdb.info/app/4183130/charts/) | [199](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=4183130) | 2,279 | 78.6% of 215 | 51–61k | Predictions on friends and teams. [Launch analysis](research/were-all-in.md) |
+| [Machine Party](https://steamdb.info/app/4108000/charts/) | [371](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=4108000) | 22,629 | 89.6% of 9,011 | 1.11–2.35M | Short challenges with stakes |
+| [Gamble With Your Friends](https://steamdb.info/app/3892270/charts/) | [2,263](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=3892270) | 42,848 | 91.5% of 35,713 | 3.56–5.33M | Shared money and chaotic group play |
+| [Pummel Party](https://steamdb.info/app/880940/charts/) | [846](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=880940) | 20,957 | 88.5% of 58,423 | 1.93–7.63M | Long-running board and minigames |
+| [Liar's Bar](https://steamdb.info/app/3097560/charts/) | [679](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=3097560) | 113,798 | 89.4% of 56,974 | 4.96–8.08M | Bluffing with an audience |
+| [Fortune Avenue](https://steamdb.info/app/1810050/charts/) | [0](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1810050) | 28 | 79.8% of 84 | 2.2–8.6k | [Full release](https://store.steampowered.com/app/1810050/Fortune_Avenue/) on Sep 18, 2026 |
+| [LEGO Party!](https://steamdb.info/app/1969370/charts/) | [32](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1969370) | 863 | 87.4% of 1,562 | 137–161k | Brand and numerous minigames |
+
+See [definitions and sampling](research/comparables.md) and [the competition check](research/new-entrants.md). The live column uses Valve observations at 09:42 UTC. The rest uses SteamDB, including estimated owner ranges from two trackers. The tables below retain the original context, with overlapping rows updated. Earlier sales estimates cannot be compared directly to owners. The operative hook is the landlord’s choice to collect a share or take a conspicuous advantage. Prior schedule, budget and market hypotheses are provisional.
+
+---
+
 *November 2026. Follows [MARKET_ANALYSIS.md](MARKET_ANALYSIS.md). Steam sales figures are third-party estimates unless a developer announced them.*
 
 ## The concept as pitched
@@ -17,12 +33,7 @@
 
 ## 1. Short answer: is this already a thing?
 
-**No one has this exact combination. But every piece of it already exists in some form, and two games sit very close:**
-
-1. **WE'RE ALL IN!** *(launching Nov 20, 2026, 12 days from now)*: "Bet on your friends" in fast minigames.
-2. **Fortune Avenue** *(2025, Early Access)*: Monopoly-style board with stocks and minigames. It flopped.
-
-The part that's original: **owning property makes you "the house" for the minigames played there.** Landlords choose between taking a cut of the bets or rigging the game in their favor. Nothing I found does that. **That mechanic, not "Monopoly + minigames," should be the pitch.**
+The broad combination already has close neighbors. [Hex Party](https://store.steampowered.com/app/2179180/Hex_Party/) shipped in December. [Bored Board](https://store.steampowered.com/app/5354190/Bored_Board/) advertises rent duels, and [WE’RE ALL IN!](research/were-all-in.md) launched with spectator bets. We found no published description of the same house-cut versus rig choice. Lead with that decision and show what a rig does in play.
 
 ---
 
@@ -32,18 +43,18 @@ The part that's original: **owning property makes you "the house" for the miniga
 
 | Game | Overlap with your concept | Status / numbers | What it tells you |
 |---|---|---|---|
-| **WE'RE ALL IN!** (Blast Furnace Games / Black Lantern Collective) | **Betting on friends in minigames.** 1–8 players online, fictional chips and stars, 1v1, team modes and free-for-alls. Demo has 20 minigames. Formerly titled "DOPAMINE". | Full release **Nov 20, 2026**; demo out since Oct 15, 2026 ([Steam](https://store.steampowered.com/app/4183130/WERE_ALL_IN/), [Gamerscore](https://www.gamerscore.com.br/were-all-in-mini-games-com-apostas-chega-ao-steam-com-demo-gratis/), [PopTopic](https://poptopic.com.au/entertainment/games/were-all-lets-you-bet-which-friend/)) | **This is your closest competitor, and its launch is free market research.** As far as I could find, it has no property board. If it hits, betting on friends is proven but taken, and you must win on the landlord/board layer. If it flops, look at why. |
-| **Fortune Avenue** (Binogure Studio) | **Monopoly-style board + stocks + minigames**, voting on rule changes, up to 6 online | EA since Apr 2025, $6.99, ~70 reviews (82% positive), **~3 average concurrent players** ([GamingOnLinux](https://gamingonlinux.com/2025/02/fortune-avenue-is-a-hyped-up-fast-paced-chaotic-spin-on-monopoly), [Datahumble](https://datahumble.com/fortune-avenue-1810050)) | **"Monopoly + minigames" alone isn't a hook.** Positive reviews, almost no audience. It never got streamer pull. |
+| **WE'RE ALL IN!** (Blast Furnace Games / Black Lantern Collective) | **Betting on friends in minigames.** 1–8 players online, fictional chips and stars, 1v1, team modes and free-for-alls. Demo has 20 minigames. Formerly titled "DOPAMINE". | [WE'RE ALL IN!](https://steamdb.info/app/4183130/charts/) · 2,279 peak, 78.6% of 215 positive, 51–61k estimated owners · [Launched Nov 20](research/were-all-in.md) | Lead with the visible landlord perk and crowd payout. |
+| **Fortune Avenue** (Binogure Studio) | **Monopoly-style board + stocks + minigames**, voting on rule changes, up to 6 online | [Fortune Avenue](https://steamdb.info/app/1810050/charts/) · 28 peak, 79.8% of 84 positive, 2.2–8.6k estimated owners · [Released Sep 18, 2026](https://store.steampowered.com/app/1810050/Fortune_Avenue/) | **"Monopoly + minigames" alone isn't a hook.** Positive reviews, almost no audience. It never got streamer pull. |
 | **Mario Party wager mechanics** | Duels where players stake coins or Stars; Game Guy all-in gambles (MP3); Mic bet spaces (MP7) ([Super Mario Wiki](https://www.mariowiki.com/Mario_Party_(series))) | Long-standing | Betting on *yourself* is a known mechanic. Betting on *others* while *owning the venue* isn't. |
 
 ### 2.2 Adjacent proof: the pieces sell
 
 | Game | Which piece it proves | Numbers |
 |---|---|---|
-| **Machine Party** (Buckshot Roulette dev, Jul 2026) | Mario Party-style minigames with stakes sell **right now** | **1M copies in ~2 weeks**, ~22.6K peak CCU, 87–92% positive ([Game Developer](https://www.gamedeveloper.com/press-release/machine-party-sells-over-500-000-copies-in-its-first-week-reaching-20-000-concurrent-players), [WN Hub](https://wnhub.io/news/investment/item-51757)) |
-| **Gamble With Your Friends** (May 2026) | Money and gambling chaos with friends | **1M copies in week one**, ~37–43K peak CCU ([GameReactor](https://www.gamereactor.eu/the-latest-friendslop-hit-is-here-as-gamble-with-your-friends-sells-a-million-copies-in-less-than-two-weeks-1716843/)) |
+| **Machine Party** (Buckshot Roulette dev, Jul 2026) | Mario Party-style minigames with stakes sell **right now** | [Machine Party](https://steamdb.info/app/4108000/charts/) · 22,629 peak, 89.6% of 9,011 positive, 1.11–2.35M estimated owners |
+| **Gamble With Your Friends** (May 2026) | Money and gambling chaos with friends | [Gamble With Your Friends](https://steamdb.info/app/3892270/charts/) · 42,848 peak, 91.5% of 35,713 positive, 3.56–5.33M estimated owners |
 | **Momotaro Dentetsu** (Konami, Switch) | **Property board games can be huge.** Buy properties in cities, collect income, random events | **3.5M+** (2020 game); the 2025 sequel passed 1M. Japan only, never localized ([Nintendo Life](https://www.nintendolife.com/news/2021/05/momotaro_dentetsu_surpasses_three_million_sales_on_switch_yet_its_still_exclusive_to_japan), [Gematsu](https://www.gematsu.com/2026/03/momotaro-dentetsu-2-anata-no-machi-mo-kitto-aru-higashi-nihon-hen-nishi-nihon-hen-shipments-and-digital-sales-top-one-million)) |
-| **Pummel Party** | Board + minigames on PC has a long tail | Est. 0.85–2.1M Steam copies since 2018 |
+| **Pummel Party** | Board + minigames on PC has a long tail | [Pummel Party](https://steamdb.info/app/880940/charts/) · 20,957 peak, 88.5% of 58,423 positive, 1.93–7.63M estimated owners |
 | **Dokapon Kingdom: Connect** | Friendship-ruining board game with betrayal | Est. ~24K Steam copies at $49.99, 87% positive ([Raijin](https://raijin.gg/app/2338140/Dokapon_Kingdom_Connect)) |
 | **Business Tour / Rento Fortune** | Plain online Monopoly clones | Business Tour: ~197K owners (free), 60% positive. Commodity tier. |
 
@@ -64,7 +75,7 @@ The part that's original: **owning property makes you "the house" for the miniga
 ### ✅ 3.1 Betting fixes the 8-player downtime problem
 This is the best idea in the concept. Mario Party caps at 4 because waiting is boring. With 8 players, most people are watching most of the time. **Betting turns watching into playing.** Everyone not in a minigame has money riding on it, so they shout at the screen, and that's the stream content. It's the main reason 8 players can work.
 
-### ✅ 3.2 The landlord choice is new
+### 3.2 The landlord choice is the strongest differentiator
 > "Do I take the house cut, or do I play with an advantage?"
 
 That's a real decision with risk on both sides, it's easy to understand on stream, and it ties the board to the minigames. (In Fortune Avenue and most Mario Party clones, the board and the minigames barely interact.) **Build the whole pitch around this.**
@@ -154,14 +165,14 @@ This keeps everything you described (buy, invest, events, minigames, betting, la
 | Homage minigames | ❌ Roblox/UEFN/Game Soup do it | ✅ Instantly readable | Good for marketing, not an identity; keep it legally clean |
 | 2–8 players | ✅ Rare for board party games (most cap at 4) | — | Only works *because* of betting |
 
-**Verdict:** you're onto something, but not because the idea is unclaimed. Each piece exists. What's new is that **the board feeds the betting, and the betting feeds the board**, and that hasn't been done. A small team can win here with a **tight, fast, 12–15-minigame game that makes the house-edge moment feel huge on stream**. It doesn't win as "Monopoly + 40 minigames."
+**Verdict:** you're onto something, but not because the idea is unclaimed. Each piece exists. What's new is that **the board feeds the betting, and the betting feeds the board**, and this gives us a specific design to test. A small team can win here with a **tight, fast, 12–15-minigame game that makes the house-edge moment feel huge on stream**. It doesn't win as "Monopoly + 40 minigames."
 
 ---
 
 ## 7. Next steps (in order)
 
 1. **Now:** play the **WE'RE ALL IN!** demo and **Fortune Avenue**. Note what's fun, what drags, and what players complain about in reviews.
-2. **Nov 20–Dec 20:** track WE'RE ALL IN!'s launch: peak players, review score, top complaints, and which streamers pick it up. That's your clearest demand signal for the betting layer.
+2. **December follow-up completed.** Read [the launch report](research/were-all-in.md).
 3. **Paper prototype (1 week):** a printed board, dice, poker chips and phone-timer "minigames" (arm wrestling, rock-paper-scissors, a quick round of a real game). Test the **house cut vs rigged** decision and the 8-player betting flow. If that isn't fun on a table, no amount of polish will fix it.
 4. **Digital grey-box (6–8 weeks):** board, Rent Duel, betting UI, and **3 minigames** (one shooter homage, one race, one 2v2), playable online.
 5. **Then** follow the go/no-go gates in [MARKET_ANALYSIS.md](MARKET_ANALYSIS.md) (Steam page → wishlists → Next Fest).

@@ -1,5 +1,21 @@
 # Market Analysis: "Capitalist Party Game"
 
+## Current comparison · 29 December 2026
+
+| Game | Live CCU | Peak CCU | Raw positive share | Estimated owners | Why compare |
+|---|---:|---:|---:|---:|---|
+| [WE'RE ALL IN!](https://steamdb.info/app/4183130/charts/) | [199](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=4183130) | 2,279 | 78.6% of 215 | 51–61k | Predictions on friends and teams. [Launch analysis](research/were-all-in.md) |
+| [Machine Party](https://steamdb.info/app/4108000/charts/) | [371](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=4108000) | 22,629 | 89.6% of 9,011 | 1.11–2.35M | Short challenges with stakes |
+| [Gamble With Your Friends](https://steamdb.info/app/3892270/charts/) | [2,263](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=3892270) | 42,848 | 91.5% of 35,713 | 3.56–5.33M | Shared money and chaotic group play |
+| [Pummel Party](https://steamdb.info/app/880940/charts/) | [846](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=880940) | 20,957 | 88.5% of 58,423 | 1.93–7.63M | Long-running board and minigames |
+| [Liar's Bar](https://steamdb.info/app/3097560/charts/) | [679](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=3097560) | 113,798 | 89.4% of 56,974 | 4.96–8.08M | Bluffing with an audience |
+| [Fortune Avenue](https://steamdb.info/app/1810050/charts/) | [0](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1810050) | 28 | 79.8% of 84 | 2.2–8.6k | [Full release](https://store.steampowered.com/app/1810050/Fortune_Avenue/) on Sep 18, 2026 |
+| [LEGO Party!](https://steamdb.info/app/1969370/charts/) | [32](https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1969370) | 863 | 87.4% of 1,562 | 137–161k | Brand and numerous minigames |
+
+See [definitions and sampling](research/comparables.md) and [the competition check](research/new-entrants.md). The live column uses Valve observations at 09:42 UTC. The rest uses SteamDB, including estimated owner ranges from two trackers. The tables below retain the original context, with overlapping rows updated. Earlier sales estimates cannot be compared directly to owners. The operative hook is the landlord’s choice to collect a share or take a conspicuous advantage. Prior schedule, budget and market hypotheses are provisional.
+
+---
+
 *Prepared November 2026. Sales figures for Steam games are third-party estimates (Raijin, SteamData.AI, Gamalytic, GameDiscoverCo, AppMagic) unless a developer announced them. Valve doesn't publish sales, and the trackers often disagree by 2x or more. Read them as order-of-magnitude numbers.*
 
 **The concept:** a fast, chaotic online board game. Players roll and move, buy property and stock, and settle fights with short arena minigames (*Pummel Party*). The economy is the core (*Fortune Street*), and bluffing and betrayal set the tension (*Liar's Bar*).
@@ -30,10 +46,10 @@ The opportunity is real. It needs to be a **short-session, bluff-first, cheap, s
 | Title | What it proves | Key numbers |
 |---|---|---|
 | **Super Mario Party Jamboree** (Switch, 2024) | Mass demand for digital party board games | 6.17M units in ~10 weeks, fastest-selling Mario Party; 7.48M by Mar 2025 ([VGC](https://videogameschronicle.com/news/super-mario-party-jamboree-marked-the-series-biggest-launch-with-6m-shipped), [GamingBolt](https://gamingbolt.com/super-mario-party-jamboree-has-sold-6-17-million-units)) |
-| **Pummel Party** (PC 2018, consoles 2024) | Mario Party demand on PC is real and has a long tail | Est. 0.85M–2.1M Steam copies, $8M–$19M gross; all-time peak ~16–21K CCU; still ~1.5–2K avg players in mid-2026, with spikes to ~15K ([Raijin](https://raijin.gg/app/880940/Pummel_Party), [SteamData.AI](https://steamdata.ai/game/880940), [Steambase](https://steambase.io/games/pummel-party)). No sequel announced. |
-| **Liar's Bar** (Oct 2024) | Bluffing and tension plus streamers can make a viral hit | 2K CCU at launch → **100K+ CCU within 3 weeks**; est. ~2.2M copies ([Game World Observer](https://gameworldobserver.com/2024/10/21/liars-bar-100k-ccu-steam-curve-animation-turkey-success), [Raijin](https://raijin.gg/app/3097560/Liars_Bar)) |
+| **Pummel Party** (PC 2018, consoles 2024) | Mario Party demand on PC is real and has a long tail | [Pummel Party](https://steamdb.info/app/880940/charts/) · 20,957 peak, 88.5% of 58,423 positive, 1.93–7.63M estimated owners |
+| **Liar's Bar** (Oct 2024) | Bluffing and tension plus streamers can make a viral hit | [Liar's Bar](https://steamdb.info/app/3097560/charts/) · 113,798 peak, 89.4% of 56,974 positive, 4.96–8.08M estimated owners |
 | **Buckshot Roulette** (2023–24) | High-stakes gambling tension sells | **8M copies on PC** (developer milestone, Dec 2025) at $2.99 ([KitGuru](https://www.kitguru.net/gaming/joao-silva/buckshot-roulette-hits-8-million-sales-console-port-gets-delayed/)) |
-| **Gamble With Your Friends** (May 2026) | **Money-themed friend chaos is the closest live comparable** | 1M copies in first week, ~37–43K peak CCU, $7.99. Co-op (shared wallet versus a loan shark), not competitive ([GameReactor](https://www.gamereactor.eu/the-latest-friendslop-hit-is-here-as-gamble-with-your-friends-sells-a-million-copies-in-less-than-two-weeks-1716843/), [Automaton](https://automaton-media.com/articles/newsjp/20260504-441051/)) |
+| **Gamble With Your Friends** (May 2026) | **Money-themed friend chaos is the closest live comparable** | [Gamble With Your Friends](https://steamdb.info/app/3892270/charts/) · 42,848 peak, 91.5% of 35,713 positive, 3.56–5.33M estimated owners |
 | **"Friendslop" wave** (2025) | Cheap social multiplayer dominated Steam's top sellers | R.E.P.O. (~18.5M) and Peak (~15.4M) were #1 and #2 Steam sellers of 2025; 4 friendslop titles in the top 10 ([Kotaku](https://kotaku.com/steam-top-selling-2025-friendslop-rpgs-sales-2000654157), [AppMagic](https://appmagic.rocks/blog/friendslop-steam-games-2025)) |
 
 ### 2.2 Warning signals (just as important)
@@ -41,9 +57,9 @@ The opportunity is real. It needs to be a **short-session, bluff-first, cheap, s
 | Title | What it warns about | Key numbers |
 |---|---|---|
 | **Monopoly Madness** (Ubisoft, Steam 2023) | A big brand plus a property board doesn't sell on its own | ~94 Steam reviews, **~43% positive (Mixed)**; peak 29 CCU; discounted 75% ([Datahumble](https://datahumble.com/monopoly-madness-2383760), [GG.deals](https://gg.deals/ca/game/monopoly-madness/)) |
-| **Fortune Avenue** (indie, EA Apr 2025) | **The closest concept on Steam (Monopoly + stocks + minigames) is barely noticed** | ~70 reviews (82% positive), **~3 average CCU**, $6.99 ([Datahumble](https://datahumble.com/fortune-avenue-1810050), [GamingOnLinux](https://gamingonlinux.com/2025/02/fortune-avenue-is-a-hyped-up-fast-paced-chaotic-spin-on-monopoly)) |
+| **Fortune Avenue** (indie, full release Sep 2026) | **The closest concept on Steam (Monopoly + stocks + minigames) is barely noticed** | [Fortune Avenue](https://steamdb.info/app/1810050/charts/) · 28 peak, 79.8% of 84 positive, 2.2–8.6k estimated owners · [Released Sep 18, 2026](https://store.steampowered.com/app/1810050/Fortune_Avenue/) |
 | **Business Tour** (free-to-play Monopoly clone) | The audience exists but treats it as a commodity | ~197K owners, 80K reviews at only 60% positive, ~500 CCU ([Raijin](https://raijin.gg/app/397900/Business_Tour__Board_Game_with_Online_Multiplayer)) |
-| **LEGO Party** (Sept 2025, multi-platform) | Even a licensed Mario Party clone can stall on Steam | Est. 13–33K Steam copies; peak ~780–850 CCU, falling fast despite 84–88% positive reviews ([Raijin](https://raijin.gg/app/1969370/LEGO_Party), [Sensor Tower](https://app.sensortower.com/vgi/game/lego-party)) |
+| **LEGO Party** (Sept 2025, multi-platform) | Even a licensed Mario Party clone can stall on Steam | [LEGO Party!](https://steamdb.info/app/1969370/charts/) · 863 peak, 87.4% of 1,562 positive, 137–161k estimated owners |
 | **Friendslop retention** | Viral party games spike and fade | Average **D30 retention ≈ 3%** for the genre ([AppMagic via GameDev Reports](https://gamedevreports.substack.com/p/appmagic-friendslop-games-in-2025)) |
 
 **Why the warnings matter:** the "Fortune Street on PC" idea has already been tried several times (Fortune Avenue, Monopoly Madness, Business Tour, Rento Fortune), and none broke out. The "blind spot" exists because **slow, rules-heavy property games don't fit how PC players buy social games now**. The hits (*Liar's Bar*, *Buckshot*, *Gamble With Your Friends*, *R.E.P.O.*) share four traits:
