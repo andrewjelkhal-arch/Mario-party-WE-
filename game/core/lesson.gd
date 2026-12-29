@@ -28,7 +28,7 @@ func _roll() -> void:
 	s.die=LOT
 	s.from=0
 	s.passed=false
-	_stage("move",C.MOVE_START+C.MOVE_STEP*LOT,s.turn)
+	_stage("move",C.motion_length(LOT),s.turn)
 
 func decide(i: int,epoch: int,cmd: String,option: int=0,value: int=0) -> bool:
 	if i==0 and s.epoch==epoch:

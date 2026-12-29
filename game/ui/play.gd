@@ -217,8 +217,8 @@ func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
 		draw_circle(pos,r,BLACK,true,-1,true)
 		icon("crown",pos,r*0.60,GOLD)
 		return
-	var express=s.phase=="roll" and s.duration<C.ROLL_SECONDS
-	var accent=COOL if express else HOT if s.timer<3.05 else GOLD
+	var open=app.audio.waiting(s,app.room.seats)
+	var accent=COOL if not open else HOT if s.timer<3.05 else GOLD
 	draw_circle(pos,r,BLACK,true,-1,true)
 	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,s.timer/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
 	text(str(ceili(s.timer)),pos.x-r+5,pos.y-1,r*2-10,roundi(r),accent,BOLD,M)
@@ -445,15 +445,20 @@ func board(s: Dictionary) -> void:
 		tag="CITY PERMIT"
 	if s.phase=="notice":
 		tag="CITY DESK"
+	elif s.phase=="move":
+		tag="ON THE MOVE"
 	banner(tag,x+24,y-4,166,col)
 	avatar(seat.face,i,Vector2(x+61,y+64),39)
 	text(seat.name,x+117,y+46,156,28,WHITE,BOLD)
 	var control="P"+str(i+1)
-	if i in app.room.seats:control+="   "+app.device_name(app.device(i),true)
-	if s.duo:
-		control+="  /  Team "+str(1+seat.team)
+	if s.phase in ["move","notice"]:
+		control+=("  /  T%d"%(1+seat.team) if s.duo else "")+"   •   "+amount(B.account(s,i).cash)
+		coin(Vector2(x+306,y+63),24)
+	else:
+		if i in app.room.seats:control+="   "+app.device_name(app.device(i),true)
+		if s.duo:control+="  /  Team "+str(1+seat.team)
+		clock_arc(Vector2(x+305,y+63),s)
 	text(control,x+118,y+81,164,18,col,BOLD)
-	clock_arc(Vector2(x+305,y+63),s)
 	stroke(Vector2(x+22,y+119),Vector2(x+w-22,y+119),STROKE)
 	var a=x+25
 	var mid=x+w/2.0
@@ -467,7 +472,7 @@ func board(s: Dictionary) -> void:
 			if s.phase=="move" and s.built>=0:
 				_build_mark(s.built,true,s.lots[s.built].level==0)
 			var age=s.duration-s.timer
-			var spin=s.phase=="move" and age<C.MOVE_START*C.DIE_REVEAL
+			var spin=s.phase=="move" and C.motion_age(s)<C.MOVE_START*C.DIE_REVEAL
 			var face=0 if spin or s.phase=="roll" else s.die
 			var angle=-0.117
 			if not app.prefs.motion:
@@ -489,12 +494,15 @@ func board(s: Dictionary) -> void:
 				text(caption,a,y+384,bw,21,SILVER,BODY,M)
 				_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
 			else:
-				var out="In motion" if spin else "Rolled "+str(s.die)
-				text(out.to_upper(),a,y+345,bw,52,GOLD,BIG,M)
-				if not spin:
-					text(space.name,a,y+407,bw,28,WHITE,BOLD,M)
-					if s.passed:
-						text("Payday   +"+amount(C.PAYDAY),a,y+462,bw,24,COOL,BOLD,M)
+				var destination=C.space(s.from) if spin else space
+				var outlook="Leaving" if spin else "Landing"
+				if not spin and space.type=="lot":
+					var holder=s.lots[index].owner
+					outlook="Vacant    •    "+amount(space.cost) if holder<0 else "Home turf" if B.same(s,holder,i) else "Rent    •    "+amount(B.rent(s,index))
+				text(outlook.to_upper(),a,y+336,bw,26,SILVER,BOLD,M)
+				text(destination.name.to_upper(),a,y+392,bw,44,GOLD,BIG,M)
+				if not spin and s.passed:
+					text("Payday   +"+amount(C.PAYDAY),a,y+462,bw,24,COOL,BOLD,M)
 		"buy","upgrade":
 			var plan=B.offer(s,i,index)
 			_offer(s,index,plan,x,y,w)
@@ -529,6 +537,9 @@ func board(s: Dictionary) -> void:
 				_pick(s,"cut","Take the cut",x,y+377,w,true)
 				_pick(s,"rig","Play rigged",x,y+449,w,false)
 		"notice":
+			if s.notice_key=="duel" and not s.contract.get("featured",true):
+				_claim_notice(s,x,y,w)
+				return
 			var accent=HOT if s.notice_key in ["audit","duel"] else GOLD if s.notice_key in ["card","cash"] else COOL
 			var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","home":"YOUR PROPERTY","market":"SIDE MARKET"}
 			banner(note[s.notice_key],a,by+13,205,accent)
@@ -549,8 +560,21 @@ func board(s: Dictionary) -> void:
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
-	if s.phase in ["roll","move","rent","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
+	if s.phase in ["roll","rent","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
+
+func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
+	var deal=s.contract
+	banner("FINALE CLAIM",x+23,y+167,199,HOT)
+	for j in 2:
+		var id=deal.guest if j==0 else deal.owner
+		var left=x+23+170*j
+		avatar(s.seats[id].face,id,Vector2(left+71,y+261),51)
+		text(s.seats[id].name,left,y+339,142,26,pc(id),BOLD,M)
+	text("VS",x+139,y+262,81,36,SILVER,BIG,M)
+	text("RENT    "+amount(deal.amount)+"  ×"+str(C.CHALLENGE_MULT),x+24,y+398,w-48,40,GOLD,BIG,M)
+	text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,19,WHITE,BOLD,M)
+	valuebar(Rect2(x+25,y+502,w-50,6),s.timer/s.duration,HOT)
 
 func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:
 	text(left,x,y,w*0.51,21,SILVER,BODY)

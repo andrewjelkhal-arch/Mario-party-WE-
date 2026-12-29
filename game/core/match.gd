@@ -93,6 +93,8 @@ func _news(title: String, body: String, kind: String = "cash", after: String = "
 	_log(title+"   "+body)
 	var short=s.seats.size()>=C.LARGE_TABLE and s.round>=C.FAST_NOTICE_FROM_ROUND
 	var duration=C.FAST_NOTICE_SECONDS if short else C.NOTICE_SECONDS
+	if short and s.seats.size()==C.MAX_PLAYERS and kind=="duel" and not s.contract.get("featured",true):
+		duration=C.FULL_CLAIM_SECONDS
 	_stage("notice",C.LONG_NOTICE if long else duration,s.turn)
 
 # Draw the opening player among connected people. There is no waiting
@@ -169,7 +171,8 @@ func _roll() -> void:
 	s.die = rng.randi_range(1,C.DIE)
 	s.from = s.seats[s.turn].pos
 	s.passed = s.from+s.die>=C.SPACES
-	_stage("move",C.MOVE_START+C.MOVE_STEP*s.die,s.turn)
+	var speedup=s.seats.size()==C.MAX_PLAYERS and s.round>=C.FULL_MOTION_FROM_ROUND and s.built<0
+	_stage("move",C.motion_length(s.die)*(C.FULL_MOTION_SCALE if speedup else 1.0),s.turn)
 
 func _arrive() -> void:
 	# The initial snapshot contains the route for animation. Change wallet,
@@ -388,8 +391,8 @@ func _choose_game(finale: bool) -> int:
 func _challenge() -> void:
 	if s.spotlight:
 		s.overflow.append(s.contract.duplicate())
-		_news("See you at the bell","%s vs %s. Finish ahead in the finale to settle the rent." % [
-			s.seats[s.turn].name,s.seats[s.contract.owner].name],"duel")
+		_news("Finale claim","%s vs %s for %d rent. Lose and pay double." % [
+			s.seats[s.turn].name,s.seats[s.contract.owner].name,s.contract.amount],"duel")
 	else:
 		s.contract.game = _choose_game(false)
 		# Track duel courses separately so bystanders still get all four

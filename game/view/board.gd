@@ -305,7 +305,7 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 			d.base.position.y=0.095*d.pop
 
 func _steps(s: Dictionary) -> float:
-	return clampf((s.duration-s.timer-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
+	return clampf((C.motion_age(s)-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
 
 # Keep the die secret until the hop starts. A pawn in flight never
 # displaces a visitor on an intermediate tile. When three or more people

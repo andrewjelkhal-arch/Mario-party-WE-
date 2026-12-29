@@ -40,7 +40,7 @@ func throw(s: Dictionary,reduced: bool) -> void:
 	visible=s.phase=="move" and not reduced
 	if not visible:
 		return
-	var age=(s.duration-s.timer)/C.MOVE_START
+	var age=C.motion_age(s)/C.MOVE_START
 	visible=age<1.205
 	if not visible:
 		return

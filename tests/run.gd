@@ -489,6 +489,17 @@ func test_tempo() -> void:
 		verify(m.s.duration==(C.FAST_NOTICE_SECONDS if n>=C.LARGE_TABLE else C.NOTICE_SECONDS),"compact large-table receipts")
 		m._news("Test","Headline","card","advance",true)
 		verify(m.s.duration==C.LONG_NOTICE,"headlines keep their full duration")
+		m.s.spotlight=true
+		m._contract((m.s.turn+1)%n,1,38,false)
+		m._challenge()
+		var queued=C.FULL_CLAIM_SECONDS if n==8 else C.FAST_NOTICE_SECONDS if n>=C.LARGE_TABLE else C.NOTICE_SECONDS
+		verify(m.s.phase=="notice" and m.s.duration==queued and m.s.overflow.size()==1,"shorten repeat notice, preserve rent claim")
+		m.s.built=-1
+		m._roll()
+		verify(is_equal_approx(m.s.duration,C.motion_length(m.s.die)*(C.FULL_MOTION_SCALE if n==8 else 1.0)),"later full table animation")
+		m.s.built=1
+		m._roll()
+		verify(is_equal_approx(m.s.duration,C.motion_length(m.s.die)),"show permit purchase at ordinary speed")
 	m.start(8,false,C.ROUNDS,719)
 	for n in [1,2,3,4,5]:
 		m.s.round=n

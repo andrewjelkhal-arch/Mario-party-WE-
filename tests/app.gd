@@ -928,6 +928,7 @@ func run_match() -> void:
 
 func finish() -> void:
 	expect(labels>20000 and too_wide.is_empty(),"labels fit their allocated widths")
+	expect(too_small.is_empty(),"labels stay at 15 design pixels or larger")
 	await app.prepare_exit()
 	app.queue_free()
 	await process_frame

@@ -89,6 +89,18 @@ const SIDE_SECONDS = 7.0
 const MOVE_START = 0.8
 const DIE_REVEAL = 0.674
 const MOVE_STEP = 0.19
+const FULL_MOTION_FROM_ROUND = 3
+const FULL_MOTION_SCALE = 0.75
+const FULL_CLAIM_SECONDS = 1.30
+
+static func motion_length(die: int) -> float:
+	return MOVE_START+MOVE_STEP*die
+
+# The clock stays on the authority. Every camera reads the actual phase
+# duration, including a slow or previously saved roll on a full table.
+static func motion_age(s: Dictionary) -> float:
+	return (s.duration-s.timer)*motion_length(s.die)/maxf(s.duration,TICK)
+
 const NOTICE_SECONDS = 2.45
 const LARGE_TABLE = 6
 const LARGE_DECISION_SECONDS = 8.0

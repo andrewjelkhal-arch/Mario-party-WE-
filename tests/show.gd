@@ -268,6 +268,11 @@ func setup(mode: String):
 						s.lots[j].level=C.MAX_LEVEL
 				s.seats[0].pos=17
 				s.round=12
+			"queued":
+				s.spotlight=true
+				s.seats[0].pos=13
+				m._land()
+				m._challenge()
 			"news":m._event()
 			"move":
 				m._roll()

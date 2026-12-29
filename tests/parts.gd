@@ -57,6 +57,18 @@ func _initialize() -> void:
 func crowds() -> void:
 	var board=Board.new()
 	for j in C.SPACES:board.points.append(board.path(j))
+	for die in range(1,C.DIE+1):
+		for speed in [1.0,C.FULL_MOTION_SCALE]:
+			var state={"die":die,"duration":C.motion_length(die)*speed,"timer":0.0}
+			var prev=0.0
+			for step in 121:
+				state.timer=state.duration*(1.0-step/120.0)
+				var hops=board._steps(state)
+				check(hops>=prev and hops<=die,"forward motion across timing modes")
+				if C.motion_age(state)<C.MOVE_START*C.DIE_REVEAL:
+					check(hops==0.0,"never move before die reveal")
+				prev=hops
+			check(prev==die,"arrive at correct lot")
 	for count in range(2,C.MAX_PLAYERS+1):
 		var s=B.book(count,false)
 		var origin=C.SPACES-1
