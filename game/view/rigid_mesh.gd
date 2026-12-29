@@ -5,6 +5,7 @@ extends RefCounted
 static var material: ShaderMaterial
 static var cache={}
 static var shapes={}
+static var offsets={}
 var vertices=PackedVector3Array()
 var normals=PackedVector3Array()
 var colors=PackedColorArray()
@@ -56,9 +57,14 @@ func add(mesh: Mesh,mat: StandardMaterial3D,pose: Transform3D) -> void:
 	finish_uv.resize(points.size())
 	finish_uv.fill(Vector2(mat.roughness,mat.metallic))
 	settings.append_array(finish_uv)
-	var id: PackedInt32Array=part[Mesh.ARRAY_INDEX].duplicate()
-	for i in id.size():id[i]+=start
-	indices.append_array(id)
+	# Actors and parcels reuse the same pieces in the same order with
+	# different paint. Shift each index buffer once, always on a copy.
+	if not offsets.has(mesh):offsets[mesh]={}
+	if not offsets[mesh].has(start):
+		var id: PackedInt32Array=part[Mesh.ARRAY_INDEX].duplicate()
+		for i in id.size():id[i]+=start
+		offsets[mesh][start]=id
+	indices.append_array(offsets[mesh][start])
 
 func finish() -> ArrayMesh:
 	var data=[]

@@ -2,6 +2,7 @@ extends Node3D
 ## Overhead armored-car derby. The continuous road is derived from the very
 ## same ellipse and outward normals as the authoritative driving simulation.
 const S=preload("res://view/sculpt.gd")
+const MeshPart=preload("res://view/rigid_mesh.gd")
 const L=preload("res://view/light.gd")
 const City=preload("res://view/city.gd")
 const Road=preload("res://arenas/ride.gd")
@@ -190,6 +191,7 @@ func _crate(pos: Vector2) -> Node3D:
 	for k in [-1,1]:
 		S.box(box,Vector3(0,0.553,k*0.412),Vector3(1.175,1.187,0.141),S.GOLD,0.037)
 		S.box(box,Vector3(k*0.412,0.553,0),Vector3(0.141,1.187,1.175),S.GOLD,0.037)
+	MeshPart.join(box,"crate")
 	S.text3(box,"!",Vector3.UP*1.132,0.62,"fff5c1",10).rotation.x=-PI/2
 	return box
 
@@ -198,7 +200,6 @@ func _car(data: Dictionary) -> Dictionary:
 	var hull=S.group(root,Vector3.UP*0.083)
 	var tint=C.INK[data.crew[0]]
 	var trim=C.INK[data.crew[-1]]
-	S.shade(hull,Vector3(0,-0.03,0),2.22,1.424,0.66)
 	S.box(hull,Vector3(0,0.303,0),Vector3(1.95,0.521,1.007),S.EBONY,0.172)
 	S.box(hull,Vector3(0.039,0.5,0),Vector3(1.896,0.417,1.25),tint,0.147,"satin")
 	S.box(hull,Vector3(-0.141,0.75,0),Vector3(1.133,0.384,1.119),"172136",0.12,"glass")
@@ -215,12 +216,15 @@ func _car(data: Dictionary) -> Dictionary:
 		for k in 3:
 			S.box(hull,Vector3(-0.421+k*0.16,1.052,0),Vector3(0.09,0.12,0.886),"ffcf45",0.03,"neon")
 		S.ring(root,Vector3.UP*0.072,1.15,0.032,S.GOLD,"lit",48)
+	MeshPart.join(hull,"hull%s%d"%[tint,int(data.rig)])
+	S.shade(hull,Vector3(0,-0.03,0),2.22,1.424,0.66)
 	var gun=S.group(root,Vector3(0,1.213,0))
 	S.drum(gun,Vector3.ZERO,0.364,0.276,0.409,trim,"gold",16)
 	var barrel=S.group(gun)
 	S.bar(barrel,Vector3.ZERO,Vector3(0.824,0,0),0.132,"4d4a62","gold")
 	S.bar(barrel,Vector3(0.76,0,0),Vector3(1.018,0,0),0.184,trim,"gold")
 	S.ball(barrel,Vector3(1.011,0,0),Vector3(0.039,0.282,0.281),"141828")
+	MeshPart.join(barrel,"barrel"+trim)
 	var jets=S.group(hull,Vector3(-1.0,0.379,0))
 	for side in [-1,1]:
 		S.drum(jets,Vector3(-0.673,0,side*0.339),0.161,0.004,1.58,"48fdfc","neon",8).rotation.z=PI/2

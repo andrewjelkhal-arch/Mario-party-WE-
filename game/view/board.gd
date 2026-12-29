@@ -2,6 +2,7 @@ extends Node3D
 ## Bullion Bay. Four gentle arcs around an exchange with an interior taxi loop.
 const Dice=preload("res://view/die.gd")
 const S=preload("res://view/sculpt.gd")
+const MeshPart=preload("res://view/rigid_mesh.gd")
 const City=preload("res://view/city.gd")
 const Light=preload("res://view/light.gd")
 const Actor=preload("res://view/actor.gd")
@@ -166,7 +167,10 @@ func _build_city() -> void:
 				S.box(backdrop,Vector3((16.178+n*0.292)*side,-0.44,z),Vector3(0.247,0.12,1.88),"b87849")
 			City.cab(backdrop,"ffbe5d").position=Vector3(side*17.42,-0.344,z)
 	for k in 6:
-		buses.append(City.cab(self,["ffb427","e95841","32afa0","faf1ca","ff9961","ffb427"][k]))
+		var paint=["ffb427","e95841","32afa0","faf1ca","ff9961","ffb427"][k]
+		var cab=City.cab(self,paint)
+		MeshPart.join(cab,"cab"+paint)
+		buses.append(cab)
 	for k in 4:
 		var ship=City.yacht(self,"ee5726" if k%2 else "328db6")
 		ship.scale=Vector3.ONE*(0.9+0.17*k)
@@ -216,15 +220,18 @@ func _tile(root: Node3D,j: int) -> void:
 		deed.rotation.y=facing
 		var crown=S.group(deed,Vector3(0,0.59,-0.393))
 		for k in C.MAX_LEVEL+1:
-			S.box(crown,Vector3(0,k*0.487+0.197,0),Vector3(1.001,0.406,0.859),"18405a",0.023,"glass")
-			S.box(crown,Vector3(0,k*0.487+0.427,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
+			var floor_node=S.group(crown,Vector3.UP*k*0.487)
+			S.box(floor_node,Vector3(0,0.197,0),Vector3(1.001,0.406,0.859),"18405a",0.023,"glass")
+			S.box(floor_node,Vector3(0,0.427,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
 			for col in [-1,0,1]:
-				S.box(crown,Vector3(col*0.29,k*0.487+0.201,0),Vector3(0.086,0.247,0.87),"ffda8a",0,"lit")
+				S.box(floor_node,Vector3(col*0.29,0.201,0),Vector3(0.086,0.247,0.87),"ffda8a",0,"lit")
+			MeshPart.join(floor_node,"property")
 		S.batch(crown)
 		var terrace=S.group(deed,Vector3(0,0.59+(C.MAX_LEVEL+1)*0.487,-0.393))
 		S.drum(terrace,Vector3.UP*0.08,0.31,0.24,0.184,"ffe385","gold",8)
 		S.drum(terrace,Vector3.UP*0.28,0.126,0.045,0.273,"ffb037","lit",8)
-		S.batch(building)
+		MeshPart.join(building,"vacant%d"%j)
+		MeshPart.join(terrace,"penthouse")
 		blocks[j]={"base":deed,"crown":crown,"terrace":terrace,
 			"owner":-2,"level":0,"pop":0.0,"building":building}
 	else:

@@ -99,7 +99,8 @@ func start():
 	app.set_process_input(false)
 	app.set_process(false)
 	app.ui.use_mouse=false
-	for i in 35:
+	for i in 42:
+		if "cold" not in OS.get_cmdline_user_args():app._prepare_cast()
 		app._process(C.TICK)
 		await process_frame
 	print("GPU ",RenderingServer.get_video_adapter_name()," / ",root.size," • v-sync ",DisplayServer.window_get_vsync_mode())

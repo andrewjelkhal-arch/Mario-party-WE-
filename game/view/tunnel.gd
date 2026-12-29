@@ -2,6 +2,7 @@ extends Node3D
 ## A single miner's camera. The mine scrolls past a stationary camera to keep
 ## precision and vertex counts independent of the depth of the route.
 const S=preload("res://view/sculpt.gd")
+const MeshPart=preload("res://view/rigid_mesh.gd")
 const L=preload("res://view/light.gd")
 const Mine=preload("res://arenas/mine.gd")
 const Particles=preload("res://view/particles.gd")
@@ -35,7 +36,8 @@ var token: Node3D
 var warning: Node3D
 var hazard: Node3D
 var dust=Particles.new()
-var sparkles=[]
+var sparkles=MultiMesh.new()
+var fleck_sizes=[]
 var lamps=[]
 var rng=RandomNumberGenerator.new()
 var last_hit=-1.0
@@ -82,6 +84,7 @@ func setup(aspect: float) -> void:
 			for n in 2:
 				S.box(go,Vector3(0.454*sign_x,0.129,1.064-n*0.568),Vector3(1.04,0.074,0.204),"48ffbf",0.038,"neon").rotation.y=-sign_x*0.506
 		S.box(go,Vector3(0,1.527,0.44),Vector3(1.574,0.89,0.189),"083f40",0.149)
+		MeshPart.join(go,"open_lane")
 		S.text3(go,"GO",Vector3(0,1.53,0.549),0.67,"78ffcf",4)
 		passages.append(go)
 	tool=S.group(camera)
@@ -91,12 +94,14 @@ func setup(aspect: float) -> void:
 		var bounds=part.get_aabb()
 		for corner in 8:
 			tool_bounds.append(part.transform*bounds.get_endpoint(corner))
+	MeshPart.join(tool,"pickaxe")
 	lane=S.group(self)
 	for side in [-1,1]:
 		S.box(lane,Vector3(side*1.019,0.087,2.042),Vector3(0.085,0.033,3.73),"ffc046",0,"neon")
 	for k in 3:
 		for side in [-1,1]:
 			S.box(lane,Vector3(side*0.296,0.147,k*0.501+1.266),Vector3(0.702,0.042,0.152),"ffe97f",0,"lit").rotation.y=-side*0.474
+	MeshPart.join(lane,"lane")
 	flash=_point(self,Vector3(0,2,2),5,"ffa337",0)
 	key_light=_point(self,Vector3(0,3,3.2),7.4,"ffcb77",1.45)
 	key_light.omni_attenuation=0.9
@@ -106,6 +111,7 @@ func setup(aspect: float) -> void:
 		S.box(hazard,Vector3(0,0.106,1.74),Vector3(1.23,0.046,0.18),"ff4528",0.0,"neon").rotation.y=0.71*edge
 	for j in 5:
 		S.box(hazard,Vector3((j-2)*0.32,0.098,3.117),Vector3(0.17,0.05,0.42),"f92228" if j%2==0 else "ffcd54",0.0,"lit").rotation.y=0.52
+	MeshPart.join(hazard,"collapse_warning")
 	warning=S.group(self)
 	for k in 10:
 		var rock=S.drum(warning,Vector3(0,0,0),0.41,0.26,0.62,WALLS[k%5],"satin",6)
@@ -115,8 +121,17 @@ func setup(aspect: float) -> void:
 	_point(token,Vector3.UP,5.6,"44ffde",2.56)
 	add_child(dust)
 	dust.setup(42)
-	for k in 60:
-		sparkles.append(S.ball(self,Vector3.ZERO,Vector3.ONE*rng.randf_range(0.016,0.063),"fabe87","lit",6))
+	var mote=S.ball(self,Vector3.ZERO,Vector3.ONE,"fabe87","lit",6)
+	sparkles.mesh=mote.mesh
+	sparkles.transform_format=MultiMesh.TRANSFORM_3D
+	sparkles.instance_count=60
+	var cloud=MultiMeshInstance3D.new()
+	cloud.multimesh=sparkles
+	cloud.material_override=mote.material_override
+	cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mote.free()
+	add_child(cloud)
+	for k in sparkles.instance_count:fleck_sizes.append(Basis.from_scale(Vector3.ONE*rng.randf_range(0.016,0.063)))
 
 func _strata(z: float) -> void:
 	var layer=0 if z<20 else (1 if z<33 else 2)
@@ -222,17 +237,19 @@ func _carve() -> void:
 
 func _vein(front: bool) -> Dictionary:
 	var base=S.group(self)
-	var stones=[]
+	var stones=S.group(base)
 	for j in 6:
 		var x=j%2
 		var y=j/2
-		var slab=S.box(base,Vector3((x-0.5)*1.172,y*0.949+0.518,0),Vector3(1.169,0.929,1.054),TEXTURES[2],0.127)
+		var slab=S.box(stones,Vector3((x-0.5)*1.172,y*0.949+0.518,0),Vector3(1.169,0.929,1.054),TEXTURES[2],0.127)
 		slab.rotation.z=sin(j*14.69)*0.031
-		stones.append(slab)
+	S.batch(stones)
+	var slabs=stones.get_child(0).multimesh
 	var ore_seams=S.group(base)
 	for side in [-1,1]:
 		S.box(ore_seams,Vector3(side*0.85,1.87,0.525),Vector3(0.097,0.995,0.09),"ffca62",0.034,"gold").rotation.z=-side*0.31
 		S.box(ore_seams,Vector3(side*0.855,0.917,0.525),Vector3(0.086,0.972,0.09),"e09349",0.034,"gold").rotation.z=side*0.31
+	MeshPart.join(ore_seams,"gold_seams")
 	var shell=S.box(base,Vector3(0,1.479,0.559),Vector3(1.33,1.139,0.286),"21223a",0.14)
 	var amount=S.text3(base,"3",Vector3(0,1.522,0.715),0.845,"ffe4a0")
 	var holder=S.group(base)
@@ -240,12 +257,13 @@ func _vein(front: bool) -> Dictionary:
 		S.box(holder,Vector3(0,1.46+side*1.129,0.549),Vector3(2.26,0.263,0.108),"ffbf32",0.043)
 		for k in 7:
 			S.box(holder,Vector3((k-3)*0.311,1.46+side*1.129,0.616),Vector3(0.136,0.267,0.043),S.INK).rotation.z=0.424
+	MeshPart.join(holder,"warning_stripes")
 	var bar=S.box(base,Vector3(0,0.658,0.598),Vector3(1.218,0.087,0.062),"ffe3a1",0.02,"lit")
 	# A more distant wall seen through an opening must not look actionable.
 	shell.visible=front
 	amount.visible=front
 	bar.visible=front
-	return {"base":base,"blocks":stones,"bars":holder,"amount":amount,"hp":bar,"shell":shell,"key":-1}
+	return {"base":base,"blocks":slabs,"bars":holder,"amount":amount,"hp":bar,"shell":shell,"key":-1}
 
 func _pickaxe() -> void:
 	S.box(tool,Vector3(0.545,-0.589,0.16),Vector3(0.348,0.848,0.352),"215181",0.082).rotation.z=0.684
@@ -303,7 +321,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				wall.hp.scale.x=float(hp)/maxi(1,Mine.hp_for(kind))
 				for j in 6:
 					var shade=Color(TEXTURES[kind]).lightened(float(j%3)*0.039)
-					wall.blocks[j].material_override=S.paint(shade.lightened(0.37) if blink else shade)
+					wall.blocks.set_instance_color(j,shade.lightened(0.37) if blink else shade)
 			wall.base.position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
 			if blink and not reduced:
 				wall.base.position.x+=sin(t*87)*0.061
@@ -344,9 +362,10 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 			if s.alarm<0:
 				rock.position.y-=minf(5,(Mine.STUN_TIME-a.stun)*13.8)
 				rock.scale=Vector3.ONE*0.84
-	for k in sparkles.size():
-		sparkles[k].position=Vector3(3.98*sin(k*3.688+t*0.256),
+	for k in sparkles.instance_count:
+		var fleck=Vector3(3.98*sin(k*3.688+t*0.256),
 			2.1+sin(k*41.29+t*0.528)*2.1,3-fposmod(k*5.92-t*0.785-damp_z*DEPTH,15.0))
+		sparkles.set_instance_transform(k,Transform3D(fleck_sizes[k],fleck))
 	var impact=sin(PI*clampf((s.t-a.last_hit)/0.32,0,1))
 	if reduced:
 		impact*=0.34
@@ -377,7 +396,7 @@ func _vault() -> void:
 			S.box(entrance,Vector3(1.215*side,1.66,0),Vector3(0.16,3.61,1.14),BAND,0.052)
 			S.box(entrance,Vector3(1.214*side,1.66,0.61),Vector3(0.056,3.24,0.12),"e7d194",0.02,"lit")
 		S.box(entrance,Vector3(0,3.25,0),Vector3(2.53,0.49,1.19),"24364e",0.07)
-		S.batch(entrance)
+		MeshPart.join(entrance,"mine_entrance")
 		var shutter=S.group(frame)
 		S.box(shutter,Vector3(0,1.59,0),Vector3(2.39,3.18,0.72),"304562",0.094)
 		S.box(shutter,Vector3(0,1.58,0.323),Vector3(2.02,2.72,0.21),"152337",0.06)
@@ -389,13 +408,14 @@ func _vault() -> void:
 		S.drum(shutter,Vector3(0,1.628,0.633),0.61,0.61,0.096,S.INK).rotation.x=PI*0.5
 		for j in [-1,1]:
 			S.box(shutter,Vector3(0,1.625,0.747),Vector3(0.14,0.96,0.103),"ff4d34",0.048,"neon").rotation.z=PI*0.25*j
-		S.batch(shutter)
+		MeshPart.join(shutter,"mine_shutter")
 		var free=S.group(frame)
 		for side in [-1,1]:
 			S.box(free,Vector3(1.11*side,1.482,0.495),Vector3(0.135,3.073,0.223),"3bffc2",0.035,"neon")
 			for j in 3:
 				S.box(free,Vector3(0.396*side,0.13,1.592-j*0.61),Vector3(0.92,0.064,0.156),"4fffc5",0.03,"neon").rotation.y=-side*0.475
 		S.box(free,Vector3(0,3.25,0.616),Vector3(2.13,0.432,0.061),"086457")
+		MeshPart.join(free,"mine_open")
 		S.text3(free,"OPEN",Vector3(0,3.267,0.68),0.31,"94ffda",7)
 		doors.append({"root":frame,"shutter":shutter,"free":free})
 

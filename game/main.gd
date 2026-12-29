@@ -71,6 +71,7 @@ var message_time=0.0
 var t=0.0
 var stage=null
 var stage_low=false
+var cast_frame=0
 # Hide the city during a contest. Detaching also removes its camera, lights
 # and environment. The cache never crosses a match or a graphics change.
 var parked=null
@@ -632,7 +633,21 @@ func _physics_process(dt: float) -> void:
 	elif predictor.epoch!=-1:
 		predictor.reset()
 
+func _prepare_cast() -> void:
+	# Prepare at most one character when idle on a menu. The game can
+	# always start immediately, including a quick join or a saved match.
+	if cast_frame>=4+C.MAX_PLAYERS*4 or page not in ["home","setup","lobby"]:return
+	cast_frame+=1
+	if cast_frame<=4 or cast_frame%4:return
+	var who=(cast_frame-8)/4
+	var actor=preload("res://view/actor.gd")
+	if not actor.MeshPart.cache.has("face%d"%who):
+		var figure=actor.new()
+		figure.build(who)
+		figure.free()
+
 func _process(delta: float) -> void:
+	if not test_mode:_prepare_cast()
 	message_time=maxf(0.0,message_time-delta)
 	if not movie_mode and exporter.pid>=0:
 		var note=exporter.poll()
