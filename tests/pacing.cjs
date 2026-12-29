@@ -9,7 +9,7 @@ const profiles={'Bot clocks':'bot','2 / 5 / 7':'quick','3 / 6 / 8':'regular','4 
 const report=readFileSync(resolve(__dirname,'../qa/pacing.md'),'utf8')
 const ref=report.split('\n').filter(line=>/^\| [2-8] /.test(line))
 const stress=report.split('\n').filter(line=>/^\| (FFA|Duos) \|/.test(line)).flatMap(line=>line.split('|').slice(3,5).map(c=>c.trim()))
-const excess=Number(report.match(/every time would go over 45 minutes in (\d+) cases/)[1])
+const excess=Number(report.match(/every time would go over 45 minutes in (\d+) cases?\./)[1])
 const file=pathToFileURL(resolve(process.argv[2]||'design/pacing.html')).href
 const problems=[]
 async function audit(engine){

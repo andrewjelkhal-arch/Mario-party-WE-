@@ -58,7 +58,7 @@ def read(path):
 def main():
     rows = read(SOURCE)
     stress = read(SOURCE.with_name('clock-stress.csv'))
-    assert len(rows) == 480 and len(stress) == 64
+    assert len(rows) == 480 and len(stress) == 192
     assert all(r['seats'] == 8 and r['cut'] == 0 for r in stress)
     print("# What fits inside 45 minutes?\n")
     print(f"These {len(rows)} complete 12-round bot matches use the playable simulation. "
@@ -89,8 +89,9 @@ def main():
     profile = PROFILES["4 / 7 / 10"]
     before = [seconds(r, profile, False) for r in full]
     after = [seconds(r, profile) for r in full]
+    count = sum(t > 2700 for t in before)
     print(f"\nAt 4 / 7 / 10, the same {len(full)} eight-seat matches with a manual roll every time "
-          f"would go over 45 minutes in {sum(t>2700 for t in before)} cases. "
+          f"would go over 45 minutes in {count} {'case' if count == 1 else 'cases'}. "
           f"Fast rolls bring that figure to {sum(t>2700 for t in after)}. "
           f"The average saving is {clock(mean(before)-mean(after))}.")
     paired = [r for r in full if not r["duo"]]
@@ -107,7 +108,11 @@ def main():
           "window and minigame run to timeout. Rent duels use 30 seconds on the roof and track, "
           "34 seconds and a shorter course in the mine. Repeated duels cycle through the same four "
           "layouts as finales on an independent schedule. Full finales stay at 39, 48 and 42 seconds. "
-          "These runs exercise high load. Different rolls and decisions could take longer.\n")
+          "From round three, eight-seat tables spend 25% less time on ordinary move animations. "
+          "A permit purchase keeps its full reveal. Subsequent rent claims show both faces and "
+          "the double-rent risk in a 1.3-second card. All decisions keep their clocks. "
+          "The first 64 matches were used for timing comparisons. The remaining 128 use separate "
+          "seeds. These runs exercise high load. Different rolls and decisions could take longer.\n")
     print("| Mode | Stress matches | Mean | Longest | Over 45 min |")
     print("|---|---:|---:|---:|---:|")
     for d in (0, 1):
@@ -122,6 +127,8 @@ def main():
           "| grep '^SEASON,' | cut -c 8- > qa/season.csv\n"
           "./tools/godot.sh --headless --path game --script ../tests/season.gd -- 32 8 80189 stress "
           "| grep '^SEASON,' | cut -c 8- > qa/clock-stress.csv\n"
+          "./tools/godot.sh --headless --path game --script ../tests/season.gd -- 64 8 728917 stress "
+          "| grep '^SEASON,8,' | cut -c 8- >> qa/clock-stress.csv\n"
           "python3 tools/pacing.py > qa/pacing.md\npython3 tools/pacing.py --embed\n```")
 
 
@@ -134,7 +141,7 @@ def render_dashboard():
             "auctions", "short_choices", "choice_ms", "fixed_ms", "play_ms")
     normal = read(SOURCE)
     stress = read(SOURCE.with_name("clock-stress.csv"))
-    assert len(normal) == 480 and len(stress) == 64
+    assert len(normal) == 480 and len(stress) == 192
     traces = [[r[k] for k in keys] for r in normal]
     late = [[r["duo"], r["seconds"]] for r in stress]
     payload = json.dumps(dict(keys=keys, matches=traces, stress=late), separators=(",", ":"))
