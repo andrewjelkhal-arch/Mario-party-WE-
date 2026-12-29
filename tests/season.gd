@@ -10,7 +10,7 @@ func _initialize() -> void:
 	var args=OS.get_cmdline_user_args()
 	if not args.is_empty():
 		repeats=clampi(int(args[0]),1,200)
-	print("SEASON,seats,duo,seed,seconds,duels,queued,events,roof,mine,ride,rig,cut,matched,markets,mean_net,spread")
+	print("SEASON,seats,duo,seed,seconds,duels,queued,events,roof,mine,ride,rig,cut,matched,markets,mean_net,spread,rolls,choices,main_orders,prop_orders,fixed_seconds,action_seconds")
 	for seats in [2,4,8]:
 		for duo in [false,true]:
 			if not C.allowed(seats,duo):
@@ -31,8 +31,17 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var rig=0
 	var last=-1
 	var matched=0
+	var decision_seconds=0.0
+	var board=[0,0,0,0]
+	var phase=""
 	while s.phase!="finish" and seconds<4000:
 		var dt=C.TICK if s.phase=="live" else 0.1
+		var k=0 if s.phase=="roll" else 1 if s.phase in ["buy","rent","upgrade","owner"] else 2 if s.phase=="bet" else 3 if s.phase=="market" else -1
+		if k>=0:
+			decision_seconds+=dt
+			if phase!=s.phase:
+				board[k]+=1
+		phase=s.phase
 		m.tick(dt,[],{})
 		seconds+=dt
 		if s.epoch==prev:
@@ -58,6 +67,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var worth=0
 	for place in places:
 		worth+=place.worth
-	print("SEASON,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [seats,int(duo),
+	print("SEASON,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [seats,int(duo),
 		rng_seed,roundi(seconds),s.duels,queue,events,modes[0],modes[1],modes[2],
-		rig,s.duels-rig,matched,s.played,worth/places.size(),places[0].worth-places[-1].worth])
+		rig,s.duels-rig,matched,s.played,worth/places.size(),places[0].worth-places[-1].worth,
+		board[0],board[1],board[2],board[3],roundi(seconds-decision_seconds),roundi(decision_seconds)])
