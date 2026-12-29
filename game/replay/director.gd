@@ -44,6 +44,14 @@ func _impact(a: Dictionary,local: Array) -> void:
 	recent=shot(e.t,kind,e.i,j,score)
 	if e.t-start>=1.1 and score>=best.get("score",0.0):best=recent
 
+# Preserve earlier highlights, but never infer a change of lead, gate
+# crossing or newly mined star from an interval we didn't see.
+func resume(at: float) -> void:
+	start=at
+	lead=-1
+	previous.clear()
+	recent={}
+
 func sample(a: Dictionary,local: Array) -> void:
 	if start<0:start=a.t
 	_impact(a,local)

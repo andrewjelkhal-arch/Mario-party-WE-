@@ -353,18 +353,19 @@ func cinema() -> void:
 		"hit":"Shoved","counter":"Counter!","smash":"Road clear","crash":"Pileup!",
 		"stopped":"Shockwave blocked!","vault":"Safe landing?","brace":"Held the line!",
 		"ring":"Time in the ring","gate":"Gate secured!","seam":"Struck gold!","exit":"Exit bonus!",
-		"lead":"Late lead change!","tie":"Too close to call","photo":"Photo finish",
+		"play":"In play","lead":"Late lead change!","tie":"Too close to call","photo":"Photo finish",
 		"mark":"P%d    /    %s"%[event.i+1,"Temp" if event.i==s.contest.proxy else s.seats[event.i].name],
 		"finish":"Race for the gem" if clip.game==1 and not a.get("special",false) else "Closing seconds"}
 	var headline=info.summary.name+(" win" if " & " in info.summary.name else " wins") if end else response.get(event.what,"Closing seconds")
-	if end and info.summary.get("tie",false): headline="Dead heat!"
+	if end and info.summary.get("tie",false):headline="Dead heat!"
+	if end and info.summary.get("unfinished",false):headline="Bookmarked play"
 	var lower=767 if saved else 697
 	var sub=info.summary.outcome if end else ""
 	if not end and s.contest.rig>=0:
 		sub=s.seats[s.contest.rig].name+" rigged the game"
 	if not sub.is_empty():
 		text(sub,165,lower+45,1270,24,GOLD,BOLD,M,5)
-	if end or absf(drive.playhead-event.moment_at)<1.14 or event.what in ["mark","finish"]:
+	if end or absf(drive.playhead-event.moment_at)<1.14 or event.what in ["mark","finish","play"]:
 		text(headline.to_upper(),138,lower-14,1324,65,WHITE,BIG,M,7)
 	if saved:
 		return

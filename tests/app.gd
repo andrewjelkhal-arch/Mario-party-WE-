@@ -624,6 +624,14 @@ func start() -> void:
 			mouse("switch_course")
 			await draw()
 		expect(not app.room.state.arena.twist and not app.room.state.arena.special,"return to normal rules")
+		if k==2:
+			# Do not lose an explicitly bookmarked run on an early exit.
+			for phase in ["brief","countdown"]:
+				expect(app.room.state.phase==phase,"correct lead-in "+phase)
+				app._physics_process(app.room.state.timer+C.TICK)
+			for step in 95:app._physics_process(C.TICK)
+			tap(KEY_F8)
+			expect(app.reel.marked.size()==1,"bookmark before exit")
 		tap(KEY_ESCAPE)
 		await draw()
 		mouse("leave")
@@ -632,6 +640,15 @@ func start() -> void:
 		mouse("return_title")
 		await draw()
 		expect(app.page=="home","exit practice")
+		if k==2:
+			mouse("previous_match")
+			await draw()
+			expect(app.reel.clip.info.summary.get("unfinished",false),"unfinished recording has no verdict")
+			app._seek(app.reel.clip.end)
+			await draw()
+			tap(KEY_ESCAPE)
+			await draw()
+			expect(app.page=="home","return from a partial clip")
 	expect(modes.size()==3,"all games and views loaded")
 	expect(visited.has("tap_miner"),"tap-to-dig scenario ran")
 	await finish()

@@ -357,6 +357,9 @@ func goto(next: String,focus: String="") -> void:
 	predictor.reset()
 	inspection.reset()
 	if modal=="reel": _world(-1)
+	if page=="match" and not reel.tutorial:
+		reel.interrupt()
+		if not reel.personal.is_empty():last_clips=reel.collection.duplicate()
 	reel.reset()
 	session=preload("res://core/report.gd").new()
 	page=next
@@ -561,7 +564,7 @@ func _sync(returning: bool=false) -> void:
 	if room.manages() and not room.download_book.is_empty() and not session.closed:
 		session.book=room.download_book
 		session.closed=true
-	if s.phase in ["live","result"]:
+	if not reel.current.is_empty() or s.phase in ["live","result"]:
 		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
 		return

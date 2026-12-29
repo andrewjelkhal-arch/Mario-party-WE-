@@ -20,6 +20,7 @@ func _initialize() -> void:
 	subjects()
 	bookmarks()
 	retention()
+	interruptions()
 	if failures==0:print("PASS highlights / ",checks," checks")
 	quit(int(failures>0))
 
@@ -167,3 +168,63 @@ func retention() -> void:
 	reel.record(m.s,2,[1])
 	expect(reel.collection.filter(func(cut):return cut.game==1 and not cut.manual).size()==1,"restore the mining highlight")
 	expect(reel.personal.size()==5 and reel.collection.size()<=7,"memory stays bounded")
+
+func interrupts(game: int,scenario: String) -> void:
+	reel.reset()
+	var m=Game.new()
+	m.start(8,true,C.ROUNDS,725,[],game,true,C.NORMAL,true)
+	var s=m.s
+	m._stage("live",s.arena.duration)
+	for frame in 600:
+		if frame<242 or (scenario=="gap" and frame>=460):
+			if frame%3==0:
+				reel.record(s,2,[1,6])
+				if frame in [159,507] and scenario!="miss":
+					expect(reel.mark(6),"can mark on each side of a gap")
+		m.tick(C.TICK,[],{})
+	match scenario:
+		"gap","miss":
+			m._resolve()
+			reel.record(s,2,[1,6])
+			expect(reel.personal.size()==(2 if scenario=="gap" else 0),"retain bookmarks in both runs")
+			expect(reel.automatic.has(game),"find a valid automatic cut")
+		"quit":
+			reel.interrupt()
+			expect(reel.personal.size()==1 and reel.automatic.is_empty(),"save explicit bookmark on quit")
+		"orphan":
+			var next=Game.new()
+			next.start(4,false,4,1231,[],(game+1)%3)
+			next._stage("live",next.s.arena.duration)
+			next._resolve()
+			reel.record(next.s,2,[0])
+			expect(reel.personal.size()==1 and reel.automatic.is_empty(),"unrelated result never settles previous race")
+		"skip":
+			s.phase="roll"
+			s.contest={}
+			reel.record(s,2,[1,6])
+			expect(reel.personal.size()==1,"skip result retains marks")
+	expect(reel.live_id==-1 and reel.frames.is_empty(),"drop frame buffer")
+	var finished=scenario in ["gap","miss"]
+	for idx in reel.collection.size():
+		var item=reel.collection[idx]
+		expect(item.game==game and item.info.summary.get("unfinished",false)!=finished,"never invent a winner")
+		expect(item.start<=item.moment.moment_at+0.0001 and item.end>=item.moment.moment_at-0.0001,"moment in run")
+		expect(item.end<=4.06 or item.start>=7.65,"do not bridge missing time")
+		expect(reel.play(idx) and reel.seek(item.end),"partial cut decodes at both ends")
+		for k in range(1,item.data.size()):
+			expect(item.data[k][0][0]-item.data[k-1][0][0]<=Reel.MAX_GAP,"no frozen frame")
+
+func interruptions() -> void:
+	for game in 3:
+		for scenario in ["gap","miss","quit","orphan","skip"]:interrupts(game,scenario)
+	reel.reset()
+	var m=Game.new()
+	m.start(4,false,4,284,[],2)
+	m._stage("live",m.s.arena.duration)
+	for i in 30:
+		m.s.arena.t=i*0.42
+		reel.record(m.s,2,[1])
+		if i==14:reel.mark(1)
+	m._resolve()
+	reel.record(m.s,2,[1])
+	expect(reel.collection.is_empty(),"isolated frames should not produce a movie")

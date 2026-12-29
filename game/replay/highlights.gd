@@ -6,9 +6,11 @@ const Wire=preload("res://network/wire.gd")
 const MARKS=5
 const LENGTH=5.9
 const RATE=30.0
+const MAX_GAP=0.25
 const Director=preload("res://replay/director.gd")
 var director=Director.new()
 var serial=0
+var tutorial=false
 var collection=[]
 var automatic={}
 var personal=[]
@@ -39,6 +41,7 @@ func reset() -> void:
 	automatic={}
 	personal=[]
 	serial=0
+	tutorial=false
 	_clear()
 	game_id=-1
 
@@ -53,6 +56,7 @@ func _clear() -> void:
 func _start(s: Dictionary) -> void:
 	_clear()
 	live_id=s.epoch
+	tutorial=s.get("lesson",false)
 	# No address, room key, control history, IDs, chat or player files.
 	current={"contest":s.contest.duplicate(true),"arena":s.arena.duplicate(true),
 		"seats":s.seats.map(func(seat):return {"name":seat.name,"face":seat.face}),
@@ -62,19 +66,31 @@ func record(s: Dictionary,match_number: int,local: Array) -> void:
 	if game_id!=match_number:
 		reset()
 		game_id=match_number
+	if not current.is_empty() and (s.phase not in ["live","result"] or
+			s.epoch!=live_id+int(s.phase=="result") or current.contest.seed!=s.contest.seed):
+		interrupt()
 	if s.phase=="live":
-		if live_id!=s.epoch:
-			_start(s)
+		if current.is_empty():_start(s)
 		_sample(s.arena,local)
 	elif not current.is_empty() and s.phase=="result":
 		_sample(s.arena,local,true)
-		if frames.size()>RATE/2 and last_frame>frames[0][0][0]+1.05:
-			_select(s)
+		if frames.size()>1:_select(s)
 		_clear()
+
+# A host can close the room, or a guest can miss the entire result screen.
+# Keep only deliberate bookmarks. There is no reliable winner in that case.
+func interrupt() -> void:
+	if not current.is_empty() and not marked.is_empty():
+		current["summary"]={"unfinished":true,"name":"","winner":-1,"rig":current.contest.rig,
+			"tie":false,"outcome":"Recording ended before the result"}
+		_collect()
+	_clear()
 
 func _sample(a: Dictionary,local: Array,force: bool=false) -> void:
 	if last_frame>=0 and (a.t<=last_frame or (not force and a.t-last_frame<1.0/RATE-0.0001)):
 		return
+	if last_frame>=0 and a.t-last_frame>MAX_GAP:
+		director.resume(a.t)
 	var snap=Wire.pack(a)
 	snap[1]=a.event.duplicate()
 	frames.append(snap)
@@ -139,12 +155,17 @@ func _select(s: Dictionary) -> void:
 		bonus+=13
 	var choice=director.choose(s)
 	var saved=_trim(choice,bonus,false)
-	if not automatic.has(a.game) or saved.score>automatic[a.game].score:
+	if not saved.is_empty() and (not automatic.has(a.game) or saved.score>automatic[a.game].score):
 		automatic[a.game]=saved
+	_collect()
+
+func _collect() -> void:
 	# Newest first, independent of the stakes or final score. Keep the
 	# automatic copy available if a near-identical bookmark later retires.
 	for focus in marked:
-		personal.push_front(_trim(focus,0.0,true))
+		var kept=_trim(focus,0.0,true)
+		if kept.is_empty():continue
+		personal.push_front(kept)
 		if personal.size()>MARKS:personal.pop_back()
 	collection=personal.duplicate()
 	var ranked=automatic.values()
@@ -158,11 +179,38 @@ func _select(s: Dictionary) -> void:
 				break
 		if not covered:collection.append(item)
 
+# Cuts never bridge a silent stretch of network time. Prefer the run that
+# actually witnessed the event. A substitute angle may show real play from
+# another run, but must not claim an unseen last-second hit or photo finish.
+func _window(at: float,manual: bool) -> Vector2i:
+	var start=0
+	var best=Vector2i(-1,-1)
+	var span=0.0
+	for k in range(1,frames.size()+1):
+		if k<frames.size() and frames[k][0][0]-frames[k-1][0][0]<=MAX_GAP:continue
+		var first=frames[start][0][0]
+		var last=frames[k-1][0][0]
+		var usable=last-first
+		if usable>=(0.25 if manual else 1.05) and k-start>=(4 if manual else 12):
+			if first-0.0001<=at and at<=last+0.0001:return Vector2i(start,k-1)
+			if not manual and usable>=span:
+				best=Vector2i(start,k-1)
+				span=minf(usable,LENGTH)
+		start=k
+	return best
+
 func _trim(choice: Dictionary,bonus: float,manual: bool) -> Dictionary:
-	var end=minf(last_frame,maxf(frames[0][0][0]+LENGTH,choice.moment_at+(1.42 if manual else 2.17)))
-	var begin=maxf(frames[0][0][0],end-LENGTH)
-	var first=0
-	var final=frames.size()-1
+	var window=_window(choice.moment_at,manual)
+	if window.x<0:return {}
+	var first=window.x
+	var final=window.y
+	var early=frames[first][0][0]
+	var late=frames[final][0][0]
+	if choice.moment_at<early-0.0001 or choice.moment_at>late+0.0001:
+		choice=Director.shot(late-0.28,"play",choice.i,choice.j,0.0)
+		bonus=0.0
+	var end=minf(late,maxf(early+LENGTH,choice.moment_at+(1.42 if manual else 2.17)))
+	var begin=maxf(early,end-LENGTH)
 	while first+1<final and frames[first+1][0][0]<=begin:
 		first+=1
 	while final>first+1 and frames[final-1][0][0]>=end:
