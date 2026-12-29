@@ -163,6 +163,11 @@ func restart(client,phase: String):
 	check(owner.manages() and server.participants().size()==8,"organizer and participants after "+phase)
 	if phase=="market":
 		check(ticket.get("amount",0)>0 and ticket==B.bet_of(client.state,seats.front()),"exact locked ticket after reconnect")
+	else:
+		var n=B.Bills.count(server.state)
+		check(n>B.Bills.LEGACY_RECENT and n==B.Bills.count(client.state),"archive depth at rejoin")
+		check(B.Bills.get_bill(server.state,n-1)==B.Bills.get_bill(client.state,n-1),"opening receipt on rejoin")
+		check(client.state.ledger==server.state.ledger,"complete wallet history on rejoin")
 	returns+=1
 
 func compare(s: Dictionary):

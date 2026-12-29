@@ -260,7 +260,7 @@ static func _claims(s: Dictionary,slip: Dictionary) -> bool:
 	return true
 
 static func _receipts(s: Dictionary) -> bool:
-	if not s.get("receipts") is Array or s.receipts.size()>B.RECEIPT_LIMIT:return false
+	if not s.get("receipts") is Array or s.receipts.size()>B.Bills.LEGACY_RECENT:return false
 	if not s.get("archive",[]) is Array or B.Bills.count(s)>B.Bills.MAX_ENTRIES:return false
 	if s.get("archive",[]).size()>0 and s.receipts.size()!=B.RECEIPT_LIMIT:return false
 	var n=s.seats.size()

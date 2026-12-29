@@ -94,6 +94,15 @@ func run_game(count: int,duo: bool,key: int) -> void:
 			check(not Checkpoint._receipts(s),"reject out of range archived fields")
 		s.archive[0]=a
 		check(Checkpoint._receipts(s),"restore intact archive")
+	# Existing format-2 saves kept eight plain receipts with no breakdown.
+	var legacy=s.duplicate(true)
+	legacy.erase("archive")
+	legacy.erase("ledger")
+	legacy.receipts=originals.slice(0,Bills.LEGACY_RECENT)
+	for slip in legacy.receipts:slip.erase("claims")
+	check(Checkpoint._receipts(legacy),"open an older statement")
+	Bills.append(legacy,originals[0])
+	check(Bills.count(legacy)==Bills.LEGACY_RECENT+1 and Checkpoint._receipts(legacy),"preserve older totals after compaction")
 	most=maxi(most,s.ledger.size())
 	sessions+=1
 
@@ -152,13 +161,17 @@ func damaged_book() -> void:
 	var line=s.ledger[0]
 	check(L.valid(s) and L.latest(s)==line,"tax posted")
 	for index in line.size():
-		if index in [F.TAG,F.size()+1,F.size()+2,F.size()+3]:continue
+		if index==F.TAG or index>=F.size():continue
 		var broken=line.duplicate()
 		broken[index]=2147483647
 		s.ledger[0]=broken
 		check(not L.valid(s),"invalid field "+str(index))
 	s.ledger[0]=line+line.slice(F.size())
-	check(not L.valid(s),"no repeated wallets")
+	check(not L.valid(s),"one amount per marked field")
+	var wrong_wallet=line.duplicate()
+	wrong_wallet[F.WALLETS]=1<<(1 if line[F.WALLETS]==1 else 0)
+	s.ledger[0]=wrong_wallet
+	check(not L.valid(s),"changed amounts require the right wallet")
 	s.ledger[0]=line
 	for bad in [null,[],PackedInt32Array([2]),PackedInt32Array([-1,-1,-1])]:
 		s.opening=bad
@@ -167,7 +180,75 @@ func damaged_book() -> void:
 	s.erase("ledger")
 	check(L.valid(s) and L.latest(s).is_empty(),"older checkpoint")
 
+func pressure() -> void:
+	var peak=0
+	for game in 3:
+		var m=Model.new()
+		m.start(8,false,15,8787)
+		var s=m.s
+		for r in range(1,16):
+			s.round=r
+			s.number=0
+			m._round()
+			s.built=-1
+			for j in 8:
+				s.seats[j].pos=18
+				s.accounts[j].cash=2100
+			for i in C.SPACES:
+				if i%4!=0:
+					s.lots[i].owner=i/4
+					s.lots[i].level=C.MAX_LEVEL
+			for duel in [true,false]:
+				if duel:
+					m._contract(7,29,160,false)
+					s.contract.guest=1
+					s.contract.game=game
+					m._duel(false)
+				else:
+					s.number=8
+					for k in 7:
+						s.overflow.append({"owner":7,"guest":k,"lot":29,"amount":160,"featured":false,"cut":30,"bounty":true,"sponsored":false})
+					m._finale(game)
+				for i in 8:
+					var side=B.side_of(s.contest.sides,i)
+					if side<0:side=0
+					var limit=B.ceiling(s,s.contest.sides,i,side)
+					m.decide(i,s.epoch,"bet",side,mini(100,limit))
+				m._brief()
+				m._stage("live",s.arena.duration)
+				for k in 160:m.tick(C.TICK,[],{})
+				if s.phase=="live":m._resolve()
+		# Synthetic load, not a playable schedule. Use 30 results and 120
+		# claims, 66 eight-wallet entries, 84 two-wallet entries and 40
+		# single-wallet entries. Stress the prop and purchase mix together.
+		if game==2:
+			s.arena.shots.clear()
+			for j in Room.Wire.SHOT_CAP:
+				s.arena.shots.append({"p":Vector2(0,j),"v":Vector2.RIGHT,"side":j%s.contest.sides.size(),"life":0.279})
+		s.ledger.clear()
+		for k in 190:
+			var prior=L.capture(s)
+			for i in (8 if k<66 else 2 if k<150 else 1):
+				prior[i*3]-=37
+				if k>=150:prior[i*3+1]+=37
+			L.post(s,prior,L.Kind.EVENT,0,-1,-1,-1,6)
+		for k in 6:s.log.push_front("Market closed late. Here is a long headline about a transaction, a property, a duel and a special course.")
+		s.log.resize(6)
+		s.epoch+=1
+		check(Bills.count(s)==Bills.MAX_ENTRIES and L.valid(s) and Checkpoint._receipts(s),"longest test schedule")
+		var message=["match",16,114541,s]
+		var room=Room.new()
+		room.mode="host"
+		var packet=room._encode(message)
+		var raw=var_to_bytes(message)
+		peak=maxi(peak,raw.size())
+		check(packet.size()<Room.MAX_DOWN and raw.size()<Room.MAX_DOWN,"expanded and compressed snapshots fit")
+		check(packet.slice(4).decompress(packet.decode_u32(0),FileAccess.COMPRESSION_ZSTD)==raw,"same raw record")
+		room.mode="off"
+	print("Synthetic peak with full history and arena payload ",peak," / ",Room.MAX_DOWN," B")
+
 func _initialize() -> void:
+	pressure()
 	for count in [2,3,4,5,6,7,8]:
 		for duo in [false,true]:
 			if C.allowed(count,duo):

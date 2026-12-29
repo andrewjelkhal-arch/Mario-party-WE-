@@ -5,8 +5,10 @@ extends RefCounted
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
 enum Kind { BUY, BUILD, RENT, AUCTION, PAYDAY, TAX, RELIEF, EVENT, FORECAST, DUEL, FINALE }
-enum Field { ROUND, EPOCH, KIND, WHO, OTHER, LOT, SECOND, TAG }
-enum Change { WALLET, CASH, ASSETS, DEBT }
+# WALLETS includes settled bets that broke even. CHANGES marks each
+# nonzero cash, property and debt amount in wallet order, three bits per
+# wallet. Store the amounts themselves as full signed 32-bit integers.
+enum Field { ROUND, EPOCH, KIND, WHO, OTHER, LOT, SECOND, TAG, WALLETS, CHANGES }
 # Each roll has at most one transaction at its destination. Passing Payday
 # and exercising a permit are separate entries, as are the two contests.
 static var LIMIT=C.MAX_ROUNDS*(C.MAX_PLAYERS+2)+C.MAX_PLAYERS*(
@@ -26,7 +28,7 @@ static func capture(s: Dictionary) -> PackedInt32Array:
 static func post(s: Dictionary,prior: PackedInt32Array,kind: Kind,who: int,other: int=-1,lot: int=-1,second: int=-1,tag: int=0) -> void:
 	if s.practice>=0 or prior.is_empty():return
 	if not s.has("ledger"):s.ledger=[]
-	var line=PackedInt32Array([s.round,s.epoch+1,kind,who,other,lot,second,tag])
+	var line=PackedInt32Array([s.round,s.epoch+1,kind,who,other,lot,second,tag,0,0])
 	var after=capture(s)
 	# Keep a neutral forecast or refunded ticket in that player's statement
 	# even when the shared wallet closes at its exact opening balance.
@@ -37,13 +39,13 @@ static func post(s: Dictionary,prior: PackedInt32Array,kind: Kind,who: int,other
 	elif kind==Kind.DUEL:
 		for ticket in s.settlement.pool.tickets:
 			if ticket.amount>0:active[s.seats[ticket.seat].team]=true
-	for j in s.accounts.size():
-		var offset=j*3
-		var cash=after[offset]-prior[offset]
-		var asset=after[offset+1]-prior[offset+1]
-		var debt=after[offset+2]-prior[offset+2]
-		if cash or asset or debt or active.has(j):
-			line.append_array(PackedInt32Array([j,cash,asset,debt]))
+	for i in active.keys():line[Field.WALLETS]|=1<<i
+	for i in after.size():
+		var difference=after[i]-prior[i]
+		if difference==0:continue
+		line[Field.WALLETS]|=1<<(i/3)
+		line[Field.CHANGES]|=1<<i
+		line.append(difference)
 	s.ledger.append(line)
 
 static func start_market(s: Dictionary) -> void:
@@ -62,21 +64,27 @@ static func latest(s: Dictionary) -> PackedInt32Array:
 		if last[Field.EPOCH]==s.epoch:return last
 	return PackedInt32Array()
 
-static func offset(line: PackedInt32Array,wallet: int) -> int:
-	for k in range(Field.size(),line.size(),Change.size()):
-		if line[k]==wallet:return k
-	return -1
+static func _population(bits: int) -> int:
+	var n=0
+	while bits>0:
+		bits&=bits-1
+		n+=1
+	return n
 
 static func change(line: PackedInt32Array,wallet: int) -> Dictionary:
-	var i=offset(line,wallet)
-	if i<0:return {"cash":0,"assets":0,"debt":0,"net":0}
-	var cash=line[i+Change.CASH]
-	var assets=line[i+Change.ASSETS]
-	var debt=line[i+Change.DEBT]
+	var changed=line[Field.CHANGES]
+	var start=3*wallet
+	var i=Field.size()+_population(changed&((1<<start)-1))
+	var present=(changed>>start)&7
+	var cash=line[i] if present&1 else 0
+	if present&1:i+=1
+	var assets=line[i] if present&2 else 0
+	if present&2:i+=1
+	var debt=line[i] if present&4 else 0
 	return {"cash":cash,"assets":assets,"debt":debt,"net":cash+assets-debt}
 
 static func involves(s: Dictionary,line: PackedInt32Array,wallet: int) -> bool:
-	if line[Field.KIND]==Kind.FINALE or offset(line,wallet)>=0:return true
+	if line[Field.KIND]==Kind.FINALE or line[Field.WALLETS]&(1<<wallet):return true
 	if line[Field.KIND]==Kind.FORECAST:return false
 	for col in [Field.WHO,Field.OTHER]:
 		var seat=line[col]
@@ -91,8 +99,13 @@ static func statement(s: Dictionary,wallet: int) -> Array:
 	return rows
 
 static func _valid_line(row: PackedInt32Array,count: int,wallets: int) -> bool:
-	if row.size()<Field.size() or (row.size()-Field.size())%Change.size()!=0:return false
-	if row.size()>Field.size()+Change.size()*wallets:return false
+	if row.size()<Field.size() or row.size()>Field.size()+3*wallets:return false
+	var included=row[Field.WALLETS]
+	var changed=row[Field.CHANGES]
+	if included<0 or included>=(1<<wallets) or changed<0 or changed>=(1<<(3*wallets)):return false
+	if row.size()!=Field.size()+_population(changed):return false
+	for wallet in wallets:
+		if ((changed>>(3*wallet))&7) and not included&(1<<wallet):return false
 	var kind=row[Field.KIND]
 	var who=row[Field.WHO]
 	var other=row[Field.OTHER]
@@ -109,10 +122,6 @@ static func _valid_line(row: PackedInt32Array,count: int,wallets: int) -> bool:
 	if kind==Kind.FORECAST and (tag<C.PROP_DICE or tag>C.PROP_DICE*C.DIE):return false
 	if kind in [Kind.DUEL,Kind.FINALE] and tag>=C.TITLES.size():return false
 	if kind in [Kind.BUY,Kind.BUILD] and tag>C.MAX_LEVEL:return false
-	var last=-1
-	for k in range(Field.size(),row.size(),Change.size()):
-		if row[k]<=last or row[k]>=wallets:return false
-		last=row[k]
 	return true
 
 static func valid(s: Dictionary) -> bool:

@@ -3,7 +3,8 @@ extends RefCounted
 ## a compact representation in saves and snapshots. No object deserialization,
 ## object IDs, or seat lookups until all lengths and fields are validated.
 const C=preload("res://core/config.gd")
-const RECENT=8
+const RECENT=1
+const LEGACY_RECENT=8
 const MAX_ENTRIES=2*C.MAX_ROUNDS
 enum Entry {PICK,STAKE,PERSONAL,BET,INTEREST,HOUSE,PRIZE,RENT,BOUNTY,NET}
 enum Rent {GUEST,OWNER,LOT,BASE,SAVED,PAID,BOUNTY,TIE}
@@ -69,5 +70,6 @@ static func append(s: Dictionary,bill: Dictionary) -> void:
 	s.receipts.push_front(bill)
 	if s.receipts.size()<=RECENT:return
 	if not s.has("archive"):s.archive=[]
-	s.archive.push_front(pack(s.receipts.pop_back()))
+	while s.receipts.size()>RECENT:
+		s.archive.push_front(pack(s.receipts.pop_back()))
 	if count(s)>MAX_ENTRIES:s.archive.pop_back()

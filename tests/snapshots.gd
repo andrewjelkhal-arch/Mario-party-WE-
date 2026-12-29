@@ -213,6 +213,9 @@ func _initialize() -> void:
 	corrupt("live",[func(s):s.arena.t=INF,func(s):s.arena.actors.clear()])
 	corrupt("result",[
 		func(s):s.receipts.clear(),
+		func(s):s.ledger[0]=PackedInt32Array([1,2]),
+		func(s):s.ledger[-1][Match.Ledger.Field.KIND]=987,
+		func(s):s.ledger[-1][Match.Ledger.Field.CHANGES]=-1,
 		func(s):s.receipts[0].rows[0][1]+=100,
 		func(s):s.receipts[0].rows[0][-1]-=200,
 		func(s):s.settlement.stats.rank.clear(),
@@ -221,8 +224,10 @@ func _initialize() -> void:
 		func(s):s.settlement.pool.total+=1,
 		func(s):s.settlement.tie=not s.settlement.tie])
 	corrupt("tickets",[func(s):s.settlement.pool.tickets[0].seat=-1])
-	corrupt("claim",[func(s):s.settlement.deals[0].owner=111,func(s):s.settlement.deals[0].amount+=1])
-	corrupt("finish",[func(s):s.champions.clear(),func(s):s.winner=9,func(s):s.receipts[0].winners.clear()])
+	corrupt("claim",[func(s):s.settlement.deals[0].owner=111,func(s):s.settlement.deals[0].amount+=1,
+		func(s):s.receipts[0].claims[0]=99,func(s):s.receipts[0].claims[5]+=17])
+	corrupt("finish",[func(s):s.champions.clear(),func(s):s.winner=9,func(s):s.receipts[0].winners.clear(),
+		func(s):s.archive[0]=s.archive[0].slice(0,5),func(s):s.archive[0][Match.B.Bills.Head.WINNERS]=65])
 	corrupt("practice finish",[func(s):s.settlement.stats.clear(),func(s):s.contest.game=4])
 	if examples.has("finish"):refresh()
 	if not failures:print("PASS snapshots / ",copies," copies / ",rejected," incomplete updates / ",ok," checks")
