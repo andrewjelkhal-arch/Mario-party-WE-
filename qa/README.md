@@ -13,7 +13,11 @@ The checks below ran on 29 December 2026. These are scripted results, all on one
 | [Duel portraits](../tests/rivals.gd) | 672 sampled renders, zero frames outside the allowed portrait bounds. Each of 56 ordered rivals was measured with and without a substitute at three times in both graphics modes. |
 | ENet, four endpoints | Eight Duo seats. 225 checks passed, seven contest results and 3,706 dropped packets. Largest real-time update was 644 bytes. |
 | ENet, eight endpoints | Eight individual seats. 493 checks passed, eight contest results and 9,482 dropped packets. Largest real-time update was 647 bytes. |
+| WebSocket free-for-all | In a 12-round simulation all eight clients agreed on 24 settlements, covering 192 positive tickets. 1,884 checks passed. |
+| WebSocket Duos | The 15-round simulation covered 30 settlements and 240 positive tickets. 2,363 checks passed. |
 | Guest frame age | 100 ms median and 150 ms p95 at each guest in both runs. This includes induced delay and variation. |
+
+[Full-table test](../tests/fulltable.gd) runs a private authority and eight single-seat clients. Each uses a real loopback socket. The organizer disconnects with an open ticket, then a guest drops during live action. Both rejoin. We check the wallets, property, awards, rent, betting, winner, organizer-only report, lobby reset, start of a second match and explicit notice to all seven guests when the organizer leaves. Counts here describe one run. Scheduling and arrival times can change how many tickets match. These accelerated matches use simulated clocks and scripted choices. They never write a scorecard file.
 
 [Renderer samples](renderer.csv) cover nine scenes per run. Each run included the daytime and nighttime city, both rooftop variants, one, two and four mine cameras and solo and shared vehicles. The quality run at 1920×1080 averaged 119.6–120.0 FPS per scene. At 1280×720, both quality and performance runs averaged 119.7–120.1 FPS per scene. Warm p95 frame time was at most 9.38 ms across these runs. There is little evidence here about the upper frame rate limit. Frames clustered near the 120 Hz display cadence. At 1080p, returning a cached board to play cost a median of 2.98 ms of CPU time across nine returns, with a maximum of 5.25 ms. This excludes GPU presentation.
 
@@ -29,6 +33,7 @@ Run these from the repository root. Use Godot 4.8 with compatible templates. The
 | `npm test` | Integer accounting, market settlement, loan reversals, tamper checks, gameplay, seat changes, private transport, compressed movement frames, sound cues and complete automated matches |
 | `npm run test:graphics` | Exercises actual app menus and input with the visible native renderer and a silent audio driver |
 | `npm run test:network` | Real ENet loopback endpoints with delayed and dropped game packets. Tests four devices sharing eight Duo seats, then eight individual devices. |
+| `npm run test:table` | Full 12- and 15-round games over eight WebSockets with forced disconnects and payout comparisons |
 | `./tools/export.sh` | Mac, Windows, Linux and Web exports plus notices for the engine, its dependencies and both font families |
 | `python3 tools/package.py` | Validates Mac signature on macOS, export version and age, archives, hashes and distribution layout |
 
@@ -64,6 +69,8 @@ node tests/browser.cjs --full
 node tests/guide.cjs "/path/to/extracted/Start Here.html"
 node tests/scorecard.cjs
 ```
+
+The Mac launcher on loopback, two browser pages, a desktop client using the browser service, the WebGL guided lesson, each online practice game and the two offline HTML pages passed the checks below.
 
 Run `node tests/launcher.mjs /path/to/extracted/server/start.mjs` on a Mac to check the chooser, cancellation, loopback default and static responses in a separate temporary process. The browser suite uses desktop Chromium with software WebGL. It opens two pages, copies an invitation inside the test, moves a guest, launches the board and rolls. It follows the offline guided duel through buying, the substitute choice and wagering, then exercises real-time input on all three Web games. The isolated scorecard test uses synthetic fixtures and removes them when the temporary browser context closes. The guide test checks six viewport sizes, fonts, images and local links. Neither uploads data. Stop the launcher with Control+C.
 

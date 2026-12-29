@@ -9,6 +9,7 @@
     "typecheck": "./tools/verify.sh types",
     "test": "./tools/verify.sh test",
     "test:network": "./tools/verify.sh network",
+    "test:table": "./tools/verify.sh table",
     "test:graphics": "./tools/verify.sh graphics",
     "check": "./tools/verify.sh all"
   }

@@ -68,6 +68,7 @@ npm run typecheck
 npm test
 npm run test:graphics
 npm run test:network
+npm run test:table
 ./tools/export.sh
 python3 tools/package.py
 ```
