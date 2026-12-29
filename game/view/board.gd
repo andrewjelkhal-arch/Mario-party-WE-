@@ -4,6 +4,7 @@ const Dice=preload("res://view/die.gd")
 const S=preload("res://view/sculpt.gd")
 const MeshPart=preload("res://view/rigid_mesh.gd")
 const City=preload("res://view/city.gd")
+const Districts=preload("res://view/districts.gd")
 const Light=preload("res://view/light.gd")
 const Actor=preload("res://view/actor.gd")
 const C=preload("res://core/config.gd")
@@ -221,27 +222,13 @@ func _tile(root: Node3D,j: int) -> void:
 		# Orient the back half of each site toward the same horizon so even
 		# a corner has room for its price plate and a visiting pawn.
 		var facing=atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z)
-		var building_base=S.group(self,points[j])
-		building_base.rotation.y=facing
-		var building=City.tower(building_base,Vector3(0,0.538,-0.403),1,tone,j%4,0.97)
-		var deed=S.group(self,points[j])
-		deed.rotation.y=facing
-		var crown=S.group(deed,Vector3(0,0.59,-0.393))
-		for k in C.MAX_LEVEL+1:
-			var floor_node=S.group(crown,Vector3.UP*k*0.487)
-			S.box(floor_node,Vector3(0,0.197,0),Vector3(1.001,0.406,0.859),"18405a",0.023,"glass")
-			S.box(floor_node,Vector3(0,0.427,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
-			for col in [-1,0,1]:
-				S.box(floor_node,Vector3(col*0.29,0.201,0),Vector3(0.086,0.247,0.87),"ffda8a",0,"lit")
-			MeshPart.join(floor_node,"property")
-		S.batch(crown)
-		var terrace=S.group(deed,Vector3(0,0.59+(C.MAX_LEVEL+1)*0.487,-0.393))
-		S.drum(terrace,Vector3.UP*0.08,0.31,0.24,0.184,"ffe385","gold",8)
-		S.drum(terrace,Vector3.UP*0.28,0.126,0.045,0.273,"ffb037","lit",8)
-		MeshPart.join(building,"vacant%d"%j)
-		MeshPart.join(terrace,"penthouse")
-		blocks[j]={"base":deed,"crown":crown,"terrace":terrace,
-			"owner":-2,"level":0,"pop":0.0,"building":building}
+		var building=MeshInstance3D.new()
+		building.mesh=Districts.penthouse(j/4,-1)
+		building.material_override=MeshPart.material
+		building.rotation.y=facing
+		building.position=points[j]+Vector3(0,0.54,-0.38).rotated(Vector3.UP,facing)
+		add_child(building)
+		blocks[j]={"owner":-2,"level":0,"pop":0.0,"building":building}
 	else:
 		# Keep symbols clear of static batching. A crowd can stand here.
 		var symbol=S.group(self,points[j]+Vector3(-0.063,0.653,-0.258))
@@ -285,24 +272,16 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 	for j in blocks:
 		var d=blocks[j]
 		var lot=s.lots[j]
-		d.base.visible=lot.owner>=0 and (j not in visitors or (s.phase=="notice" and s.notice_key=="deed" and s.seats[s.turn].pos==j))
-		d.building.visible=lot.owner<0 and j not in visitors
+		var show_deed=lot.owner>=0 and s.phase=="notice" and s.notice_key=="deed" and s.seats[s.turn].pos==j
+		d.building.visible=j not in visitors or show_deed
 		if d.owner!=lot.owner or d.level!=lot.level:
 			d.pop=0.0 if d.owner==-2 or reduced else 1.0
 			d.owner=lot.owner
 			d.level=lot.level
-			if lot.owner>=0:
-				# S.batch keeps instances in each storey's construction order.
-				for mesh in d.crown.get_children():
-					if mesh is MultiMeshInstance3D:
-						var per_floor=mesh.multimesh.instance_count/(C.MAX_LEVEL+1)
-						mesh.multimesh.visible_instance_count=per_floor*(lot.level+1)
-				d.terrace.visible=lot.level==C.MAX_LEVEL
-		if lot.owner>=0:
-			d.pop=maxf(0.0,d.pop-1.44*dt)
-			d.crown.scale.y=1.0+0.31*sin(d.pop*PI*2.7)*d.pop
-			d.terrace.position.y=0.59+(C.MAX_LEVEL+1)*0.487*d.crown.scale.y
-			d.base.position.y=0.095*d.pop
+			d.building.mesh=Districts.penthouse(j/4,lot.level if lot.owner>=0 else -1)
+		d.pop=0.0 if reduced else maxf(0.0,d.pop-1.44*dt)
+		d.building.scale.y=1.0+0.25*sin(d.pop*PI*2.7)*d.pop
+		d.building.position.y=0.54+0.095*d.pop
 
 func _steps(s: Dictionary) -> float:
 	return clampf((C.motion_age(s)-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
