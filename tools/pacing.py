@@ -19,7 +19,8 @@ def seconds(row, profile):
     if profile is None:
         return row["seconds"]
     roll, choice, order = profile
-    return (row["fixed_seconds"] + row["rolls"] * roll
+    permits = row['permits']
+    return (row["fixed_seconds"] + (row["rolls"] - permits) * roll + permits * min(choice, 6)
             + row["choices"] * choice + row["main_orders"] * order
             + row["prop_orders"] * min(7, order))
 
@@ -45,7 +46,8 @@ def main():
     print("Each row after the bot baseline substitutes a fixed number of seconds to roll, "
           "make one buying, rent or owner decision and close a betting window. "
           "A three-dice window is capped at seven seconds. A group of simultaneous "
-          "bets counts once. Auto assumes a one-second roll. The orders of choices, "
+          "bets counts once. Permit rolls use the decision time, capped at six seconds. "
+          "Auto assumes one second on ordinary rolls. The orders of choices, "
           "rolls, contests and outcomes stay fixed. These are sensitivity estimates. "
           "No people took part.\n")
     print("| Seats | Roll / decision / market | Matches | Mean | P95 | Max | Over 45 min |")
