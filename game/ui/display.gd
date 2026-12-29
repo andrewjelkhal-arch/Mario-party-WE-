@@ -27,6 +27,7 @@ func _draw() -> void:
 			if not s.is_empty():
 				match s.phase:
 					"market","bet":wagering(s)
+					"sale","hammer":auction(s)
 					"brief","countdown","live","result":contest(s)
 					"finish":finish(s)
 					_:board(s)

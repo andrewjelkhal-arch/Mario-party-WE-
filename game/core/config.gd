@@ -22,6 +22,18 @@ const DIE = 6
 const MAX_LEVEL = 3
 const PERMIT_ROUNDS = [3, 8, 13]
 const BOT_BUILD_RESERVE = 220
+# At most one listing every two rounds. Keep the standard buy/pass flow
+# at two-wallet tables and whenever fewer than two rivals can bid.
+const AUCTIONS = true
+const SALE_GAP = 2
+const SALE_WINDOW = 8.0
+const SALE_LISTING = 10
+const SALE_RESERVE = 80
+const SALE_LIMIT = 140
+const SALE_STEP = 10
+const SALE_REVEAL = 4.15
+const SALE_BOT_CHANCE = 0.73
+const SALE_BOT_PASS = 0.19
 const UPGRADE_COST = [90, 130, 180]
 const LEVEL_RENT = [0, 32, 83, 157]
 const SET_MULTIPLIER = 2

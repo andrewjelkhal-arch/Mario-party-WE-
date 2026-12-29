@@ -6,6 +6,7 @@ const B=preload("res://core/bank.gd")
 const Room=preload("res://network/room.gd")
 const Pad=preload("res://controls.gd")
 const Mix=preload("res://mix.gd")
+const Auction=preload("res://core/auction.gd")
 const Orders=preload("res://ui/orders.gd")
 const UI=preload("res://ui/display.gd")
 const SCENES=[preload("res://view/vault.gd"),preload("res://view/board.gd"),
@@ -495,10 +496,10 @@ func _sync() -> void:
 		_world(2+s.contest.game)
 	else:
 		_world(1)
-	inspection.phase(s,t,scene==1 and s.phase not in ["bet","market"])
+	inspection.phase(s,t,scene==1 and s.phase not in ["bet","market","sale","hammer"])
 	if modal=="" and s.phase!="finish":
 		_focus("")
-	if s.phase in ["live","bet","market","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
+	if s.phase in ["live","bet","market","sale","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
 		show_menu("")
 
 func can_save() -> bool:
@@ -699,6 +700,8 @@ func _respond(which: String) -> void:
 	if s.is_empty() or not PRIMARY.has(s.phase) or s.actor not in room.seats:
 		return
 	var option=0
+	if which=="pass" and s.phase=="buy" and Auction.can_list(s,s.seats[s.turn].pos):
+		which="list"
 	if which=="build":
 		if s.phase!="roll" or project_index>=s.projects.size():return
 		option=s.projects[project_index]
@@ -755,7 +758,7 @@ func activate(id: String) -> void:
 		return
 	if id.begins_with("order"):
 		var data=id.trim_prefix("order").split("_")
-		if room.state.get("phase","") in ["market","bet"] and orders.act(room,int(data[0]),int(data[1])):
+		if room.state.get("phase","") in ["market","bet","sale"] and orders.act(room,int(data[0]),int(data[1])):
 			audio.play("select" if int(data[1])>=4 else "tap")
 		return
 	match id:
@@ -1095,7 +1098,7 @@ func _input(e: InputEvent) -> void:
 			activate("lesson_ready")
 		elif s.phase=="live" and action in [Pad.L,Pad.R]:
 			_call_side(i,action)
-		elif s.phase in ["market","bet"]:
+		elif s.phase in ["market","bet","sale"]:
 			if orders.act(room,i,action):
 				audio.play("select" if action>=Pad.A else "tap")
 		elif i==s.actor and PRIMARY.has(s.phase):

@@ -88,7 +88,7 @@ func observe(room,test: bool=false) -> void:
 	# This measures opportunities, never actual attention or button presses.
 	for seat in observed:
 		var prompt=s.actor==seat and s.phase in ["roll","buy","rent","upgrade","owner"]
-		var wager=s.phase in ["bet","market"]
+		var wager=s.phase in ["bet","market"] or (s.phase=="sale" and seat in s.sale.bidders)
 		var playing=s.phase=="live" and seat in s.contest.roster and seat!=s.contest.proxy
 		if prompt or wager or playing or s.phase=="finish":
 			if gap[seat]>=0:

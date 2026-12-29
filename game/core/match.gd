@@ -5,6 +5,9 @@ const C = preload("res://core/config.gd")
 const B = preload("res://core/bank.gd")
 const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
+const Auction=preload("res://core/auction.gd")
+var seated=[]
+var sealed={}
 var s: Dictionary
 var rng = RandomNumberGenerator.new()
 var deck = []
@@ -29,12 +32,14 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	partners.clear()
 	orientations.clear()
 	venues.clear()
+	seated=[]
+	sealed={}
 	oldest_finale = -1
 	last_finale = -1
 	previous_deck = -1
 	s = B.book(count,duo,cast)
 	s.merge({"epoch":0,"skill":clampi(skill,0,C.DIFFICULTY.size()-1),"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
-		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
+		"sale":{},"next_sale":1,"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"receipts":[],"contract":{},"market":{},"passed":false,
 		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[],"champions":[]})
@@ -92,6 +97,7 @@ func _turn() -> void:
 	s.passed = false
 	s.contract = {}
 	s.built=-1
+	s.sale={}
 	s.projects=B.projects(s,s.turn)
 	s.arena = {}
 	s.contest = {}
@@ -136,6 +142,9 @@ func _land() -> void:
 		"lot":
 			if lot.owner == -1:
 				if B.account(s,i).cash < space.cost:
+					if Auction.can_list(s,index):
+						_list(index)
+						return
 					_news("Credit declined","%s needs %d more to buy %s." % [
 						s.seats[i].name,space.cost-B.account(s,i).cash,space.name],"audit")
 				else:
@@ -152,6 +161,24 @@ func _land() -> void:
 			_civic(index)
 		"event":
 			_event()
+
+func _list(index: int) -> void:
+	sealed={}
+	s.sale=Auction.listing(s,index,seated)
+	s.next_sale=s.round+C.SALE_GAP
+	_stage("sale",C.SALE_WINDOW)
+
+func _hammer() -> void:
+	var sold=Auction.settle(s,sealed)
+	var lot=C.space(s.sale.lot)
+	var text="%s stays on the market. No commission."%lot.name
+	if sold:
+		text="%s takes %s for %d. %s earns %d."%[s.seats[s.sale.winner].name,lot.name,
+			s.sale.price,s.seats[s.sale.seller].name,s.sale.commission]
+	s.title="Sold!" if sold else "No bids"
+	s.body=text
+	_log(s.title+"   "+text)
+	_stage("hammer",C.SALE_REVEAL)
 
 func _civic(index: int) -> void:
 	var name = s.seats[s.turn].name
@@ -518,6 +545,8 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 		return false
 	if cmd=="call":
 		return Press.call_side(s,i,option,value)
+	if s.phase=="sale":
+		return cmd=="bid" and Auction.offer(s,sealed,i,value)
 	if s.phase=="bet":
 		if cmd not in ["bet","borrow"]:
 			return false
@@ -545,7 +574,9 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 				return false
 			_roll()
 		"buy","upgrade":
-			if cmd=="pass":
+			if cmd=="list" and s.phase=="buy" and Auction.can_list(s,index):
+				_list(index)
+			elif cmd=="pass":
 				_advance()
 			elif cmd=="buy" and s.phase=="buy" and B.buy(s,i,index):
 				_news("Deed secured","%s buys %s. Rent is %d." % [s.seats[i].name,
@@ -585,8 +616,12 @@ func _pick(i: int, bot: bool) -> void:
 			if bot:
 				var pos=s.seats[i].pos
 				var cost=C.space(pos).cost if s.phase=="buy" else C.UPGRADE_COST[s.lots[pos].level]
-				if B.account(s,i).cash>=cost+C.BOT_RESERVE and rng.randf()<C.BOT_BUY:
+				var listing=s.phase=="buy" and Auction.can_list(s,pos)
+				var chance=1.0-C.SALE_BOT_PASS if listing and Auction.holdings(s,i,pos)==0 else C.BOT_BUY
+				if B.account(s,i).cash>=cost+C.BOT_RESERVE and rng.randf()<chance:
 					cmd=s.phase
+				elif listing:
+					cmd="list"
 		"rent":
 			cmd="challenge" if bot and rng.randf()<C.BOT_CHALLENGE else "pay"
 		"owner":
@@ -614,8 +649,11 @@ func _pick(i: int, bot: bool) -> void:
 func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 	if s.phase=="finish":
 		return
+	seated=humans
 	s.timer=maxf(0.0,s.timer-dt)
+	if is_zero_approx(s.timer):s.timer=0.0
 	var age=s.duration-s.timer
+	if is_equal_approx(age,C.MIN_MARKET_WINDOW):age=C.MIN_MARKET_WINDOW
 	match s.phase:
 		"roll","buy","rent","upgrade","owner":
 			var bot=not humans.has(s.actor)
@@ -630,6 +668,17 @@ func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 					_challenge()
 				else:
 					_advance()
+		"sale":
+			for i in s.sale.bidders:
+				if i in s.sale.ready:continue
+				var robot=i not in humans
+				if s.timer<=0 or (robot and age>=decisive_at[i]):
+					var price=Auction.bot_price(s,i,rng) if robot else 0
+					decide(i,s.epoch,"bid",0,price)
+			if s.timer<=0 or (s.sale.ready.size()==s.sale.bidders.size() and age>=C.MIN_MARKET_WINDOW):
+				_hammer()
+		"hammer":
+			if s.timer<=0: _advance()
 		"bet","market":
 			var wager=s.phase=="bet"
 			for i in s.seats.size():

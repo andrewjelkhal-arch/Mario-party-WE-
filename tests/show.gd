@@ -185,6 +185,16 @@ func setup(mode: String):
 				else:
 					for i in range(locals,count):
 						m._pick(i,true)
+			"sale","hammer","selling":
+				s.turn=0 if mode=="selling" else count-1
+				s.seats[s.turn].pos=3
+				m.seated=app.room.seats
+				m._land()
+				m.decide(s.turn,s.epoch,"list")
+				for i in s.sale.bidders:
+					if i>=locals or mode=="hammer": m.decide(i,s.epoch,"bid",0,140+i*10)
+				if mode=="hammer":m._hammer()
+				s.timer-=1
 			"claims","closing_bets","bill":
 				for i in range(1,count):
 					if B.same(s,0,i): continue

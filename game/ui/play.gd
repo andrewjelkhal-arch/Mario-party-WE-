@@ -1,5 +1,6 @@
 extends "res://ui/menus.gd"
 ## Cast selection, city turns, portfolio and markets.
+const Auction=preload("res://core/auction.gd")
 const Pad=preload("res://controls.gd")
 
 func id_name(s: Dictionary,i: int,short_name: bool=false) -> String:
@@ -304,7 +305,8 @@ func board(s: Dictionary) -> void:
 			_pair("House cut",str(cut)+"%  ›  "+str(mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT))+"%" if upgrade else str(cut)+"%",a,by+149,bw)
 			_pair("Floor" if upgrade else "District",str(lot.level+1)+" / "+str(C.MAX_LEVEL) if upgrade else "Full set!" if full else str(group)+" / "+str(C.SET_SIZE),a,by+187,bw,COOL if full else WHITE)
 			_pick(s,s.phase,("Upgrade" if upgrade else "Buy")+"   "+amount(price),x,y+377,w,true)
-			_pick(s,"pass","Pass",x,y+449,w,false)
+			var list_now=not upgrade and Auction.can_list(s,index)
+			_pick(s,"pass","Auction   /   Earn %d%%"%C.SALE_LISTING if list_now else "Pass",x,y+449,w,false)
 		"rent","owner":
 			var d=s.contract
 			var owner=s.seats[d.owner].name
@@ -863,3 +865,94 @@ func input_setup() -> void:
 	text(note,256,y+high-66,1088,22,GOLD if missing else SILVER,BODY)
 	if app.page=="match" and app.room.mode!="couch":
 		text("The match continues while you change controls.",256,y+high-31,1088,19,HOT,BOLD)
+
+func auction(s: Dictionary) -> void:
+	var sale=s.sale
+	var lot=C.space(sale.lot)
+	var closed=s.phase=="hammer"
+	var seller=s.seats[sale.seller]
+	var accent=Color(C.DISTRICTS[lot.district][1])
+	draw_rect(ALL,Color("031428df"))
+	banner("AUCTION CLOSED" if closed else "DEED AUCTION",65,62,260,GOLD)
+	text(C.DISTRICTS[lot.district][0].to_upper(),349,62,545,23,accent,BOLD)
+	text(lot.name.to_upper(),63,149,819,83,WHITE,BIG)
+	text("Value   %d      /      Rent   %d      /      House cut   %d%%"%[lot.cost,lot.rent,C.HOUSE_BASE],67,222,842,25,SILVER,BOLD)
+	lift(Rect2(899,51,438,191),NAVY,16,STROKE)
+	avatar(seller.face,sale.seller,Vector2(970,146),46)
+	text("LISTED BY",1036,97,269,17,SILVER,BOLD)
+	text(seller.name,1034,141,280,38,pc(sale.seller),BOLD)
+	text("Earns %d%% of the sale"%C.SALE_LISTING,1037,189,273,20,WHITE,BODY)
+	clock_arc(Vector2(1426,148),s,54)
+	menu_icon()
+	var num=sale.bidders.size()
+	var width=(1476.0-12*(num-1))/num
+	for k in num:
+		var i=sale.bidders[k]
+		var x=63+k*(width+12)
+		var mid=x+width*0.5
+		var ready=i in sale.ready
+		var won=sale.winner==i
+		var edge=GOLD if won else pc(i) if ready or i in app.room.seats else STROKE
+		lift(Rect2(x,287,width,159),TOP if won else NAVY,15,edge)
+		avatar(s.seats[i].face,i,Vector2(mid,330),31)
+		text(str(k+1),x+11,315,38,23,edge,BOLD,M)
+		text(team(s,i),x+5,382,width-10,20,WHITE,BOLD,M)
+		var note="Locked" if ready else "Choosing…"
+		if closed:
+			var bid=sale.bids.get(i,0)
+			note="Pass" if bid==0 else ("Sold   " if won else "")+amount(bid)
+		text(note,x+10,417,width-20,22,edge if ready else SILVER,BOLD,M)
+	valuebar(Rect2(67,476,1463,7),s.timer/s.duration,COOL if closed else GOLD)
+	if closed:
+		var win=sale.winner
+		var title="NO SALE" if win<0 else team(s,win).to_upper()+" WINS THE DEED"
+		var age=s.duration-s.timer
+		var offset=0 if app.prefs.motion else 26*(1.0-clampf(age*4,0,1))
+		lift(Rect2(169,555+offset,1262,228),NAVY,19,GOLD)
+		text(title,199,628+offset,1202,61,GOLD,BIG,M)
+		text(s.body,211,714+offset,1178,28,WHITE,BOLD,M)
+		return
+	var active=app.room.seats.filter(func(i):return i in sale.bidders)
+	if active.is_empty():
+		lift(Rect2(263,563,1074,185))
+		var seller_here=app.room.seats.any(func(i):return B.same(s,i,sale.seller))
+		var label="YOUR LISTING" if seller_here else "BIDDING IN PROGRESS"
+		text(label,302,615,996,44,GOLD,BIG,M)
+		var detail="The city pays you %d%% if this lot sells."%C.SALE_LISTING if seller_here else "Only one bidder per wallet. A bid starts at %d chips."%sale.reserve
+		text(detail,300,685,1000,25,WHITE,BODY,M)
+	else:
+		var span=minf(626.0,1496.0/active.size())
+		for j in active.size():
+			_bid(s,active[j],808+span*(j-0.5*active.size()),span-16)
+	text("Highest bid wins. Only the winner pays. Tied bids favor the leftmost tied card, ordered by lowest net worth.",66,851,1469,21,SILVER,BOLD,M)
+
+func _bid(s: Dictionary,i: int,x: float,w: float) -> void:
+	var lot=s.sale.lot
+	var space=C.space(lot)
+	var orders=app.orders
+	var bid=orders.amounts.get(i,s.sale.reserve)
+	var cash=B.account(s,i).cash
+	var cap=Auction.limit(s,i,lot)
+	var y=532
+	var accent=pc(i)
+	lift(Rect2(x,y,w,265),NAVY,16,accent)
+	banner("P%d   %s"%[i+1,s.seats[i].name],x+21,y,166,accent)
+	text(app.device_name(app.device(i),true),x+w-156,y+21,132,17,SILVER,BOLD,R)
+	if i in s.sale.ready or orders.locked(i):
+		icon("tower",Vector2(x+w/2,y+86),33,accent)
+		text("LOCKED",x+18,y+151,w-36,42,accent,BIG,M)
+		text("Waiting for the reveal",x+17,y+199,w-34,21,SILVER,BODY,M)
+		return
+	var held=Auction.holdings(s,i,lot)
+	var full=held==C.SET_SIZE-1
+	var goal="Completes set   /   Rent "+amount(space.rent*C.SET_MULTIPLIER) if full else "District   %d / %d"%[held,C.SET_SIZE]
+	text(goal,x+16,y+49,w-32,20,COOL if full else WHITE,BOLD,M)
+	var prefix="order%d_"%i
+	knob(prefix+"0",x+47,y+103,-1,bid>s.sale.reserve,46)
+	knob(prefix+"1",x+w-47,y+103,1,bid<cap,46)
+	text("Bid   "+amount(bid),x+74,y+102,w-148,36,GOLD,BIG,M)
+	var delta=space.cost-bid
+	text("Cash left   "+amount(cash-bid)+"     /     Worth   "+plus(delta),x+12,y+151,w-24,19,HOT if delta<0 else SILVER,BOLD,M)
+	var width=(w-51)/2.0
+	button(prefix+"4",Rect2(x+19,y+185,width,54),input_name(i,Pad.A)+"   Bid",true,true,22)
+	button(prefix+"5",Rect2(x+32+width,y+185,width,54),input_name(i,Pad.B)+"   Pass",false,true,22)

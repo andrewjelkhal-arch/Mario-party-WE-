@@ -866,6 +866,7 @@ func _crowd() -> void:
 		_broadcast(["crowd",game_number,state.epoch,state.desk])
 
 func snapshot_count() -> int:
+	if state.phase=="sale": return state.sale.ready.size()
 	if state.phase=="market":
 		return state.market.picks.size()
 	return state.bets.size()

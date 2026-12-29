@@ -8,9 +8,9 @@ const SLOTS=["auto","manual"]
 const FORMAT=1
 const LIMIT=262144
 const DURING_ARENA=6.0
-const PRIVATE_FIELDS=["deck","finales","last_finale","oldest_finale","duel_counts",
+const PRIVATE_FIELDS=["sealed","seated","deck","finales","last_finale","oldest_finale","duel_counts",
 	"partners","cont","decisive_at","previous_deck","orientations","venues"]
-const PHASES=["notice","roll","move","buy","upgrade","rent","market","owner","bet","brief","countdown","live","result"]
+const PHASES=["sale","hammer","notice","roll","move","buy","upgrade","rent","market","owner","bet","brief","countdown","live","result"]
 var folder=""
 var slots={}
 var serials={}
@@ -150,12 +150,13 @@ func erase(id: String) -> bool:
 func observe(room,devices: Array,force: bool=false) -> bool:
 	if folder.is_empty() or suppressed or not eligible(room): return true
 	var s=room.state
-	var changed=room.game_number!=last_game or last_epoch!=s.epoch or last_tickets!=s.bets.size()
+	var answers=room.snapshot_count()
+	var changed=room.game_number!=last_game or last_epoch!=s.epoch or last_tickets!=answers
 	if not changed and not force and (s.phase!="live" or last_timer-s.timer<DURING_ARENA):return true
 	last_game=room.game_number
 	last_epoch=s.epoch
 	last_timer=s.timer
-	last_tickets=s.bets.size()
+	last_tickets=answers
 	if s.phase=="finish":
 		return erase("auto") if slots.has("auto") else true
 	return save("auto",room,devices)

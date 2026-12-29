@@ -19,6 +19,9 @@ var marks={}
 var calls={}
 var processed={}
 var picks=0
+var sales=0
+var bids=0
+const Auction=preload("res://core/auction.gd")
 var tests=0
 var max_size=0
 var returns=0
@@ -95,6 +98,12 @@ func answer(g) -> Dictionary:
 	var option=0
 	var sum=0
 	match s.phase:
+		"sale":
+			if i not in s.sale.bidders:return {}
+			check(s.sale.bids=={} and not s.has("sealed"),"offers hidden on remote client")
+			cmd="bid"
+			sum=mini(s.sale.reserve+C.SALE_STEP*(i%4),Auction.limit(s,i,s.sale.lot))
+			bids+=1
 		"bet":
 			cmd="bet"
 			option=B.side_of(s.contest.sides,i)
@@ -111,6 +120,7 @@ func answer(g) -> Dictionary:
 			if s.phase=="roll" and not s.projects.is_empty():
 				cmd="build"
 				option=s.projects.front()
+			elif s.phase=="buy" and Auction.can_list(s,s.seats[i].pos):cmd="list"
 			elif s.phase=="rent":cmd="challenge"
 			elif s.phase=="owner":cmd="cut" if s.round%2==1 else "rig"
 	marks[i]=s.epoch
@@ -154,7 +164,7 @@ func compare(s: Dictionary):
 	for g in guests:
 		var sub=g.state
 		check(g.connected and sub.get("epoch")==s.epoch,"same result epoch")
-		for key in ["accounts","lots","seats","settlement","receipts","finalists","winner"]:
+		for key in ["accounts","lots","seats","settlement","receipts","sale","finalists","winner"]:
 			check(s[key]==sub.get(key),"identical "+key)
 	if s.phase=="result":
 		trials[s.contest.game]+=1
@@ -176,6 +186,10 @@ func play():
 			restart(owner,"market")
 		elif returns==1 and s.phase=="live" and s.arena.t>6.0 and s.round>=6 and s.contest.finale:
 			restart(guests[6],"live")
+		if s.phase=="hammer" and s.epoch not in processed and s.duration-s.timer>0.65:
+			compare(s)
+			sales+=1
+			check(s.sale.bids.size()==s.sale.bidders.size() and s.lots[s.sale.lot].owner==s.sale.winner,"sale revealed on all clients")
 		if s.phase=="result" and s.epoch not in processed and s.duration-s.timer>0.5:
 			compare(s)
 		if s.phase=="finish":
@@ -188,6 +202,7 @@ func play():
 	check(s.played==totals and trials.min()>=season/3,"every result including all finales")
 	check(returns==2,"both reconnections")
 	check(picks>40,"enough placed bets")
+	check(sales>0 and bids>=sales*2,"auctions reached real clients")
 	check(owner.download_book==server.host_report.book and owner.download_book.get("automated",false),"organizer copy matches")
 	check(owner.download_book.get("games")==trials,"contest totals")
 	check(owner.download_book.get("round_times",[]).size()==season,"report round lengths")
@@ -211,6 +226,6 @@ func finish():
 	for g in guests:g.stop()
 	hub.close()
 	print("Full table ",season," rounds / Duo ",pairs," / results ",trials," / tickets ",picks,
-		" / max result ",max_size," bytes / rejoined ",returns," / checks ",tests," / failed ",fail)
+		" / auctions ",sales," / bids ",bids," / max result ",max_size," bytes / rejoined ",returns," / checks ",tests," / failed ",fail)
 	if not fail:print("PASS full table / ",closed.size()," guest closures")
 	quit(int(fail>0))

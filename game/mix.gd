@@ -169,6 +169,10 @@ func cue(s: Dictionary) -> void:
 				play("buzz")
 			else:
 				play("slam")
+		"sale":play("slam",0.72,1.26)
+		"hammer":
+			play("slam",0.84,0.72)
+			if s.sale.winner>=0: play("coins",0.58)
 		"rent","owner":play("slam",0.82,0.84)
 		"brief":play("nitro",0.43,0.91)
 		"live":play("start",0.69,1.27)

@@ -15,6 +15,7 @@ static func make(contest: Dictionary) -> Dictionary:
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:
 	MODES[arena.game].step(arena,moves,dt)
+	if is_equal_approx(arena.t,arena.duration):arena.t=arena.duration
 	return arena.get("cleared",false) or arena.t >= arena.duration
 
 static func standings(arena: Dictionary) -> Dictionary:

@@ -26,6 +26,7 @@ func _initialize() -> void:
 		for locals in [1,2,4]:
 			roundtrip(duo,locals)
 	credit()
+	sealed_offers()
 	call_deferred("through_menu")
 
 func cleanup() -> void:
@@ -143,6 +144,26 @@ func credit() -> void:
 		check(B.account(room.state,0).debt==B.debt_due() and room.state.bets.size()==1,"credit once")
 		B.settle(room.state,-1,[],0)
 		check(B.account(room.state,0).debt==0 and B.account(room.state,0).cash==0,"void restores after load")
+	room.stop()
+
+func sealed_offers() -> void:
+	var room=Room.new()
+	room.open(8,2,true,12,-1)
+	room.launch(417)
+	room.state.turn=4
+	room.state.seats[4].pos=1
+	room.game.seated=[0,1]
+	room.game._land()
+	room.game.decide(4,room.state.epoch,"list")
+	check(room.choose(0,room.state.epoch,"bid",0,180),"offer sent")
+	var store=Saves.new()
+	store.setup(folder)
+	check(store.save("manual",room,[-2,-1]),"save during auction")
+	room.stop()
+	check(store.restore("manual",room,[-2,-1])==[-2,-1],"load during auction")
+	check(room.game.sealed=={0:180} and room.state.sale.bids=={},"price private before reveal")
+	room.game.tick(C.SALE_WINDOW,range(8),{})
+	check(room.state.phase=="hammer" and room.state.sale.price==180 and room.state.lots[1].owner==0,"offer honored on return")
 	room.stop()
 
 func through_menu() -> void:

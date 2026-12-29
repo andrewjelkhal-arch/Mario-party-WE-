@@ -1,6 +1,7 @@
 extends RefCounted
 ## Each local seat edits a separate ticket. The authority rechecks availability
 ## on lock, because a partner may have just used part of the shared budget.
+const Auction=preload("res://core/auction.gd")
 const B=preload("res://core/bank.gd")
 const C=preload("res://core/config.gd")
 var picks={}
@@ -21,6 +22,10 @@ func reset(s: Dictionary, locals: Array) -> void:
 	approved.clear()
 	terms.clear()
 	side_market=s.phase=="market"
+	if s.phase=="sale":
+		for i in locals:
+			if i in s.sale.bidders:amounts[i]=s.sale.reserve
+		return
 	if not side_market and s.phase!="bet":
 		return
 	for i in locals:
@@ -90,8 +95,26 @@ func can_change(s: Dictionary,i: int) -> bool:
 func locked(i: int) -> bool:
 	return pending.get(i,0)>Time.get_ticks_msec()
 
+func bid(room,i: int,button: int) -> bool:
+	var s=room.state
+	if s.phase!="sale" or i not in room.seats or i not in amounts or i in s.sale.ready or locked(i):return false
+	if button in [4,5]:
+		var value=amounts[i] if button==4 else 0
+		if room.choose(i,s.epoch,"bid",0,value):
+			pending[i]=Time.get_ticks_msec()+550
+			passing[i]=button==5
+			return true
+		return false
+	if button not in [0,1,2,3]:return false
+	var step=C.SALE_STEP*(1 if button in [1,2] else -1)
+	var target=clampi(amounts[i]+step,s.sale.reserve,Auction.limit(s,i,s.sale.lot))
+	if amounts[i]==target:return false
+	amounts[i]=target
+	return true
+
 func act(room,i: int,button: int) -> bool:
 	var s=room.state
+	if s.phase=="sale":return bid(room,i,button)
 	if i not in room.seats or i not in picks or chosen(s,i) or locked(i):
 		return false
 	refresh(s,i)
