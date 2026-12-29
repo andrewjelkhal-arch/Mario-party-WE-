@@ -96,6 +96,12 @@ async function party(browser) {
   await g.shot('guest-moved')
   await h.click(618,76)
   await resumeTab(g,'guest-lobby')
+  await h.click(590,398) // No ready yet. Confirm or wait.
+  await h.shot('ready-check')
+  await h.click(292,302) // Wait
+  await g.click(632,396) // Ready
+  await sleep(1000)
+  await h.shot('confirmed')
   const prev=g.stats.heavy
   await h.click(590,398)
   await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')

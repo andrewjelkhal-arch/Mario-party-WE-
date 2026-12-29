@@ -64,7 +64,11 @@ func _initialize():
 		advance(22,true)
 		check(g.connected and g.seats==[j],"seat "+str(j))
 	advance(22,true)
-	check(server.participants().size()==8 and owner.manages(),"all seats ready")
+	check(server.participants().size()==8 and owner.manages(),"all seats present")
+	check(owner.unconfirmed().size()==7,"seven unconfirmed seats")
+	for g in guests.slice(1):check(g.confirm_ready(true),"guest ready")
+	advance(22,true)
+	check(owner.unconfirmed().is_empty(),"all seats ready")
 	if fail:
 		finish()
 		return
@@ -211,6 +215,9 @@ func play():
 	advance(60,true)
 	for g in guests:
 		check(g.connected and g.state.is_empty() and g.download_book.is_empty(),"ready lobby after rematch")
+	check(owner.unconfirmed().size()==7,"new match requires fresh checks")
+	for g in guests.slice(1):check(g.confirm_ready(true),"second ready")
+	advance(25,true)
 	owner.launch()
 	advance(36,true)
 	for g in guests:

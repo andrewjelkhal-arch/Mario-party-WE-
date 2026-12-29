@@ -75,6 +75,25 @@ func setup(mode: String):
 		return
 	if mode=="lobby":
 		return
+	if mode in ["private-ready","start-check","guest-ready"]:
+		app.room.mode="host"
+		app.room.endpoint="ws://127.0.0.1/room"
+		app.room.pin="ABCD1234"
+		for j in range(locals,count-1):
+			var row=app.room.lobby.players[j]
+			row.group=j+2
+			row.slot=0
+			row.online=j!=count-2
+			row.ready=row.online and j%2==1
+		if mode=="start-check": app.activate("launch")
+		if mode=="guest-ready":
+			app.room.mode="client"
+			app.room.group=3
+			app.room.lobby.players[0].group=3
+			app.room.lobby.players[1].group=1
+			app.room.rtt=42
+			app.ui.focus="ready"
+		return
 	if mode in ["routes","private","loopback"]:
 		app.room.mode="host"
 		app.room.addresses=["192.168.100.111","10.100.0.5"] if mode!="loopback" else ["127.0.0.1"]

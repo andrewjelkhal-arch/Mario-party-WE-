@@ -311,7 +311,7 @@ func goto(next: String,focus: String="") -> void:
 		resumed=false
 		if not room.seats.is_empty():
 			showing=room.seats.front()
-		ui.focus="launch" if room.manages() else "back"
+		ui.focus="launch" if room.manages() else "ready"
 	elif next=="match":
 		shown_game=-1
 		shown_epoch=-1
@@ -672,6 +672,9 @@ func back() -> void:
 		origin=""
 		show_menu(next,"controls")
 		return
+	if modal=="start_anyway":
+		show_menu("","launch")
+		return
 	if modal=="seating":
 		selected_player=-1
 		show_menu("","arrange")
@@ -878,8 +881,22 @@ func activate(id: String) -> void:
 			locals+=step
 			_update_seats()
 		"connect":_join()
+		"ready":
+			if page=="lobby" and modal=="": room.confirm_ready(not room.ready_here())
+		"start_now":
+			if page=="lobby" and modal=="start_anyway" and room.manages():
+				show_menu("","launch")
+				if confirming_version!=room.lobby_version and not room.unconfirmed().is_empty():
+					toast("The roster changed. Check the current seats and start again.")
+					return
+				room.launch()
+				if not room.state.is_empty(): goto("match")
 		"launch":
 			if room.manages() and page=="lobby" and modal=="":
+				if not room.unconfirmed().is_empty():
+					confirming_version=room.lobby_version
+					show_menu("start_anyway","resume")
+					return
 				if room.mode=="couch" and room.lobby.practice<0 and saves.slots.has("auto"):
 					save_target="new_match"
 					show_menu("save_confirm","resume")
@@ -1163,7 +1180,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			# Keep personal cast changes on left/right. Vertical movement
 			# must reach the host tools even when no mouse is available.
-			var choices=["launch","arrange","controls","players","route","copy","back"].filter(
+			var choices=["launch","ready","arrange","controls","players","route","copy","back"].filter(
 				func(id):return ui.cards.any(func(card):return card.id==id))
 			if not choices.is_empty():
 				var from=choices.find(ui.focus)

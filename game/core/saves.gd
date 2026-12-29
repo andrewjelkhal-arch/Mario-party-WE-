@@ -180,6 +180,7 @@ func restore(id: String,room,available: Array) -> Array:
 		var player=room.lobby.players[i]
 		player.slot=slot
 		player.group=1 if slot>=0 else 0
+		player.stamp=player.group
 		player.online=slot>=0
 		player.face=s.seats[i].face
 	room.game_number+=1

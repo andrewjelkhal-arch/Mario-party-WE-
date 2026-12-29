@@ -171,9 +171,9 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		addresses=local_routes(IP.get_local_addresses())
 		address=addresses.front()
 		_rotate_key()
-	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
+	lobby={"layout":0,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
-		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
+		lobby.players.append({"face":i,"ready":false,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
 	seat_count=locals
 	lobby_version+=1
@@ -353,6 +353,7 @@ func _on_lost(id: int) -> void:
 		for i in lobby.count:
 			if lobby.players[i].group==who:
 				lobby.players[i].online=false
+				lobby.players[i].ready=false
 				remote_inputs.erase(i)
 				input_age.erase(i)
 		for key in credentials:
@@ -369,6 +370,7 @@ func _release(who: int) -> void:
 			table.forget(i)
 			seat.group=0
 			seat.stamp=0
+			seat.ready=false
 			seat.slot=-1
 			seat.online=false
 	for key in credentials.keys():
@@ -454,6 +456,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 		lobby.players[seat].slot=slot
 		lobby.players[seat].group=who
 		lobby.players[seat].online=true
+		lobby.players[seat].ready=false
 	owners[id]=who
 	deadlines.erase(id)
 	sequence[id]=-1
@@ -484,11 +487,20 @@ func _host_packet(id: int,p: Array) -> void:
 		"ping":
 			if p.size()==2 and p[1] is int and deliver.is_valid():
 				_send(id,["pong",p[1]])
+		"ready":
+			if p.size()==4 and p[1]==game_number and p[2]==lobby.layout and p[3] is bool and state.is_empty() and owners[id]>1:
+				var changed=false
+				for seat in lobby.players:
+					if seat.group==owners[id] and seat.ready!=p[3]:
+						seat.ready=p[3]
+						changed=true
+				if changed:_lobby_changed()
 		"launch","rematch","remove","swap":
 			if not deliver.is_valid() or owners[id]!=1 or p.size()<2 or not p[1] is int or game_number!=p[1]:
 				return
-			if p[0]=="launch" and state.is_empty():
-				launch()
+			if p[0]=="launch" and state.is_empty() and p.size()==3:
+				if p[2]==lobby_version: launch()
+				else: _send(id,["roster_changed"])
 			elif p[0]=="rematch" and state.get("phase")=="finish":
 				rematch()
 			elif p[0]=="swap" and p.size()==5 and p[2] is int and p[3] is int and p[4] is int:
@@ -563,6 +575,8 @@ func _client_packet(p: Array) -> void:
 			last_snapshot=-1
 			last_frame=-1
 			serial+=1
+		"roster_changed":
+			table.notice="The roster changed. Check the current seats and try again."
 		"occupied":
 			# Keep the credential for a retry even if the previous socket
 			# hasn't disconnected yet. Never turn this into a fresh join.
@@ -724,6 +738,27 @@ static func _for_device(info: Dictionary,who: int) -> Array:
 	indices.sort_custom(func(a,b):return info.players[a].slot<info.players[b].slot)
 	return indices
 
+func _reset_ready() -> void:
+	if mode=="couch":return
+	lobby.layout+=1
+	for row in lobby.players: row.ready=false
+
+func unconfirmed() -> Array:
+	if lobby.is_empty() or not state.is_empty():return []
+	var guests=[]
+	for i in lobby.count:
+		var row=lobby.players[i]
+		if row.group>1 and (not row.online or not row.ready):guests.append(i)
+	return guests
+
+func ready_here() -> bool:
+	return connected and not seats.is_empty() and not lobby.is_empty() and lobby.players[seats.front()].ready
+
+func confirm_ready(value: bool) -> bool:
+	if mode!="client" or group<=1 or not connected or lobby.is_empty() or not state.is_empty():return false
+	_send(1,["ready",game_number,lobby.layout,value])
+	return true
+
 func swap_seats(a: int,b: int,version: int) -> bool:
 	if not manages() or not state.is_empty() or lobby.is_empty() or version!=lobby_version:
 		return false
@@ -735,6 +770,7 @@ func swap_seats(a: int,b: int,version: int) -> bool:
 	var before=lobby.players.duplicate()
 	lobby.players[a]=before[b]
 	lobby.players[b]=before[a]
+	_reset_ready()
 	table.realign(before,lobby.players)
 	if not deliver.is_valid():
 		seats=_for_device(lobby,group)
@@ -778,6 +814,7 @@ func rematch() -> bool:
 	input_age.clear()
 	if mode=="host":
 		_broadcast(["reset",game_number])
+	_reset_ready()
 	_lobby_changed()
 	return true
 
@@ -793,7 +830,7 @@ func launch_lesson() -> bool:
 
 func launch(seed_value: int = -1) -> void:
 	if manages() and mode=="client" and state.is_empty():
-		_send(1,["launch",game_number])
+		_send(1,["launch",game_number,lobby_version])
 		return
 	if not authority() or lobby.is_empty() or (not state.is_empty() and state.phase!="finish"):
 		return

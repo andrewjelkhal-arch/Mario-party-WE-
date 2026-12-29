@@ -99,10 +99,10 @@ func lobby() -> void:
 		text(C.CAST[p.face],right+179,cy-1,170,27,WHITE,BOLD)
 		var loc="Open seat" if online else C.ROLES[p.face]
 		if p.group!=0:
-			loc="Remote" if p.online else "Rejoining…"
+			loc=("Online" if p.group==1 else "Ready" if p.ready else "Choosing…") if p.online else "Rejoining…"
 		if mine:
 			loc=app.device_name(app.device(j),true)
-		text(loc,right+369,cy,143,22,COOL if mine else SILVER,BOLD)
+		text(loc,right+369,cy,143,22,COOL if mine or p.ready else HOT if p.group!=0 and not p.online else SILVER,BOLD)
 		if l.duo:
 			text("Team "+str(1+j/2),right+510,cy,139,20,pc(j-j%2),BOLD,M)
 		if mine:
@@ -119,16 +119,43 @@ func lobby() -> void:
 		paragraph(copy,right+13,top,746,24,SILVER)
 	var button_text="Play "+C.TITLES[l.practice] if l.practice>=0 else "Start match"
 	if room.manages():
+		var waiting_on=room.unconfirmed().size()
+		if waiting_on:
+			button_text="Start    /    Waiting on %d"%waiting_on
 		button("arrange",Rect2(right,759,257,72),"Edit teams" if l.duo else "Move players",false,true,24)
 		button("launch",Rect2(right+277,759,563,72),button_text,true,true,29,GOLD,true)
 	else:
-		lift(Rect2(right,759,840,72))
-		text("Waiting for the host to start…",right+20,794,800,26,WHITE,BOLD,M)
+		var ready=room.ready_here()
+		var mine=room.seats.size()
+		var tag_note="Waiting for the host…" if ready else "Confirm your seat" if mine==1 else "Confirm all %d seats"%mine
+		text(tag_note,right+6,793,369,24,WHITE,BOLD)
+		button("ready",Rect2(right+390,759,450,72),"Ready    /    Undo" if ready else "Ready up",true,true,28,COOL if ready else GOLD)
 	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
 	if room.endpoint!="": note="Private link   /   Share the invitation with people you trust"
 	if not use_mouse:
 		note="Left / right   Change executive    •    Up / down   Select menu action"
 	text(note,right+2,864,824,19,SILVER,BODY,M)
+
+func start_anyway() -> void:
+	draw_rect(ALL,SHADE)
+	lift(Rect2(356,198,888,503))
+	var room=app.room
+	var waiting_on=room.unconfirmed()
+	var names=[]
+	var disconnected=0
+	for i in waiting_on:
+		var p=room.lobby.players[i]
+		names.append("P%d"%[i+1])
+		if not p.online: disconnected+=1
+	var clear=names.is_empty()
+	text("EVERYONE IS READY" if clear else "START BEFORE EVERYONE IS READY?",399,286,802,55,WHITE,BIG,M)
+	text("All guests have confirmed." if clear else "Still waiting for    "+",  ".join(names),402,371,796,27,COOL if clear else GOLD,BOLD,M)
+	var body="Players still choosing will enter with their current characters."
+	if disconnected: body="A bot will play for each disconnected seat until its player rejoins. The game clock will keep running."
+	elif clear:body="You can start the match now."
+	paragraph(body,436,449,728,25,SILVER,BODY,M)
+	button("resume",Rect2(418,570,354,69),"Wait in lobby",true,true,25,COOL)
+	button("start_now",Rect2(810,570,365,69),"Start now",false,true,25,GOLD,true)
 
 func waiting() -> void:
 	bg("Joining the room","PRIVATE PARTY",false)

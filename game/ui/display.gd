@@ -48,6 +48,7 @@ func _draw() -> void:
 			"details":details(app.room.state)
 			"players":players()
 			"seating":seating()
+			"start_anyway":start_anyway()
 			"summary":summary()
 			"remove":remove_confirm()
 			"save_confirm":save_confirm()
