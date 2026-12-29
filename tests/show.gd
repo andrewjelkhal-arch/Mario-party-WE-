@@ -41,6 +41,21 @@ func setup(mode: String):
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
+	if mode=="summary":
+		app.goto("match")
+		var seconds=0.0
+		app.session.id=-1
+		while true:
+			app.session.clock_override=seconds
+			app.session.observe(app.room,true)
+			if s.phase=="finish":
+				break
+			var dt=C.TICK if s.phase=="live" else 0.1
+			m.tick(dt,[],{})
+			seconds+=dt
+		app._sync()
+		app.show_menu("summary")
+		return
 	if game_id<0:
 		if mode!="start":
 			for i in count:

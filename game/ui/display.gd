@@ -42,6 +42,7 @@ func _draw() -> void:
 			"guide":guide()
 			"details":details(app.room.state)
 			"players":players()
+			"summary":summary()
 			"remove":remove_confirm()
 			"pause":pause_menu()
 			"quit","leave":confirm()
@@ -118,7 +119,12 @@ func finish(s: Dictionary) -> void:
 	if not app.reel.collection.is_empty():
 		var count=app.reel.collection.size()
 		var suffix=" clip" if count==1 else " clips"
-		button("moments",Rect2(156,839,428,46),"Highlight reel    /    "+str(count)+suffix,false,true,20,GOLD,true)
+		if app.session.closed:
+			button("moments",Rect2(62,839,289,46),"Highlights    /    "+str(count)+suffix,false,true,19,GOLD,true)
+		else:
+			button("moments",Rect2(156,839,428,46),"Highlight reel    /    "+str(count)+suffix,false,true,20,GOLD,true)
+	if app.session.closed:
+		button("summary",Rect2(369,839,293,46),"Match report",false,true,19)
 	var rematch="Play again" if practice else "Back to lobby"
 	button("again",Rect2(x,762,512,71),rematch if app.room.authority() else "Waiting for host…",true,app.room.authority(),26,GOLD,true)
 	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
@@ -292,3 +298,40 @@ func cinema() -> void:
 	var writing=app.exporter.pid>=0
 	button("open_clips",Rect2(1069,816,211,56),"Open folder",false,true,21)
 	button("export_clip",Rect2(1305,816,250,56),"Rendering…" if writing else "Export AVI",false,not writing,22,COOL,true)
+
+func summary() -> void:
+	var report=app.session
+	var b=report.book
+	draw_rect(ALL,Color("021322f5"))
+	banner("HOST COPY",67,57,185)
+	text("MATCH REPORT",63,136,931,74,WHITE,BIG)
+	text("%d rounds    •    %d human seats    •    %d bots"%[b.rounds,b.human_seats,b.seats-b.human_seats],65,204,906,25,SILVER,BODY)
+	button("resume",Rect2(1329,45,198,55),"Back",true)
+	for k in 4:
+		var x=66+k*369
+		lift(Rect2(x,265,354,134),NAVY,15,STROKE,4)
+		var label=["Elapsed time","Paused","Longest wait","Rent duels"][k]
+		var value=[report.clock(b.wall_s),report.clock(b.pause_s),report.clock(b.longest_gap_s),str(b.duels)][k]
+		text(label.to_upper(),x+25,296,298,19,SILVER,BOLD)
+		text(value,x+25,347,293,51,GOLD if k==0 else WHITE,BIG)
+	lift(Rect2(66,431,846,300))
+	text("ROUND LENGTH",93,470,423,27,WHITE,BIG)
+	text("Minutes played",603,470,276,19,SILVER,BODY,R)
+	var span=793.0/b.rounds
+	var high=maxf(1.0,b.round_times.max())
+	for j in b.rounds:
+		var x=92+span*j
+		var height=b.round_times[j]/high*134.0
+		var h=maxf(2.0,height)
+		panel(Rect2(x+7,673-h,span-14,h),GOLD if j+1==b.first_duel_round else COOL,5)
+		text(str(j+1),x,694,span,18,SILVER,BOLD,M)
+		text(report.clock(b.round_times[j]),x,653-h,span,17,WHITE,BOLD,M)
+	lift(Rect2(938,431,589,300))
+	var entries=[["Took the cut",b.cut],["Played rigged",b.rig],["Rent claims in finales",b.queued],
+		["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Rent dodged",b.rent_saved]]
+	for k in entries.size():
+		_pair(entries[k][0],str(entries[k][1]),966,467+k*45,526,GOLD if k<2 else WHITE)
+	paragraph("Longest wait estimates time between chances to act. A gold bar marks the first landlord choice. Saving writes a local JSON file without names or invitations.",65,793,841,21,SILVER)
+	var saved=report.path!=""
+	button("save_stats",Rect2(939,788,302,64),"Saved" if saved else "Save report",true,not saved,24)
+	button("open_stats",Rect2(1264,788,262,64),"Open folder",false,saved,23)

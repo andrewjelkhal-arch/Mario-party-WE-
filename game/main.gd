@@ -16,6 +16,7 @@ var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fulls
 	"auto_roll":false,"reactions":true}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
+var session=preload("res://core/report.gd").new()
 var reel=preload("res://replay/highlights.gd").new()
 var movie_mode=false
 var exporter=preload("res://replay/export.gd").new()
@@ -213,6 +214,7 @@ func goto(next: String,focus: String="") -> void:
 	inspection.reset()
 	if modal=="reel": _world(-1)
 	reel.reset()
+	session=preload("res://core/report.gd").new()
 	page=next
 	reaction_tray=false
 	modal=""
@@ -239,6 +241,10 @@ func show_menu(which: String,focus: String="") -> void:
 	if which in ["guide","settings","leave","quit","details","players"] and which!=modal:
 		origin=modal
 	modal=which
+	if room.mode=="couch":
+		session.watch_pause(modal!="")
+	if which=="summary":
+		focus="save_stats" if session.path=="" else "open_stats"
 	reaction_tray=false
 	if which=="players":
 		subject=0
@@ -332,6 +338,7 @@ func _sync() -> void:
 			audio.cue({})
 		shown_epoch=-1
 		return
+	session.observe(room,test_mode)
 	if s.phase in ["live","result"]:
 		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
@@ -564,6 +571,16 @@ func activate(id: String) -> void:
 		"open_clips":
 			if not exporter.show_folder():
 				toast("Highlights folder at "+exporter.directory())
+		"summary":show_menu("summary")
+		"save_stats":
+			if session.write():
+				_focus("open_stats")
+				toast("Report saved on this device.")
+			else:
+				toast("Could not write the report. Check disk space.")
+		"open_stats":
+			if session.path!="" and OS.shell_open(session.path.get_base_dir())!=OK:
+				toast(session.path.get_base_dir())
 		"moments":_watch(0)
 		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
 		"replay_cut":_watch(reel.selected)

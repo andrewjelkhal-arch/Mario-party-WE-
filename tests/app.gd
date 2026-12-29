@@ -233,6 +233,25 @@ func start() -> void:
 		expect(clip.data.size()<190,"bounded storage")
 		expect(not clip.info.has("accounts") and not clip.info.has("lobby"),"no account or room info in replay")
 	var final_book=app.room.state.duplicate(true)
+	mouse("summary")
+	await draw()
+	validate_menu()
+	var report=app.session
+	expect(report.book.duels==app.room.state.duels,"counts duels")
+	expect(report.book.cut+report.book.rig==report.book.duels,"every landlord choice accounted for")
+	expect(report.book.games.reduce(func(acc,n):return acc+n,0)==app.room.state.played,"counts all games")
+	expect(report.book.human_seats==2 and report.book.automated,"automated sessions cannot pose as real")
+	expect(report.book.round_times.size()==4,"round times")
+	var scratch=OS.get_user_data_dir()+"/test-reports"
+	expect(report.write(scratch),"export report")
+	if report.path!="":
+		var raw=FileAccess.get_file_as_string(report.path)
+		var parsed=JSON.parse_string(raw)
+		expect(parsed is Dictionary and parsed.schema==report.SCHEMA,"valid session JSON")
+		expect(not "Hampton" in raw and not "pin" in raw and not "token" in raw,"anonymous stats")
+		DirAccess.remove_absolute(report.path)
+	tap(KEY_ESCAPE)
+	await draw()
 	mouse("moments")
 	await draw()
 	for i in app.reel.collection.size():
@@ -274,6 +293,7 @@ func start() -> void:
 		expect(app.room.state.get("practice")==k,"practice id "+str(k))
 		await run_match()
 		expect(app.room.state.get("winner",-1)>=0,"practice winner")
+		expect(not app.session.closed and app.session.book.is_empty(),"no practice reports")
 		mouse("again")
 		await draw()
 		expect(app.room.state.phase=="brief","instant replay practice")

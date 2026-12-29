@@ -1,0 +1,166 @@
+extends RefCounted
+## A device-local observation of one hosted board match. Saving is explicit.
+## Keep invitations, IPs, input, chat, player identities and seeds out.
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+const FOLDER="user://playtests"
+const SCHEMA="bullion-bay.match.v1"
+var id=-1
+var start=-1.0
+var closed=false
+var path=""
+var last=-1
+var begin=0.0
+var gap=[]
+var best=0.0
+var opened_at=-1.0
+var paused=0.0
+var last_phase=""
+var last_round=-1
+var book={}
+var observed=[]
+var elapsed=0.0
+var active=0.0
+var clock_override=-1.0
+
+func now() -> float:
+	return clock_override if clock_override>=0 else Time.get_ticks_msec()*0.001
+
+func watch_pause(value: bool) -> void:
+	if closed or start<0.0:
+		return
+	if value and opened_at<0.0:
+		opened_at=now()
+	elif not value and opened_at>=0.0:
+		paused+=maxf(0,now()-opened_at)
+		opened_at=-1.0
+
+static func clock(seconds: float) -> String:
+	return "%d:%02d"%[floori(seconds/60),floori(seconds)%60]
+
+func _begin(room,test: bool) -> void:
+	id=room.game_number
+	start=now()
+	path=""
+	last=-1
+	closed=false
+	opened_at=-1.0
+	paused=0.0
+	best=0.0
+	begin=0.0
+	last_round=-1
+	last_phase=""
+	active=0.0
+	elapsed=0.0
+	var s=room.state
+	observed=room.participants()
+	gap=[]
+	for i in s.seats.size():
+		gap.append(0.0)
+	var code=Crypto.new().generate_random_bytes(8).hex_encode()
+	book={"schema":SCHEMA,"code":code,"automated":test,
+		"version":ProjectSettings.get_setting("application/config/version"),
+		"day":Time.get_date_string_from_system(),"seats":s.seats.size(),
+		"human_seats":observed.size(),"rounds":s.rounds,"duo":s.duo,"online":room.mode=="host",
+		"cut":0,"rig":0,"duels":0,"queued":0,"matched":0,
+		"orders":0,"betrayals":0,"rent_saved":0,"rent_paid":0,"fees":0,
+		"games":[0,0,0],"round_times":[],"phase_times":{},
+		"closing_worth":[],"first_duel_round":0,"first_duel_s":0}
+
+func observe(room,test: bool=false) -> void:
+	var s=room.state
+	if not room.authority() or s.is_empty() or s.practice>=0:
+		return
+	if room.game_number!=id:
+		_begin(room,test)
+	if closed:
+		return
+	elapsed=maxf(0,now()-start)
+	active=maxf(0,elapsed-paused-(now()-opened_at if opened_at>=0 else 0.0))
+	if s.epoch==last:
+		return
+	if last_phase!="":
+		var duration=maxf(0,active-begin)
+		book.phase_times[last_phase]=book.phase_times.get(last_phase,0.0)+duration
+		if last_round>0:
+			book.round_times[last_round-1]+=duration
+	# Estimate the gap between windows where a participant can act.
+	# This measures opportunities, never actual attention or button presses.
+	for seat in observed:
+		var prompt=s.actor==seat and s.phase in ["roll","buy","rent","upgrade","owner"]
+		var wager=s.phase in ["bet","market"]
+		var playing=s.phase=="live" and seat in s.contest.roster and seat!=s.contest.proxy
+		if prompt or wager or playing or s.phase=="finish":
+			if gap[seat]>=0:
+				best=maxf(best,active-gap[seat])
+			gap[seat]=-1.0
+		elif gap[seat]<0:
+			gap[seat]=active
+	last=s.epoch
+	last_phase=s.phase
+	last_round=s.round
+	begin=active
+	while book.round_times.size()<s.round:
+		book.round_times.append(0.0)
+	if s.phase=="owner" and book.first_duel_round==0:
+		book.first_duel_round=s.round
+		book.first_duel_s=roundi(active)
+	if s.phase=="result":
+		_read_result(s)
+	if s.phase=="finish":
+		closed=true
+		book.wall_s=ceili(elapsed)
+		book.active_s=roundi(active)
+		book.pause_s=roundi(paused)
+		book.longest_gap_s=roundi(best)
+		book.human_finish=room.participants().size()
+		for item in B.standing(s):
+			book.closing_worth.append(item.worth)
+		for k in book.phase_times:
+			book.phase_times[k]=snappedf(book.phase_times[k],0.1)
+		for k in book.round_times.size():
+			book.round_times[k]=snappedf(book.round_times[k],0.1)
+		for seat in s.seats:
+			book.rent_saved+=seat.dodged
+			book.rent_paid+=seat.rent
+			book.fees+=seat.fees
+
+func _read_result(s: Dictionary) -> void:
+	book.games[s.contest.game]+=1
+	if not s.contest.finale:
+		book.duels+=1
+		if s.contest.rig>=0:
+			book.rig+=1
+		else:
+			book.cut+=1
+	else:
+		book.queued+=s.overflow.size()
+	if not s.settlement.pool.voided:
+		book.matched+=1
+	for ticket in s.settlement.pool.tickets:
+		if ticket.amount>0:
+			book.orders+=1
+			if ticket.private: book.betrayals+=1
+
+func write(folder: String=FOLDER) -> bool:
+	if not closed or book.is_empty():
+		return false
+	if path!="":
+		return FileAccess.file_exists(path)
+	var absolute=ProjectSettings.globalize_path(folder)
+	if DirAccess.make_dir_recursive_absolute(absolute)!=OK:
+		return false
+	var target=absolute.path_join("Party-"+book.day+"-"+book.code+".json")
+	if FileAccess.file_exists(target):
+		return false
+	var file=FileAccess.open(target+".tmp",FileAccess.WRITE)
+	if not file:
+		return false
+	file.store_string(JSON.stringify(book,"  ")+"\n")
+	file.flush()
+	var result=file.get_error()
+	file.close()
+	if result!=OK or DirAccess.rename_absolute(target+".tmp",target)!=OK:
+		return false
+	path=target
+	return true
