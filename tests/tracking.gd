@@ -71,7 +71,7 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 				var body=Rect2(neighbor.point+collider.position,collider.size)
 				if box.intersects(body):blocked+=1
 			if not Placards.LIMITS.encloses(box):outside+=1
-			if duo and absf(a.duration/2-a.t)<3.1 and box.intersects(Rect2(677,374,246,110)):blocked+=1
+			if duo and absf(a.duration/2-a.t)<3.1 and box.intersects(Placards.HANDOFF.grow(5)):blocked+=1
 			if a.t<0.57 and box.intersects(Rect2(701,301,198,211)):blocked+=1
 			occupied.append(box)
 			var delta=box.get_center()-label.point

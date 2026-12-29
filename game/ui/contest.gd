@@ -398,7 +398,7 @@ func _handoff(s: Dictionary,local: Array) -> void:
 			if not gunners.is_empty():labels.append("Aim   "+" + ".join(gunners))
 			seats="     /     ".join(labels)
 	# Keep instructions in the infield, clear of cars and the outside line.
-	panel(Rect2(629,368,342,121),BLACK,14,3,GOLD)
+	panel(Placards.HANDOFF,BLACK,14,3,GOLD)
 	text(line,639,405,322,37,GOLD,BIG,M)
 	text(seats,642,452,316,22,color,BOLD,M)
 

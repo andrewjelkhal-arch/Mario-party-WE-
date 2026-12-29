@@ -2,6 +2,7 @@ extends RefCounted
 ## Label centers are points. Grow the occupied rectangles by the radius
 ## of one label and project its preferred center onto the nearest free space.
 ## Stay close to the previous offset to avoid flicker in a moving crowd.
+const HANDOFF=Rect2(629,368,342,121)
 const HEIGHT=29.0
 const ABOVE=Vector2(0,-20)
 const BODY=[Rect2(-30,-2,60,92),Rect2(-36,-1,72,59)]
@@ -21,7 +22,7 @@ func arrange(s: Dictionary,anchors: Dictionary,local: Array,generation: int,delt
 	for i in anchors:
 		if race or a.actors[i].out<=0.01:points[i]=anchors[i]
 	var exclusions=[]
-	if duos and absf(a.duration/2.0-a.t)<3.1:exclusions.append(Rect2(677,374,246,110))
+	if duos and absf(a.duration/2.0-a.t)<3.1:exclusions.append(HANDOFF.grow(5))
 	if s.phase=="countdown" or a.t<0.57:exclusions.append(Rect2(701,301,198,211))
 	begin(points,race,generation,delta,exclusions)
 	var labels=[]
