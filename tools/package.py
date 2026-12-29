@@ -44,7 +44,7 @@ def verify():
     # Detect stale exports without requiring equal PCKs across targets.
     sources = [p for p in (ROOT / "game").rglob("*") if p.is_file() and
                ".godot" not in p.parts and p.suffix in (".gd", ".gdshader", ".tscn",
-               ".png", ".ttf", ".ogg", ".wav", ".godot", ".html", ".tres")]
+               ".png", ".ttf", ".mp3", ".ogg", ".wav", ".godot", ".html", ".tres", ".import", ".cfg")]
     latest = max(p.stat().st_mtime for p in sources)
     packs = [mac / "Contents/Resources" / (NAME + ".pck"), BUILD / "Web/index.pck"]
     packs.extend(BUILD / os_name / (NAME + ".pck") for os_name in ("Linux", "Windows"))
@@ -91,8 +91,14 @@ def copy_game(os_name, dest):
             shutil.copytree(src, dest / item, ignore=shutil.ignore_patterns(".DS_Store"))
         else:
             shutil.copy2(src, dest)
-    if os_name == "Mac":
-        shutil.copy2(ROOT / "server/Browser playtest.command", dest / "server")
+    suffix = {"Mac": "command", "Linux": "sh", "Windows": "cmd"}[os_name]
+    script = "Browser playtest." + suffix
+    template = ROOT / "server" / ("Browser playtest.command" if suffix == "sh" else script)
+    target = dest / "server" / script
+    if os_name == "Windows":
+        target.write_bytes(template.read_text().replace("\n", "\r\n").encode("ascii"))
+    else:
+        shutil.copy2(template, target)
 
 
 def package(folder, target):

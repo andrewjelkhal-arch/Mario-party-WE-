@@ -9,6 +9,7 @@ import {networkInterfaces} from 'node:os'
 import {dirname, join, extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
+import {createInterface} from 'node:readline'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -21,12 +22,30 @@ function option(flag, fallback) {
 const loopback = '127.0.0.1'
 const available=Object.values(networkInterfaces()).flat().filter(i=>i?.family==='IPv4'&&!i.internal).map(i=>i.address)
 const privateIP = a => isIPv4(a) && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)
-const lan=available.filter(privateIP)
+const lan=[...new Set(available.filter(privateIP))]
 if(args.includes('--list')) {
   console.log(lan.length?lan.join('\n'):'No private IPv4 address found')
   process.exit(0)
 }
-const bind=option('--bind',loopback)
+async function chooseNetwork() {
+  if(args.includes('--bind') || args.includes('--origin')) throw Error('Choose the network here or provide a bind address, not both.')
+  const choices=[loopback,...lan]
+  console.log('\n   CAPITALIST PARTY    /    PRIVATE BROWSER PLAYTEST\n')
+  console.log('   1. Just this computer')
+  for(let i=1;i<choices.length;i++)console.log('   '+(i+1)+'. Trusted network at '+choices[i])
+  console.log(lan.length?'\nNetwork play lets anyone on that network open the page and create rooms.':
+    '\nNo private IPv4 address found. Connect to your network and try again for group play.')
+  process.stdout.write('Choose a number, or press Enter for this computer only. ')
+  const input=createInterface({input:process.stdin,output:process.stdout,crlfDelay:Infinity})
+  let answer
+  for await(const line of input){answer=line.trim()||'1';break}
+  if(!answer||!/^\d+$/.test(answer)||!choices[Number(answer)-1]) {
+    console.error('No server started.')
+    process.exit(1)
+  }
+  return choices[Number(answer)-1]
+}
+const bind=args.includes('--choose')?await chooseNetwork():option('--bind',loopback)
 if(bind!==loopback&&!lan.includes(bind)) throw Error('Use the default loopback or one private local address from --list.')
 const port=Number(option('--port',8787))
 if(!Number.isInteger(port)||port<1024||port>65535) throw Error('Use a port between 1024 and 65535.')

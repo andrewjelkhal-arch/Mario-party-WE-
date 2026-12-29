@@ -2,9 +2,9 @@
 
 The desktop game runs on its own. This optional launcher serves the **same 3D game** in a desktop browser and runs the rules on a separate local Godot process. Each invitation is for one private room. One service can run up to twelve rooms, subject to machine capacity. Players can also choose local play without joining a service.
 
-## Start on a Mac
+## Start from a playtest package
 
-Open **Browser playtest.command** in this folder. Return starts a room service just for this Mac. Choose a listed private address only to host on a trusted network. Anyone who can reach the selected address can load the game and create a new room. Keep the terminal open. Press Control+C in that terminal to end every room on the service.
+In the server folder, open **Browser playtest.command** on macOS or **Browser playtest.cmd** on Windows. On Linux, run **Browser playtest.sh** in a terminal. Press Enter for this computer only. Choose a listed private address only to host on a trusted network. Anyone who can reach the selected address can load the game and create a new room. Keep the terminal open. Press Control+C in that terminal to end every room on the service.
 
 1. Choose **Host Online**, set your seats and open the room.
 2. Click **Copy invite**. Send the link privately. Friends on the same network can open it in a browser. Guests with the matching desktop game can also paste the link in **Join Room**. A guest on the same website can type the eight-character key.
@@ -18,7 +18,7 @@ The launcher needs Node.js 22 or newer and the matching native executable. Guest
 For a packaged build, extract the entire folder, open a terminal in the folder containing the game and run
 
 ```sh
-node server/start.mjs --launch
+node server/start.mjs --choose --launch
 ```
 
 Keep the executable next to the server folder. The static files live in `server/Web`. On Linux, if extraction dropped the executable bit, restore it with `chmod +x "Capitalist Party.x86_64"`.
@@ -29,7 +29,7 @@ From the project root after exporting **Browser**, run
 node server/start.mjs --source --port 8787
 ```
 
-The source option uses Godot from `tools/godot.sh` or `GODOT_BIN`. Without that option, a development checkout prefers an exported game at `build/Mac`, `build/Windows` or `build/Linux`, plus the static files under `build/Web`. Supply paths explicitly with `--game` and `--web`. The default listener is `127.0.0.1`. Use `--list` to find eligible addresses, then supply the intended address with `--bind`. Add `--launch` to open your browser. Each game uses a WebSocket on the same host and port as the page.
+The source option uses Godot from `tools/godot.sh` or `GODOT_BIN`. Without that option, a development checkout prefers an exported game at `build/Mac`, `build/Windows` or `build/Linux`, plus the static files under `build/Web`. Supply paths explicitly with `--game` and `--web`. The default listener is `127.0.0.1`. With `--choose` the launcher asks for the listening address. Use `--list` to find eligible addresses, then supply the intended address with `--bind`. Add `--launch` to open your browser. Each game uses a WebSocket on the same host and port as the page.
 
 For an existing, access-controlled HTTPS service, set `--origin` to its full HTTPS origin without a trailing slash. The launcher then binds only to loopback. An existing reverse proxy must preserve the original Host and forward upgrades at `/room` to that same port. Use dedicated access controls for that network. The launcher has no account system, billing, directory or persistence. No internet deployment or relay is included. Direct LAN play sends traffic in the clear. Use only with people and networks you trust.
 
