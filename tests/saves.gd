@@ -22,6 +22,8 @@ func _initialize() -> void:
 		quit(1)
 		return
 	integrity()
+	for game in C.TITLES.size():
+		for course in 4: arena_checkpoint(game,course)
 	for duo in [false,true]:
 		for locals in [1,2,4]:
 			roundtrip(duo,locals)
@@ -60,6 +62,35 @@ func integrity() -> void:
 	check(after.save("auto",room,dev) and not after.damage.has("auto"),"repair next generation")
 	var record=after.read("auto")
 	if not record.is_empty():
+		var cases=[
+			func(r):r.state.seats[0].pos=C.SPACES,
+			func(r):r.state.lots[0].owner=2,
+			func(r):r.state.accounts[0].erase("cash"),
+			func(r):r.state.priority[1]=r.state.priority[0],
+			func(r):r.state.round_order.clear(),
+			func(r):r.state.receipts=[{"rows":[]}],
+			func(r):r.private.decisive_at.erase(0),
+			func(r):r.private.deck=[-1],
+			func(r):r.state.duration=INF,
+			func(r):r.state.epoch=-1,
+			func(r):r.devices.append(-2);r.locals.append(1)
+		]
+		for i in cases.size():
+			var copy=record.duplicate(true)
+			cases[i].call(copy)
+			check(not Saves._valid(copy),"catch broken nested field %d"%i)
+		# A valid digest is insufficient if a generation contains unusable
+		# game data (for example a structurally incompatible update).
+		var unreadable=record.duplicate(true)
+		unreadable.state.accounts[0].history=[]
+		var bytes=var_to_bytes(unreadable)
+		var damaged=FileAccess.open(after._path("auto",2),FileAccess.WRITE)
+		damaged.store_buffer(Saves._hash(bytes))
+		damaged.store_buffer(bytes)
+		damaged.close()
+		var fallback=after.read("auto")
+		check(fallback.get("serial")==1 and after.damage.has("auto"),"recover previous generation for malformed account")
+		check(after.save("auto",room,dev) and not after.damage.has("auto"),"repair malformed generation")
 		record.state.lots[0].owner=12
 		check(not after._write("auto",record),"invalid owner refused")
 		record.format=91
@@ -76,6 +107,49 @@ func integrity() -> void:
 	room.launch(345)
 	check(not after.save("manual",room,dev),"practice never saved")
 	room.stop()
+
+func arena_checkpoint(game: int,course: int) -> void:
+	var room=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	room.open(8,1,true,12,-1)
+	room.launch(636+game*100+course)
+	var s=room.state
+	room.game.venues[game]=course
+	room.game._finale(game)
+	for i in 8:room.game.decide(i,s.epoch,"bet",i/2,C.MIN_STAKE)
+	room.game._brief()
+	room.game._stage("live",s.arena.duration)
+	for i in 795:room.game.tick(C.TICK,[],{})
+	var label="%s course %d"%[C.TITLES[game],course]
+	if not check(s.phase=="live" and store.save("manual",room,[-1]),"midgame "+label):return
+	var record=store.read("manual")
+	var invalid=record.duplicate(true)
+	invalid.state.bets[0].pick=9999
+	check(not Saves._valid(invalid),"impossible bet "+label)
+	invalid=record.duplicate(true)
+	invalid.state.contest.sides[0][0]=1
+	check(not Saves._valid(invalid),"impossible roster "+label)
+	invalid=record.duplicate(true)
+	invalid.state.arena.actors.erase(0)
+	check(not Saves._valid(invalid),"missing contestant "+label)
+	invalid=record.duplicate(true)
+	match game:
+		0:invalid.state.arena.actors[0].p.x=INF
+		1:invalid.state.arena.actors[0].rock=555
+		2:invalid.state.arena.cars[0].gunner=7
+	check(not Saves._valid(invalid),"impossible physics state "+label)
+	var copy=Room.new()
+	if not check(store.restore("manual",copy,[-1])==[-1],"resume "+label):return
+	loads+=1
+	for i in 3000:
+		room.game.tick(C.TICK,[],{})
+		copy.game.tick(C.TICK,[],{})
+		if s.phase=="result":break
+	check(s.phase=="result" and s==copy.state and copy.game.rng.state==room.game.rng.state,"identical finish "+label)
+	check(store.save("manual",room,[-1]),"settled "+label)
+	room.stop()
+	copy.stop()
 
 func restore(store,room,devices: Array) -> bool:
 	var backup=Room.new()
@@ -171,7 +245,8 @@ func sealed_offers() -> void:
 	var room=Room.new()
 	room.open(8,2,true,12,-1)
 	room.launch(417)
-	room.state.turn=4
+	room.state.number=room.state.round_order.find(4)
+	room.game._turn()
 	room.state.seats[4].pos=1
 	room.game.seated=[0,1]
 	room.game._land()

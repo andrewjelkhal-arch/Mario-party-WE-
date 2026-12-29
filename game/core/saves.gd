@@ -5,7 +5,8 @@ extends RefCounted
 const C=preload("res://core/config.gd")
 const Match=preload("res://core/match.gd")
 const SLOTS=["auto","manual"]
-const FORMAT=1
+const Checkpoint=preload("res://core/checkpoint.gd")
+const FORMAT=2
 const LIMIT=262144
 const DURING_ARENA=6.0
 const PRIVATE_FIELDS=["sealed","seated","deck","finales","last_finale","oldest_finale","duel_counts",
@@ -65,7 +66,7 @@ static func _valid(entry: Dictionary) -> bool:
 		if not i is int or i<0 or i>=count or i in seen:return false
 		seen.append(i)
 	for device in entry.devices:
-		if not device is int or device< -2:return false
+		if not device is int or device< -2 or entry.devices.count(device)!=1:return false
 	for i in count:
 		var seat=s.seats[i]
 		if not seat is Dictionary or not seat.get("face") is int or seat.face<0 or seat.face>=C.MAX_PLAYERS:return false
@@ -77,7 +78,7 @@ static func _valid(entry: Dictionary) -> bool:
 	var blank=Match.new()
 	for field in PRIVATE_FIELDS:
 		if typeof(entry.private.get(field))!=typeof(blank.get(field)):return false
-	return true
+	return Checkpoint.board(s,entry.private)
 
 func _load_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path): return {}
