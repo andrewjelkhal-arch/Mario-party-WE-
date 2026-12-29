@@ -175,8 +175,9 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 						a.gold+=SEAM_BONUS
 						a.shine=SHINE_TIME
 				if a.hp[lane]==0 and s.rows[a.rock*3+lane]==7:
-					a.blasts=mini(RELOAD,a.blasts+1)
-					a.crate=0.55
+					if a.blasts<RELOAD:
+						a.blasts+=1
+						a.crate=0.55
 					supply.append(i)
 				s.event={"type":"blast" if blast else "dig","i":i,"t":s.t}
 			if a.hp[lane]<=0:

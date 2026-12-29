@@ -48,6 +48,18 @@ func miners() -> void:
 		check(Wire.unpack(copy,Wire.pack(s)) and copy.actors[1].blasts==1 and copy.actors[1].supply>0,"replay and guests see supply")
 		Mine.step(s,{0:IDLE,1:IDLE,2:PRESS,3:PRESS},C.TICK)
 		check(s.actors[2].blasts==2 and s.actors[3].blasts==2,"simultaneous shared supplies")
+	for fill in range(Mine.RELOAD+1):
+		var s=Mine.make([0,1],[[0,1]],-1,6829)
+		var f=s.actors[0]
+		f.blasts=fill
+		f.rock=4
+		f.hp=[3,1,4]
+		f.z=5.0
+		s.rows[13]=7
+		s.actors[1].blasts=0
+		Mine.step(s,{0:PRESS,1:IDLE},C.TICK)
+		check(f.blasts==mini(fill+1,Mine.RELOAD) and (f.crate>0)==(fill<Mine.RELOAD),"announce only dynamite that fit")
+		check(s.actors[1].supply>0 and s.actors[1].blasts==1,"a full bag still sends spare powder")
 	var mine=Mine.make([0,1],[[0],[1]],-1,674)
 	mine.rows[4]=6
 	mine.rows[7]=4
