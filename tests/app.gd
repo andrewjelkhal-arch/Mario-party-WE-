@@ -1,7 +1,13 @@
 extends SceneTree
 ## End-to-end interaction with the game scene. Only the clock and input are
 ## external, no debug choice helpers and no direct edits to the match.
-const Game=preload("res://main.tscn")
+# A synthetic button event alone does not add a device to the OS inventory.
+# Install an actual seat in that inventory for the controller-only join.
+class Game:
+	extends "res://main.gd"
+	var connected_pad=false
+	func available_devices() -> Array:
+		return [-2,-1,0] if connected_pad else [-2,-1]
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
 var app
@@ -159,7 +165,7 @@ func spectator_controls() -> void:
 func start() -> void:
 	seed(725144)
 	spectator_controls()
-	app=Game.instantiate()
+	app=Game.new()
 	app.test_mode=true
 	app.ui.measure=measure
 	root.add_child(app)
@@ -1114,6 +1120,7 @@ func keypad() -> void:
 		app._close()
 		await draw()
 		return
+	app.connected_pad=true
 	choose_on_pad("keypad")
 	await draw()
 	choose_on_pad("key_3")
@@ -1138,7 +1145,10 @@ func keypad() -> void:
 		OS.delay_usec(700)
 	expect(app.room.connected and app.page=="lobby" and app.room.seats==[1],"controller-only loopback")
 	expect(app.join_code.is_empty() and app.keypad.draft.is_empty(),"no old link in the guest lobby")
+	expect(app.devices==[0] and app.device(1)==0,"joining pad owns its guest seat")
 	app._close()
+	app.connected_pad=false
+	app._joy_changed(0,false)
 	host.stop()
 	await draw()
 

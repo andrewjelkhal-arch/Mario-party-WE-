@@ -38,6 +38,7 @@ func home() -> void:
 	for x in [239,386]:
 		if x==386 and app.browser: continue
 		sparkle(Vector2(x,809),4)
+	_quick_match()
 	if not app.reports.is_empty():
 		var y=752 if app.last_clips.is_empty() else 677
 		var report_box=Rect2(1142,y,385,63)
@@ -58,6 +59,22 @@ func home() -> void:
 		text("HIGHLIGHT REEL",1206,781,233,31,ink,BIG)
 		text(str(app.last_clips.size()),1455,781,47,30,BLACK if hot else GOLD,BIG,M)
 	text("BULLION BAY    /    PLAYTEST  "+str(ProjectSettings.get_setting("application/config/version")),1080,851,462,16,Color("edf3eae0"),BOLD,R,2)
+
+func _quick_match() -> void:
+	var row=int(not app.reports.is_empty())+int(not app.last_clips.is_empty())
+	var y=719-75*row
+	var box=Rect2(1142,y,385,96)
+	var hot=hit("quick",box)
+	var ink=BLACK if hot else WHITE
+	var accent=BLACK if hot else COOL
+	slash(box.grow(2),WHITE if hot else COOL,11)
+	slash(box,COOL if hot else NAVY,11)
+	for k in 2:
+		var p=Vector2(1173+16*k,y+46)
+		draw_colored_polygon(PackedVector2Array([p+Vector2(0,-13),p+Vector2(0,13),p+Vector2(16,0)]),accent)
+	text("QUICK MATCH",1224,y+33,280,39,ink,BIG)
+	var detail="%d rounds   •   You vs. %d bots"%[C.QUICK,C.QUICK_TABLE-1]
+	text(detail,1224,y+69,280,21,accent,BOLD)
 
 func _wordmark() -> void:
 	# Four ink layers give the original display type a chunky physical edge.
@@ -405,8 +422,8 @@ func save_confirm() -> void:
 	var title="Open manual save?"
 	var body="Resuming this copy will replace the current automatic save. The manual copy stays available."
 	var yes="Open match"
-	if action=="new_match":
-		title="Start a new match?"
+	if action in ["new_match","quick"]:
+		title="Start a quick match?" if action=="quick" else "Start a new match?"
 		var existing=app.saves.slots.auto
 		body="Starting will replace your automatic save from round %d of %d. Your manual save stays available."%[existing.round,existing.rounds]
 		yes="Start match"

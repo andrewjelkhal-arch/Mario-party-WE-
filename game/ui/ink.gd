@@ -331,6 +331,15 @@ func nav(dir: Vector2) -> void:
 	if reference.is_empty():
 		focus=cards.front().id
 		return
+	# The artwork separates the main stack from the right-hand short cuts.
+	# Pure distance would send Right on Play Local down to Settings.
+	if app and app.page=="home" and app.modal=="":
+		if dir==Vector2.RIGHT and focus in ["local","continue","host","join","arcade","learn"]:
+			focus="quick"
+			return
+		if dir==Vector2.LEFT and focus=="quick":
+			focus="local"
+			return
 	var best=INF
 	var next=focus
 	var wrap_id=focus

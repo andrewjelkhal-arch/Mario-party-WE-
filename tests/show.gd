@@ -55,13 +55,17 @@ func setup(mode: String):
 		if mode=="replace":app.activate("read_manual")
 		return
 	app.saves.slots={}
-	if mode=="archive":
+	if mode in ["archive","home_full"]:
+		if mode=="home_full":app.reports=[{},{}]
 		app.last_clips=[{},{},{}]
 		app.ui.focus="previous_match"
 		return
 	if mode=="access":
 		app.goto("settings")
 		app.activate("access")
+		return
+	if mode=="quick":
+		app.activate("quick")
 		return
 	if mode=="home":
 		return

@@ -91,7 +91,8 @@ var latest_device=-2
 # A solo player can go from the title to their first roll with one input.
 # Direct seat changes and couch groups take precedence over that convenience.
 var seats_chosen=false
-var before_lesson={}
+var previous_seats={}
+var quick_input=-2
 var sheet=0
 var medal_page=-1
 var finish_time=0.0
@@ -339,6 +340,9 @@ func device(i: int) -> int:
 	return devices[idx] if idx>=0 and idx<devices.size() else -2
 
 func _menu_confirm(dev: int,id: String) -> void:
+	if id=="quick":
+		_offer_quick(dev)
+		return
 	var starting=page=="home" and id in ["local","host","join"]
 	starting=starting or (page=="arcade" and (id.begins_with("game") or (id.begins_with("course") and id.length()==8)))
 	starting=starting or (page in ["setup","join"] and id=="connect")
@@ -570,10 +574,10 @@ func _close(next: String="home") -> void:
 	restore_pending=false
 	saves.suppressed=false
 	resumed=false
-	if not before_lesson.is_empty():
-		devices=before_lesson.devices
-		locals=before_lesson.locals
-		before_lesson={}
+	if not previous_seats.is_empty():
+		devices=previous_seats.devices
+		locals=previous_seats.locals
+		previous_seats={}
 	join_code=""
 	online=false
 	practice=-1
@@ -955,6 +959,8 @@ func back() -> void:
 		save_target=""
 		if target=="new_match":
 			show_menu("","launch")
+		elif target=="quick":
+			show_menu("","quick")
 		elif target=="manual_write":
 			show_menu("pause","bookmark")
 		else:
@@ -1077,6 +1083,30 @@ func _respond(which: String) -> void:
 		audio.play("select")
 		_sync()
 
+func _offer_quick(dev: int) -> void:
+	if page!="home" or modal!="":return
+	quick_input=dev
+	if saves.slots.has("auto"):
+		save_target="quick"
+		show_menu("save_confirm","resume")
+	else:
+		_start_quick()
+
+func _start_quick() -> void:
+	if page!="home":return
+	if not room.open(C.QUICK_TABLE,1,false,C.QUICK,-1,false,C.NET_PORT,skill):
+		show_menu("","quick")
+		toast(room.error)
+		return
+	previous_seats={"devices":devices.duplicate(),"locals":locals}
+	devices=[quick_input if quick_input in available_devices() else -2]
+	locals=1
+	online=false
+	practice=-1
+	audio.play("select")
+	room.launch()
+	goto("match")
+
 func drill_focus() -> String:
 	return "drill_play" if room.state.drill.state=="done" else "drill_go"
 
@@ -1088,7 +1118,7 @@ func _drill_exit() -> void:
 func _train(index: int) -> void:
 	if page!="arcade" or modal!="":return
 	if not room.launch_drill(index):return
-	before_lesson={"devices":devices.duplicate(),"locals":locals}
+	previous_seats={"devices":devices.duplicate(),"locals":locals}
 	devices=[latest_device if latest_device in available_devices() else -2]
 	locals=1
 	online=false
@@ -1279,7 +1309,9 @@ func activate(id: String) -> void:
 			if modal!="save_confirm": return
 			var target=save_target
 			save_target=""
-			if target=="new_match" and page=="lobby" and room.mode=="couch":
+			if target=="quick":
+				_start_quick()
+			elif target=="new_match" and page=="lobby" and room.mode=="couch":
 				room.launch()
 				if not room.state.is_empty(): goto("match")
 			elif target=="manual_write":
@@ -1294,6 +1326,9 @@ func activate(id: String) -> void:
 					show_menu("",saves.initial_focus())
 				toast("Saved match removed." if success else saves.failure)
 			else: load_local(target)
+		"quick":
+			_offer_quick(devices.front())
+			return
 		"local","host","join":
 			practice=-1
 			online=id!="local"
@@ -1305,8 +1340,8 @@ func activate(id: String) -> void:
 			if id=="other_lesson":
 				if not room.state.get("lesson",false) or room.state.phase!="finish":return
 				role="challenger" if room.state.lesson_role=="landlord" else "landlord"
-			if before_lesson.is_empty():
-				before_lesson={"devices":devices.duplicate(),"locals":locals}
+			if previous_seats.is_empty():
+				previous_seats={"devices":devices.duplicate(),"locals":locals}
 			var wanted=latest_device
 			devices=[wanted if wanted in available_devices() else -2]
 			locals=1

@@ -11,6 +11,7 @@ const FULL_OPENERS = [0,7,4,3,6,5,2,1]
 const ROUNDS = 12
 const LOCAL_WINDOW_SCALE = 2.0
 const QUICK = 4
+const QUICK_TABLE = 4
 const MIN_ROUNDS = 8
 const MAX_ROUNDS = 15
 # Rounded planning ranges for the setup screen. Include time to read, but
