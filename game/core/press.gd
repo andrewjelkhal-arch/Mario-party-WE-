@@ -21,8 +21,10 @@ static func _tally(s: Dictionary) -> Array:
 		var actor=s.arena.actors[side.front()]
 		match s.contest.game:
 			0:totals.append(actor.score)
-			1:totals.append(roundi(actor.z*10))
-			2:totals.append(roundi(s.arena.cars[actor.side].dist*100))
+			1:totals.append(actor.gold if s.contest.get("special",false) else roundi(actor.z*10))
+			2:
+				var car=s.arena.cars[actor.side]
+				totals.append(car.stamps if s.contest.get("special",false) else roundi(car.dist*100))
 	return totals
 
 # The live desk and the final call use the same units and baseline. Once

@@ -488,9 +488,12 @@ func board(s: Dictionary) -> void:
 				_pick(s,"pay",("Pay rent   " if due==d.amount else "Pay last   ")+amount(due),x,y+449,w,false)
 			else:
 				text((guest+"    •    RENT "+amount(d.amount)+"   ×2 = "+cost).to_upper(),a,by,bw,19,HOT,BOLD)
-				text(C.TITLES[d.game].to_upper(),a,by+45,bw,44,WHITE,BIG)
-				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+97,bw,21,SILVER)
-				paragraph("Rig   /   "+C.PERKS[d.game],a,by+164,bw,21,COOL)
+				var layout=d.get("course",0)
+				text(C.TITLES[d.game].to_upper(),a,by+(36 if layout else 45),bw,39 if layout else 44,WHITE,BIG)
+				if layout:text(C.course(d.game,layout%2==1,layout>=2),a,by+71,bw,21,GOLD,BOLD)
+				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+112 if layout else by+97,bw,21,SILVER)
+				var detail=C.perk(d.game,layout%2==1,layout>=2,layout>0)
+				paragraph("Rig   /   "+detail,a,by+174 if layout else by+164,bw,21,COOL)
 				_pick(s,"cut","Take the cut",x,y+377,w,true)
 				_pick(s,"rig","Play rigged",x,y+449,w,false)
 		"notice":
@@ -568,7 +571,12 @@ func wagering(s: Dictionary) -> void:
 		body=C.TWIST_TIPS[s.contest.game]
 	if not side and s.contest.get("special",false):body=C.OBJECTIVES[s.contest.game]
 	if not side and not s.contest.finale:
-		body=["Score the most hits and knockouts.","Dig to the giant gem first.","Lead the race at the closing bell."][s.contest.game]
+		if s.contest.special:
+			body=["Score inside the moving ring.","Mine stars for the most gold.","Most gates wins. Laps break ties."][s.contest.game]
+		elif s.contest.twist:
+			body=["Land hits and dodge the safe.","Dig past gates to reach the gem.","Lead the race. Watch for vans."][s.contest.game]
+		else:
+			body=["Score the most hits and knockouts.","Dig to the giant gem first.","Lead the race at the closing bell."][s.contest.game]
 	text(body,65,223,886 if side or s.contest.finale else 468,26,SILVER,BODY)
 	clock_arc(Vector2(1428,107),s,56)
 	menu_icon()
@@ -652,7 +660,7 @@ func wagering(s: Dictionary) -> void:
 			text("VS",759,350,86,49,GOLD,BIG,M)
 		var note="Winning stakes come back first. Unmatched bets are refunded."
 		if c.rig>=0:
-			note=s.seats[c.rig].name+" plays rigged    /    "+C.PERKS[c.game]
+			note=s.seats[c.rig].name+" plays rigged    /    "+C.perk(c.game,c.twist,c.special)
 		elif not c.hosts.is_empty():
 			var names=PackedStringArray()
 			for i in c.hosts:
@@ -683,7 +691,14 @@ func wagering(s: Dictionary) -> void:
 	if s.get("lesson",false):
 		text("Take your time. Change your stake with up or down, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
 		return
-	text("Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side." if not side else "Left / right   Change prediction      •      Second button   Pass",68,852,1465,21,SILVER,BODY,M)
+	var help="Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side."
+	if side:
+		help="Left / right   Change prediction      •      Second button   Pass"
+	elif local.all(func(i):return not orders.can_change(s,i)):
+		help="Up / down   Change stake      •      Back your own side or pass. Unmatched bets are refunded."
+	elif local.all(func(i):return orders.can_change(s,i)):
+		help="Left / right   Pick      •      Up / down   Stake      •      Back either side or pass."
+	text(help,68,852,1465,21,SILVER,BODY,M)
 
 func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
 	var c=s.contest

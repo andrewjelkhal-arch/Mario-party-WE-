@@ -16,7 +16,9 @@ func expect(ok: bool,label: String) -> void:
 
 func _initialize() -> void:
 	for game in 3:
-		for variant in 4:simulate(game,variant)
+		for variant in 4:
+			simulate(game,variant)
+			landlord(game,variant)
 	subjects()
 	bookmarks()
 	retention()
@@ -74,6 +76,38 @@ func simulate(game: int,variant: int) -> void:
 		expect(duration<442 and reel.hold>1.25,"speed option fits native export frame cap")
 	reel.tempo=0
 	reel.stop()
+
+func landlord(game: int,variant: int) -> void:
+	var m=Game.new()
+	m.start(8,false,12,62159+variant,[])
+	var s=m.s
+	s.turn=7
+	m._contract(4,1,56,false)
+	s.contract.game=game
+	s.contract.course=variant
+	m._duel(true)
+	m._brief()
+	m._stage("live",s.arena.duration)
+	var take=Reel.new()
+	while s.phase=="live":
+		take.record(s,1,[7])
+		m.tick(C.TICK,[],{})
+	take.record(s,1,[7])
+	expect(take.collection.size()==1 and take.play(0),"record and start landlord duel")
+	if take.collection.is_empty():return
+	var cut=take.clip
+	for t in [cut.end,cut.start,(cut.end+cut.start)*0.5]:
+		expect(take.seek(t),"seek into duel")
+		var a=take.state.arena
+		expect(take.state.contest.rig==4 and not take.state.contest.finale,"landlord on screen")
+		expect(a.special==(variant>=2) and a.twist==(variant%2==1),"duel layout survives playback")
+		expect(a.duration==C.DUEL_SECONDS[game] and absf(a.t-t)<0.06,"duel clock")
+		var owner=a.actors[4]
+		if variant>=2:
+			match game:
+				0:expect(owner.get("sponsor",false) and not owner.chute,"sponsored ring")
+				1:expect(owner.gold>=C.RIG_START_GOLD,"landlord gold")
+				2:expect(a.cars[owner.side].stamps>=C.RIG_GATE_CREDIT,"landlord permit")
 
 func subjects() -> void:
 	# A pair wins together after P2 breaks through. The closest rival

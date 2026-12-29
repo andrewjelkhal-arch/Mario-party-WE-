@@ -124,7 +124,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 10
+const PROTOCOL = 11
 
 const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0
@@ -162,12 +162,34 @@ const LESSONS = [
 const RIG_REENTRY_FORCE = 23.0
 const RIG_REENTRY_RANGE = 7.8
 const RIG_MINE_START = 2
+const RIG_VAULT_START=1
+const RIG_VAULT_BLASTS=1
 const RIG_SPEED_PERCENT = 2
+# Objective duels use the same course as the full field. An owner must
+# still enter the ring, mine a route, or steer through the toll gates.
+const RIG_RING_TICKS=4
+const RIG_START_GOLD=2
+const RIG_GATE_CREDIT=1
 const PERKS = [
 	"Golden parachute • return with a shockwave",
 	"Insider route • start %d rows ahead"%RIG_MINE_START,
 	"Illegal engine • %d%% extra speed"%RIG_SPEED_PERCENT
 ]
+const SPECIAL_PERKS=[
+	"Double time • first %d ring scores count twice"%RIG_RING_TICKS,
+	"Gold advance • %d rows ahead and %d gold"%[RIG_MINE_START,RIG_START_GOLD],
+	"Express pass • start with %d gate credit"%RIG_GATE_CREDIT
+]
+const SHORT_PERKS=["Shockwave on first return","Start %d rows ahead"%RIG_MINE_START,"%d%% faster motor"%RIG_SPEED_PERCENT]
+const SHORT_SPECIAL=["First %d ring scores ×2"%RIG_RING_TICKS,"+%d rows and +%d gold"%[RIG_MINE_START,RIG_START_GOLD],"+%d gate at the start"%RIG_GATE_CREDIT]
+
+static func perk(game: int,twist: bool,special: bool,short: bool=false) -> String:
+	if game==1 and twist and not special:
+		var deal="+%d row and +%d blast"%[RIG_VAULT_START,RIG_VAULT_BLASTS]
+		return deal if short else "Master key • "+deal
+	if short:return SHORT_SPECIAL[game] if special else SHORT_PERKS[game]
+	return SPECIAL_PERKS[game] if special else PERKS[game]
+
 const TWISTS=["Wrecking crew","Vault lockdown","Rush hour"]
 const TWIST_TIPS=[
 	"Dodge the swinging safe. Counter on impact to hold your ground.",

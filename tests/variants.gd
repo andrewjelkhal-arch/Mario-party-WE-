@@ -7,6 +7,8 @@ const Roof=Arena.Roof
 const Mine=Arena.Mine
 const Road=Arena.Ride
 const Wire=preload("res://network/wire.gd")
+const Checkpoint=preload("res://core/checkpoint.gd")
+const Press=preload("res://core/press.gd")
 const IDLE={"dir":Vector2.ZERO,"a":false,"b":false}
 var passed=0
 var failed=0
@@ -21,8 +23,11 @@ func _initialize() -> void:
 	ring()
 	seams()
 	gates()
+	special_perks()
 	for game in C.TITLES.size():
 		rotation(game)
+		for variant in 4:
+			for rigged in [true,false]:duel(game,variant,rigged)
 		for duo in [false,true]:
 			for hazard in [false,true]:
 				simulate(game,duo,hazard)
@@ -38,7 +43,7 @@ func rotation(game: int) -> void:
 		check(s.phase=="bet" and s.contest.special==(visit%4>=2) and s.contest.twist==(visit%2!=0),"announce exact win condition before betting")
 		Game.B.settle(s,0,[],0)
 		m._prepare(game,[[0],[1]],false,1,-1,[],0,0)
-		check(not s.contest.twist and not s.contest.special,"keep rent duels on regular rules")
+		check(not s.contest.twist and not s.contest.special,"old contracts without a course start on ordinary rules")
 		Game.B.settle(s,0,[],0)
 
 func simulate(game: int,duo: bool,hazard: bool) -> void:
@@ -176,3 +181,75 @@ func gates() -> void:
 	a.cars[1].stamps=5
 	a.cars[1].dist=1.0003
 	check(Arena.standings(a).winners.size()==2,"shared finish on equal gate and displayed distance")
+
+func duel(game: int,variant: int,rigged: bool) -> void:
+	var m=Game.new()
+	m.start(8,false,12,751194)
+	var s=m.s
+	# The only sport different from both neighbouring finales is game.
+	m.last_finale=(game+1)%3
+	m.finales=[(game+2)%3]
+	m.duel_counts[game]=variant
+	s.turn=7
+	m._contract(4,1,56,false)
+	m._challenge()
+	check(s.contract.game==game and s.contract.course==variant,"owner sees exact course before choosing")
+	check(m.decide(4,s.epoch,"rig" if rigged else "cut"),"accept landlord choice")
+	var c=s.contest
+	check(not c.finale and c.twist==(variant%2==1) and c.special==(variant>=2),"repeat duel follows its own schedule")
+	check(c.proxy==(-1 if rigged else 4) and c.rig==(4 if rigged else -1),"only the playing landlord gets a perk")
+	check(Checkpoint.snapshot(s),"room rejoin during wager")
+	check(m.venues.is_empty(),"no finale course consumed by a duel")
+	for i in 8:
+		m.decide(i,s.epoch,"bet",0 if i==7 else 1,C.MIN_STAKE)
+	m._brief()
+	var a=s.arena
+	var initial=a.duplicate(true)
+	check(a.duration==C.DUEL_SECONDS[game],"all duel courses stay short")
+	if game==0:
+		check(a.actors[4].chute==(rigged and variant<2),"no parachute in the ring")
+		check(a.actors[4].get("sponsor",false)==(rigged and variant>=2),"ring bonus for playing owner only")
+	if game==1:
+		var speed=0 if not rigged else (C.RIG_VAULT_START if variant==1 else C.RIG_MINE_START)
+		check(Mine.depth(a)==C.DUEL_DEPTH and a.actors[4].z==speed and a.actors[4].score==speed,"short mine head starts")
+		check(a.actors[4].gold==(C.RIG_START_GOLD if rigged and variant>=2 else 0),"skipped gold")
+		check(a.actors[4].blasts==Mine.START_BLASTS+(C.RIG_VAULT_BLASTS if variant==1 and rigged else 0),"vault supply")
+	if game==2 and variant>=2:
+		check(a.cars[1].next_gate==0 and a.cars[1].stamps==(C.RIG_GATE_CREDIT if rigged else 0),"start credit skips no gate")
+		var broken=a.duplicate(true)
+		broken.cars[1].stamps+=1
+		check(not Wire.unpack(initial,Wire.pack(broken)),"cannot draw spare credits")
+	m._stage("live",a.duration)
+	var called=0
+	for frame in range(2300):
+		if Press.eligible(s,0):
+			check(m.decide(0,s.epoch,"call",1,s.desk.window),"bystander can call the variant")
+			called+=1
+		m.tick(C.TICK,[],{})
+		if s.phase!="live":break
+		if frame%53==0:
+			var fresh=initial.duplicate(true)
+			check(Wire.unpack(fresh,bytes_to_var(var_to_bytes(Wire.pack(a)))),"new guest can start with this frame")
+			check(Arena.standings(fresh).points==Arena.standings(a).points,"guest score agrees on the short course")
+			check(Checkpoint.snapshot(s),"room rejoin during alternate duel")
+	check(called>0 and s.phase=="result" and s.settlement.deals.size()==1,"complete alternate duel")
+	check(Checkpoint._contest(s),"restore alternate results")
+	var broken=s.duplicate(true)
+	broken.contract.course=(variant+1)%4
+	check(not Checkpoint._contest(broken),"changed contract rejected")
+	check(s.settlement.pool.hosts.is_empty()==rigged,"only take-the-cut receives house payment")
+
+func special_perks() -> void:
+	var a=Arena.make({"game":0,"roster":[0,1],"sides":[[0],[1]],"rig":1,"seed":765,"special":true,"finale":false})
+	var period=roundi(Roof.ZONE_PERIOD/C.TICK)
+	for k in period*(C.RIG_RING_TICKS+2):
+		a.actors[0].p=Roof.zone(a)+Vector2.RIGHT
+		a.actors[1].p=Roof.zone(a)+Vector2.LEFT
+		Roof.step(a,{0:IDLE,1:IDLE},C.TICK)
+		var scores=(k+1)/period
+		check(a.actors[0].score==scores,"challenger receives one point per ring interval")
+		check(a.actors[1].score==scores+mini(scores,C.RIG_RING_TICKS),"double scoring stops after the advertised intervals")
+	for game in [1,2]:
+		var s={"contest":{"game":game,"sides":[[0],[1]],"special":true},"arena":{"actors":{0:{"gold":12,"side":0},1:{"gold":33,"side":1}},
+			"cars":[{"stamps":1},{"stamps":3}]},"desk":{"phase":"watch","base":[1,2]}}
+		check(Press.gains(s)==([11,31] if game==1 else [0,1]),"spectator calls follow the course objective")

@@ -150,6 +150,7 @@ static func _markets(s: Dictionary,hidden: Dictionary) -> bool:
 		if not deal is Dictionary or not _index(deal.get("guest"),count) or not _index(deal.get("owner"),count):return false
 		if B.same(s,deal.owner,deal.guest) or not _index(deal.get("lot"),C.SPACES,-1):return false
 		if not _ints(deal,["amount","cut"]) or not deal.get("featured") is bool or not deal.get("bounty") is bool:return false
+		if not _index(deal.get("course",0),4):return false
 		if not deal.get("sponsored") is bool or deal.sponsored!=(deal.lot==-1): return false
 	if s.phase=="owner" and (not _index(s.contract.get("game"),C.TITLES.size()) or s.actor!=s.contract.owner):return false
 	if s.market_open!=(s.phase in ["bet","brief","countdown","live"]):return false
@@ -175,6 +176,7 @@ static func _receipts(s: Dictionary) -> bool:
 	for slip in s.receipts:
 		if not slip is Dictionary or not _index(slip.get("game"),C.TITLES.size()):return false
 		if not _ints(slip,["total","fee","round","proxy","rig"]):return false
+		if not _index(slip.get("course",0),4):return false
 		if not _index(slip.proxy,n,-1) or not _index(slip.rig,n,-1):return false
 		if not slip.get("voided") is bool or not slip.get("finale") is bool:return false
 		if _members(slip.get("sides"),n).is_empty() or not _distinct(slip.get("winners"),slip.sides.size()):return false
@@ -221,7 +223,9 @@ static func _contest(s: Dictionary) -> bool:
 	if not _index(c.district,C.DISTRICTS.size()) or c.skill!=s.skill:return false
 	if not c.finale:
 		if roster!=[s.contract.get("guest"),s.contract.get("owner")]:return false
-		if c.rig!=s.contract.owner and c.proxy!=s.contract.owner:return false
+		if (c.rig==s.contract.owner)==(c.proxy==s.contract.owner):return false
+		if c.proxy!=-1 and c.rig!=-1:return false
+		if s.contract.get("course",0)!=int(c.twist)+int(c.special)*2:return false
 		if not s.desk.is_empty() and not desk(s.desk,n):return false
 	if s.phase=="bet":return s.arena.is_empty()
 	var a=s.arena
@@ -232,6 +236,7 @@ static func _contest(s: Dictionary) -> bool:
 	for i in roster:
 		var actor=a.actors[i]
 		if actor.side!=base.actors[i].side:return false
+		if actor.get("sponsor",false)!=base.actors[i].get("sponsor",false):return false
 		if c.game==1 and (not _index(actor.lane,3) or not _index(actor.rock,a.rows.size()/3,-1)):return false
 		if actor.has("think_at") and (not actor.think_at is int or not _shape({"dir":Vector2.ZERO,"a":false,"b":false},actor.get("plan"))):return false
 	if c.game==1:
@@ -239,6 +244,7 @@ static func _contest(s: Dictionary) -> bool:
 	elif c.game==2:
 		for k in a.cars.size():
 			var car=a.cars[k]
+			if car.rig!=base.cars[k].rig:return false
 			if car.crew!=base.cars[k].crew or car.side!=k or car.gunner not in car.crew or car.driver not in car.crew:return false
 		for shot in a.shots:
 			if not _shape({"p":Vector2.ZERO,"v":Vector2.ZERO,"side":0,"life":0.0},shot) or not _index(shot.side,a.cars.size()):return false

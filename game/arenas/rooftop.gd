@@ -213,7 +213,8 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		var frame=roundi(s.t/C.TICK)
 		if frame%roundi(ZONE_PERIOD/C.TICK)==0:
 			for f in s.actors.values():
-				if inside(s,f):f.score+=1
+				if inside(s,f):
+					f.score+=2 if f.get("sponsor",false) and f.score<C.RIG_RING_TICKS*2 else 1
 
 static func _return_wave(s: Dictionary,i: int) -> void:
 	var f=s.actors[i]

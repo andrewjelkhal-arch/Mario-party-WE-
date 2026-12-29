@@ -377,7 +377,7 @@ func cinema() -> void:
 	var lower=767 if saved else 697
 	var sub=info.summary.outcome if end else ""
 	if not end and s.contest.rig>=0:
-		sub=s.seats[s.contest.rig].name+" rigged the game"
+		sub=s.seats[s.contest.rig].name+" rigged the game    /    "+C.perk(clip.game,a.twist,a.special)
 	if not sub.is_empty():
 		text(sub,165,lower+45,1270,24,GOLD,BOLD,M,5)
 	if end or absf(drive.playhead-event.moment_at)<1.14 or event.what in ["mark","finish","play"]:

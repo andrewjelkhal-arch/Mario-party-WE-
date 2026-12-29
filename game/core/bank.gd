@@ -420,9 +420,23 @@ static func record_receipt(s: Dictionary) -> void:
 		for offset in range(Entry.INTEREST,Entry.NET):
 			row[Entry.NET]+=row[offset]
 	s.receipts.push_front({"round":s.round,"game":c.game,"finale":c.finale,"proxy":c.proxy,
+		"course":int(c.get("twist",false))+int(c.get("special",false))*2,
 		"rig":c.rig,"sides":c.sides,"winners":r.stats.winners,"rows":rows,
 		"total":pool_info.total,"fee":pool_info.fee,"voided":pool_info.voided})
 	if s.receipts.size()>RECEIPT_LIMIT:s.receipts.pop_back()
+
+# Show one change per local wallet in controller order. A partner may be
+# on a different machine or controlled by a bot, but both totals count.
+static func impacts(s: Dictionary,receipt: Dictionary,local: Array) -> Dictionary:
+	var totals={}
+	for seat in local:
+		var team=s.seats[seat].team
+		if totals.has(team):continue
+		var main=holder(s,team)
+		var delta=receipt.rows[main][Entry.NET]
+		if s.duo:delta+=receipt.rows[main+1][Entry.NET]
+		totals[team]=delta
+	return totals
 
 static func pending(s: Dictionary) -> Array:
 	if s.get("phase")=="finish" or (s.get("phase")=="result" and s.contest.get("finale",false)):

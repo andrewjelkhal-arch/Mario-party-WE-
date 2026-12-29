@@ -143,6 +143,8 @@ func receipts(s: Dictionary) -> void:
 	text("Latest" if idx==0 else str(idx)+" back",492,91,143,21,WHITE,BOLD,M)
 	knob("next_bill",665,91,1,idx>0)
 	var event="Finale" if r.finale else "Rigged duel" if r.rig>=0 else "Rent duel   /   Temp"
+	var layout=r.get("course",0)
+	if layout>0:event+="    /    "+C.course(r.game,layout%2==1,layout>=2)
 	text("Round %d    /    %s    /    %s"%[r.round,C.TITLES[r.game],event],68,171,833,28,GOLD,BOLD)
 	var outcome="Shared first place" if r.winners.size()>1 else "Winner    "+_receipt_name(s,r,r.winners[0])
 	text(outcome,906,170,611,26,WHITE,BOLD,R)

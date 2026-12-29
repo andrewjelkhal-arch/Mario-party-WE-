@@ -100,7 +100,8 @@ func setup(mode: String):
 		app.practice=game_id
 		app.goto("setup")
 		return
-	app.room.open(count,locals,duo,12,game_id,false)
+	var duel_mode=mode.contains("house_")
+	app.room.open(count,locals,duo,12,-1 if duel_mode else game_id,false)
 	app.goto("lobby")
 	if mode=="rules" or mode=="multirules":
 		app.activate("rules")
@@ -183,6 +184,19 @@ func setup(mode: String):
 			if mode=="reports":app.activate("recent_reports")
 		else:app.activate("trend")
 		return
+	if duel_mode:
+		mode=mode.trim_prefix("house_")
+		s.turn=count-1
+		s.seats[s.turn].pos=1
+		B.buy(s,0,1)
+		m._land()
+		m._challenge()
+		s.contract.game=game_id
+		s.contract.course=int(app.room.lobby.twist)+int(app.room.lobby.special)*2
+		if mode!="owner":m._duel(true)
+		if mode not in ["owner","bet"]:
+			for i in count:m._pick(i,true)
+			m._brief()
 	if game_id<0:
 		if mode!="start":
 			for i in count:

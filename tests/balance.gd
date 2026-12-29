@@ -6,12 +6,14 @@ const C=preload("res://core/config.gd")
 const NAMES=["roof","mine","ride"]
 var rng=RandomNumberGenerator.new()
 var sample=false
+var layout=0
 
 func _initialize() -> void:
 	var args=OS.get_cmdline_user_args()
 	var n=clampi(int(args[0]),1,2000) if not args.is_empty() else 40
 	var game=int(args[1]) if args.size()>1 else -1
 	var base=int(args[2]) if args.size()>2 else 11190
+	layout=clampi(int(args[3]),0,3) if args.size()>3 else 0
 	sample=base>50000
 	rng.seed=base
 	print("DUEL,game,seed,attacker,owner,standard_win,rigged_win,standard_seconds,rigged_seconds,standard_margin,rigged_margin,extra_used,standard_tie,rigged_tie")
@@ -30,6 +32,8 @@ func run_pair(g: int,seed_value: int) -> void:
 		seed_value=rng.randi()
 	var lineup=[guest,owner]
 	var d={"finale":false,"game":g,"roster":lineup,"sides":[[guest],[owner]],"rig":-1,"seed":seed_value}
+	d.twist=layout%2==1
+	d.special=layout>=2
 	var results=[]
 	for rig in [-1,owner]:
 		d.rig=rig
@@ -50,9 +54,9 @@ func run_pair(g: int,seed_value: int) -> void:
 		if g==0:
 			margin=a.actors[owner].score-a.actors[guest].score
 		if g==1:
-			margin=a.actors[owner].z-a.actors[guest].z
+			margin=a.actors[owner].gold-a.actors[guest].gold if d.special else a.actors[owner].z-a.actors[guest].z
 		if g==2:
-			margin=a.cars[1].dist-a.cars[0].dist
+			margin=a.cars[1].stamps-a.cars[0].stamps if d.special else a.cars[1].dist-a.cars[0].dist
 		results.append({"win":victory,"tie":int(finish.size()>1),"seconds":a.t,"margin":margin,"used":used})
 	var left=results[0]
 	var right=results[1]

@@ -392,6 +392,9 @@ func _challenge() -> void:
 			s.seats[s.turn].name,s.seats[s.contract.owner].name],"duel")
 	else:
 		s.contract.game = _choose_game(false)
+		# Track duel courses separately so bystanders still get all four
+		# finales. Lock the terms before the landlord takes the decision.
+		s.contract.course=(duel_counts.get(s.contract.game,1)-1)%4
 		_stage("owner",C.DECISION_SECONDS,s.contract.owner)
 
 func _duel(rigged: bool) -> void:
@@ -483,8 +486,9 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	for side in sides:
 		roster.append_array(side)
 	s.desk={}
-	var twist=finale and venues.get(game,0)%2==1
-	var special=finale and venues.get(game,0)%4>=2
+	var course=venues.get(game,0)%4 if finale else s.contract.get("course",0)
+	var twist=course%2==1
+	var special=course>=2
 	if finale: venues[game]=venues.get(game,0)+1
 	s.contest = {"game":game,"skill":s.skill,"twist":twist,"special":special,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
 		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}

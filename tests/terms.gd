@@ -211,11 +211,15 @@ func receipts() -> void:
 			m._resolve()
 			check(s.receipts.size()==mini(n+1,B.RECEIPT_LIMIT),"bounded receipt history")
 			var rows=s.receipts[0].rows
+			var wallets=B.impacts(s,s.receipts[0],[7,2,3,0])
+			check(wallets.keys()==([3,1,0] if duo else [7,2,3,0]),"one local result per wallet in device order")
 			for group in s.accounts.size():
 				var member=B.holder(s,group)
 				var got=rows[member][B.Entry.NET]
 				if duo: got+=rows[member+1][B.Entry.NET]
 				check(got==B.worth(s,member)-before[group],"receipt equals wealth change for wallet %d"%group)
+				if group in wallets:
+					check(wallets[group]==got,"personal outcome includes every contribution and interest once")
 			check(B.pending(s).is_empty(),"no stale claims after settlement")
 
 func report_wait() -> void:

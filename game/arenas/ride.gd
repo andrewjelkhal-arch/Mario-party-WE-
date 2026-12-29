@@ -306,7 +306,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			var wanted: Vector2 = drive.dir.normalized() if active else tangent(c.theta)
 			c.f = c.f.rotated(clampf(c.f.angle_to(wanted),-dt*TURN_RATE,dt*TURN_RATE))
 			var speed = MAX_SPEED*(1.65 if c.boost>0 else 1.0)
-			if c.rig:
+			if c.rig and not s.get("special",false):
 				speed *= 1.0+C.RIG_SPEED_PERCENT*0.01
 			if not active:
 				speed *= 0.58

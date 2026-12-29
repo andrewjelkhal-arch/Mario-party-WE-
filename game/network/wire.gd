@@ -134,7 +134,8 @@ static func valid(a: Dictionary,data: PackedFloat32Array,event: Dictionary) -> b
 			var points=2*RACE_VECTOR.size()+RACE_SCALAR.find("stamps")
 			for k in a.cars.size():
 				var n=2+k*stride
-				if not _whole(data[n+gate],0,ceili(a.duration/C.TICK)) or not _whole(data[n+points],0,int(data[n+gate])):return false
+				var credit=C.RIG_GATE_CREDIT if a.get("special",false) and a.cars[k].rig else 0
+				if not _whole(data[n+gate],0,ceili(a.duration/C.TICK)) or not _whole(data[n+points],credit,int(data[n+gate])+credit):return false
 			for n in range(base,data.size(),SHOT_WORDS):
 				if not _whole(data[n+4],0,a.cars.size()-1) or data[n+5]<0 or data[n+5]>Ride.SHOT_LIFE+0.001:return false
 		_:return false

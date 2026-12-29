@@ -17,6 +17,25 @@ static func make(contest: Dictionary) -> Dictionary:
 		if arena.game==1: arena.rows=arena.rows.slice(0,3*C.DUEL_DEPTH)
 	if arena.game==1 and arena.special:Mine.mark_gold(arena)
 	if arena.game==2 and arena.special:arena.pads.clear()
+	if arena.twist and not arena.special and arena.game==1 and contest.rig>=0:
+		var miner=arena.actors[contest.rig]
+		miner.z=float(C.RIG_VAULT_START)
+		miner.score=C.RIG_VAULT_START
+		miner.blasts+=C.RIG_VAULT_BLASTS
+	if arena.special and contest.rig>=0:
+		var owner=arena.actors[contest.rig]
+		match arena.game:
+			0:
+				owner.chute=false
+				owner.sponsor=true
+			1:
+				# Credit the two skipped rows, which cannot be dug again.
+				owner.gold=C.RIG_START_GOLD
+			2:
+				# The permit is a score credit. The physical first gate
+				# still exists and must be approached in the usual order.
+				owner.score=C.RIG_GATE_CREDIT
+				arena.cars[owner.side].stamps=C.RIG_GATE_CREDIT
 	return arena
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:

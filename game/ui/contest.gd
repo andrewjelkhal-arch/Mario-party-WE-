@@ -33,7 +33,7 @@ func contest(s: Dictionary) -> void:
 
 func _rig_label(s: Dictionary) -> void:
 	var i=s.contest.rig
-	var perk=["Shockwave on first return","Start %d rows ahead"%C.RIG_MINE_START,"%d%% faster motor"%C.RIG_SPEED_PERCENT][s.contest.game]
+	var perk=C.perk(s.contest.game,s.contest.twist,s.contest.special,true)
 	lift(Rect2(18,17,355,63),NAVY,13,GOLD,4)
 	text("P%d   %s   /   RIGGED"%[i+1,s.seats[i].name],33,32,325,20,GOLD,BOLD,M)
 	text(perk,33,60,325,23,WHITE,BOLD,M)
@@ -128,14 +128,19 @@ func brief(s: Dictionary) -> void:
 	if s.contest.rig>=0:
 		var rig=s.contest.rig
 		var playing_rig=active==[rig]
-		if game==0:
+		if s.contest.special:
+			var owner=s.seats[rig].name
+			tip=["Score inside the moving ring." if not s.contest.twist else "Score inside the ring. Dodge the safe.",
+				"Dig stars. Blasts lose the bonus. Gem +%d."%Dig.EXIT_BONUS if not s.contest.twist else "Dig stars. Blast locked doors. Gem +%d."%Dig.EXIT_BONUS,
+				"Gates boost you. Laps break ties." if not s.contest.twist else "Hit gates. Dodge vans. Laps break ties."][game]
+			tip+="    /    "+owner+"    •    "+C.perk(game,s.contest.twist,true,true)
+		elif game==0:
 			var hint="Your first fall triggers a parachute. Landing sends a shockwave."
 			if not playing_rig:
 				hint="Counter the shockwave when %s lands."%s.seats[rig].name
-			tip="Shove for %d. Knockouts score %d. %s"%[Roof.HIT,Roof.KO,hint]
+			tip=("Dodge the swinging safe. " if s.contest.twist else "Shove for %d. Knockouts score %d. "%[Roof.HIT,Roof.KO])+hint
 		else:
-			var who="You get" if playing_rig else s.seats[rig].name+" gets"
-			tip+="    /    "+who+" "+C.PERKS[game].to_lower()+"."
+			tip+="    /    "+s.seats[rig].name+"    •    "+C.perk(game,s.contest.twist,false,true)
 	if game==1 and app.prefs.dig_toggle:
 		tip=tip.replace("Hold to dig.","Tap once to dig, again to stop.")
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
@@ -277,7 +282,12 @@ func roof(s: Dictionary) -> void:
 		var here=[]
 		for i in local:
 			if Roof.inside(a,a.actors[i]):here.append("P%d"%(i+1))
-		var label="Get in the gold ring" if here.is_empty() else "Scoring    "+", ".join(here)
+		var label=("Watch the gold ring" if local.is_empty() else "Get in the gold ring") if here.is_empty() else "Scoring    "+", ".join(here)
+		if s.contest.rig>=0:
+			var owner=s.contest.rig
+			var left=C.RIG_RING_TICKS-a.actors[owner].score/2
+			if left>0 and Roof.inside(a,a.actors[owner]):
+				label="P%d   /   DOUBLE SCORE    ×%d left"%[owner+1,left]
 		lift(Rect2(1115,21,364,56),NAVY,11,GOLD if here.is_empty() else COOL)
 		text(label,1124,46,343,22,GOLD if here.is_empty() else COOL,BOLD,M)
 	_wave_warning(s,local)
@@ -589,7 +599,14 @@ func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: b
 			avatar(s.seats[i].face,i,Vector2(x+81+j*44,mid),21)
 		var left=111 if pair.size()==1 else 165
 		var gap=316 if show_prizes else 248
-		text(side_name(s,idx),x+left,mid-1,w-left-gap,22,WHITE,BOLD)
+		var ours=pair.any(func(i):return i in app.room.seats and i!=s.contest.proxy)
+		var mark=0.0
+		if ours:
+			mark=65.0
+			var device="YOU" if app.room.seats.size()==1 else "LOCAL"
+			panel(Rect2(x+w-gap-mark,mid-15,mark-4,30),COOL,7)
+			text(device,x+w-gap-mark+2,mid-1,mark-8,16,BLACK,BOLD,M)
+		text(side_name(s,idx),x+left,mid-1,w-left-gap-mark,22,WHITE,BOLD)
 		text(_score_text(s,idx),x+w-gap,mid-1,208,21,SILVER,BOLD,R)
 		if show_prizes and r.prizes.has(pair[0]):
 			text(plus(r.prizes[pair[0]]),x+w-92,mid-1,73,21,COOL,BOLD,R)
@@ -613,7 +630,7 @@ func _rent_receipt(s: Dictionary) -> void:
 	var lot=C.space(s.contract.lot).name if s.contract.lot>=0 else "City lease"
 	var age=s.duration-s.timer
 	var still=app.prefs.motion
-	var rise=0.0 if still else 42*pow(1.0-clampf(age*4.0,0.0,1.0),3)
+	var rise=0.0 if still else -22*pow(1.0-clampf(age*4.0,0.0,1.0),3)
 	draw_set_transform(Vector2(67,432+rise))
 	panel(Rect2(0,8,776,353),Color("735634"),14)
 	panel(Rect2(0,0,776,353),sheet,14)
@@ -631,7 +648,7 @@ func _rent_receipt(s: Dictionary) -> void:
 	text(line,38,278,690,27,ink,BOLD)
 	var by=owner+" played rigged" if s.contest.rig>=0 else owner+" took the house cut"
 	if s.contest.rig>=0:
-		by+="    /    "+C.PERKS[s.contest.game].get_slice(" • ",0)
+		by+="    /    "+C.perk(s.contest.game,s.contest.twist,s.contest.special).get_slice(" • ",0)
 	else:
 		by+="    /    "+str(s.contest.cut)+"% with a "+str(C.HOST_GUARANTEE)+" minimum"
 	text(by,39,315,696,21,ink,BODY)
@@ -671,17 +688,43 @@ func _ledger(s: Dictionary) -> Array:
 			var shown=[]
 			for i in app.room.seats+r.pool.net.keys():
 				var net=r.pool.net.get(i,0)
-				if i in shown or net==0:
+				var label="Bet"
+				if not s.get("receipts",[]).is_empty():
+					var row=s.receipts.front().rows[i]
+					if row[B.Entry.INTEREST]:
+						net+=row[B.Entry.INTEREST]
+						label="After interest"
+					elif row[B.Entry.PERSONAL]:
+						label="Personal stake" if net<0 else "Personal win"
+				if i in shown or (net==0 and label!="After interest"):
 					continue
 				shown.append(i)
-				rows.append([s.seats[i].name+"   /   Bet",plus(net),COOL if net>0 else HOT])
+				rows.append([s.seats[i].name+"   /   "+label,plus(net),COOL if net>0 else HOT if net<0 else SILVER])
 	return rows
+
+func _my_change(s: Dictionary) -> void:
+	var changes=B.impacts(s,s.receipts.front(),app.room.seats)
+	if changes.is_empty():return
+	text("Net change",331,825,118,21,SILVER,BOLD)
+	var cell=minf(262.0,810.0/changes.size())
+	var x=457.0
+	for team_id in changes:
+		var value=changes[team_id]
+		var shade=COOL if value>0 else HOT if value<0 else SILVER
+		var who=B.holder(s,team_id)
+		var badge="Team "+str(team_id+1) if s.duo else ("You" if changes.size()==1 else "P"+str(who+1))
+		panel(Rect2(x,801,cell-12,48),NAVY,12,2,pc(who))
+		text(badge,x+14,824,76,21,WHITE,BOLD)
+		text(plus(value),x+90,824,cell-119,28,shade,BOLD,R)
+		x+=cell
 
 func result(s: Dictionary) -> void:
 	var r=s.settlement
 	var practice=s.practice>=0
 	draw_rect(ALL,Color("02112bd5"))
 	banner(C.TITLES[s.contest.game].to_upper(),67,80,251,COOL)
+	if s.contest.twist or s.contest.special:
+		banner(C.course(s.contest.game,s.contest.twist,s.contest.special).to_upper(),347,80,295,GOLD)
 	var header=side_name(s,r.winner)+" wins!"
 	if s.finalists.size()>1:
 		header=side_name(s,r.winner)+" win!"
@@ -716,13 +759,15 @@ func result(s: Dictionary) -> void:
 		after="Final standings" if s.round==s.rounds else "Round "+str(s.round+1)
 	if not s.get("receipts",[]).is_empty():
 		button("receipts",Rect2(69,802,232,48),"Full receipt",false,true,20)
-	text(after,320,833,1160,22,SILVER,BOLD,R)
+		_my_change(s)
+	text(after,1275,825,244,22,SILVER,BOLD,R)
 	valuebar(Rect2(68,862,1459,7),s.timer/s.duration,COOL)
 
 func _delta(s: Dictionary,value: int) -> String:
 	match s.contest.game:
 		0:return "%+d pts"%value
-		1:return "%+.1f rows"%(value*0.1)
+		1:return "%+d gold"%value if s.contest.get("special",false) else "%+.1f rows"%(value*0.1)
+	if s.contest.get("special",false):return ("%+d gate" if absi(value)==1 else "%+d gates")%value
 	return "%+.2f laps"%(value*0.01)
 
 func _calls(s: Dictionary,watchers: Array,desk: Rect2) -> void:
@@ -731,6 +776,7 @@ func _calls(s: Dictionary,watchers: Array,desk: Rect2) -> void:
 	var remaining=maxf(d.until-s.arena.t,0.0)
 	var percent=clampf(remaining/[C.CALL_PICK,C.CALL_LENGTH,C.CALL_SHOW][["open","watch","reveal"].find(phase)],0,1)
 	var topic=["scores more","digs farther","drives farther"][s.contest.game]
+	if s.contest.special:topic=["scores more","mines more gold","hits more gates"][s.contest.game]
 	var title="Free call   /   Who "+topic+" in the next %d s?"%int(C.CALL_LENGTH)
 	var gains=Press.gains(s)
 	var names=[]
