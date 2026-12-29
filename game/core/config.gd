@@ -85,6 +85,7 @@ const DECISION_SECONDS = 10.0
 const BET_SECONDS = 10.0
 const SIDE_SECONDS = 7.0
 const MOVE_START = 0.8
+const DIE_REVEAL = 0.674
 const MOVE_STEP = 0.19
 const NOTICE_SECONDS = 2.45
 const LARGE_TABLE = 6

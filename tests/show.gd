@@ -189,6 +189,14 @@ func setup(mode: String):
 				m._land()
 				if mode=="owner":
 					m._challenge()
+			"gather","visitors","crowds","locate","duet","gathering":
+				for i in count:
+					s.seats[i].pos=[16,16,16,8,8,8,25,25][i] if mode=="crowds" else 25 if mode=="visitors" else 0
+					if mode=="duet":s.seats[i].pos=[14,14,4,4,10,10,25,25][i]
+					if mode=="locate":s.seats[i].pos=[3,14,14,14,14,14,17,17][i]
+				if mode=="gathering":
+					m._roll()
+					s.timer-=C.MOVE_START+0.03
 			"dense":
 				for i in count:
 					for j in range(i*4+1,i*4+4):
@@ -377,6 +385,12 @@ func setup(mode: String):
 		m._land()
 		m.decide(7,s.epoch,"buy")
 		app._sync()
+	if mode in ["gather","visitors"]:
+		app._sync()
+		app.inspection.pinned=s.seats[0].pos
+	elif mode=="locate":
+		app.ui.use_mouse=false
+		app.ui.focus="sheet4"
 	if mode=="bill":app.activate("receipts")
 	if mode=="claims":app.activate("claims")
 	if mode in ["pause","details","leave"]:

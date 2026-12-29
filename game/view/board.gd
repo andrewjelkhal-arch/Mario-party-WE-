@@ -29,8 +29,11 @@ var accents=[]
 var points=[]
 var blocks={}
 var players=[]
+var occupants={}
+var local_seats=[]
+var pointing=-1
 var marker: Node3D
-var dice=Dice.new()
+var dice: Dice
 var active_ring: Node3D
 var buses=[]
 var boats=[]
@@ -65,6 +68,7 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	world.environment.tonemap_white=2.24
 	world.environment.adjustment_saturation=1.18
 	camera=Light.camera(self,VIEW,LOOK,26.65)
+	dice=Dice.new()
 	camera.add_child(dice)
 	dice.position=Vector3(-5.26,0.35,-13.0)
 	dice.build()
@@ -299,36 +303,51 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 func _steps(s: Dictionary) -> float:
 	return clampf((s.duration-s.timer-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
 
-func _place(s: Dictionary, i: int) -> Vector3:
-	var seat=s.seats[i]
-	var index=seat.pos
+# Keep the die secret until the hop starts. A pawn in flight never
+# displaces a visitor on an intermediate tile. When three or more people
+# share a stop, stack their individual colored bases under one visible figure.
+func _gather(s: Dictionary,selected: int) -> void:
+	occupants.clear()
+	var steps=_steps(s) if s.phase=="move" else 0.0
+	for i in s.seats.size():
+		var tile=s.seats[i].pos
+		if s.phase=="move" and i==s.turn:
+			if steps>0 and steps<s.die:continue
+			tile=(s.from+roundi(steps))%C.SPACES
+		if not occupants.has(tile):occupants[tile]=[]
+		occupants[tile].append(i)
+	for tile in occupants:
+		var group=occupants[tile]
+		if group.size()<=2:continue
+		var front=group[0]
+		for i in [pointing,selected,s.turn]+local_seats:
+			if i in group:
+				front=i
+				break
+		group.erase(front)
+		group.push_front(front)
+
+func _place(s: Dictionary, i: int, group: Array) -> Vector3:
+	var index=s.seats[i].pos
 	var target=points[index]
 	var hop=0.0
-	var jump=s.phase=="move" and s.turn==i
-	if jump:
+	if s.phase=="move" and s.turn==i:
 		var num=_steps(s)
 		var step=floori(num)
 		var offset=num-step
 		var prev=(s.from+step)%C.SPACES
 		var next=(prev+1)%C.SPACES
 		target=points[prev].lerp(points[next],smoothstep(0,1,offset))
-		hop=sin(offset*PI)*0.78 if not reduced else 0.0
-		index=prev
-	var occupants=[]
-	for j in s.seats.size():
-		var tile=s.seats[j].pos
-		if s.phase=="move" and j==s.turn:tile=(s.from+roundi(_steps(s)))%C.SPACES
-		if tile==index:
-			occupants.append(j)
+		hop=sin(offset*PI)*0.86 if not reduced else 0.0
 	var local=Vector3(0,0.544,-0.187)
-	if s.phase=="notice" and s.notice_key=="deed" and index==s.seats[s.turn].pos and occupants.size()==1:
+	if s.phase=="notice" and s.notice_key=="deed" and index==s.seats[s.turn].pos and group.size()==1:
 		local.x=-0.77
-	if occupants.size()>1 and (not jump or _steps(s)<=0 or _steps(s)>=s.die):
-		var place=occupants.find(i)
-		var line=mini(4,occupants.size())
-		local.x=(place%line-(line-1)*0.5)*(0.54 if line>3 else 0.783)
-		local.z=-0.491 if place<4 else 0.336
-		local.y+=0.036*(place%2)
+	if group.size()==2:
+		local.x=-0.52 if i==group[0] else 0.52
+		local.z=-0.352
+	elif group.size()>2:
+		local.y+=0.119*(group.size()-1-group.find(i))
+		local.z=0.04
 	return target+local.rotated(Vector3.UP,atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z))+Vector3.UP*hop
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
@@ -360,22 +379,23 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	coin.rotation.y=sin(t*0.78)*0.748
 	coin.rotation.x=0.94
 	var selected=s.actor if s.actor>=0 else s.turn
+	_gather(s,selected)
+	var steps=_steps(s) if s.phase=="move" else 0.0
 	for i in players.size():
 		var p=players[i]
-		var num=0
-		var turn_tile=(s.from+roundi(_steps(s)))%C.SPACES if s.phase=="move" else s.seats[s.turn].pos
-		var here=turn_tile if i==s.turn else s.seats[i].pos
-		for j in s.seats.size():
-			if (turn_tile if j==s.turn else s.seats[j].pos)==here:num+=1
 		var current=selected==i
-		var moving=current and s.phase=="move" and _steps(s)>0 and _steps(s)<s.die
-		var size=0.687 if current else 0.505
-		if num>2 and not moving:
-			size=0.548 if current else 0.317
-		p.base.position=_place(s,i)
+		var moving=s.phase=="move" and i==s.turn and steps>0 and steps<s.die
+		var here=(s.from+roundi(steps))%C.SPACES if s.phase=="move" and i==s.turn else s.seats[i].pos
+		var group=[] if moving else occupants[here]
+		var size=0.712 if current else 0.564
+		var stacked=group.size()>2
+		if group.size()==2:size=0.565 if current else 0.487
+		if stacked:size=0.61
+		p.base.position=_place(s,i,group)
 		p.base.scale=Vector3.ONE*size
+		p.figure.visible=not stacked or group[0]==i
 		p.base.rotation.y=0.12*cos(0.8*t+float(i))
-		p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
+		if p.figure.visible:p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
 		if current:
 			marker.visible=moving
 			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(t*4.58))

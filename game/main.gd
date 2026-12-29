@@ -673,6 +673,10 @@ func _process(delta: float) -> void:
 	if stage!=null:
 		stage.reduced=prefs.motion
 		var current=predictor.preview if not predictor.preview.is_empty() and room.state.get("phase")=="live" else room.state
+		if scene==1:
+			stage.local_seats=room.seats
+			var card=ui.hover if ui.use_mouse else ui.focus
+			stage.pointing=int(card.trim_prefix("sheet")) if card.begins_with("sheet") and modal=="" and inspection.in_board else -1
 		stage.refresh(current,t,dt)
 	if not room.state.is_empty() and modal=="":
 		audio.game(room.state,room.seats)

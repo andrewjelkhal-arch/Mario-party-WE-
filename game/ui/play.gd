@@ -279,10 +279,25 @@ func _plates(s: Dictionary) -> void:
 				var at=Vector2(box.end.x-11,p.y+4-level*4)
 				stroke(at-Vector2(5,0),at+Vector2(5,0),BLACK,2.5)
 
-func _turn_flag(s: Dictionary) -> void:
-	if s.phase=="move" or app.inspection.selected(t)>=0:return
+func _groups(flagged: int) -> void:
+	var stage=app.stage
+	for tile in stage.occupants:
+		var group=stage.occupants[tile]
+		if group.size()<3 or tile==flagged:continue
+		var top=stage.players[group.front()]
+		var p=stage.projected(top.base.position).round()
+		# Place the count above the upright price. The complete roster
+		# remains available by inspecting the location or a player card.
+		p+=Vector2(27 if p.x<1150 else -27,-12)
+		panel(Rect2(p.x-16,p.y-13,32,26),BLACK,12,2,WHITE)
+		text("+%d"%(group.size()-1),p.x-15,p.y-1,30,18,WHITE,BOLD,M)
+
+func _turn_flag(s: Dictionary) -> int:
+	if s.phase=="move":return -1
+	if app.inspection.selected(t)>=0:return app.inspection.selected(t)
 	var stage=app.stage
 	var seat=s.contract.guest if s.contract.get("sponsored",false) else s.turn
+	if stage.pointing>=0 and stage.pointing<s.seats.size():seat=stage.pointing
 	var index=s.seats[seat].pos
 	var p=stage.projected(stage.points[index]+Vector3.UP*0.62)
 	var target=stage.projected(Vector3.ZERO)
@@ -291,7 +306,10 @@ func _turn_flag(s: Dictionary) -> void:
 	# off the neighboring spaces and away from the decision panel.
 	if absf(p.y-target.y)>166:inward=(Vector2.DOWN*signf(target.y-p.y)+inward*0.23).normalized()
 	if absf(p.x-target.x)>355:inward=(Vector2.RIGHT*signf(target.x-p.x)+inward*0.29).normalized()
-	var extent=73.0 if inward.y<-0.65 else 68.0
+	var extra=stage.occupants.get(index,[]).size()-1
+	var stacked=extra>=2
+	var extent=81.0 if inward.y<-0.65 else 68.0
+	if absf(inward.x)>0.5:extent=100 if stacked else 86
 	var bob=0.0 if app.prefs.motion else 2.1*sin(t*4.3)
 	var pos=(p+inward*(extent+bob)).round()
 	var col=pc(seat)
@@ -302,14 +320,19 @@ func _turn_flag(s: Dictionary) -> void:
 		draw_polyline(bracket,BLACK,7,true)
 		draw_polyline(bracket,WHITE,3.5,true)
 	var side=inward.orthogonal()
-	var far=46 if absf(inward.x)>0.5 else 29
+	var far=extent-33 if absf(inward.x)>0.5 else 27
 	draw_colored_polygon(PackedVector2Array([pos-side*13,pos+side*13,pos-inward*far]),BLACK)
 	draw_colored_polygon(PackedVector2Array([pos-side*9,pos+side*9,pos-inward*(far-4)]),col)
-	panel(Rect2(pos.x-37,pos.y-15,74,30),BLACK,7,2,col)
-	text(s.seats[seat].name,pos.x-34,pos.y-1,68,19,WHITE,BOLD,M)
+	var left=pos.x-(55 if stacked else 40)
+	panel(Rect2(left,pos.y-16,110 if stacked else 80,32),BLACK,8,2,col)
+	text(s.seats[seat].name,left+4,pos.y-1,72,19,WHITE,BOLD,M)
+	if stacked:
+		panel(Rect2(left+77,pos.y-12,29,24),col,6)
+		text("+%d"%extra,left+77,pos.y-1,29,18,BLACK,BOLD,M)
+	return index
 
 func board(s: Dictionary) -> void:
-	_turn_flag(s)
+	_groups(_turn_flag(s))
 	_plates(s)
 	board_header(s)
 	board_scores(s)
@@ -356,7 +379,7 @@ func board(s: Dictionary) -> void:
 			if s.phase=="move" and s.built>=0:
 				_build_mark(s.built,true)
 			var age=s.duration-s.timer
-			var spin=s.phase=="move" and age<C.MOVE_START*0.60
+			var spin=s.phase=="move" and age<C.MOVE_START*C.DIE_REVEAL
 			var face=1+floori(t*17)%6 if spin else 0 if s.phase=="roll" else s.die
 			var angle=-0.117
 			if not app.prefs.motion:
@@ -751,7 +774,9 @@ func _deed(s: Dictionary) -> void:
 	var corners=lens.corners(app.stage,j)
 	var p=app.stage.projected(app.stage.points[j]+Vector3.UP*0.62)
 	var x=clampf(p.x+76 if p.x<610 else p.x-443,32,804)
-	var y=clampf(p.y-97,105,557)
+	var group=app.stage.occupants.get(j,[])
+	var h=264 if group.size()>0 else 192
+	var y=clampf(p.y-97,105,749-h)
 	var edge=Vector2(x if p.x<610 else x+367,clampf(p.y,y+25,y+167))
 	var poly=corners+PackedVector2Array([corners[0]])
 	draw_polyline(poly,BLACK,7,true)
@@ -760,7 +785,16 @@ func _deed(s: Dictionary) -> void:
 	stroke(p,edge,color,3)
 	draw_circle(p,7,BLACK)
 	draw_circle(p,4,color)
-	lift(Rect2(x,y,367,192),BLACK,16,color,6)
+	lift(Rect2(x,y,367,h),BLACK,16,color,6)
+	if not group.is_empty():
+		stroke(Vector2(x+20,y+191),Vector2(x+347,y+191),STROKE)
+		var ordered=group.duplicate()
+		ordered.sort()
+		var at=x+184-(ordered.size()-1)*21.5
+		for i in ordered:
+			avatar(s.seats[i].face,i,Vector2(at,y+219),16)
+			text("P%d"%(i+1),at-20,y+245,40,16,pc(i),BOLD,M)
+			at+=43
 	var heading=C.DISTRICTS[space.district][0] if space.type=="lot" else "City stop" if space.type=="civic" else "Event"
 	text(heading.to_upper(),x+20,y+26,220,18,color,BOLD)
 	var tag="CLICK TO PIN" if lens.pinned<0 else "PINNED"

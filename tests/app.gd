@@ -279,6 +279,10 @@ func start() -> void:
 	expect(app.room.state.phase=="roll","social input does not roll")
 	await draw()
 	var lens=app.inspection
+	var gathering=app.stage.occupants[0]
+	expect(gathering.size()==app.room.state.seats.size(),"all players arrive at Payday")
+	var faces=app.stage.players.filter(func(p):return p.figure.visible)
+	expect(faces.size()==1 and gathering.front()==app.room.state.turn,"one clear opener on the stack")
 	for k in C.SPACES:
 		var center=app.stage.projected(app.stage.points[k]+Vector3.UP*0.62)
 		expect(lens.pick(app.stage,center)==k,"project lot "+str(k))

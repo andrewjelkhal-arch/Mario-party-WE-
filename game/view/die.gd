@@ -44,7 +44,7 @@ func throw(s: Dictionary,reduced: bool) -> void:
 	visible=age<1.205
 	if not visible:
 		return
-	var progress=smoothstep(0.0,0.674,age)
+	var progress=smoothstep(0.0,C.DIE_REVEAL,age)
 	var free=1.0-progress
 	var hang=0.0
 	if age<0.545:
