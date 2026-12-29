@@ -127,7 +127,9 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("special",false) and game==2:
 		tip="Aim between gold posts for a point and a boost. Each gate counts once per lap."
 		if s.contest.sides[0].size()>1:tip+=" Swap roles halfway."
-	if s.contest.rig>=0:
+	if s.contest.rig>=0 and game==0:
+		tip="Shove for %d points. Knockouts score %d. Counter the shockwave when %s lands."%[Roof.HIT,Roof.KO,s.seats[s.contest.rig].name]
+	elif s.contest.rig>=0:
 		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
 
@@ -234,6 +236,35 @@ func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
 		text(names[j],left+58,top+26,width-58,19,c,BOLD)
 		valuebar(Rect2(left,top+49,width,7),value,COOL if value>=0.99 else GOLD)
 
+func _wave_warning(s: Dictionary,local: Array) -> void:
+	var owner=s.contest.rig
+	if owner<0:return
+	var a=s.arena
+	var eta=a.actors[owner].rescue
+	if eta<=0:return
+	var hint="Shockwave in %.1f s"%eta
+	var tint=GOLD
+	for i in local:
+		if i==owner:continue
+		var fighter=a.actors[i]
+		var lag=minf(0.20,app.room.rtt*0.001) if app.room.mode=="client" else 0.0
+		var wait=eta-lag
+		if fighter.guard>eta or fighter.safe>eta:
+			hint="Shockwave    /    Shield up"
+			tint=COOL
+		elif fighter.gcd>eta or fighter.out>0:
+			hint="Shockwave in %.1f s    /    Guard down"%eta
+			tint=HOT
+		elif wait<=Roof.GUARD-C.TICK*2:
+			hint="COUNTER NOW    /    "+input_name(i,Pad.B)
+			tint=COOL
+		else:
+			hint="Counter wave in %.1f s"%maxf(0,wait-Roof.GUARD)
+		break
+	panel(Rect2(1081,22,403,66),NAVY,11,2,tint)
+	text(hint,1095,49,375,23,tint,BOLD,M)
+	valuebar(Rect2(1103,72,359,6),1.0-eta/Roof.RETURN_TIME,tint)
+
 func roof(s: Dictionary) -> void:
 	var a=s.arena
 	var stats=Arena.standings(a)
@@ -253,6 +284,7 @@ func roof(s: Dictionary) -> void:
 		var label="Get in the gold ring" if here.is_empty() else "Scoring    "+", ".join(here)
 		lift(Rect2(1115,21,364,56),NAVY,11,GOLD if here.is_empty() else COOL)
 		text(label,1124,46,343,22,GOLD if here.is_empty() else COOL,BOLD,M)
+	_wave_warning(s,local)
 	_ident(s,"RING" if a.get("special",false) else "CRANE" if a.get("twist",false) else "BRAWL")
 	_clock(s)
 	for k in stats.sides.size():
@@ -279,6 +311,9 @@ func roof(s: Dictionary) -> void:
 			if e.type=="vault": call="SLAMMED!"
 			if e.type=="brace": call="BLOCKED!"
 			var i=e.j if e.j>=0 else e.i
+			if e.type=="wave" and e.get("blocked",-1) in a.actors:
+				i=e.blocked
+				call="WAVE BLOCKED!"
 			banner(call,1273,150,281,pc(i),BLACK,26)
 			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)
 	var swing=Roof.swing(a) if a.get("twist",false) else {}
@@ -306,7 +341,7 @@ func roof(s: Dictionary) -> void:
 			banner("P"+str(i+1),left+13,848,55,pc(i))
 			var label="Back in %.1fs"%wait if f.out>0 else "Rescue    /    %.1fs"%wait
 			text(label,left+83,840,span-114,22,WHITE,BOLD,M)
-			valuebar(Rect2(left+83,863,span-114,7),1.0-wait/(Roof.FALL_TIME if f.out>0 else 1.14),pc(i))
+			valuebar(Rect2(left+83,863,span-114,7),1.0-wait/(Roof.FALL_TIME if f.out>0 else Roof.RETURN_TIME),pc(i))
 		else:
 			_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],left,span-10)
 	_spectators(s)

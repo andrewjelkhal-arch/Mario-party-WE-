@@ -12,6 +12,8 @@ const WINDUP = 0.225
 const AIM_DOT = 0.04
 const BUFFER = 0.135
 const FALL_TIME = 1.35
+const RETURN_TIME = 1.14
+const WAVE_TIME = 0.44
 const RESPAWN_SHIELD = 1.15
 const WIND_PERIOD = 9.0
 const WIND_START = 7.6
@@ -63,9 +65,14 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 	f.think_at=frame+C.ROOF_REACTION[level]+(f.skill%3)-1
 	var target = null
 	var distance = INF
+	var block_wave=false
 	for j in s.actors:
 		var o = s.actors[j]
-		if f.side == o.side or o.out > 0 or o.rescue > 0:
+		if f.side==o.side or o.out>0:continue
+		if o.rescue>0:
+			# Use the same landing cue as a player. Attentive challengers
+			# try a guard late in the descent if it is off cooldown.
+			if o.rescue<GUARD-0.04 and f.skill>=[8,4,1][level]:block_wave=true
 			continue
 		var d = f.p.distance_to(o.p) + o.safe*1.7
 		if d < distance:
@@ -96,7 +103,7 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 			toward*=0.23
 	if f.p.length()>s.radius-1.15:
 		toward = (-f.p.normalized()+toward*0.33).normalized()
-	f.plan={"dir":toward, "a":go, "b":block}
+	f.plan={"dir":toward, "a":go, "b":block or block_wave}
 	return f.plan
 
 static func gust_dir(s: Dictionary) -> Vector2:
@@ -184,7 +191,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		f.guard = 0.0
 		if f.chute:
 			f.chute = false
-			f.rescue = 1.14
+			f.rescue = RETURN_TIME
 			f.v = Vector2.ZERO
 			s.event = {"t":s.t,"type":"rescue","i":i,"j":i,"p":f.p}
 		else:
@@ -209,10 +216,15 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 
 static func _return_wave(s: Dictionary,i: int) -> void:
 	var f=s.actors[i]
-	f.wave=0.44
+	f.wave=WAVE_TIME
+	var guarded=-1
 	for j in s.actors:
 		var o=s.actors[j]
-		if o.side==f.side or o.guard>0 or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
+		if o.side==f.side or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
+			continue
+		if o.guard>0:
+			guarded=j
+			o.parries+=1
 			continue
 		o.v=f.p.direction_to(o.p)*C.RIG_REENTRY_FORCE
 		_cancel(o)
@@ -222,7 +234,7 @@ static func _return_wave(s: Dictionary,i: int) -> void:
 		o.recent=CREDIT_TIME
 		if not s.get("special",false):f.score+=HIT
 		f.hits+=1
-	s.event={"t":s.t,"type":"wave","i":i,"j":i,"p":f.p}
+	s.event={"t":s.t,"type":"wave","i":i,"j":i,"p":f.p,"blocked":guarded}
 
 static func _contacts(s: Dictionary) -> void:
 	for i in s.actors:

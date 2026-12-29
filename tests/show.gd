@@ -318,6 +318,16 @@ func setup(mode: String):
 			avatar.rock=5
 			avatar.hp=[8,8,8]
 			avatar.hp[preload("res://arenas/mine.gd").opening(s.arena,5)]=0
+	if mode in ["air","impact","braced"]:
+		m._prepare(0,[[0],[1]],false,1,-1,[],0,1)
+		m._brief()
+		m._stage("live",s.arena.duration)
+		s.arena.t=10.0
+		s.arena.actors[1].p=Vector2.RIGHT*9.0
+		s.arena.actors[0].p=Vector2.LEFT*3.4
+		var idle={"dir":Vector2.ZERO,"a":false,"b":false}
+		for k in (25 if mode=="air" else 57 if mode=="impact" else 75):
+			m.tick(C.TICK,[0,1],{0:{"dir":Vector2.ZERO,"a":false,"b":k==55 and mode=="braced"},1:idle})
 	if mode in ["countdown","live","result","finish"]:
 		m._stage("countdown",C.COUNTDOWN)
 		if mode!="countdown":

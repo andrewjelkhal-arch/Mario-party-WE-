@@ -195,12 +195,17 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if not reduced:
 			effects.burst(impact,["fff3bf","ffd141","54efc0"] if big else ["ffe894","ffffff","ff7b35"],23 if big else 10,1.3 if big else 0.87,big)
 	if s.contest.rig>=0:
-		var landing=a.actors[s.contest.rig].wave
+		var landlord=a.actors[s.contest.rig]
 		for k in return_rings.size():
-			var elapsed=1.0-landing/0.44-0.076*k
-			return_rings[k].visible=landing>0 and elapsed>0
+			var ring=return_rings[k]
+			var elapsed=1.0-landlord.wave/Arena.WAVE_TIME-0.076*k
+			ring.visible=landlord.wave>0 and elapsed>0
 			var size=maxf(0.01,elapsed*C.RIG_REENTRY_RANGE)
-			return_rings[k].scale=Vector3(size,1,size)
+			if landlord.rescue>0:
+				# The outer ring shows reach, the inner ring counts down.
+				ring.visible=k==1 or (k==0 and not reduced)
+				size=C.RIG_REENTRY_RANGE*(1.0 if k==1 else 1.0-landlord.rescue/Arena.RETURN_TIME)
+			ring.scale=Vector3(size,1,size)
 	for i in actors:
 		var n=actors[i]
 		var f=a.actors[i]
@@ -211,7 +216,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if out:
 			p.y+=3.4*airborne-11.86*airborne*airborne
 		if deploying:
-			p.y+=2.36*sin((f.rescue/1.14)*PI)
+			p.y+=2.36*sin((f.rescue/Arena.RETURN_TIME)*PI)
 		var snap=not n.init or (n.prev_out and not out)
 		n.root.position=p if snap else n.root.position.lerp(p,1-exp(-37*dt))
 		n.init=true

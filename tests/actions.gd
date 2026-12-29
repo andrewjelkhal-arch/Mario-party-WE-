@@ -21,6 +21,7 @@ func check(ok: bool,what: String) -> void:
 func _initialize() -> void:
 	miners()
 	fighters()
+	parachute()
 	racers()
 	if failed==0: print("PASS actions / ",passed," checks")
 	quit(1 if failed else 0)
@@ -66,6 +67,27 @@ func miners() -> void:
 	Mine.step(mine,{0:ALT,1:IDLE},C.TICK)
 	for k in 19: Mine.step(mine,{0:IDLE,1:IDLE},C.TICK)
 	check(f.score==7 and f.blasts==0,"blast buffered through pick recovery")
+
+func parachute() -> void:
+	# Start both ways round. A one-tick guard must be judged on the
+	# impact frame, independent of the order the two seats were added.
+	var drop=ceili(Roof.RETURN_TIME/C.TICK)
+	for pair in [[0,1],[1,0]]:
+		for frame in [1,drop-18,drop,drop+1]:
+			var world=Roof.make(pair,[[0],[1]],1,208)
+			var guard=world.actors[0]
+			var owner=world.actors[1]
+			guard.p=Vector2.LEFT*3.6
+			owner.p=Vector2.RIGHT*(Roof.RADIUS+0.5)
+			for k in drop+2:
+				Roof.step(world,{0:ALT if k==frame else IDLE,1:IDLE},C.TICK)
+			var braced=frame>1 and frame<=drop
+			check(world.event.type=="wave","one return impact")
+			check((guard.parries==1)==braced and (world.event.blocked==0)==braced,"block matches impact frame")
+			check(owner.score==(0 if braced else Roof.HIT),"no shove points on a block")
+			check((guard.stun<=0)==braced and guard.damage==int(not braced),"block prevents stun and damage")
+			var copy=world.duplicate(true)
+			check(Wire.unpack(copy,Wire.pack(world)) and copy.event==world.event,"replicate blocked wave")
 
 func fighters() -> void:
 	for pair in [[0,1],[1,0]]:
