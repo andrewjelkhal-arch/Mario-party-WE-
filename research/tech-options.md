@@ -1,6 +1,6 @@
 # Network and engine decision · 29 December 2026
 
-**Use stock Godot 4.8 with typed GDScript and authoritative native multiplayer for the first playable.** The founder selected a production 3D project from day one. The local machine has [Godot 4.8 stable](https://godotengine.org/download/macos/) build 6b1d9928d, matching macOS, Windows and Linux export templates and Blender 5.2.5. It can run both the authoritative rules and separate playtest clients headlessly. No commercial account is required for this test. Keep the simulation independent of engine physics, cameras and presentation.
+**Use stock Godot 4.8 with typed GDScript and authoritative native multiplayer for the first playable.** The lead developer chose a shared 3D project for the native and browser builds under the founder’s creative delegation. The local machine has [Godot 4.8 stable](https://godotengine.org/download/macos/) build 6b1d9928d, matching macOS, Windows and Linux export templates and Blender 5.2.5. It can run both the authoritative rules and separate playtest clients headlessly. No commercial account is required for this test. Keep the simulation independent of engine physics, cameras and presentation.
 
 | Path | Value | Risk or next check |
 |---|---|---|
