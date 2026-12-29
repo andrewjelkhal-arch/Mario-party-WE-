@@ -69,6 +69,7 @@ const BOT_RESERVE = 60
 const GUARANTEE_ROUND = 2
 const TICK = 1.0 / 60.0
 const INPUT_EXPIRY = 0.35
+const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
 const PROTOCOL = 2

@@ -21,6 +21,10 @@ class Link extends Room:
 	var limit_bytes=0
 	var last_uid=""
 	var voted=0
+	var predictor=preload("res://network/presentation.gd").new()
+	var confirmed=0
+	var restored=true
+	var projected=0
 	var delay_samples=[]
 	var actions=0
 	var modes={}
@@ -90,6 +94,14 @@ class Link extends Room:
 				var curve=local_time*0.93+i*2.51
 				moves[i]={"dir":Vector2(cos(curve),sin(curve)),"a":true,"b":fposmod(curve,4.0)<0.32}
 		super.tick(dt,moves)
+		if mode=="client" and group==2:
+			var verify=state.get("phase")=="live" and ticks%40==0
+			var before=var_to_bytes(state) if verify else PackedByteArray()
+			predictor.advance(state,seats,moves,ticks,acknowledged)
+			if verify:
+				confirmed+=int(acknowledged>0)
+				restored=restored and (before==var_to_bytes(state))
+				projected+=int(not predictor.preview.is_empty())
 		if state.get("phase")=="live" and mode=="client":
 			var stamp=str(state.epoch)
 			if not frames.has(stamp) or state.arena.t>frames[stamp]:
@@ -181,6 +193,11 @@ func _initialize() -> void:
 		var ep=endpoints[k]
 		check(ep.voted>0 and ep.actions>0,"peer decisions")
 		check(ep.modes.size()==3,"all games seen")
+		if ep.group==2:
+			check(ep.confirmed>120,"acknowledged inputs")
+			check(ep.restored,"presentation never edits authoritative snapshot")
+			check(ep.projected>100,"local inputs replayed")
+			check(ep.predictor.preview.is_empty(),"preview cleared at finish")
 		total_lost+=ep.dropped
 		largest=maxi(largest,ep.limit_bytes)
 		if k>0:

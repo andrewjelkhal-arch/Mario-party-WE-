@@ -38,6 +38,7 @@ var sent_hello = false
 var last_epoch = -1
 var last_snapshot = -1
 var last_frame = -1
+var acknowledged = -1
 var outgoing = 0.0
 var ticks = 0
 var sent_bytes = 0
@@ -89,6 +90,7 @@ func stop() -> void:
 func _reset_clocks() -> void:
 	last_epoch=-1
 	last_frame=-1
+	acknowledged=-1
 	last_snapshot=-1
 	sent_reliable=0
 	sent_hello=false
@@ -375,14 +377,18 @@ func _client_packet(p: Array) -> void:
 			last_snapshot=p[2]
 			if not state.is_empty() and state.epoch==p[3].epoch and p[2]<last_frame:
 				return
+			if state.is_empty() or p[3].epoch!=state.epoch:
+				acknowledged=-1
 			state=p[3]
 			serial+=1
 		"frame":
-			if connected and not state.is_empty() and p.size()==6 and p[1]==game_number and p[2]==state.epoch and p[3] is int and p[3]>maxi(last_frame,last_snapshot):
+			if connected and not state.is_empty() and p.size() in [6,7] and p[1]==game_number and p[2]==state.epoch and p[3] is int and p[3]>maxi(last_frame,last_snapshot):
 				if not p[4] is float or not p[5] is Array:
 					return
 				if state.phase=="live" and not Wire.unpack(state.arena,p[5]):
 					return
+				if p.size()==7 and p[6] is PackedInt64Array and group>=0 and group<p[6].size():
+					acknowledged=clampi(p[6][group],-1,ticks)
 				last_frame=p[3]
 				state.timer=p[4]
 
@@ -542,7 +548,7 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 	outgoing+=dt
 	if mode=="client":
 		state.timer=maxf(0,state.timer-dt)
-		if state.phase=="live" and outgoing>=PACE:
+		if state.phase=="live" and outgoing>=C.INPUT_INTERVAL:
 			var inputs=[]
 			for i in seats:
 				if moves.has(i):
@@ -567,7 +573,12 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		_full_state()
 	elif mode=="host" and not owners.is_empty() and outgoing>=PACE:
 		if state.phase=="live":
-			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,Wire.pack(state.arena)],true)
+			var receipts=PackedInt64Array()
+			receipts.resize(C.MAX_PLAYERS+1)
+			receipts.fill(-1)
+			for id in owners:
+				receipts[owners[id]]=sequence.get(id,-1)
+			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,Wire.pack(state.arena),receipts],true)
 		elif ticks%15==0:
 			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,[]],true)
 		outgoing=0.0
