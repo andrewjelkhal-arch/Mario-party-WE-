@@ -12,6 +12,9 @@ const QUADRANT=[Vector2(0,9.65),Vector2(2.68,9.65),Vector2(5.36,9.65),
 	Vector2(14.38,5.65),Vector2(14.69,2.83),Vector2(14.70,0)]
 const CIVIC=["34d8a1","fc564f","38aff2","d091fd"]
 const WATER=-1.44
+const Rivals=preload("res://view/rivals.gd")
+var rivals: Rivals
+var high=true
 var camera: Camera3D
 var world: WorldEnvironment
 var sea: ShaderMaterial
@@ -52,6 +55,7 @@ static func axis(j: int) -> float:
 	return atan2(-t.z,t.x)
 
 func build(s: Dictionary, shadows: bool=true) -> void:
+	high=shadows
 	rng.seed=182
 	world=Light.studio(self,"145874",false,shadows)
 	world.environment.ambient_light_color=Color("99ccff")
@@ -318,6 +322,15 @@ func _place(s: Dictionary, i: int) -> Vector3:
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
+	if s.phase=="bet" and not s.contest.finale:
+		if rivals==null:
+			rivals=Rivals.new()
+			add_child(rivals)
+			rivals.setup(high)
+		rivals.update_cast(s,t,reduced)
+	elif rivals!=null:
+		rivals.free()
+		rivals=null
 	_light(s,dt)
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)

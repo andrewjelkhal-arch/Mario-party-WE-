@@ -390,7 +390,9 @@ func wagering(s: Dictionary) -> void:
 	var body="The next %d dice. Stake %d to get %d back."%[C.PROP_DICE,C.PROP_COST,C.PROP_PAY] if side else C.LESSONS[s.contest.game]
 	if not side and s.contest.get("twist",false):
 		body=C.TWIST_TIPS[s.contest.game]
-	text(body,65,223,886,26,SILVER,BODY)
+	if not side and not s.contest.finale:
+		body=["Score the most hits and knockouts.","Dig to the giant gem first.","Lead the race at the closing bell."][s.contest.game]
+	text(body,65,223,886 if side or s.contest.finale else 468,26,SILVER,BODY)
 	clock_arc(Vector2(1428,107),s,56)
 	menu_icon()
 	valuebar(Rect2(957,190,550,10),s.timer/s.duration,GOLD if s.timer>3 else HOT)
@@ -431,6 +433,9 @@ func wagering(s: Dictionary) -> void:
 			var hot=hit("predict"+str(k),box,pickable)
 			var picked=pickable and orders.picks[local[0]]==k
 			lift(box,TOP if hot or picked else NAVY,14,WHITE if hot or picked else accent)
+			if not c.finale:
+				_duel_card(s,k,box,on,picked)
+				continue
 			var center=x+width*0.5
 			for j in c.sides[k].size():
 				var i=c.sides[k][j]
@@ -454,6 +459,12 @@ func wagering(s: Dictionary) -> void:
 					banner("RIGGED",x+width-160,351,135,GOLD,BLACK,16)
 				elif s.contest.proxy in c.sides[k]:
 					banner("HIRED TEMP",x+width-160,351,135,COOL,BLACK,16)
+		if not c.finale:
+			var pair=app.stage.rivals
+			if pair!=null: draw_texture_rect(pair.get_texture(),Rect2(512,207,576,222),false)
+			draw_circle(Vector2(802,353),50,BLACK,true,-1,true)
+			draw_circle(Vector2(802,353),45,GOLD,false,3,true)
+			text("VS",759,350,86,49,GOLD,BIG,M)
 		var note="Winning stakes come back first. Unmatched bets are refunded."
 		if c.rig>=0:
 			note=s.seats[c.rig].name+" plays rigged    /    "+C.PERKS[c.game]
@@ -465,7 +476,11 @@ func wagering(s: Dictionary) -> void:
 			note="House   /   "+", ".join(names)+"    •    "+str(c.cut)+"% of losing stakes"
 		if c.finale:
 			note=C.DISTRICTS[c.district][0]+"    •    "+note
-		text(note,69,472,1446,24,GOLD,BOLD)
+		if not c.finale and s.contract.has("amount"):
+			text(note,69,472,957,24,GOLD,BOLD)
+			text("Rent     "+amount(s.contract.amount)+"     /     Double or nothing     "+amount(s.contract.amount*C.CHALLENGE_MULT),1040,472,497,22,WHITE,BOLD,R)
+		else:
+			text(note,69,472,1446,24,GOLD,BOLD)
 	var w=minf(709,(1480.0-17.0*(n-1))/n)
 	for j in n:
 		var i=local[j]
@@ -475,6 +490,40 @@ func wagering(s: Dictionary) -> void:
 		text("Take your time. Change your stake with up or down, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
 		return
 	text("Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side." if not side else "Left / right   Change prediction      •      Second button   Pass",68,852,1465,21,SILVER,BODY,M)
+
+func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
+	var c=s.contest
+	var i=c.sides[k][0]
+	var accent=pc(i)
+	var ink=Color(accent,0.0)
+	var rich=Color(accent,0.55)
+	var left=k==0
+	var edge=box.position.x if left else box.end.x
+	var dir=1 if left else -1
+	var port=box.end.x-316 if left else box.position.x+15
+	fade(Rect2(port,276,301,152),ink if left else rich,rich if left else ink)
+	for j in 3:
+		var stripe=port+(40 if left else 62)+86*j
+		slash(Rect2(stripe,276,68 if left else 20,152),Color(accent,0.12),48.0*dir)
+	var label=box.position.x+224 if left else box.end.x-466
+	var title="CHALLENGER" if left else ("RIGGED" if i==c.rig else "HIRED TEMP")
+	var shade=accent if left else (GOLD if i==c.rig else COOL)
+	banner(title,label+28,307,186,shade,BLACK,18)
+	text(side_name(s,k).to_upper(),label,355,242,48,WHITE,BIG,M,3)
+	text(amount(on)+"  in",label,402,242,24,accent,BOLD,M)
+	var fans=[]
+	for ticket in s.bets:
+		if ticket.amount>0 and ticket.pick==k:fans.append(ticket.seat)
+	var start=edge+dir*116
+	if picked:
+		banner("YOUR PICK",start-82,308,164,WHITE,BLACK,17)
+	elif not fans.is_empty():
+		text("BACKED BY",start-90,308,180,17,SILVER,BOLD,M)
+	for q in fans.size():
+		var line=mini(4,fans.size()-(q/4)*4)
+		var x=start+(q%4-(line-1)*0.5)*46
+		var y=354+(q/4)*43
+		avatar(s.seats[fans[q]].face,fans[q],Vector2(x,y),20)
 
 func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	var order=app.orders

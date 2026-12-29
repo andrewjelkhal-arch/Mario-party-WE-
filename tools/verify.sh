@@ -57,6 +57,10 @@ case "${1:-all}" in
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
         grep -q '^PASS app' "$out"
+        ./tools/godot.sh --path game --audio-driver Dummy --resolution 576x326 --script ../tests/rivals.gd --quit-after 1400 > "$out" 2>&1
+        cat "$out"
+        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;
     *) echo "Usage: $0 [import|types|test|network|graphics|all]"; exit 1 ;;

@@ -25,6 +25,10 @@ func setup(mode: String):
 	app.practice=-1
 	app.online=false
 	app.message_time=0.0
+	var cast=[]
+	if mode.begins_with("pair"):
+		cast=[int(mode[4]),int(mode[5])]
+		mode="duel"
 	if mode=="home":
 		return
 	if mode.begins_with("lesson"):
@@ -69,6 +73,12 @@ func setup(mode: String):
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
+	if not cast.is_empty():
+		var unused=range(8).filter(func(i):return i not in cast)
+		for i in count:
+			var face=cast[0] if i==2 else (cast[1] if i==0 else unused.pop_front())
+			s.seats[i].face=face
+			s.seats[i].name=C.CAST[face]
 	if mode in ["summary","trend"]:
 		app.goto("match")
 		var seconds=0.0
