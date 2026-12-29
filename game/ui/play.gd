@@ -102,7 +102,7 @@ func lobby() -> void:
 			knob("cast%d-"%j,right+697,cy,-1)
 			knob("cast%d+"%j,right+788,cy,1)
 		else:
-			text("CPU" if p.group==0 else "GUEST",right+689,cy,115,18,SILVER,BOLD,M)
+			text("CPU" if p.group==0 else "HOST" if p.group==1 else "GUEST",right+689,cy,115,18,SILVER,BOLD,M)
 	if n<=4:
 		var top=186+h*n+25
 		var copy="Open seats automatically fill with bots. Friends can join until you start." if online else "Your local players use the controls chosen in setup. Everyone else is a bot."
@@ -215,7 +215,8 @@ func board(s: Dictionary) -> void:
 	var w=359
 	var hero=Rect2(x,y,w,h)
 	lift(hero,NAVY,22,STROKE)
-	var tag="YOUR TURN" if i in app.room.seats else "BOT TURN" if app.room.lobby.players[i].group==0 else "GUEST TURN"
+	var device_group=app.room.lobby.players[i].group
+	var tag="YOUR TURN" if i in app.room.seats else "BOT TURN" if device_group==0 else "HOST TURN" if device_group==1 else "GUEST TURN"
 	if s.phase=="owner":
 		tag="LANDLORD"
 	if s.phase=="notice":
