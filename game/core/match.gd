@@ -566,7 +566,7 @@ func _resolve() -> void:
 			if i!=contest.proxy:
 				s.seats[i].kos+=s.arena.actors[i].kos
 	if s.practice<0:
-		var floor_fee=C.HOST_GUARANTEE if contest.proxy>=0 else 0
+		var floor_fee=B.guarantee(contest)
 		result.pool=B.settle(s,-1 if tie else win,contest.hosts,contest.cut,floor_fee)
 		if contest.finale:
 			# Split the prizes for all occupied ranks evenly. The city

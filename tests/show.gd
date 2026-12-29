@@ -370,6 +370,24 @@ func setup(mode: String):
 				m._roll()
 				s.timer-=C.MOVE_START*0.82
 			"market":m._civic(16)
+			"housewin","debt_offer","funded","book","cutfloor","betrayal":
+				if mode=="book":
+					m._finale(0)
+				else:
+					s.turn=mini(2,count-1)
+					s.seats[s.turn].pos=1
+					m._land()
+					m._challenge()
+					m._duel(false)
+					if mode=="debt_offer":B.account(s,0).cash=5
+					if mode=="betrayal":s.seats[1].slush=0
+				for seat in count:
+					if seat<locals or mode=="cutfloor":continue
+					var choice=B.side_of(s.contest.sides,seat)
+					if choice<0:choice=seat%2
+					var money=mini(B.ceiling(s,s.contest.sides,seat,choice),[100,10,250,60,40,120,50,200][seat])
+					m.decide(seat,s.epoch,"bet",choice,money)
+				if mode=="funded":m.decide(0,s.epoch,"bet",1,150)
 			"duel","bet","brief","countdown","live","result","finish","cut_end","rig_end","short_cash","dodge":
 				if mode in ["duel","cut_end","rig_end","short_cash","dodge"]:
 					s.turn=2
@@ -596,6 +614,7 @@ func setup(mode: String):
 	elif mode=="locate":
 		app.ui.use_mouse=false
 		app.ui.focus="sheet4"
+	if mode=="betrayal":app.orders.select(s,1,0)
 	if mode in ["bill","rent_items"]:app.activate("receipts")
 	if mode=="rent_items":app.activate("bill_items")
 	if mode=="claims":app.activate("claims")

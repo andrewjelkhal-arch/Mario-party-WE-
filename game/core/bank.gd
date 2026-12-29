@@ -408,6 +408,19 @@ static func split(total: int, weights: Dictionary) -> Dictionary:
 		result[fractions[n][1]] += 1
 	return result
 
+static func pool_fee(total: int, backed: int, hosts: Array, pct: int) -> int:
+	if hosts.is_empty() or backed<=0 or backed>=total:return 0
+	return (total-backed)*clampi(pct,0,C.HOUSE_LIMIT)/100
+
+static func guarantee(c: Dictionary) -> int:
+	return C.HOST_GUARANTEE if c.get("proxy",-1)>=0 else 0
+
+# A total for all deeds, based solely on confirmed tickets. This is
+# separate from an individual's editable order or their gross winnings.
+static func house_projection(c: Dictionary,total: int,backed: int) -> int:
+	if c.hosts.is_empty():return 0
+	return maxi(guarantee(c),pool_fee(total,backed,c.hosts,c.cut))
+
 static func pool(tickets: Array, winner: int, hosts: Array, pct: int) -> Dictionary:
 	var winners = {}
 	var losers = 0
@@ -419,7 +432,7 @@ static func pool(tickets: Array, winner: int, hosts: Array, pct: int) -> Diction
 		else:
 			losers += bet.amount
 	var voided = winners.is_empty() or losers == 0
-	var fee = 0 if voided or hosts.is_empty() else losers * clampi(pct,0,C.HOUSE_LIMIT) / 100
+	var fee=pool_fee(total,total-losers,hosts,pct)
 	var bonus = split(losers-fee, winners) if not voided else {}
 	return {"total":total,"fee":fee,"voided":voided,"bonus":bonus}
 
@@ -441,7 +454,7 @@ static func quote(s: Dictionary, i: int, pick: int, value: int) -> Dictionary:
 	var interest=debt_due()-C.LOAN if loan and not estimate.voided else 0
 	var profit=estimate.bonus.get(i,0)
 	return {"voided":estimate.voided,"profit":profit,"fee":estimate.fee,
-		"interest":interest,"after_interest":profit-interest}
+		"interest":interest,"after_interest":profit-interest,"risk":value+(debt_due()-C.LOAN if loan else 0)}
 
 static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee: int = 0) -> Dictionary:
 	if not s.market_open:

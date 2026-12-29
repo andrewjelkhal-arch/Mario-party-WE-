@@ -627,7 +627,9 @@ func wagering(s: Dictionary) -> void:
 			text("?",-30,-2,60,50,BLACK,BIG,M)
 			draw_set_transform(Vector2.ZERO)
 	else:
-		text("BETTING POOL",967,73,340,19,COOL,BOLD)
+		text("LOCKED POOL",967,73,340,19,COOL,BOLD)
+		if not s.contest.hosts.is_empty():
+			text("House by winner",1091,236,221,21,GOLD,BOLD)
 		coin(Vector2(994,132),25)
 		text(amount(total),1040,127,293,57,WHITE,BOLD)
 	if side:
@@ -664,16 +666,20 @@ func wagering(s: Dictionary) -> void:
 			var picked=pickable and orders.picks[local[0]]==k
 			lift(box,TOP if hot or picked else NAVY,14,WHITE if hot or picked else accent)
 			if not c.finale:
-				_duel_card(s,k,box,on,picked)
+				_duel_card(s,k,box,on,picked,total)
 				continue
 			var center=x+width*0.5
+			var hosted=not c.hosts.is_empty()
 			for j in c.sides[k].size():
 				var i=c.sides[k][j]
 				var dx=(j-(c.sides[k].size()-1)*0.5)*75
-				avatar(s.seats[i].face,i,Vector2(center+dx,316),34)
+				avatar(s.seats[i].face,i,Vector2(center+dx,306 if hosted else 316),27 if hosted else 34)
 			var name_text=side_name(s,k)
-			text(name_text,x+8,372,width-16,22,WHITE,BOLD,M)
-			text(amount(on)+"  in",x+12,405,width-24,20,accent,BOLD,M)
+			text(name_text,x+8,350 if hosted else 372,width-16,22,WHITE,BOLD,M)
+			text(amount(on)+"  in",x+12,379 if hosted else 405,width-24,20,accent,BOLD,M)
+			if hosted:
+				var cash=B.house_projection(c,total,on)
+				text("House +"+amount(cash) if cash>0 else "No cut",x+7,409,width-14,19,GOLD if cash>0 else SILVER,BOLD,M)
 			if num==2:
 				var fans=[]
 				for ticket in s.bets:
@@ -704,6 +710,7 @@ func wagering(s: Dictionary) -> void:
 				if s.seats[i].name not in names:
 					names.append(s.seats[i].name)
 			note="House   /   "+", ".join(names)+"    •    "+str(c.cut)+"% of losing stakes"
+		if c.proxy>=0:note+="   •   "+amount(C.HOST_GUARANTEE)+" minimum"
 		if c.finale:
 			note=C.DISTRICTS[c.district][0]+"    •    "+note
 		if not c.finale and s.contract.has("amount"):
@@ -742,7 +749,7 @@ func wagering(s: Dictionary) -> void:
 		help+="    •    Bot partners leave shared betting money to you."
 	text(help,68,852,1465,21,SILVER,BODY,M)
 
-func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
+func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool,total: int) -> void:
 	var c=s.contest
 	var i=c.sides[k][0]
 	var accent=pc(i)
@@ -761,7 +768,11 @@ func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
 	var shade=accent if left else (GOLD if i==c.rig else COOL)
 	banner(title,label+28,307,186,shade,BLACK,18)
 	text(side_name(s,k).to_upper(),label,355,242,48,WHITE,BIG,M,3)
-	text(amount(on)+"  in",label,402,242,24,accent,BOLD,M)
+	if c.hosts.is_empty():
+		text(amount(on)+"  in",label,402,242,24,accent,BOLD,M)
+	else:
+		text(amount(on)+" in",label,402,102,21,accent,BOLD,R)
+		text("House +"+amount(B.house_projection(c,total,on)),label+115,402,132,21,GOLD,BOLD)
 	var fans=[]
 	for ticket in s.bets:
 		if ticket.amount>0 and ticket.pick==k:fans.append(ticket.seat)
@@ -848,16 +859,20 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 
 func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: float) -> void:
 	if value<C.MIN_STAKE: return
-	var label="Win   "+plus(C.PROP_PAY-C.PROP_COST)
+	var label="Win "+plus(C.PROP_PAY-C.PROP_COST)+"     /     Risk "+amount(C.PROP_COST)
 	var shade=COOL
 	if s.phase=="bet":
 		var quote=B.quote(s,i,pick,value)
 		if quote.is_empty():
 			return
-		label="Unmatched so far   /   refund" if quote.voided else "Profit if correct now   "+plus(quote.profit)
-		if quote.interest:
-			label="Win after interest   "+plus(quote.after_interest)
-			if quote.after_interest<0: shade=HOT
+		label=("Win now " if not B.bet_of(s,i).is_empty() else "Win if locked ")+plus(quote.profit)
+		if quote.voided:
+			label="Unmatched now"
+			shade=SILVER
+		elif quote.interest:
+			label="Win after interest "+plus(quote.after_interest)
+			if quote.after_interest<0:shade=HOT
+		label+="     /     Risk "+amount(quote.risk)
 	text(label,x+11,y,w-22,19,shade,BOLD,M)
 
 func _deed(s: Dictionary) -> void:

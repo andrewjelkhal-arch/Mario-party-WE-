@@ -17,6 +17,7 @@ func check(ok: bool,what: String) -> void:
 func _initialize() -> void:
 	tickets()
 	profit_award()
+	house_display()
 	remote_tickets()
 	accounting()
 	tied_tables()
@@ -333,4 +334,36 @@ func profit_award() -> void:
 		var preview=B.quote(s,0,0,10)
 		B.settle(s,0,[2],10,C.HOST_GUARANTEE)
 		check(B.worth(s,0)==preview.after_interest,"loan net matches the final bill")
+		check(preview.risk==30,"maximum risk includes interest")
 		check(s.seats[0].big_win==maxi(0,preview.after_interest),"profit award must subtract interest, rival "+str(rival))
+
+func house_display() -> void:
+	for c in [
+		{"hosts":[],"cut":0,"proxy":-1},
+		{"hosts":[4],"cut":10,"proxy":4},
+		{"hosts":[0],"cut":30,"proxy":0},
+		{"hosts":[3,3,1],"cut":25,"proxy":-1}]:
+		for a in [0,10,11,80,290,310]:
+			for b in [0,10,79,220,290,400]:
+				for d in [0,11,19,250]:
+					var values=[a,b,d]
+					var total=a+b+d
+					for winner in 3:
+						var s=B.book(6,false)
+						s.contest=c.duplicate()
+						s.contest.sides=[[0],[1],[2]]
+						B.open_market(s)
+						for j in 3:
+							B.account(s,j).cash=C.START_CASH*2
+							B.stake(s,s.contest.sides,j,j,values[j])
+						var backed=values[winner]
+						var expected=0
+						if not c.hosts.is_empty() and backed and total>backed:
+							expected=floori(float(total-backed)*c.cut/100)
+						var projected=B.house_projection(c,total,backed)
+						var result=B.settle(s,winner,c.hosts,c.cut,B.guarantee(c))
+						check(result.fee==expected,"losing stakes only")
+						if c.proxy>=0:expected=maxi(C.HOST_GUARANTEE,expected)
+						var paid=0
+						for value in result.hosts.values():paid+=value
+						check(paid==expected and projected==paid,"visible total includes city guarantee and all hosts")
