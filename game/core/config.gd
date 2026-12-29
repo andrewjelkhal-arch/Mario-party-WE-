@@ -102,10 +102,14 @@ const LESSONS = [
 	"Cut through the mine and steal the giant gem first.",
 	"Race the circuit. Blast traffic. Lead at the closing bell."
 ]
+const RIG_REENTRY_FORCE = 23.0
+const RIG_REENTRY_RANGE = 7.8
+const RIG_MINE_START = 2
+const RIG_SPEED_PERCENT = 4
 const PERKS = [
-	"Golden parachute • one free rescue",
-	"Demo permit • two extra charges",
-	"Hot start • free turbo off the line"
+	"Golden parachute • return with a shockwave",
+	"Insider route • start %d rows ahead"%RIG_MINE_START,
+	"Illegal engine • %d%% extra speed"%RIG_SPEED_PERCENT
 ]
 const DURATION = [39.0, 48.0, 42.0]
 
@@ -124,3 +128,10 @@ static func rounds_valid(n: int) -> bool:
 
 static func allowed(n: int, duo: bool) -> bool:
 	return n >= MIN_PLAYERS and n <= MAX_PLAYERS and (not duo or (n >= MIN_DUO and n%2 == 0))
+
+## Personality belongs to a seat in a contest, independent of which side
+## hosts the duel and whether the roster has been reordered into pairs.
+static func bot_style(contest_seed: int,seat: int,choices: int) -> int:
+	var random=RandomNumberGenerator.new()
+	random.seed=contest_seed*MAX_PLAYERS+seat
+	return random.randi_range(0,choices-1)

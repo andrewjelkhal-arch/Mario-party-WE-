@@ -24,8 +24,8 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 		actors[i] = {"p":p,"v":Vector2.ZERO,"face":-p.normalized(),"cd":0.0,
 			"guard":0.0,"gcd":0.0,"stun":0.0,"safe":0.0,"out":0.0,
 			"hit_by":-1,"recent":0.0,"hits":0,"kos":0,"falls":0,"score":0,
-			"chute":i==rig, "rescue":0.0,"parries":0,"charge":0.0,
-			"side":0,"skill":(seed_value+i*17)%8}
+			"chute":i==rig, "rescue":0.0, "wave":0.0,"parries":0,"charge":0.0,
+			"side":0,"skill":C.bot_style(seed_value,i,8)}
 	for k in sides.size():
 		for i in sides[k]:
 			actors[i].side = k
@@ -73,7 +73,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	var attacks = []
 	for i in s.actors:
 		var f = s.actors[i]
-		for key in ["cd","gcd","guard","stun","safe","recent"]:
+		for key in ["cd","gcd","guard","stun","safe","recent","wave"]:
 			f[key] = maxf(0.0,f[key]-dt)
 		if f.out > 0:
 			f.out = maxf(0,f.out-dt)
@@ -87,9 +87,10 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			continue
 		if f.rescue > 0:
 			f.rescue = maxf(0.0,f.rescue-dt)
-			f.p = f.p.move_toward(Vector2.ZERO,dt*5.25)
+			f.p = f.p.move_toward(Vector2.ZERO,dt*8.1)
 			if f.rescue == 0:
-				f.safe = 0.4
+				f.safe = 0.8
+				_return_wave(s,i)
 			continue
 		var m = moves[i] if moves.has(i) else ai(s,i)
 		var dir: Vector2 = m.dir.limit_length()
@@ -143,6 +144,22 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			s.event = {"t":s.t,"type":"fall","i":i,"j":j,"p":f.p}
 		f.recent = 0.0
 		f.hit_by = -1
+
+static func _return_wave(s: Dictionary,i: int) -> void:
+	var f=s.actors[i]
+	f.wave=0.44
+	for j in s.actors:
+		var o=s.actors[j]
+		if o.side==f.side or o.guard>0 or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
+			continue
+		o.v=f.p.direction_to(o.p)*C.RIG_REENTRY_FORCE
+		o.charge=0.0
+		o.stun=0.41
+		o.hit_by=i
+		o.recent=CREDIT_TIME
+		f.score+=HIT
+		f.hits+=1
+	s.event={"t":s.t,"type":"wave","i":i,"j":i,"p":f.p}
 
 static func _contacts(s: Dictionary) -> void:
 	for i in s.actors:

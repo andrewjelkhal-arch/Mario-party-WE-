@@ -2,19 +2,18 @@ extends RefCounted
 ## A three-lane first-person excavation race. Everyone reads the same seeded
 ## rock face but each miner breaks their own route. Depth is measured in rows.
 const C = preload("res://core/config.gd")
-const ROWS = 30
+const ROWS = 39
 const STRIDE = 3.7
 const WIDTH = 2.7
 const SPEED = 1.58
 const PICK = 0.335
 const START_BLASTS = 2
-const BONUS = 2
 const RELOAD = 4
 const LANE_TIME = 0.235
 const QUAKE_INTERVAL = 6.5
 const ALERT = 1.72
 
-static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
+static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var rows = PackedByteArray()
@@ -34,12 +33,13 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 	var actors = {}
 	for k in sides.size():
 		for i in sides[k]:
-			actors[i] = {"z":0.0,"x":1.0,"lane":1,"step_cd":0.0,"pick":0.0,
+			var start=C.RIG_MINE_START if i==rig else 0
+			actors[i] = {"z":float(start),"x":1.0,"lane":1,"step_cd":0.0,"pick":0.0,
 				"stun":0.0,"blink":0.0,"boom":0.0,"left":0,"dir":0,
-				"hp":[0,0,0],"rock":-1,"score":0,"finish":-1.0,
-				"side":k,"blasts":START_BLASTS + (BONUS if i==rig else 0),
+				"hp":[0,0,0],"rock":-1,"score":start,"finish":-1.0,
+				"side":k,"blasts":START_BLASTS,
 				"last_hit":-1.0,"dust_at":Vector2.ZERO,"choice":1,"hits":0,
-				"crate":0.0,"pace":(seed_value+roster.find(i)*7)%12}
+				"crate":0.0,"pace":C.bot_style(seed_value,i,12)}
 	return {"game":1,"t":0.0,"duration":C.DURATION[1],"actors":actors,
 		"rows":rows,"seed":seed_value,"event":{},"alarm":-1,"cleared":false}
 

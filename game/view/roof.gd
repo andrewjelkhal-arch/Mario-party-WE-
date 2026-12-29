@@ -13,6 +13,7 @@ var airship: Node3D
 var platform: Node3D
 var fans=[]
 var warning: MeshInstance3D
+var return_rings=[]
 var papers=[]
 var rng=RandomNumberGenerator.new()
 var effects=Sparks.new()
@@ -46,6 +47,10 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	S.batch(city)
 	add_child(effects)
 	effects.setup(72)
+	for k in 3:
+		var ring=S.ring(self,Vector3(0,0.10+k*0.045,0),1.0,0.017,["fff2aa","ffaf21","fff68a"][k],"neon",80)
+		ring.visible=false
+		return_rings.append(ring)
 	for i in s.contest.roster:
 		var root=S.group(self)
 		var figure=Actor.new()
@@ -145,11 +150,18 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
 		var pos=a.event.p
-		var big=a.event.type in ["fall","rescue"]
+		var big=a.event.type in ["fall","rescue","wave"]
 		impact=Vector3(pos.x,0.716,pos.y)
 		shake=0.24 if big else 0.095
 		if not reduced:
 			effects.burst(impact,["fff3bf","ffd141","54efc0"] if big else ["ffe894","ffffff","ff7b35"],23 if big else 10,1.3 if big else 0.87,big)
+	if s.contest.rig>=0:
+		var landing=a.actors[s.contest.rig].wave
+		for k in return_rings.size():
+			var elapsed=1.0-landing/0.44-0.076*k
+			return_rings[k].visible=landing>0 and elapsed>0
+			var size=maxf(0.01,elapsed*C.RIG_REENTRY_RANGE)
+			return_rings[k].scale=Vector3(size,1,size)
 	for i in actors:
 		var n=actors[i]
 		var f=a.actors[i]

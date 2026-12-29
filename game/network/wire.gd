@@ -4,7 +4,7 @@ extends RefCounted
 ## Every frame decodes against that baseline, never the preceding datagram.
 const ROOF_VECTOR=["p","v","face"]
 const ROOF_SCALAR=["cd","guard","gcd","stun","safe","out","rescue","charge",
-	"score","falls","hits","kos","parries","chute","recent","hit_by"]
+	"score","falls","hits","kos","parries","chute","recent","hit_by","wave"]
 const MINE_SCALAR=["z","x","lane","step_cd","pick","stun","blink","boom",
 	"rock","score","finish","blasts","last_hit","hits","crate","dir"]
 const RACE_VECTOR=["p","v","f","turret"]

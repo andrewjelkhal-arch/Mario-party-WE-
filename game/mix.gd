@@ -177,6 +177,7 @@ func game(s: Dictionary,local: Array) -> void:
 			"hit":play("clash",0.76*volume,rng.randf_range(0.9,1.2),0.14)
 			"counter":play("clash",0.92*volume,1.35)
 			"fall":play("nitro",0.86,0.64)
+			"wave":play("boom",0.75,0.94)
 			"rescue":play("nitro",0.90,1.75)
 			"collapse":play("boom",0.90*volume,0.94)
 			"smash":play("clash",0.57*volume,1.24)

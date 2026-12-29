@@ -206,6 +206,10 @@ func _car(data: Dictionary) -> Dictionary:
 		for x in [-1,1]:
 			S.drum(hull,Vector3(0.64*x,0.263,side*0.59),0.287,0.287,0.227,"131429","satin",16).rotation.x=PI/2
 			S.drum(hull,Vector3(0.64*x,0.263,side*0.708),0.143,0.143,0.032,tint,"gold",12).rotation.x=PI/2
+	if data.rig:
+		for k in 3:
+			S.box(hull,Vector3(-0.421+k*0.16,1.052,0),Vector3(0.09,0.12,0.886),"ffcf45",0.03,"neon")
+		S.ring(root,Vector3.UP*0.072,1.15,0.032,S.GOLD,"lit",48)
 	var gun=S.group(root,Vector3(0,1.213,0))
 	S.drum(gun,Vector3.ZERO,0.364,0.276,0.409,trim,"gold",16)
 	var barrel=S.group(gun)

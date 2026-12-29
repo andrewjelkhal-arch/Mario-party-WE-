@@ -26,7 +26,19 @@ func contest(s: Dictionary) -> void:
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
 			menu_icon(1519,16)
+			if s.contest.rig>=0 and (s.phase=="countdown" or s.arena.t<2.5):
+				_rig_label(s)
 		"result":result(s)
+
+func _rig_label(s: Dictionary) -> void:
+	var i=s.contest.rig
+	var txt=s.seats[i].name+"   /   "+C.PERKS[s.contest.game]
+	var y=689 if s.contest.game==1 else 112
+	if s.contest.game==1 and app.stage.areas.size()>2:
+		y=448
+	var width=BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+54.0
+	panel(Rect2(800-width*0.5,y-22,width,44),BLACK,11,2,GOLD)
+	text(txt,815-width*0.5,y-1,width-30,21,GOLD,BOLD,M)
 
 func _scheme(s: Dictionary,i: int) -> Array:
 	if s.contest.game==0:
@@ -198,7 +210,7 @@ func roof(s: Dictionary) -> void:
 	if not a.event.is_empty():
 		var e=a.event
 		if a.t-e.t<0.79 and e.type!="hit":
-			var call="COUNTER!" if e.type=="counter" else "SAVED!" if e.type=="rescue" else "KNOCKOUT!" if e.j>=0 else "OUT!"
+			var call="SHOCKWAVE!" if e.type=="wave" else "COUNTER!" if e.type=="counter" else "SAVED!" if e.type=="rescue" else "KNOCKOUT!" if e.j>=0 else "OUT!"
 			var i=e.j if e.j>=0 else e.i
 			banner(call,1273,150,281,pc(i),BLACK,26)
 			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)

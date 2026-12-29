@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_economy()
 	test_markets()
 	test_games()
+	test_rig_and_personalities()
 	test_matches()
 	if failed == 0:
 		print("PASS ",passed," checks")
@@ -194,3 +195,31 @@ func test_matches() -> void:
 		verify(m.s.phase=="finish" and m.s.played==1,"practice ends")
 		verify(m.s.winner in m.s.finalists,"practice winner")
 		verify(B.worth(m.s,0)==C.PAIR_CASH,"no payouts in practice")
+
+func test_rig_and_personalities() -> void:
+	for game in 3:
+		for k in 12:
+			var standard={"game":game,"roster":[1,5],"sides":[[1],[5]],"rig":-1,"seed":12000+k*813}
+			var reversed={"game":game,"roster":[5,1],"sides":[[5],[1]],"rig":1,"seed":standard.seed}
+			var first=Arena.make(standard)
+			var other=Arena.make(reversed)
+			match game:
+				0:
+					verify(first.actors[1].skill==other.actors[1].skill,"brawler style independent of side")
+					verify(other.actors[1].chute and not other.actors[5].chute,"only landlord has a parachute")
+					other.actors[1].p=Vector2.RIGHT*(Arena.Roof.RADIUS+1)
+					var idle={"dir":Vector2.ZERO,"a":false,"b":false}
+					Arena.step(other,{1:idle,5:idle},C.TICK)
+					verify(other.actors[1].rescue>0.0 and not other.actors[1].chute,"only one rescue")
+					for _frame in 70:Arena.step(other,{1:idle,5:idle},C.TICK)
+					verify(other.actors[1].wave>0.0,"landing wave")
+				1:
+					verify(first.actors[1].pace==other.actors[1].pace,"miner style independent of side")
+					verify(first.rows==other.rows,"same underground layout")
+					verify(other.actors[1].z==C.RIG_MINE_START and other.actors[5].z==0.0,"exclusive express shaft")
+				2:
+					verify(first.cars[0].personality==other.cars[1].personality,"driver style independent of grid")
+					verify(other.cars[1].rig and not other.cars[0].rig,"exclusive engine")
+					var idle={"dir":Vector2.RIGHT,"a":false,"b":false}
+					for _frame in 11:Arena.step(other,{1:idle,5:idle},C.TICK)
+					verify(other.cars[1].v.length()>other.cars[0].v.length(),"upgraded motor accelerates faster")

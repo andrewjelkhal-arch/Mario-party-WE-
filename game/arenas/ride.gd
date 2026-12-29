@@ -32,7 +32,7 @@ static func nearest(p: Vector2, previous: float) -> float:
 		t += clampf((p-point(t)).dot(d)/d.length_squared(),-0.30,0.30)
 	return t
 
-static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
+static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var actors = {}
 	var cars = []
 	var props = []
@@ -56,8 +56,8 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 			"turret":tangent(start),"start":start,"theta":start,"dist":0.0,
 			"crew":side,"driver":side[0],"gunner":side[-1],"hits":0,"stun":0.0,
 			"safe":1.1, "cd":0.0, "gcd":0.0,"pcd":0.0, "wave":0.0,
-			"boost":1.5 if rig in side else 0.0,"pad":0.0,"crash":0.0,"side":k,
-			"personality":(seed_value+roster.find(side[0])*7)%13})
+			"rig":rig in side,"boost":0.0,"pad":0.0,"crash":0.0,"side":k,
+			"personality":C.bot_style(seed_value,side[0],13)})
 		for seat in side:
 			actors[seat]={"side":k,"score":0,"p":point(start,lane)}
 	return {"game":2,"t":0.0,"duration":C.DURATION[2],"cars":cars,"actors":actors,
@@ -141,6 +141,8 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			var wanted: Vector2 = drive.dir.normalized() if active else tangent(c.theta)
 			c.f = c.f.rotated(clampf(c.f.angle_to(wanted),-dt*TURN_RATE,dt*TURN_RATE))
 			var speed = MAX_SPEED*(1.65 if c.boost>0 else 1.0)
+			if c.rig:
+				speed *= 1.0+C.RIG_SPEED_PERCENT*0.01
 			if not active:
 				speed *= 0.58
 			if not moves.has(c.driver):
