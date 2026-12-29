@@ -1,0 +1,211 @@
+extends "res://ui/ink.gd"
+## Front end and room setup.
+func home() -> void:
+	draw_texture_rect(ART,ALL,false)
+	fade(Rect2(0,0,840,900),Color("031a30b2"),Color("031a3000"))
+	fade(Rect2(0,667,1600,233),Color("04162900"),Color("021427d6"),true)
+	_wordmark()
+	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
+	for k in 4:
+		var x=84.0
+		var y=410.0+k*83
+		var item=opts[k]
+		var hot=hit(item[0],Rect2(x,y,435,72))
+		var display=Rect2(x+(9.0 if hot else 0.0),y,435,68)
+		var primary=k==0
+		var fg=BLACK if primary else WHITE
+		slash(Rect2(display.position+Vector2(1,6),display.size),Color("c97421") if primary else BLACK)
+		slash(display.grow(2.0),WHITE if hot else GOLD if primary else Color("5d8aa0"))
+		slash(display,GOLD if primary else Color("15445e") if hot else Color("0c283e"))
+		icon(item[2],display.position+Vector2(50,34),18.5,fg if primary else GOLD)
+		stroke(display.position+Vector2(81,17),display.position+Vector2(75,51),Color(fg,0.22))
+		text(item[1],display.position.x+103,y+32,248,37,fg,BIG)
+		chevron(display.position+Vector2(389,34),1,fg if hot or primary else SILVER,10.5,4)
+	for item in [["guide","How to play",87,147],["settings","Settings",262,105],["quit","Quit",414,66]]:
+		var hot=hit(item[0],Rect2(item[2]-5,783,item[3]+9,53))
+		text(item[1],item[2],807,item[3],25,GOLD if hot else WHITE,BOLD)
+		if hot:
+			stroke(Vector2(item[2],831),Vector2(item[2]+item[3]-13,831),GOLD,3)
+	for x in [239,386]:
+		sparkle(Vector2(x,809),4)
+	text("BULLION BAY    /    PLAYTEST  "+str(ProjectSettings.get_setting("application/config/version")),1080,851,462,16,Color("edf3eae0"),BOLD,R,2)
+
+func _wordmark() -> void:
+	# Four ink layers give the original display type a chunky physical edge.
+	for layer in 5:
+		var x=74.0
+		var y=109.0
+		var offset=[14,10,6,1,0][layer]
+		var col=[BLACK,Color("b24a22"),Color("f2992c"),Color("fff5bd"),WHITE][layer]
+		var outline=[16,10,8,7,0][layer]
+		draw_set_transform(Vector2(x,y+offset),-0.068)
+		if outline>0:
+			draw_string_outline(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,outline,col)
+			draw_string_outline(BIG,Vector2(13,248),"PARTY",L,-1,205,outline,col if layer!=3 else Color("ffe894"))
+		draw_string(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,col)
+		draw_string(BIG,Vector2(13,248),"PARTY",L,-1,205,GOLD if layer==4 else col)
+		draw_set_transform(Vector2.ZERO)
+	die(Vector2(586,242),5,85,WHITE,BLACK,0.275)
+	sparkle(Vector2(560,163),16,WHITE)
+	sparkle(Vector2(653,216),9,GOLD)
+	sparkle(Vector2(596,312),12,GOLD)
+	# Sunburst and horizontal ticks above the title.
+	stroke(Vector2(91,90),Vector2(259,79),GOLD,3.5)
+	stroke(Vector2(99,81),Vector2(245,71),GOLD,1.7)
+	stroke(Vector2(348,73),Vector2(515,62),GOLD,3.5)
+	stroke(Vector2(361,64),Vector2(506,54),GOLD,1.7)
+	icon("crown",Vector2(305,67),24,GOLD)
+
+func bg(title: String, eyebrow: String="CAPITALIST PARTY", back: bool=true) -> void:
+	draw_texture_rect(ART,ALL,false)
+	draw_rect(ALL,Color("041626da"))
+	fade(Rect2(0,0,1200,900),Color("061d2eea"),Color("061d2e00"))
+	fade(Rect2(0,570,1600,330),Color("06172900"),Color("071724f2"),true)
+	banner(eyebrow,65,64,232)
+	text(title.to_upper(),62,141,1380,86,WHITE,BIG)
+	if back:
+		button("back",Rect2(1361,48,166,52),"Back",false,true,22)
+
+func heading(txt: String,x: float,y: float,col: Color=SILVER) -> void:
+	text(txt.to_upper(),x,y,597,18,col,BOLD)
+
+func _stepper(key: String,x: float,y: float,width: float,txt: String,before: bool=true,after: bool=true) -> void:
+	knob(key+"-",x+22,y,-1,before)
+	text(txt,x+52,y,width-104,29,WHITE,BOLD,M)
+	knob(key+"+",x+width-22,y,1,after)
+
+func options() -> void:
+	var is_join=app.page=="join"
+	var is_practice=app.practice>=0 and not is_join
+	var title="Join a private room" if is_join else C.TITLES[app.practice] if is_practice else "Host online" if app.online else "Local party"
+	bg(title,"ROOM SETUP" if not is_practice else "PRACTICE")
+	lift(Rect2(65,217,716,590))
+	lift(Rect2(815,217,710,590))
+	if is_join:
+		heading("Direct invitation",105,268,GOLD)
+		paragraph("Ask the host for their invitation. Paste the full address and room key below.",105,328,608,26,WHITE)
+		var box=Rect2(104,422,630,72)
+		var hot=hit("type",box)
+		panel(box,BLACK,12,2,GOLD if hot else STROKE)
+		var txt=app.join_code
+		if app.prefs.hide_key and not txt.is_empty():
+			txt="Private invitation"
+		if txt.is_empty():
+			txt="Address:port#key"
+		if int(t*2)%2==0:
+			txt+="|"
+		text(txt,125,457,575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)
+		button("paste",Rect2(106,517,237,54),"Paste invite",false,true,22)
+		button("clear",Rect2(361,517,127,54),"Clear",false,true,22)
+		paragraph("Direct UDP. Use a LAN address on the same network or a reachable host address over the internet.",105,636,586,22,SILVER)
+	else:
+		heading("Table size",103,269)
+		_stepper("count",102,323,633,"%d players"%app.count,app.count>(4 if app.duo else 2),app.count<C.MAX_PLAYERS)
+		stroke(Vector2(102,371),Vector2(736,371),STROKE)
+		heading("Competition",103,412)
+		button("ffa",Rect2(104,446,295,58),"Free for all",not app.duo,true,24,COOL)
+		button("duo",Rect2(422,446,310,58),"Duos",app.duo,true,24,COOL)
+		var note="Pairs share a wallet. A teammate can bet against you."
+		if is_practice:
+			note="Partners share a car and switch roles." if app.practice==2 else "Pairs compete as a team."
+		paragraph(note if app.duo else "One fortune per executive. Everyone for themselves.",106,545,626,21,SILVER)
+		stroke(Vector2(102,585),Vector2(736,585),STROKE)
+		if is_practice:
+			heading("The assignment",102,628)
+			paragraph(C.LESSONS[app.practice],105,681,609,26,WHITE)
+			button("venue",Rect2(103,728,630,51),"Private online lobby" if app.online else "Couch practice",false,true,23)
+		else:
+			heading("Match length",102,622)
+			for k in 4:
+				var n=[4,8,12,15][k]
+				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
+			text({4:"Quick game",8:"Short session",12:"Classic",15:"Long game"}[app.rounds]+"   /   Highest net worth wins",106,758,625,21,SILVER)
+	heading("On this screen",854,269)
+	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())
+	_stepper("locals",853,323,630,"1 local player" if app.locals==1 else str(app.locals)+" local players",app.locals>1,app.locals<limit)
+	stroke(Vector2(852,371),Vector2(1484,371),STROKE)
+	for j in app.locals:
+		var y=425+j*62
+		banner("SEAT "+str(j+1),856,y,122,pc(j))
+		var enabled=app.available_devices().size()>1
+		knob("device%d-"%j,1024,y,-1,enabled,40)
+		knob("device%d+"%j,1457,y,1,enabled,40)
+		text(app.device_name(app.devices[j]),1054,y,370,22,WHITE,BOLD,M)
+	var copy="Two people can share one keyboard. Connect gamepads for extra seats."
+	if not is_join:
+		copy+=" Empty seats fill with bots."
+	if app.locals>2:
+		copy="Each player uses a different input. Empty seats fill with bots."
+	paragraph(copy,855,657,616,20,SILVER)
+	var label="Join room" if is_join else "Open room" if app.online else "Choose your cast"
+	button("connect",Rect2(849,714,639,68),label,true,not is_join or not app.join_code.is_empty(),27,GOLD,true)
+	if not is_join and app.online:
+		text("Direct UDP    •    Invite by address and private key    •    No public matchmaking",67,852,1435,21,SILVER)
+
+func arcade() -> void:
+	bg("Practice","ARCADE")
+	var names=["Rooftop brawl","First-person mining","Armored getaway"]
+	for i in 3:
+		var x=64+i*498
+		var area=Rect2(x,225,472,551)
+		var hot=hit("game"+str(i),area)
+		lift(area,TILE if hot else NAVY,19,GOLD if hot else STROKE)
+		if app.thumbs.size()==3:
+			draw_texture_rect(app.thumbs[i],Rect2(x+8,234,456,257),false)
+		else:
+			for j in 3:
+				avatar((i*3+j)%8,(i*3+j)%8,Vector2(x+108+j*129,364+cos(i+j)*19),79)
+		banner(names[i].to_upper(),x+20,500,262,[GOLD,COOL,HOT][i])
+		text(C.TITLES[i].to_upper(),x+25,562,424,57,WHITE,BIG)
+		paragraph(C.LESSONS[i],x+26,619,418,24,SILVER)
+		text("Play",x+26,725,320,29,GOLD,BOLD)
+		chevron(Vector2(x+424,724),1,GOLD,9)
+	text("Play a single contest. No bets, no rent, no paperwork.",66,841,1342,24,WHITE,BODY)
+
+func settings() -> void:
+	bg("Settings","PREFERENCES")
+	lift(Rect2(63,218,1470,571))
+	for k in 6:
+		var x=106+(k%2)*738
+		var y=279+(k/2)*150
+		var key=["music","fx","motion","low","hide_key","fullscreen"][k]
+		heading(["Music","Sound effects","Reduced motion","Graphics","Streamer mode","Display"][k],x,y)
+		if k<2:
+			_stepper(key,x,y+57,602,str(app.prefs[key])+"%",app.prefs[key]>0,app.prefs[key]<100)
+			valuebar(Rect2(x,y+101,602,8),app.prefs[key]*0.01,COOL)
+		else:
+			var value="On" if app.prefs[key] else "Off"
+			if key=="low":
+				value="Performance" if app.prefs.low else "Quality"
+			elif key=="fullscreen":
+				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
+			button("set_"+key,Rect2(x,y+32,604,57),value,false,true,24)
+	text("Streamer mode hides invitations on screen. Graphics changes take effect at the next scene.",108,739,1376,21,SILVER)
+	text("Music, controls and display preferences are saved on this device.",69,844,1400,22,SILVER)
+
+func guide() -> void:
+	bg("How to play","FIELD GUIDE")
+	var page=app.guide_page
+	var rows=[
+		[["Buy the block","Roll and buy vacant lots. Land on your own block to add up to three floors. Own all three lots in a district for double rent."],
+		["Fight the rent","Pay the owner or challenge them. Beat them and keep your rent. Lose and owe double. Further challenges in the same round use the final game's results."],
+		["Win the city","One final contest ends each round. Finish with the most cash plus property and upgrades, less outstanding debt. Nobody goes bankrupt."]],
+		[["Take the cut","Hire a temp to play for you. Take a percentage of losing bets with a guaranteed minimum of "+str(C.HOST_GUARANTEE)+". Or play rigged with one visible perk."],
+		["Read the room","Back a side or sit out. Your original stake comes back on a win. The rest is split in proportion to winning bets after the host's share. Unmatched bets are refunded."],
+		["Share the damage","Duos share a wallet. Betrayal bets use your personal allowance. A broke player may borrow "+str(C.LOAN)+" and owe "+str(B.debt_due())+". Winnings and income repay the loan."]],
+		[["On the board","Choose with directions and confirm with the primary action. In betting, left and right change your pick. Up and down adjust your stake. The second action passes."],
+		["Action games","Brawl with a shove or counter. Mine with a pickaxe or dynamite. Point your car around the track and boost or pulse. A separate gunner can aim and shoot."],
+		["Controls","Keyboard 1 uses WASD, Space and F. Keyboard 2 uses arrows, Enter and /. Pads use the left stick, south and east. Esc or Start opens the menu. F11 toggles fullscreen."]]
+	]
+	for k in 3:
+		var x=65+497*k
+		lift(Rect2(x,234,467,464))
+		avatar((k+page*3)%8,(k+page*3)%8,Vector2(x+80,315),54)
+		banner("0"+str(k+1+page*3),x+368,279,65,pc(k+page*3))
+		text(rows[page][k][0].to_upper(),x+34,417,404,44,WHITE,BIG)
+		paragraph(rows[page][k][1],x+34,482,398,24,SILVER)
+	if page>0:
+		button("prev",Rect2(68,763,237,58),"Previous")
+	button("next",Rect2(1238,756,283,66),"Done" if page==2 else "Next",true,true,25,GOLD,true)
+	for k in 3:
+		draw_circle(Vector2(760+40*k,792),9 if k==page else 6,GOLD if k==page else STROKE,true,-1,true)
