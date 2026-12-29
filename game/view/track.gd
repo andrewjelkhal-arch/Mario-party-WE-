@@ -5,6 +5,7 @@ const S=preload("res://view/sculpt.gd")
 const MeshPart=preload("res://view/rigid_mesh.gd")
 const L=preload("res://view/light.gd")
 const City=preload("res://view/city.gd")
+const Roadblock=preload("res://view/roadblock.gd")
 const Road=preload("res://arenas/ride.gd")
 const C=preload("res://core/config.gd")
 const FX=preload("res://view/particles.gd")
@@ -67,7 +68,10 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 				S.box(pad,Vector3((k-1)*0.567,0.04,0.345*sign_dir),Vector3(0.185,0.044,0.981),"6affa4",0,"neon").rotation.y=-sign_dir*0.548
 		pads.append(pad)
 	for item in s.arena.props:
-		obstacles.append(_van(item.p) if item.has("offset") else _crate(item.p))
+		var object=Roadblock.new()
+		add_child(object)
+		object.setup(item)
+		obstacles.append(object)
 	for car in s.arena.cars:
 		cars.append(_car(car))
 	for i in 48:
@@ -120,9 +124,13 @@ func _environment(root: Node3D) -> void:
 				for n in 10:
 					S.box(stack,Vector3(0,0.613,-1.64+0.367*n),Vector3(1.13,0.051,0.079),Color(tint).lightened(0.147))
 			S.box(corner,Vector3(0,1.23,-1.967*y),Vector3(6.965,0.059,0.082),"f77548",0,"neon")
-	# Inner island and casino-free getaway scene.
-	S.box(root,Vector3(0,-0.662,0),Vector3(17.78,1.269,4.53),"1e475a",0.375)
-	S.box(root,Vector3(0,-0.037,0),Vector3(17.463,0.103,4.014),"328274",0.051)
+	# Keep the infield inside the inner barrier. Its painted edge
+	# follows the same ellipse that stops a gunner's shot.
+	var island=S.group(root)
+	island.scale=Vector3(Road.PIT.x,1.0,Road.PIT.y)
+	S.drum(island,Vector3.DOWN*0.692,1.055,1.055,1.308,"1e475a","satin",96)
+	S.drum(island,Vector3.DOWN*0.042,1.012,1.012,0.102,"e5d385","lit",96)
+	S.drum(island,Vector3.DOWN*0.025,0.977,0.977,0.098,"228980" if not express else "41345e","satin",96)
 	for side in [-1,1]:
 		for k in range(3):
 			var z=0.0 if k==2 else 0.27
@@ -130,8 +138,7 @@ func _environment(root: Node3D) -> void:
 				["308c95","635b8a","d37555"][k],k+2,1.14)
 			building.rotation.y=-side*0.106
 			_palm(root,Vector3((3.56+k*1.877)*side,0.06,1.022 if k==2 else 1.531),0.49 if k==2 else 0.767)
-		for k in [-1,1]:
-			S.box(root,Vector3(side*4.86,0.094,k*1.854),Vector3(4.98,0.06,0.064),"ff9645",0,"lit")
+
 	S.box(root,Vector3(0,0.174,0),Vector3(6.338,0.485,3.768),"0b192c",0.198)
 	S.box(root,Vector3(0,0.432,0),Vector3(6.046,0.074,3.475),"f98f47",0.033,"lit")
 	S.box(root,Vector3(0,0.486,0),Vector3(5.936,0.058,3.362),"12203b",0.026)
@@ -209,17 +216,6 @@ func _road(root: Node3D) -> void:
 		r.rotation.y=yaw(Road.tangent(angle))
 		for side in [-1,1]:
 			S.box(r,Vector3(0,0.004,side*0.134),Vector3(0.1,0.024,0.412),"ffce63",0,"lit").rotation.y=-side*0.732
-
-func _crate(pos: Vector2) -> Node3D:
-	var box=S.group(self,v(pos))
-	box.rotation.y=pos.x*0.34
-	S.box(box,Vector3.UP*0.516,Vector3(1.148,1.113,1.138),"c55224",0.085)
-	for k in [-1,1]:
-		S.box(box,Vector3(0,0.553,k*0.412),Vector3(1.175,1.187,0.141),S.GOLD,0.037)
-		S.box(box,Vector3(k*0.412,0.553,0),Vector3(0.141,1.187,1.175),S.GOLD,0.037)
-	MeshPart.join(box,"crate")
-	S.text3(box,"!",Vector3.UP*1.132,0.62,"fff5c1",10).rotation.x=-PI/2
-	return box
 
 func _car(data: Dictionary) -> Dictionary:
 	var root=S.group(self)
@@ -352,14 +348,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 			n.exhaust=0.061
 		tags[i]=camera.unproject_position(n.root.position+Vector3.UP*1.524+Vector3.FORWARD*0.72)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
 		n.init=true
-	for i in obstacles.size():
-		var remaining=a.props[i].cd
-		obstacles[i].visible=remaining<=0.47
-		obstacles[i].position.y=-remaining*2.55
-		if a.props[i].has("offset"):
-			var van=a.props[i]
-			obstacles[i].position=v(van.p,-remaining*3.4)
-			obstacles[i].rotation.y=yaw(-Road.tangent(van.offset-a.t*Road.VAN_RATE))
+	for i in obstacles.size():obstacles[i].refresh(a.props[i],a.t,reduced)
 	for i in shots.size():
 		var shot=shots[i]
 		shot.visible=i<a.shots.size()
@@ -369,28 +358,6 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	shake=0.0 if reduced else maxf(0,shake-dt)
 	camera.position=CAM+shake*Vector3(0.43*sin(t*83),cos(t*50)*0.13,0.16)
 	sparks.step(dt)
-
-func _van(pos: Vector2) -> Node3D:
-	var root=S.group(self,v(pos))
-	S.shade(root,Vector3.UP*0.049,2.34,1.465,0.61)
-	S.box(root,Vector3(0,0.285,0),Vector3(2.01,0.394,1.23),S.INK,0.103)
-	S.box(root,Vector3(-0.32,0.819,0),Vector3(1.398,1.157,1.304),"f27428",0.093)
-	S.box(root,Vector3(-0.319,1.386,0),Vector3(1.443,0.093,1.32),"ffc343",0.04)
-	S.box(root,Vector3(0.666,0.68,0),Vector3(0.799,0.84,1.257),"fc9b16",0.082)
-	S.box(root,Vector3(0.695,0.999,0),Vector3(0.74,0.38,1.292),"1e2c41",0.092)
-	S.box(root,Vector3(0.673,1.216,0),Vector3(0.841,0.102,1.267),"ffb429",0.045)
-	S.box(root,Vector3(0.678,1.298,0),Vector3(0.264,0.14,0.91),"ff4334",0.041,"neon")
-	for side in [-1,1]:
-		S.box(root,Vector3(1.084,0.596,0.381*side),Vector3(0.146,0.156,0.319),"ffffa1",0.02,"neon")
-		S.box(root,Vector3(-0.32,0.729,side*0.665),Vector3(1.369,0.167,0.054),"fff3bc",0.02,"lit")
-		for axle in [-1,1]:
-			var wheel=Vector3(axle*0.637,0.326,side*0.612)
-			S.drum(root,wheel,0.304,0.304,0.22,S.EBONY,"cloth",14).rotation.x=PI*0.5
-			S.drum(root,wheel+Vector3.BACK*0.103*side,0.166,0.166,0.071,"8da1bb","satin",12).rotation.x=PI*0.5
-	S.drum(root,Vector3(-0.32,1.452,0),0.513,0.513,0.045,"231729")
-	S.batch(root)
-	S.text3(root,"$",Vector3(-0.32,1.482,0),0.73,"ffdd4f",9).rotation.x=-PI*0.5
-	return root
 
 func _gold_gate(parent: Node3D,a: Dictionary,index: int) -> void:
 	var angle=Road.gate_angle(index)

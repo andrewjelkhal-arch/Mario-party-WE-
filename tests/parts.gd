@@ -24,6 +24,7 @@ func _initialize() -> void:
 	districts()
 	headlines()
 	dice_faces()
+	road_safety()
 	tile_lights()
 	for variant in [false,true,false]:
 		for who in 8:
@@ -99,6 +100,32 @@ func dice_faces() -> void:
 		tray.update_roll(answers,Board.Forecast.REVEAL+0.25,false)
 		check(tray.stopped,"no further rendering once settled")
 	tray.free()
+
+func road_safety() -> void:
+	var Track=preload("res://view/track.gd")
+	var Road=Track.Road
+	for k in 360:
+		var t=TAU*k/360
+		var edge=Road.point(t,-Road.HALF_ROAD)
+		check((edge/Road.PIT).length()>1.055,"the raised island never enters the road")
+	for pass_no in 2:
+		var race=Road.make([0,1],[[0],[1]],-1,1485)
+		Road.alternate(race)
+		for prop in race.props:
+			var object=Track.Roadblock.new()
+			object.setup(prop)
+			for remain in [3.5,0.9,0.3,0.005,0.0,0.8]:
+				prop.cd=remain
+				object.refresh(prop,0.0,pass_no==1)
+				check(object.body.visible==(remain<=0.0),"only a solid prop can be hit")
+				check(object.alert.visible==(remain>0.0 and remain<=object.LEAD),"return indicator")
+				check(object.visible==(remain<=object.LEAD),"retire absent hazards")
+				if object.visible:
+					check(Vector2(object.position.x,object.position.z)==prop.p,"center the hazard at its collision point")
+					if object.van:
+						var direction=object.body.basis.x
+						check(Vector2(direction.x,direction.z).dot(-Road.tangent(prop.offset))>0.999,"chevron faces into traffic")
+			object.free()
 
 func crowds() -> void:
 	var board=Board.new()
