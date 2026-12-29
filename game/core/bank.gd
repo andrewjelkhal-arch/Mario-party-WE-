@@ -236,16 +236,24 @@ static func ceiling(s: Dictionary, sides: Array, i: int, pick: int) -> int:
 		room += C.LOAN
 	return maxi(0,room * C.MAX_STAKE_PCT / 100 - locked)
 
-static func stake(s: Dictionary, sides: Array, i: int, pick: int, amount: int) -> bool:
+## A borrowed ticket is a separate command. A late packet or a partner
+## spending first must never turn a cash bet into debt, or vice versa.
+static func borrowing(s: Dictionary, sides: Array, i: int, pick: int) -> bool:
+	return not private_pick(s,sides,i,pick) and loan_available(s,i) and ceiling(s,sides,i,pick)>=C.MIN_STAKE
+
+static func stake(s: Dictionary, sides: Array, i: int, pick: int, amount: int, borrow: bool=false) -> bool:
 	if i < 0 or i >= s.seats.size() or not s.market_open or not bet_of(s,i).is_empty():
 		return false
 	if amount == 0:
+		if borrow: return false
 		s.bets.append({"seat":i, "pick":-1, "amount":0, "private":false, "loan":false})
 		return true
 	if amount < C.MIN_STAKE or amount > ceiling(s,sides,i,pick):
 		return false
 	var separate = private_pick(s,sides,i,pick)
-	var loan = not separate and loan_available(s,i)
+	var loan = borrowing(s,sides,i,pick)
+	if loan!=borrow:
+		return false
 	if separate:
 		s.seats[i].slush -= amount
 	else:
@@ -307,7 +315,11 @@ static func quote(s: Dictionary, i: int, pick: int, value: int) -> Dictionary:
 	elif actual.amount!=value or actual.pick!=pick:
 		return {}
 	var estimate=pool(tickets,pick,s.contest.hosts,s.contest.cut)
-	return {"voided":estimate.voided,"profit":estimate.bonus.get(i,0),"fee":estimate.fee}
+	var loan=borrowing(s,s.contest.sides,i,pick) if actual.is_empty() else actual.loan
+	var interest=debt_due()-C.LOAN if loan and not estimate.voided else 0
+	var profit=estimate.bonus.get(i,0)
+	return {"voided":estimate.voided,"profit":profit,"fee":estimate.fee,
+		"interest":interest,"after_interest":profit-interest}
 
 static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee: int = 0) -> Dictionary:
 	if not s.market_open:

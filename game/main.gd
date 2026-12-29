@@ -674,12 +674,10 @@ func activate(id: String) -> void:
 	if id.begins_with("act_"):
 		_respond(id.trim_prefix("act_"))
 		return
-	if id.begins_with("predict") and room.state.get("phase")=="bet" and room.seats.size()==1:
+	if id.begins_with("predict") and room.state.get("phase") in ["bet","market"] and room.seats.size()==1:
 		var i=room.seats.front()
 		var pick=int(id.trim_prefix("predict"))
-		if orders.can_change(room.state,i) and not orders.chosen(room.state,i):
-			orders.picks[i]=pick
-			orders.refresh(room.state,i)
+		if orders.select(room.state,i,pick):
 			audio.play("tap")
 		return
 	if id.begins_with("order"):

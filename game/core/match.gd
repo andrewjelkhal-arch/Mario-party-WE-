@@ -481,9 +481,9 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 	if cmd=="call":
 		return Press.call_side(s,i,option,value)
 	if s.phase=="bet":
-		if cmd!="bet":
+		if cmd not in ["bet","borrow"]:
 			return false
-		return B.stake(s,s.contest.sides,i,option,value)
+		return B.stake(s,s.contest.sides,i,option,value,cmd=="borrow")
 	if s.phase=="market":
 		if cmd!="prop" or option < -1 or option>1 or s.market.picks.has(i):
 			return false

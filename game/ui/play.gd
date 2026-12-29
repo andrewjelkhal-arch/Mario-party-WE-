@@ -308,16 +308,17 @@ func board(s: Dictionary) -> void:
 			if s.phase=="rent":
 				text(("RENT   /   "+space.name).to_upper(),a,by,bw,18,HOT,BOLD)
 				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
-				var terms="Beat "+owner+" to skip rent. Lose and pay "+cost+"."
+				var terms="Beat "+owner+" to skip rent. Lose and pay up to "+cost+"."
 				if not d.featured:
-					terms="Finish ahead of "+owner+" in the finale or pay "+cost+"."
-				paragraph(terms,a,by+101,bw,24,SILVER)
+					terms="Beat "+owner+" in the finale or pay up to "+cost+"."
+				paragraph(terms,a,by+91,bw,23,SILVER)
 				if d.bounty:
 					text("Leader bounty    +"+str(C.BOUNTY),a,by+190,bw,21,GOLD,BOLD)
 				_pick(s,"challenge","Challenge",x,y+377,w,true)
-				_pick(s,"pay","Pay rent   "+amount(d.amount),x,y+449,w,false)
+				var due=mini(d.amount,B.account(s,d.guest).cash)
+				_pick(s,"pay",("Pay rent   " if due==d.amount else "Pay last   ")+amount(due),x,y+449,w,false)
 			else:
-				text(("VS "+guest+"   /   "+cost+" RENT").to_upper(),a,by,bw,18,HOT,BOLD)
+				text(("VS "+guest+"    •    RENT "+amount(d.amount)+"    ×2   "+cost).to_upper(),a,by,bw,19,HOT,BOLD)
 				text(C.TITLES[d.game].to_upper(),a,by+45,bw,44,WHITE,BIG)
 				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+97,bw,21,SILVER)
 				paragraph("Rig   /   "+C.PERKS[d.game],a,by+164,bw,21,COOL)
@@ -412,7 +413,11 @@ func wagering(s: Dictionary) -> void:
 	if side:
 		for pick in 2:
 			var x=67+743*pick
-			lift(Rect2(x,282,724,146))
+			var card=Rect2(x,282,724,146)
+			var active=n==1 and not orders.chosen(s,local[0]) and not orders.locked(local[0])
+			var hot=hit("predict"+str(pick),card,active)
+			var chosen=active and orders.picks[local[0]]==pick
+			lift(card,TOP if hot or chosen else NAVY,16,GOLD if chosen else WHITE if hot else STROKE)
 			var amount_txt="Below "+str(C.PROP_LINE) if pick==0 else str(C.PROP_LINE)+" or more"
 			var count=0
 			for key in s.market.picks:
@@ -434,7 +439,7 @@ func wagering(s: Dictionary) -> void:
 				if b.pick==k:
 					on+=b.amount
 			var box=Rect2(x,272,width,160)
-			var pickable=n==1 and orders.can_change(s,local[0]) and not orders.chosen(s,local[0])
+			var pickable=n==1 and orders.can_change(s,local[0]) and not orders.chosen(s,local[0]) and not orders.locked(local[0])
 			var hot=hit("predict"+str(k),box,pickable)
 			var picked=pickable and orders.picks[local[0]]==k
 			lift(box,TOP if hot or picked else NAVY,14,WHITE if hot or picked else accent)
@@ -537,7 +542,7 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	order.refresh(s,i)
 	var done=order.chosen(s,i)
 	var busy=order.locked(i)
-	var pick=order.picks[i]
+	var pick=-1 if busy and order.passing.get(i,false) else order.picks[i]
 	var value=order.amounts[i]
 	if done:
 		pick=s.market.picks[i] if side else B.bet_of(s,i).pick
@@ -574,28 +579,41 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		if B.private_pick(s,s.contest.sides,i,pick):
 			line="Betrayal fund   "+amount(s.seats[i].slush)
 			tone=HOT
-		elif B.loan_available(s,i):
+		elif order.credit(s,i):
 			line="Borrow %d   /   owe %d"%[C.LOAN,B.debt_due()]
+			if order.approved.has(i):
+				line+="   •   Confirm debt"
 			tone=HOT
 		else:
 			line+="   /   Limit "+amount(B.ceiling(s,s.contest.sides,i,pick))
+	var title_lock="Lock"
+	if order.credit(s,i):
+		title_lock="Confirm" if order.approved.has(i) else "Borrow?"
 	if choices.is_empty():
-		line="No stake available"
+		line="No stake left   •   Pass to continue"
 		tone=HOT
-	text(line,x+12,y+193,w-24,17,tone,BODY,M)
+	elif order.review.has(i):
+		title_lock="Review"
+		line="Budget changed   •   Check new stake"
+		tone=GOLD
+	text(line,x+12,y+193,w-24,18,tone,BODY,M)
 	var span=(w-54)*0.5
-	var title_lock="Borrow" if not side and B.loan_available(s,i) and not B.private_pick(s,s.contest.sides,i,pick) else "Lock"
 	button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   "+title_lock,true,not choices.is_empty(),20)
 	button(code+"5",Rect2(middle+6,y+214,span,50),input_name(i,Pad.B)+"   Pass",false,true,20)
 
 func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: float) -> void:
+	if value<C.MIN_STAKE: return
 	var label="Win   "+plus(C.PROP_PAY-C.PROP_COST)
+	var shade=COOL
 	if s.phase=="bet":
 		var quote=B.quote(s,i,pick,value)
 		if quote.is_empty():
 			return
-		label="No opposition yet   /   refund" if quote.voided else "Profit if correct now   "+plus(quote.profit)
-	text(label,x+11,y,w-22,19,COOL,BOLD,M)
+		label="Unmatched so far   /   refund" if quote.voided else "Profit if correct now   "+plus(quote.profit)
+		if quote.interest:
+			label="Win after interest   "+plus(quote.after_interest)
+			if quote.after_interest<0: shade=HOT
+	text(label,x+11,y,w-22,19,shade,BOLD,M)
 
 func _deed(s: Dictionary) -> void:
 	var lens=app.inspection
