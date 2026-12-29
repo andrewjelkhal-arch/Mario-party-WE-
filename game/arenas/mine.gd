@@ -121,7 +121,9 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		var m = moves[i] if moves.has(i) else ai(s,i,a)
 		# One charge per press. Keep a quick tap across a late lane change,
 		# pick recovery or brief network delay, never across a row change.
-		if m.b and not a.was_b and a.blasts>0 and a.stun<=0:
+		# Remote releases can be lost. Only a fresh press can spend powder,
+		# including when an older hold comes back after an input timeout.
+		if m.b and m.get("tap_b",not a.was_b) and a.blasts>0 and a.stun<=0:
 			a.armed=BLAST_BUFFER
 		if not m.b: a.armed=maxf(0,a.armed-dt)
 		if a.stun>0: a.armed=0.0

@@ -63,8 +63,7 @@ var owners = {}
 var credentials = {}
 var deadlines = {}
 var sequence = {}
-var remote_inputs = {}
-var input_age = {}
+var input_stream=preload("res://network/input_stream.gd").new()
 var last_updates = {}
 var sent_reliable = 0
 
@@ -114,8 +113,7 @@ func stop() -> void:
 	sequence.clear()
 	credentials.clear()
 	deadlines.clear()
-	remote_inputs.clear()
-	input_age.clear()
+	input_stream.reset()
 	last_updates.clear()
 	_reset_clocks()
 	serial+=1
@@ -355,8 +353,7 @@ func _on_lost(id: int) -> void:
 			if lobby.players[i].group==who:
 				lobby.players[i].online=false
 				lobby.players[i].ready=false
-				remote_inputs.erase(i)
-				input_age.erase(i)
+				input_stream.release(i)
 		for key in credentials:
 			if credentials[key].group==who:
 				credentials[key].wait=RECONNECT_WINDOW
@@ -427,8 +424,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 			sequence.erase(previous)
 			last_updates.erase(previous)
 			for i in chosen:
-				remote_inputs.erase(i)
-				input_age.erase(i)
+				input_stream.release(i)
 			_reject(previous,"Your seat resumed on another connection.")
 		credentials[secret].wait=-1.0
 	else:
@@ -535,15 +531,12 @@ func _host_packet(id: int,p: Array) -> void:
 					if p[4]=="call": _crowd()
 					else: _full_state()
 		"keys":
-			if not game or p.size()!=5 or p[1]!=game_number or p[2]!=state.epoch or state.phase!="live" or not p[3] is int or not p[4] is Array:
+			if not game or p.size()!=5 or not p[1] is int or not p[2] is int or p[1]!=game_number or p[2]!=state.epoch or state.phase!="live" or not p[3] is int or not p[4] is Array:
 				return
 			if sequence[id]>=p[3] or p[4].size()>C.MAX_LOCAL:
 				return
-			sequence[id]=p[3]
-			for row in p[4]:
-				if row is Array and row.size()==4 and row[0] is int and _owns(id,row[0]) and row[1] is Vector2 and row[1].is_finite() and row[2] is bool and row[3] is bool:
-					remote_inputs[row[0]]={"dir":row[1].limit_length(),"a":row[2],"b":row[3]}
-					input_age[row[0]]=0.0
+			if input_stream.receive(_for_device(lobby,owners[id]),p[4],p[3]):
+				sequence[id]=p[3]
 
 func _client_packet(p: Array) -> void:
 	idle_seconds=0.0
@@ -568,6 +561,7 @@ func _client_packet(p: Array) -> void:
 		"welcome":
 			if p.size()!=4 or not p[1] is int or not p[2] is Array or not p[3] is String:
 				return
+			input_stream.reset()
 			group=p[1]
 			seats=p[2]
 			token=p[3]
@@ -632,6 +626,7 @@ func _client_packet(p: Array) -> void:
 				if state.phase=="live":
 					p[3].arena=state.arena
 			if not same_stage:
+				input_stream.reset()
 				acknowledged=-1
 			state=p[3]
 			serial+=1
@@ -861,8 +856,7 @@ func rematch(choice: String="lobby") -> bool:
 		return true
 	game=null
 	state={}
-	remote_inputs.clear()
-	input_age.clear()
+	input_stream.reset()
 	if mode=="host":
 		_broadcast(["reset",game_number])
 	_reset_ready()
@@ -914,8 +908,7 @@ func _full_state() -> void:
 					if owners[id]==1:
 						_send(id,["book",game_number,host_report.book])
 	if last_epoch!=state.epoch:
-		remote_inputs.clear()
-		input_age.clear()
+		input_stream.reset()
 	last_epoch=state.epoch
 	serial+=1
 	sent_reliable=ticks
@@ -965,14 +958,11 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 	outgoing+=dt
 	if mode=="client":
 		state.timer=maxf(0,state.timer-dt)
-		if state.phase=="live" and outgoing>=C.INPUT_INTERVAL:
-			var inputs=[]
-			for i in seats:
-				if moves.has(i):
-					var m=moves[i]
-					inputs.append([i,m.dir,m.a,m.b])
-			_send(1,["keys",game_number,state.epoch,ticks,inputs],true)
-			outgoing=0.0
+		if state.phase=="live":
+			var inputs=input_stream.collect(seats,moves,ticks)
+			if input_stream.immediate or outgoing>=C.INPUT_INTERVAL:
+				_send(1,["keys",game_number,state.epoch,ticks,inputs],true)
+				outgoing=0.0
 		return
 	if state.phase=="finish":
 		return
@@ -980,10 +970,7 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 	for i in seats:
 		if moves.has(i):
 			all_moves[i]=moves[i]
-	for i in input_age:
-		input_age[i]+=dt
-		if input_age[i]<=C.INPUT_EXPIRY:
-			all_moves[i]=remote_inputs[i]
+	input_stream.consume(all_moves,dt)
 	var before=snapshot_count()
 	var desk=state.desk.get("phase")
 	game.tick(dt,participants(),all_moves)
