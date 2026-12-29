@@ -299,3 +299,27 @@ func nav(dir: Vector2) -> void:
 			wrap=parallel+lateral*7.0
 			wrap_id=card.id
 	focus=next if next!=reference.id else wrap_id
+
+func keep_focus() -> void:
+	if cards.is_empty():return
+	var available={}
+	for card in cards:available[card.id]=true
+	if available.has(focus):return
+	# A control may have just hit its limit, or disappeared with a pad.
+	# Stay on the same setting whenever the opposite button is available.
+	if focus.ends_with("+") or focus.ends_with("-"):
+		var other=focus.left(-1)+("-" if focus.ends_with("+") else "+")
+		if available.has(other):
+			focus=other
+			return
+	for preferred in ["resume","cancel","ready","launch","connect","next","local","back"]:
+		if available.has(preferred):
+			focus=preferred
+			return
+	focus=cards.front().id
+
+func cycle(delta: int) -> void:
+	if cards.is_empty():return
+	use_mouse=false
+	var idx=cards.find_custom(func(card):return card.id==focus)
+	focus=cards[posmod(idx+delta,cards.size())].id if idx>=0 else cards.front().id

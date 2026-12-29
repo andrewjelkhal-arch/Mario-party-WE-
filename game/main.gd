@@ -1214,6 +1214,9 @@ func activate(id: String) -> void:
 				_setting(id)
 	audio.play("select" if id in ["launch","connect","local","host","again","join"] else "tap")
 
+func in_menu() -> bool:
+	return modal!="" or page!="match" or room.state.get("phase")=="finish"
+
 func _key_input(e: InputEventKey) -> bool:
 	if not e.pressed:
 		return false
@@ -1264,8 +1267,11 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode==KEY_TAB and not e.echo:
 		if modal=="details":
 			back()
-		elif page=="match" and modal=="":
+		elif page=="match" and modal=="" and room.state.get("phase")!="finish":
 			show_menu("details")
+		elif in_menu():
+			ui.cycle(-1 if e.shift_pressed else 1)
+			audio.play("tap")
 		return true
 	return false
 
@@ -1315,6 +1321,10 @@ func _input(e: InputEvent) -> void:
 			back()
 		return
 	if e is InputEventKey and _key_input(e):
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and in_menu():
+		ui.cycle(-1 if e.button_index==JOY_BUTTON_LEFT_SHOULDER else 1)
+		audio.play("tap")
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X and modal=="" and page=="match":
 		var idx=devices.find(e.device)

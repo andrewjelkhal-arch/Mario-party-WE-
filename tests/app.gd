@@ -35,6 +35,7 @@ func draw() -> void:
 	await process_frame
 	await process_frame
 	present+=1
+	audit_nav()
 	if captures!="":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(captures+"/%05d.png"%present)
@@ -74,6 +75,44 @@ func stick(pad_id: int,button: int) -> void:
 	app._input(e)
 	e.pressed=false
 	app._input(e)
+
+var checked_layouts={}
+var total_buttons=0
+func audit_nav() -> void:
+	if app.modal=="" and (app.page=="lobby" or (app.page=="match" and app.room.state.get("phase")!="finish")):return
+	var ui=app.ui
+	var cards=ui.cards
+	if cards.size()<2:return
+	var stamp=hash(cards)
+	if checked_layouts.has(stamp):return
+	checked_layouts[stamp]=true
+	total_buttons+=cards.size()
+	var focus=ui.focus
+	var pointer=ui.use_mouse
+	var edges={}
+	var ids=cards.map(func(x):return x.id)
+	var label=app.page+"/"+app.modal
+	expect(focus in ids,"valid focus in "+label)
+	for id in ids:
+		var links=[]
+		for dir in app.Pad.DIRS:
+			ui.focus=id
+			ui.nav(dir)
+			if ui.focus not in links:links.append(ui.focus)
+		edges[id]=links
+	var misses={}
+	for start in ids:
+		var found=[start]
+		var pos=0
+		while pos<found.size():
+			for nxt in edges[found[pos]]:
+				if nxt not in found:found.append(nxt)
+			pos+=1
+		for id in ids:
+			if id not in found and not misses.has(id):misses[id]=start
+	expect(misses.is_empty(),"every control reachable by direction "+str(misses))
+	ui.focus=focus
+	ui.use_mouse=pointer
 
 func validate_menu() -> void:
 	var ids=[]
@@ -188,6 +227,14 @@ func start() -> void:
 	mouse("locals+")
 	await draw()
 	expect(app.locals==2 and app.devices==[-2,-1],"shared keyboard")
+	if app.device_limit()==2:expect(app.ui.focus=="locals-","at the keyboard limit, keep focus on the same field")
+	var original_focus=app.ui.focus
+	stick(0,JOY_BUTTON_RIGHT_SHOULDER)
+	expect(app.ui.focus!=original_focus,"next control on shoulder")
+	stick(0,JOY_BUTTON_LEFT_SHOULDER)
+	expect(app.ui.focus==original_focus,"previous control on shoulder")
+	for j in app.ui.cards.size():tap(KEY_TAB)
+	expect(app.ui.focus==original_focus,"Tab cycles the setup screen")
 	mouse("device0+")
 	expect(app.devices[0]==-1 and app.devices[1]==-2,"swap keyboard assignments")
 	await draw()
@@ -689,6 +736,7 @@ func finish() -> void:
 	await app.prepare_exit()
 	app.queue_free()
 	await process_frame
+	print("Navigation ",checked_layouts.size()," layouts / ",total_buttons," controls")
 	print("UI checks ",passed," passed, ",failed," failed, ",frames," input steps • ",present," rendered states")
 	if not failed:
 		print("PASS app")

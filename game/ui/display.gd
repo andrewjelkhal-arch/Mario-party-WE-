@@ -7,6 +7,7 @@ func _draw() -> void:
 	if app.modal=="reel":
 		buttons_alive=true
 		cinema()
+		keep_focus()
 		if app.message_time>0.0:
 			panel(Rect2(354,675,892,64),BLACK,15,2,GOLD)
 			text(app.message,377,706,846,22,WHITE,BOLD,M)
@@ -57,6 +58,7 @@ func _draw() -> void:
 			"save_confirm":save_confirm()
 			"pause":pause_menu()
 			"quit","leave":confirm()
+	if app.in_menu():keep_focus()
 	if app.message_time>0.0 and not app.message.is_empty():
 		var width=clampf(BOLD.get_string_size(app.message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+78,345,966)
 		panel(Rect2(800-width/2,801,width,66),BLACK,16,2,GOLD)
