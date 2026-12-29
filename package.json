@@ -10,6 +10,7 @@
     "test": "./tools/verify.sh test",
     "test:network": "./tools/verify.sh network",
     "test:table": "./tools/verify.sh table",
+    "test:tracking": "./tools/verify.sh tracking",
     "test:graphics": "./tools/verify.sh graphics",
     "check": "./tools/verify.sh all"
   }

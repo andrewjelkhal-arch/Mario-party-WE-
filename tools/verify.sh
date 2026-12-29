@@ -90,6 +90,11 @@ case "${1:-all}" in
         cat "$out"
         grep -q '^PASS full table / 7 guest closures' "$out"
         ;;
+    tracking)
+        check_godot --script ../tests/tracking.gd
+        cat "$out"
+        grep -q '^PASS tracking' "$out"
+        ;;
     graphics)
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 > "$out" 2>&1
         cat "$out"
@@ -101,5 +106,5 @@ case "${1:-all}" in
         grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;
-    *) echo "Usage: $0 [import|types|test|network|table|graphics|all]"; exit 1 ;;
+    *) echo "Usage: $0 [import|types|test|network|table|tracking|graphics|all]"; exit 1 ;;
 esac

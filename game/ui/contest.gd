@@ -10,7 +10,8 @@ const TIP=[
 	"Hold to dig. Pick low numbers or open tracks. Striped crates refill dynamite. Dodge red lanes.",
 	"Point where you want to go. Turbo smashes crates. A pulse hits nearby cars."
 ]
-var occupied_tags=[]
+const Placards=preload("res://ui/placards.gd")
+var placards=Placards.new()
 
 func _locals(s: Dictionary) -> Array:
 	return app.room.seats.filter(func(i):return i in s.contest.roster and i!=s.contest.proxy)
@@ -171,59 +172,35 @@ func _ident(s: Dictionary,tag: String) -> void:
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
 	banner(tag,266,48,95,GOLD,BLACK,15)
 
-# Keep placards clear of the clock, control panels and every actor's body.
-# Probe nearby positions before moving a label higher above a dense group.
-func _layout_tag(pos: Vector2,width: float) -> Rect2:
-	var start=Vector2(pos.x,pos.y-19)
-	var best=Rect2()
-	var cost=INF
-	var dx=width*0.5+39
-	for offset in [Vector2.ZERO,Vector2(0,-34),Vector2(-dx,-6),Vector2(dx,-6),Vector2(0,-68),
-		Vector2(-dx,37),Vector2(dx,37),Vector2(-dx,-44),Vector2(dx,-44),Vector2(0,-102),
-		Vector2(-dx,-79),Vector2(dx,-79),Vector2(-2*dx,5),Vector2(2*dx,5),Vector2(0,95),
-		Vector2(-dx,95),Vector2(dx,95),Vector2(0,-137),Vector2(-dx*2,-46),Vector2(dx*2,-46)]:
-		var center: Vector2=start+offset
-		center.x=clampf(center.x,width*0.5+6,1594-width*0.5)
-		center.y=clampf(center.y,103,746)
-		var box=Rect2(center-Vector2(width/2,15),Vector2(width,29))
-		var loss=0.0
-		for other in occupied_tags:
-			if box.intersects(other):
-				loss+=box.intersection(other).get_area()
-		if loss==0:return box
-		if loss<cost:
-			best=box
-			cost=loss
-	return best
+# Place every card before drawing any of them. A leader can never cut
+# across another number, even when two vehicles come together at speed.
+func _markers(s: Dictionary,local: Array) -> void:
+	var labels=placards.arrange(s,app.stage.tags,local,app.stage.get_instance_id(),step)
+	for label in labels:
+		var pos=label.point
+		var accent=pc(label.partner) if label.partner in local and label.seat not in local else pc(label.seat)
+		if label.box.get_center().distance_to(pos)>23:
+			stroke(label.box.get_center(),pos,BLACK,4.5)
+			stroke(label.box.get_center(),pos,accent,2)
+		if label.focus:
+			draw_circle(pos,6.5,BLACK,true,-1,true)
+			draw_circle(pos,4.5,accent,true,-1,true)
+	for label in labels:
+		var box=label.box
+		if label.focus:panel(box.grow(2),BLACK,10,2,WHITE)
+		if label.partner>=0:
+			panel(box,BLACK,8)
+			for j in 2:
+				var p=label.seat if j==0 else label.partner
+				var field=Rect2(box.position+Vector2(j*44,0),Vector2(42,box.size.y))
+				_badge(field,p,p in local,false)
+		else:_badge(box,label.seat,label.focus,label.temp)
 
-func _plate(pos: Vector2,i: int,is_local: bool) -> void:
-	var p=pos+Vector2(0,27)
-	var tone=pc(i)
-	draw_circle(p,19.5,BLACK,true,-1,true)
-	if is_local:
-		draw_circle(p,18,WHITE,true,-1,true)
-	draw_circle(p,15.5,tone if is_local else NAVY,true,-1,true)
-	if not is_local:
-		draw_arc(p,14.8,0,TAU,28,tone,2.5,true)
-	text(str(i+1),p.x-15,p.y-1,30,21,BLACK if is_local else tone,BOLD,M)
-
-func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false,plate: bool=false) -> void:
-	var width=94.0 if wide else 54.0
-	var box=_layout_tag(pos,width)
-	if plate and box.get_center().distance_to(pos)>55:
-		_plate(pos,i,is_local)
-		return
-	occupied_tags.append(box.grow(4))
-	if box.get_center().distance_to(pos)>22:
-		stroke(box.get_center(),pos,BLACK,4)
-		stroke(box.get_center(),pos,pc(i),2)
+func _badge(box: Rect2,i: int,lit: bool,temp: bool) -> void:
 	var col=pc(i)
-	if is_local:
-		panel(box.grow(2),BLACK,10,2,WHITE)
-	panel(box,col if is_local else NAVY,8,2,col)
-	text(caption,box.position.x+2,box.get_center().y-1,width-4,17,BLACK if is_local else col,BOLD,M)
-	if is_local:
-		draw_colored_polygon(PackedVector2Array([pos+Vector2(-7,-2),pos+Vector2(7,-2),pos+Vector2(0,6)]),col)
+	panel(box,col if lit else NAVY,8,2,col)
+	var caption="TEMP" if temp else "P"+str(i+1)
+	text(caption,box.position.x+2,box.get_center().y-1,box.size.x-4,18,BLACK if lit else col,BOLD,M)
 
 func _spectators(s: Dictionary) -> void:
 	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))
@@ -290,14 +267,7 @@ func roof(s: Dictionary) -> void:
 	var a=s.arena
 	var stats=Arena.standings(a)
 	var local=_locals(s)
-	occupied_tags.clear()
-	for i in app.stage.tags:
-		if a.actors[i].out<=0.01:
-			occupied_tags.append(Rect2(app.stage.tags[i]+Vector2(-30,-2),Vector2(60,92)))
-	for i in app.stage.tags:
-		if a.actors[i].out>0.01:
-			continue
-		_tag(app.stage.tags[i],i,"TEMP" if s.contest.proxy==i else "P"+str(i+1),i in local)
+	_markers(s,local)
 	if a.get("special",false):
 		var here=[]
 		for i in local:
@@ -377,24 +347,7 @@ func ride(s: Dictionary) -> void:
 	var order=table.sides
 	var local=_locals(s)
 	var duos=a.cars[0].crew.size()>1
-	occupied_tags.clear()
-	for anchor in app.stage.tags.values():
-		occupied_tags.append(Rect2(anchor+Vector2(-36,-1),Vector2(72,59)))
-	if duos and absf(a.duration/2.0-a.t)<3.1: occupied_tags.append(Rect2(677,374,246,110))
-	if s.phase=="countdown": occupied_tags.append(Rect2(710,335,180,180))
-	for i in app.stage.tags:
-		var car=a.cars[i]
-		var focus=car.driver in local or car.gunner in local
-		var tag="P%d"%[car.driver+1]
-		if duos:
-			tag+=" + P%d"%(car.gunner+1)
-		elif car.driver==s.contest.proxy:
-			tag="TEMP"
-		var compact=not duos and tag!="TEMP"
-		if compact and a.cars.size()>=3 and a.t<0.9:
-			_plate(app.stage.tags[i],car.crew[0],focus)
-		else:
-			_tag(app.stage.tags[i],car.crew[0],tag,focus,duos,compact)
+	_markers(s,local)
 	var express=a.get("special",false)
 	_ident(s,"GATES" if express else "RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
