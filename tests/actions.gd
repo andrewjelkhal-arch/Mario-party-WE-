@@ -20,6 +20,7 @@ func check(ok: bool,what: String) -> void:
 
 func _initialize() -> void:
 	miners()
+	margins()
 	fighters()
 	rooftop_order()
 	starting_marks()
@@ -70,6 +71,33 @@ func miners() -> void:
 	Mine.step(mine,{0:ALT,1:IDLE},C.TICK)
 	for k in 19: Mine.step(mine,{0:IDLE,1:IDLE},C.TICK)
 	check(f.score==7 and f.blasts==0,"blast buffered through pick recovery")
+
+func margins() -> void:
+	var Pace=preload("res://ui/mine_pace.gd")
+	var s=Mine.make([0,1,2,3],[[0,1],[2,3]],-1,7)
+	s.special=true
+	for i in 4:
+		var a=s.actors[i]
+		a.z=[8.5422,11.001,12.201,7.0][i]
+		a.score=int(a.z)
+		a.gold=[16,14,19,8][i]
+	var race=Pace.read(s,Arena.standings(s))
+	check(race.first==2 and race.by_side[0].first==1,"first to the gem can differ from the highest gold total")
+	check(race.by_side[0].label=="3 gold ahead" and race.by_side[1].label=="3 gold back","compare team sums")
+	s.special=false
+	race=Pace.read(s,Arena.standings(s))
+	check(race.by_side[1].label=="1.2 ahead" and race.by_side[0].label=="1.2 back","compare fastest teammates")
+	s.actors[1].z=s.actors[2].z
+	s.actors[1].score=s.actors[2].score-1
+	race=Pace.read(s,Arena.standings(s))
+	check(race.by_side[0].label=="<0.1 back","equal positions can have different clear counts")
+	s.actors[1].score+=1
+	race=Pace.read(s,Arena.standings(s))
+	check(race.by_side[0].label=="Tied" and race.by_side[1].lead==0,"dead heat")
+	s=Mine.make([0,1,2,3],[[0],[1],[2],[3]],-1,7)
+	for i in 4:s.actors[i].z=[10.0,4.825,7.32,5.44][i]
+	race=Pace.read(s,Arena.standings(s))
+	check(race.by_side[0].label=="2.7 ahead" and race.by_side[3].label=="4.6 back","lead compares runner-up, chaser compares leader")
 
 func parachute() -> void:
 	# Start both ways round. A one-tick guard must be judged on the

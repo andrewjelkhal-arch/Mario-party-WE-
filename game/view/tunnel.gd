@@ -81,14 +81,20 @@ func setup(aspect: float) -> void:
 		for k in 3:
 			ore.append(_vein(j==0))
 	for k in 3:
-		var go=S.group(self)
+		var way=S.group(self)
+		var go=S.group(way)
 		for sign_x in [-1,1]:
 			for n in 2:
 				S.box(go,Vector3(0.454*sign_x,0.129,1.064-n*0.568),Vector3(1.04,0.074,0.204),"48ffbf",0.038,"neon").rotation.y=-sign_x*0.506
 		S.box(go,Vector3(0,1.527,0.44),Vector3(1.574,0.89,0.189),"083f40",0.149)
 		MeshPart.join(go,"open_lane")
-		S.text3(go,"GO",Vector3(0,1.53,0.549),0.67,"78ffcf",4)
-		passages.append(go)
+		var free=S.text3(go,"GO",Vector3(0,1.53,0.549),0.67,"78ffcf",4)
+		free.no_depth_test=true
+		var stop=S.group(way)
+		S.box(stop,Vector3(0,1.527,0.44),Vector3(1.574,0.89,0.189),"4a0e26",0.149)
+		var risk=S.text3(stop,"!",Vector3(0,1.53,0.549),0.73,"ff795a",4)
+		risk.no_depth_test=true
+		passages.append({"node":way,"safe":go,"danger":stop})
 	tool=S.group(camera)
 	_pickaxe()
 	tool.scale=Vector3.ONE*0.88
@@ -253,7 +259,10 @@ func _vein(front: bool) -> Dictionary:
 		S.box(ore_seams,Vector3(side*0.855,0.917,0.525),Vector3(0.086,0.972,0.09),"e09349",0.034,"gold").rotation.z=side*0.31
 	MeshPart.join(ore_seams,"gold_seams")
 	var shell=S.box(base,Vector3(0,1.479,0.559),Vector3(1.33,1.139,0.286),"21223a",0.14)
-	var amount=S.text3(base,"3",Vector3(0,1.522,0.715),0.845,"ffe4a0")
+	var amount=S.text3(base,"3",Vector3(0,1.522,0.715),0.845,"fff0c8",4)
+	# Never let flying rock chips erase a hit count. Only the front
+	# wall has a label, including when seen through the vault doors.
+	amount.no_depth_test=front
 	var holder=S.group(base)
 	for side in [1,-1]:
 		S.box(holder,Vector3(0,1.46+side*1.129,0.549),Vector3(2.26,0.263,0.108),"ffbf32",0.043)
@@ -295,7 +304,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
 	medallion.visible=false
 	for door in doors: door.root.visible=false
-	for go in passages: go.visible=false
+	for go in passages: go.node.visible=false
 	for depth in 4:
 		var row=nearest+depth
 		for k in 3:
@@ -312,16 +321,20 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 			wall.base.visible=hp>0
 			if hp==0:
 				if depth==0 and row>0:
-					passages[k].visible=true
-					passages[k].position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
+					var way=passages[k]
+					way.node.visible=true
+					way.safe.visible=k!=s.alarm
+					way.danger.visible=k==s.alarm
+					way.node.position=Vector3((k-1)*SPAN,0,(damp_z-row-1)*DEPTH)
 				continue
-			var blink=a.blink>0 and depth==0 and k==a.lane
+			var blink=a.blink>0 and depth==0 and k==a.dust_at.x and row==a.dust_at.y
 			var rich=Mine.seam(s,row)==k
-			var key=kind*100+hp*2+int(blink)+(1000 if rich else 0)
+			var key=kind*100+hp*2+int(blink)+(1000 if rich else 0)+(2000 if k==s.alarm else 0)
 			if wall.key!=key:
 				wall.key=key
 				wall.bars.visible=kind==7
 				wall.amount.text=str(hp)
+				wall.amount.modulate=Color("ff795a") if k==s.alarm else Color("fff0c8")
 				wall.hp.scale.x=float(hp)/maxi(1,Mine.hp_for(kind))
 				for j in 6:
 					var shade=Color("ed9225" if rich else TEXTURES[kind]).lightened(float(j%3)*0.039)

@@ -3,6 +3,7 @@ const Strip=preload("res://ui/duel_strip.gd")
 const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
 const Dig=preload("res://arenas/mine.gd")
+const Pace=preload("res://ui/mine_pace.gd")
 const Roof=preload("res://arenas/rooftop.gd")
 const Ride=preload("res://arenas/ride.gd")
 const TIP=[
@@ -555,6 +556,7 @@ func mine(s: Dictionary) -> void:
 	var a=s.arena
 	var order=Arena.standings(a)
 	var local=_locals(s)
+	var race=Pace.read(a,order)
 	var split=app.stage.areas.size()
 	var shared=local.size()<app.room.seats.size()
 	for i in app.stage.areas:
@@ -575,22 +577,34 @@ func mine(s: Dictionary) -> void:
 		var label="P%d   %s"%[i+1,s.seats[i].name]
 		if i==s.contest.proxy:
 			label+="  /  Temp"
-		panel(Rect2(x,top,371,61),NAVY,13,2,col)
+		panel(Rect2(x,top,400,61),NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
-		var record="#%d  /  %d of %d"%[rank,actor.score,Dig.depth(a)]
-		if a.get("special",false):record="#%d  /  %d gold"%[rank,actor.gold]
-		var joint=a.get("special",false) and s.duo
-		if joint:
-			label="P%d   %d gold"%[i+1,actor.gold]
-			record="Team %d    %d    /    #%d"%[1+actor.side,order.points[actor.side],rank]
-		var split_x=199 if joint else 216
-		text(label,x+77,top+20,split_x-83,20,col,BOLD)
-		text(record,x+split_x,top+20,351-split_x,18,GOLD if a.get("special",false) else WHITE,BOLD,R)
-		valuebar(Rect2(x+77,top+39,277,9),actor.z/(Dig.depth(a)+1),col)
+		var pace=race.by_side[actor.side]
+		var record="#%d   /   %d of %d"%[rank,actor.score,Dig.depth(a)]
+		var joint=s.duo and s.contest.finale
+		if a.get("special",false):
+			record="#%d   /   %d gold"%[rank,actor.gold]
+			if joint:
+				label="P%d   %d gold"%[i+1,actor.gold]
+				record="Team %d    %d    /    #%d"%[1+actor.side,order.points[actor.side],rank]
+		elif joint:
+			record="Team %d    #%d    /    %d clear"%[1+actor.side,rank,actor.score]
+		var split_x=198 if joint else 221
+		text(label,x+72,top+17,split_x-79,21,col,BOLD)
+		text(record,x+split_x,top+17,381-split_x,20,GOLD if a.get("special",false) else WHITE,BOLD,R)
+		var rail=Rect2(x+73,top+38,170,10)
+		var run=Dig.depth(a)+1
+		valuebar(rail,actor.z/run,col)
+		# In a crew the rail shows your own tunnel, the margin is for
+		# your whole side. The pin tracks the other crew's fastest miner.
+		var pin=rail.position.x+rail.size.x*pace.rival/run
+		draw_rect(Rect2(pin-4,rail.position.y-5,8,20),BLACK)
+		draw_rect(Rect2(pin-2,rail.position.y-3,4,16),WHITE)
+		text(pace.label,x+253,top+43,129,18,COOL if pace.lead>0 else SILVER,BOLD,R)
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
 		var target=feed.target*box.size+p
-		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+89,bottom-(207 if shared else 114)))
+		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+78,bottom-(207 if shared else 114)))
 		var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
 		draw_colored_polygon(tri,col)
@@ -600,8 +614,9 @@ func mine(s: Dictionary) -> void:
 			# Never hide the lane warning, even when a far wall projects
 			# underneath the steering hand or the dynamite button.
 			footer=bottom-275
-		if actor.rock>=0 and a.rows[actor.rock*3]==Dig.DOOR:
-			var open=Dig.opening(a,actor.rock)
+		var front_row=actor.score
+		if front_row<Dig.depth(a) and a.rows[front_row*3]==Dig.DOOR:
+			var open=Dig.opening(a,front_row)
 			var lane_x=clampf(p.x+w*feed.cross[open].x,p.x+137,box.end.x-137)
 			banner(["LEFT","CENTER","RIGHT"][open]+"   OPEN",lane_x-122,footer-62,244,COOL,BLACK,22)
 			valuebar(Rect2(lane_x-113,footer-36,226,7),1-fmod(a.t,Dig.GATE_TIME)/Dig.GATE_TIME,COOL)
@@ -643,12 +658,18 @@ func mine(s: Dictionary) -> void:
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
 	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
 	_clock(s)
+	var front=a.actors[race.first]
+	var to_gem=Dig.depth(a)-front.score
+	if to_gem<=4:
+		var title="P%d   /   "%(race.first+1) if race.first!=s.contest.proxy else "TEMP   /   "
+		title+="GEM DASH!" if to_gem<=0 else ("%d TO THE GEM"%to_gem)
+		banner(title,399,43,312,COOL,BLACK,22)
 	var leader=order.order[0]
 	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1057,43),17,GOLD)
 	var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
 	if a.get("special",false) and order.winners.size()==1:
-		pace=(("Team %d"%(order.sides[0]+1)) if s.duo else side_name(s,order.sides[0]))+" leads"
+		pace=(("Team %d"%(order.sides[0]+1)) if s.duo and s.contest.finale else side_name(s,order.sides[0]))+" leads"
 	text(pace,1090,43,213,21,WHITE,BOLD)
 	var remaining=maxi(0,Dig.depth(a)-a.actors[leader].score)
 	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)

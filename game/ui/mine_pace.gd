@@ -1,0 +1,30 @@
+extends RefCounted
+## The first miner through ends either event. In Pay Dirt a different
+## crew can still take first on gold, so track both races independently.
+const Mine=preload("res://arenas/mine.gd")
+
+static func read(a: Dictionary,table: Dictionary) -> Dictionary:
+	var on_point={}
+	var first=table.order[0]
+	for i in table.order:
+		var miner=a.actors[i]
+		if Mine.mark(miner)>Mine.mark(a.actors[first]):first=i
+		if not on_point.has(miner.side) or Mine.mark(miner)>Mine.mark(a.actors[on_point[miner.side]]):
+			on_point[miner.side]=i
+	var result={"first":first,"by_side":{}}
+	var rich=a.get("special",false)
+	for j in table.sides.size():
+		var side=table.sides[j]
+		var other=table.sides[1] if j==0 and table.sides.size()>1 else table.sides[0]
+		var ours=a.actors[on_point[side]]
+		var theirs=a.actors[on_point[other]]
+		var lead=table.points[side]-table.points[other] if rich else Mine.mark(ours)-Mine.mark(theirs)
+		var margin=Mine.depth_milli(ours)-Mine.depth_milli(theirs)
+		var label="Tied"
+		if lead!=0:
+			var gap="<0.1" if absi(margin)<100 else "%.1f"%(absi(margin)*0.001)
+			if rich:gap="%d gold"%absi(lead)
+			label=gap+(" ahead" if lead>0 else " back")
+		result.by_side[side]={"label":label,"lead":signi(lead),
+			"front":ours.z,"rival":theirs.z,"first":on_point[side]}
+	return result
