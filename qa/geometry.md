@@ -72,3 +72,9 @@ The [sightline test](../tests/sightlines.gd) uses 384 angles, 13 lanes and five 
 ./tools/godot.sh --headless --path game --script ../tools/geometry.gd -- detail
 ./tools/godot.sh --headless --path game --script ../tests/sightlines.gd
 ```
+
+### The rooftop
+
+The old scene used 167,992 triangles in 176 visible mesh groups in the fixed probe. The new version with an extended skyline and vault floor uses 128,808 in 166 groups. Building façades share a box mesh with one set of custom parameters per tower. The rooftop keeps a single solid top. Its new concentric marks and edge lights use the shrinking surface coordinates. The light rims on shields distinguish a counter from protection on return while keeping faces clear.
+
+An initial pass through 360 airship positions found 214 potential building intersections per lighting setup. With a flight corridor in the two closest rows and a vertical allowance for pitch, the [parts check](../tests/parts.gd) found zero for both. This uses conservative bounding boxes. The signs, camera framing and reduced-motion cutoff were checked separately.

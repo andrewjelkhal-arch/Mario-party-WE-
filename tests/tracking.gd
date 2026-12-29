@@ -53,9 +53,10 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 		stage.refresh(s,a.t,C.TICK)
 		var moved={}
 		var occupied=[]
-		var labels=ui.arrange(s,stage.tags,local,stage.get_instance_id(),C.TICK)
+		var bodies={} if race else stage.tag_bounds
+		var labels=ui.arrange(s,stage.tags,local,stage.get_instance_id(),C.TICK,bodies)
 		if race and labels.size()!=a.cars.size():errors+=1
-		if not race and labels.size()!=a.actors.values().filter(func(p):return p.out<=0.01).size():errors+=1
+		if not race and labels.size()!=a.actors.values().filter(func(p):return p.out<=0.0).size():errors+=1
 		for label in labels:
 			var id=label.id
 			if duo:
@@ -68,7 +69,7 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 				if box.intersects(old):hits+=1
 			for neighbor in labels:
 				var collider=Placards.BODY[int(race)]
-				var body=Rect2(neighbor.point+collider.position,collider.size)
+				var body=bodies.get(neighbor.id,Rect2(neighbor.point+collider.position,collider.size))
 				if box.intersects(body):blocked+=1
 			if not Placards.LIMITS.encloses(box):outside+=1
 			if duo and absf(a.duration/2-a.t)<3.1 and box.intersects(Placards.HANDOFF.grow(5)):blocked+=1

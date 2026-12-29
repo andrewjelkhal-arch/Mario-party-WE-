@@ -23,6 +23,7 @@ func _initialize() -> void:
 	crowds()
 	districts()
 	headlines()
+	skyline()
 	dice_faces()
 	road_safety()
 	tile_lights()
@@ -49,7 +50,7 @@ func _initialize() -> void:
 				break
 		check(valid,"triangle indices stay inside "+key)
 		check(n>0 and data[Mesh.ARRAY_COLOR].size()==n and data[Mesh.ARRAY_TEX_UV].size()==n,"one material per vertex")
-		check(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.length()<(24 if key=="BullionBay" else 5),"rigid part bounds "+key)
+		check(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.length()<(24 if key=="BullionBay" else 9 if key=="airship" else 5),"rigid part bounds "+key)
 		var normalized=true
 		for normal in data[Mesh.ARRAY_NORMAL]:
 			if not normal.is_finite() or absf(1.0-normal.length())>0.005:
@@ -335,3 +336,47 @@ func tile_lights() -> void:
 	lights.refresh(board,s,3.0)
 	check(lights.lit.is_empty(),"celebration ends")
 	board.free()
+
+func skyline() -> void:
+	var Roof=preload("res://view/roof.gd")
+	var scene=Roof.new()
+	scene.add_child(scene.effects)
+	for night in [false,true]:
+		var city=S.group(scene)
+		scene.evening=night
+		scene._skyline(city)
+		var obstacles=[]
+		for n in city.find_children("*","MeshInstance3D",true,false):
+			var total=n.transform
+			var parent=n.get_parent()
+			while parent!=city:
+				total=parent.transform*total
+				parent=parent.get_parent()
+			obstacles.append(total*n.mesh.get_aabb())
+		for n in city.find_children("*","MultiMeshInstance3D",true,false):
+			var item=n.multimesh
+			for i in item.instance_count:obstacles.append(item.get_instance_transform(i)*item.mesh.get_aabb())
+		var body=Rig.cache.airship.get_aabb().merge(AABB(Vector3(-3.80,-1,-1),Vector3(0.43,2,2)))
+		check(obstacles.size()>200,"skyline has foreground and background geometry")
+		var blocked=0
+		for n in 360:
+			scene._fly(TAU*n/360.0/scene.CRUISE)
+			var box=scene.airship.transform*body
+			# Bounding the pitch independently of the bob covers later laps.
+			var lowest=-4.19-0.43+body.position.y-4.0*0.04
+			box=box.expand(Vector3(box.position.x,lowest,box.position.z))
+			for other in obstacles:
+				if box.intersects(other):
+					blocked+=1
+					break
+		check(blocked==0,"ship flight corridor, %d overlaps"%blocked)
+		scene.reduced=true
+		scene._fly(1.0)
+		var still=scene.airship.transform
+		var stopped=scene.rotor.transform
+		scene._fly(9.0)
+		check(still==scene.airship.transform and stopped==scene.rotor.transform,"reduced motion holds hull and propeller")
+		scene.reduced=false
+		city.free()
+		scene.airship.free()
+	scene.free()

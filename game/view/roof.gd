@@ -10,26 +10,28 @@ var camera: Camera3D
 var world: WorldEnvironment
 var actors={}
 var airship: Node3D
+var rotor: Node3D
 var platform: Node3D
 var zone: Node3D
 var zone_light: Node3D
 var evening=false
 var fans=[]
 var warning: MeshInstance3D
+var deck: ShaderMaterial
 var return_rings=[]
 var papers=[]
-var rng=RandomNumberGenerator.new()
 var effects=Sparks.new()
 var last_event=-1.0
 var shake=0.0
 var reduced=false
 var tags={}
+var tag_bounds={}
 var wind=Vector2.ZERO
 var impact=Vector3.ZERO
 const CAM=Vector3(0,21.6,17.4)
+const CRUISE=0.176
 
 func build(s: Dictionary,shadows: bool=true) -> void:
-	rng.seed=5125
 	world=Light.studio(self,"544269",false,shadows)
 	var env=world.environment
 	env.tonemap_white=2.09
@@ -37,17 +39,17 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	env.ambient_light_color=Color("b9bdfd")
 	env.fog_enabled=true
 	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_light_color=Color("ff9462")
-	env.fog_depth_begin=29.0
-	env.fog_depth_end=68.0
-	env.fog_density=0.84
+	env.fog_light_color=Color("ff9463")
+	env.fog_depth_begin=30.0
+	env.fog_depth_end=94.0
+	env.fog_density=0.79
 	env.fog_depth_curve=1.13
 	evening=s.arena.get("special",false)
 	if evening:
 		env.background_color=Color("151642")
 		env.fog_light_color=Color("402276")
 		env.fog_depth_begin=26
-		env.fog_depth_end=67
+		env.fog_depth_end=83
 		env.ambient_light_color=Color("b3c3ff")
 		env.ambient_light_energy=0.39
 		var list=get_children().filter(func(n):return n is DirectionalLight3D)
@@ -103,26 +105,11 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		papers.append(bill)
 
 func _skyline(city: Node3D) -> void:
-	S.box(city,Vector3(0,-35,0),Vector3(145,0.11,145),"5c3659")
-	for row in range(-4,5):
-		for col in range(-5,6):
-			var pos=Vector3(col*5.25+rng.randf_range(-0.9,0.9),0,row*5.62)
-			if pos.length()<11.5 or pos.z>9 or (pos.z>0 and absf(pos.x)<12):
-				continue
-			var floors=rng.randi_range(6,18)
-			var w=rng.randf_range(1.87,3.47)
-			pos.y=-(floors*0.31+0.25)*w-rng.randf_range(4.0,18.0)
-			if pos.z>0:
-				pos.y-=7.5
-			var tone=["563d68","f08e57","eb9f76","4d476c","563458","3f4170"][rng.randi_range(0,5)]
-			if evening:
-				tone=["283b68","784572","223150","273b70","363660"][floors%5]
-				S.drum(city,pos+Vector3.UP*(((floors*0.31+0.693)*w)),0.111,0.111,0.194,"fe367d","neon",8)
-			City.tower(city,pos,floors,tone,rng.randi_range(0,3),w)
+	preload("res://view/skyline.gd").build(city,evening)
 	for side in [-1,1]:
-		var block=City.tower(city,Vector3(side*13.09,-18.86,-2.9),14,"4b4570",1,3.27)
+		var block=City.tower(city,Vector3(side*10.76,-23.35,2.42),14,"4b4570",1,3.27)
 		block.rotation.y=0.29*side
-		var signboard=S.group(city,Vector3(side*13.12,-3.13,-2.7))
+		var signboard=S.group(city,Vector3(side*10.86,-7.65,2.45))
 		signboard.rotation.y=-side*0.35
 		signboard.rotation.x=-0.42
 		for pillar in [-1,1]:
@@ -130,18 +117,19 @@ func _skyline(city: Node3D) -> void:
 		S.box(signboard,Vector3(0,0.8,0),Vector3(4.48,1.72,0.29),"302343",0.1)
 		S.box(signboard,Vector3(0,0.8,0.157),Vector3(4.281,1.55,0.072),"b63452" if side<0 else "137a73")
 		S.text3(signboard,"SELL!" if side<0 else "BUY!",Vector3(0,0.833,0.211),1.062,"ffea98")
-	airship=S.group(self)
-	S.ball(airship,Vector3.ZERO,Vector3(6.62,2.251,2.193),"ffb029","satin",28)
-	for x in [-1.47,-1.25,1.25,1.47]:
-		S.drum(airship,Vector3(x,0,0),1.067 if absf(x)<1.3 else 1.025,1.044 if absf(x)<1.3 else 1.009,0.163,"ef4e41").rotation.z=PI/2
-	S.box(airship,Vector3(0,-1.192,0),Vector3(1.926,0.511,1.082),"fc6747",0.166)
-	S.box(airship,Vector3(-2.887,0,0),Vector3(0.845,2.406,0.214),"e44941",0.086)
-	S.text3(airship,"HOLD",Vector3(0,0,1.105),0.694,S.INK)
-	airship.rotation.x=-0.428
+	airship=preload("res://view/skyline.gd").flight(self)
+	rotor=airship.get_node("Rotor")
+
+func _fly(t: float) -> void:
+	# The gondola and fins travel nose first, even around the far bend.
+	var angle=-0.30 if reduced else t*CRUISE
+	airship.position=Vector3(16.2*sin(angle),-4.19+0.43*sin(2.32*angle),-14.42+2.35*cos(angle))
+	airship.rotation=Vector3(0.0,atan2(2.35*sin(angle),16.2*cos(angle)),0.04*cos(2.32*angle))
+	rotor.rotation.x=0.25 if reduced else t*17.0
 
 func _build_roof(district: int) -> void:
 	platform=S.group(self)
-	var col=C.DISTRICTS[district][1]
+	var col=Color(C.DISTRICTS[district][1])
 	var rim="539ae1" if evening else "e4ac65"
 	S.drum(platform,Vector3.DOWN*10.5,8.211,8.211,20.5,"17324a","glass",48)
 	for j in range(1,13):
@@ -151,20 +139,22 @@ func _build_roof(district: int) -> void:
 		spoke.rotation.y=i*PI/18
 		S.box(spoke,Vector3(0,-7.5,8.21),Vector3(0.137,14,0.121),rim)
 		S.box(spoke,Vector3(0.55,-7.5,8.203),Vector3(0.21,14,0.065),"ffa036",0,"lit")
-		S.box(spoke,Vector3(0,0.028,8.075),Vector3(0.76,0.032,0.267),col,0.0,"lit").rotation.y=0.25
 		if i%3==0:
-			S.box(spoke,Vector3(0,0.032,6.75),Vector3(0.064,0.036,1.612),rim)
+			S.box(spoke,Vector3(0,-0.549,8.49),Vector3(0.65,0.62,0.18),rim,0.042,"gold")
+			S.box(spoke,Vector3(0,-0.555,8.597),Vector3(0.44,0.48,0.062),"1e3450")
 	S.drum(platform,Vector3.DOWN*0.4,8.55,8.55,0.646,rim,"gold",64)
-	S.drum(platform,Vector3.DOWN*0.153,8.45,8.45,0.306,"164364","satin",96)
-	S.drum(platform,Vector3.UP*0.004,6.94,6.94,0.013,"205571","satin",80)
-	S.drum(platform,Vector3.UP*0.011,3.52,3.52,0.015,"163650","satin",64)
-	for r in [3.64,3.94,6.93,7.18,7.82]:
-		S.ring(platform,Vector3.UP*0.018,r,0.045,rim,"gold",96)
+	var floor_plate=S.drum(platform,Vector3.DOWN*0.153,Arena.RADIUS,Arena.RADIUS,0.306,"164364","satin",96)
+	deck=ShaderMaterial.new()
+	deck.shader=preload("res://view/vault_deck.gdshader")
+	deck.set_shader_parameter("steel",Color("173572") if evening else Color("1f5064"))
+	deck.set_shader_parameter("hub",Color("111f4b") if evening else Color("1a384c"))
+	deck.set_shader_parameter("inset",Color("0d1a40") if evening else Color("112339"))
+	deck.set_shader_parameter("rail",Color("479adb") if evening else Color("edb663"))
+	deck.set_shader_parameter("border",Color("33d7ff").lerp(col,0.17) if evening else Color("ffc44e").lerp(col,0.38))
+	deck.set_shader_parameter("night",evening)
+	floor_plate.material_override=deck
 	warning=S.ring(platform,Vector3.UP*0.014,8.391,0.104,"ff7c33","lit",96)
 	if evening:
-		for j in 32:
-			var radial=Vector3.RIGHT.rotated(Vector3.UP,TAU*j/32.0)
-			S.bar(platform,radial*3.72+Vector3.UP*0.033,radial*3.91+Vector3.UP*0.033,0.031,"799af3","lit",6)
 		S.batch(platform)
 		return
 	# A winged coin embossed into the helipad.
@@ -190,7 +180,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var scale_arena=a.radius/Arena.RADIUS
 	platform.scale=Vector3(scale_arena,1,scale_arena)
 	effects.visible=not reduced
-	airship.position=Vector3(-5.0,-4.34,-12.54) if reduced else Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
+	_fly(t)
 	if zone:
 		var center=Arena.zone(a)
 		zone.position=Vector3(center.x,0.068,center.y)
@@ -199,7 +189,8 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if not reduced:zone.rotation.y=0.5*a.t
 	if crane:_sweep(a)
 	var danger=strip.visible if strip else fmod(a.t,Arena.WIND_PERIOD)>Arena.WIND_START-Arena.WIND_WARNING
-	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(t*9)>0) else "50cbef" if evening else "ffb642","lit")
+	deck.set_shader_parameter("danger",1.0 if danger else 0.0)
+	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(a.t*9)>0) else "50cbef" if evening else "ffb642","lit")
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
 		var pos=a.event.p
@@ -220,6 +211,15 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 				ring.visible=k==1 or (k==0 and not reduced)
 				size=C.RIG_REENTRY_RANGE*(1.0 if k==1 else 1.0-landlord.rescue/Arena.RETURN_TIME)
 			ring.scale=Vector3(size,1,size)
+	shake=0.0 if reduced else maxf(0,shake-dt)
+	var camera_bias=Vector3.ZERO
+	if not reduced:
+		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
+	camera.position=CAM+camera_bias
+	camera.fov=39.59 if reduced else lerpf(21.0,39.59,scale_arena*scale_arena)
+	# All anchors use this frame's camera, including impact and zoom.
+	var layout=Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
+	var lens=450.0/tan(deg_to_rad(camera.fov)*0.5)
 	for i in actors:
 		var n=actors[i]
 		var f=a.actors[i]
@@ -276,14 +276,13 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
 		n.face.rotation.y=target
 		n.face.visible=n.circle.visible
-		var screen=n.root.position+Vector3.UP*2.37-Vector3.BACK*0.28
-		tags[i]=camera.unproject_position(screen)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
-	shake=0.0 if reduced else maxf(0,shake-dt)
-	var camera_bias=Vector3.ZERO
-	if not reduced:
-		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
-	camera.position=CAM+camera_bias
-	camera.fov=39.59 if reduced else lerpf(31.0,39.59,scale_arena*scale_arena)
+		var head=figure.head.global_position
+		var center=camera.unproject_position(head)*layout
+		var ppm=lens/maxf(1.0,(camera.position-head).dot(camera.basis.z))
+		var radius=Vector2(0.612,0.54)*ppm
+		tags[i]=Vector2(center.x,center.y-radius.y-3.5)
+		var foot=camera.unproject_position(n.root.position+Vector3.UP*0.22)*layout
+		tag_bounds[i]=Rect2(center-radius,2.0*radius).expand(foot).grow(1.5)
 	wind=a.gust
 	for i in papers.size():
 		var bill=papers[i]

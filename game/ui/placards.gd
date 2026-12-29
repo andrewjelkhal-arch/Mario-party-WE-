@@ -14,17 +14,21 @@ var zone=-1
 var memory=0.0
 var frame_time=0.0
 
-func arrange(s: Dictionary,anchors: Dictionary,local: Array,generation: int,delta: float) -> Array:
+func arrange(s: Dictionary,anchors: Dictionary,local: Array,generation: int,delta: float,bodies: Dictionary={}) -> Array:
 	var a=s.arena
 	var race=a.game==2
 	var duos=race and a.cars[0].crew.size()>1
 	var points={}
 	for i in anchors:
-		if race or a.actors[i].out<=0.01:points[i]=anchors[i]
+		if race or a.actors[i].out<=0.0:points[i]=anchors[i]
 	var exclusions=[]
 	if duos and absf(a.duration/2.0-a.t)<3.1:exclusions.append(HANDOFF.grow(5))
 	if s.phase=="countdown" or a.t<0.57:exclusions.append(Rect2(701,301,198,211))
-	begin(points,race,generation,delta,exclusions)
+	if not race:
+		exclusions.append(Rect2(17,100,290,458))
+		exclusions.append(Rect2(1215,97,359,220))
+		exclusions.append(Rect2(1318,321,254,186))
+	begin(points,race,generation,delta,exclusions,bodies)
 	var labels=[]
 	for i in points:
 		var pos=points[i]
@@ -36,13 +40,13 @@ func arrange(s: Dictionary,anchors: Dictionary,local: Array,generation: int,delt
 		labels.append({"id":i,"point":pos,"box":box,"seat":seat,"partner":partner,"temp":temp,"focus":focus})
 	return labels
 
-func begin(points: Dictionary,race: bool,generation: int,delta: float,exclusions: Array=[]) -> void:
+func begin(points: Dictionary,race: bool,generation: int,delta: float,exclusions: Array=[],bodies: Dictionary={}) -> void:
 	previous=offsets if generation==zone else {}
 	zone=generation
 	offsets={}
 	obstacles=exclusions.duplicate()
 	var collider=BODY[int(race)]
-	for p in points.values():obstacles.append(Rect2(collider.position+p,collider.size))
+	for id in points:obstacles.append(bodies.get(id,Rect2(collider.position+points[id],collider.size)))
 	frame_time=clampf(delta,0.0,0.067)
 	memory=exp(-9.0*frame_time)
 
