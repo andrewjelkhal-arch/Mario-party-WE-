@@ -10,6 +10,7 @@ const MINE_SCALAR=["z","x","lane","step_cd","pick","stun","blink","boom",
 const RACE_VECTOR=["p","v","f","turret"]
 const RACE_SCALAR=["theta","dist","hits","stun","safe","cd","pcd","gcd","boost",
 	"pad","wave","crash","turbo_key","wave_key","fire_key","stamps","next_gate","gate_flash"]
+const CREW_WORDS=3
 const SHOT_WORDS=6
 const SHOT_CAP=48
 const C=preload("res://core/config.gd")
@@ -59,6 +60,9 @@ static func pack(a: Dictionary) -> Array:
 			out.append(float(a.swap))
 			for car in a.cars:
 				_write(out,car,RACE_VECTOR,RACE_SCALAR)
+				if car.crew.size()==2:
+					out.append(float(car.get("hold_fire",false)))
+					_vec(out,car.get("hold_aim",Vector2.ZERO))
 			for prop in a.props:
 				out.append(prop.cd)
 			for shot in a.shots:
@@ -127,13 +131,23 @@ static func valid(a: Dictionary,data: PackedFloat32Array,event: Dictionary) -> b
 					if not _whole(data[n+stride-3+k],0,Mine.DOOR):return false
 		2:
 			var stride=2*RACE_VECTOR.size()+RACE_SCALAR.size()
+			var paired=a.cars[0].crew.size()==2
+			if paired:stride+=CREW_WORDS
 			var base=2+a.cars.size()*stride+a.props.size()
 			var rest=data.size()-base
 			if rest<0 or rest%SHOT_WORDS!=0 or rest/SHOT_WORDS>SHOT_CAP or not _whole(data[1],0,1):return false
+			var age=data[0]-a.duration*0.5
+			if bool(data[1])!=(age>=-0.000001):return false
 			var gate=2*RACE_VECTOR.size()+RACE_SCALAR.find("next_gate")
 			var points=2*RACE_VECTOR.size()+RACE_SCALAR.find("stamps")
 			for k in a.cars.size():
 				var n=2+k*stride
+				if paired:
+					var pos=n+stride-CREW_WORDS
+					var aim=Vector2(data[pos+1],data[pos+2]).length_squared()
+					if not _whole(data[pos],0,1) or aim>1.0001:return false
+					if age < -Ride.KEY_BUFFER-0.0001 and (aim>0 or data[pos]!=0):return false
+					if age>Ride.HANDOFF_GRACE+0.0001 and aim>0:return false
 				var credit=C.RIG_GATE_CREDIT if a.get("special",false) and a.cars[k].rig else 0
 				if not _whole(data[n+gate],0,ceili(a.duration/C.TICK)) or not _whole(data[n+points],credit,int(data[n+gate])+credit):return false
 			for n in range(base,data.size(),SHOT_WORDS):
@@ -168,6 +182,15 @@ static func unpack(a: Dictionary,payload: Array) -> bool:
 			a.swap=bool(data[1])
 			for car in a.cars:
 				n=_read(data,n,car,RACE_VECTOR,RACE_SCALAR)
+				if car.crew.size()==2:
+					var aim=Vector2(data[n+1],data[n+2])
+					if bool(data[n]) or aim!=Vector2.ZERO:
+						car.hold_fire=bool(data[n])
+						car.hold_aim=aim
+					else:
+						car.erase("hold_fire")
+						car.erase("hold_aim")
+					n+=CREW_WORDS
 				car.driver=car.crew[-1] if a.swap else car.crew[0]
 				car.gunner=car.crew[0] if a.swap else car.crew[-1]
 				for i in car.crew:

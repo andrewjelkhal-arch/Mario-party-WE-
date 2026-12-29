@@ -180,6 +180,7 @@ func refresh() -> void:
 	guest.stop()
 
 func _initialize() -> void:
+	handoff()
 	transitions()
 	for size in range(2,9):
 		session(size,false,46723+size)
@@ -235,3 +236,55 @@ func _initialize() -> void:
 	if examples.has("finish"):refresh()
 	if not failures:print("PASS snapshots / ",copies," copies / ",rejected," incomplete updates / ",ok," checks")
 	quit(1 if failures else 0)
+
+# Skip packets around the actual half-way frame, then rejoin with only a
+# full public ticket. Control labels, gun sights and boost all use these
+# assignments. A reliable update that arrives late must not swap them back.
+func handoff() -> void:
+	var Wire=preload("res://network/wire.gd")
+	var Presenter=preload("res://network/presentation.gd")
+	var key={"dir":Vector2.LEFT,"a":true,"b":false}
+	for course in 4:
+		var m=Match.new()
+		m.start(4,true,C.QUICK,56531,[],2,course%2==1,C.NORMAL,course>=2)
+		var s=m.s
+		m._stage("live",s.arena.duration)
+		var base=bytes_to_var(var_to_bytes(s))
+		var count=roundi(s.duration/(C.TICK*2))
+		var guest=Room.new()
+		guest.mode="client"
+		guest.connected=true
+		guest._client_packet(["match",3,1,base])
+		var moves={1:key,3:key}
+		for k in count-1:m.tick(C.TICK,range(4),moves)
+		var prior=bytes_to_var(var_to_bytes(s))
+		check(not s.arena.swap and Checkpoint.snapshot(s),"before automatic handoff")
+		m.tick(C.TICK,range(4),moves)
+		check(s.arena.swap and Checkpoint.snapshot(s),"scheduled automatic handoff")
+		var full=bytes_to_var(var_to_bytes(s))
+		guest._client_packet(["frame",3,s.epoch,count,s.timer,Wire.pack(s.arena)])
+		guest._client_packet(["match",3,count-1,prior])
+		var rejoin=Room.new()
+		rejoin.mode="client"
+		rejoin.connected=true
+		rejoin._client_packet(["match",3,count,full])
+		for client in [guest,rejoin]:
+			if not check(client.state.get("phase")=="live","resume in race"):continue
+			var presenter=Presenter.new()
+			presenter.advance(client.state,range(4),moves,count+1,count)
+			for a in [client.state.arena,presenter.preview.arena]:
+				check(a.swap and is_equal_approx(a.t,s.arena.t),"no rewind on late full ticket")
+				for i in 2:
+					var c=a.cars[i]
+					check(c.driver==2*i+1 and c.gunner==2*i and c.get("hold_fire",false),"crew roles and held trigger restored")
+					check(c.boost==0 or s.arena.cars[i].boost>0,"no predicted free turbo")
+			client.stop()
+		if course==3:examples["crew"]=full.duplicate(true)
+	corrupt("crew",[
+		func(s):s.arena.swap=false,
+		func(s):s.arena.cars[0].driver=0,
+		func(s):s.arena.cars[1].gunner=3,
+		func(s):s.arena.cars[0].hold_aim=null,
+		func(s):s.arena.cars[1].hold_aim=Vector2(2,0),
+		func(s):s.arena.cars[0].hold_fire="yes",
+		func(s):s.arena.cars[0].erase("hold_fire")])

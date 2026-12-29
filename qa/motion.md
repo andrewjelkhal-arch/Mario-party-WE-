@@ -16,3 +16,9 @@ The comparison reuses the same snapshots and the same smoothing rates as the thr
 | Race | Loss | 14,240 | 0.17625 → 0.06029 | 1.17737 → 0.79676 |
 
 Both columns use world units and lower values are better within each row. The first includes legitimate turns and impacts. The second guards against gaining smoothness by falling further behind. Each run uses eight bot competitors, the alternate objective and the moving hazard. The test skips the first 20 frames of a track and starts a fresh track after every fall. The separate input test covers two seats on one device, release during a menu, four consecutive dropped sends, late frames and single-use dynamite.
+
+## Two-Seater handoff
+
+Both players keep their controls. The car assigns its previous gunner to the wheel on the half-time tick. Holding Fire across that tick no longer spends Turbo. Release the button and press again to boost. A press that begins exactly at the switch still works. A held aim initially follows the bend for up to 380 ms. Changing direction or letting go immediately cancels the assist. Either seat can pulse throughout.
+
+Room protocol 15 includes the held button and direction for two-person cars. Solo vehicles keep their previous layout. The [input tests](../tests/actions.gd) exercise held and fresh presses, backward aim, the steering cutoff, a pulse at the handoff and bot takeover. The [snapshot test](../tests/snapshots.gd) drives four human input slots on all four courses. A guest skips from the start to the switch frame and receives a delayed pre-switch snapshot. A second guest joins on the switch frame. Both must see the host's assignments, aim and boost state. The test also checks prediction and rejects inconsistent crew records. The [packet check](../tests/wire.gd) reconstructs 7,200 independent frames and rejects 76 malformed updates without partial changes. These are scripted checks. A live controller handoff with two friends still belongs on the playtest sheet.

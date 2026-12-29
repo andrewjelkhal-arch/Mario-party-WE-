@@ -92,6 +92,8 @@ func corrupted() -> void:
 					[rock,-2],[rock,a.rows.size()/3],[last+Wire.MINE_SCALAR.find("blasts"),-1],[-1,9]])
 			2:
 				var points=2+Wire.RACE_VECTOR.size()*2+Wire.RACE_SCALAR.find("stamps")
+				var hand=2+Wire.RACE_VECTOR.size()*2+Wire.RACE_SCALAR.size()
+				alterations.append_array([[0,a.duration/2.0],[1,1],[hand,1],[hand,3],[hand+1,0.7],[hand+2,-2]])
 				alterations.append_array([[1,2],[1,0.1],[points,1],[points+1,-1],[-2,-1],[-2,0.3],[-2,a.cars.size()],[-1,22.0]])
 				clean.append_array(PackedFloat32Array([1,2,2,1,0,0.6]))
 		assert(Wire.unpack(a.duplicate(true),[clean,event]))

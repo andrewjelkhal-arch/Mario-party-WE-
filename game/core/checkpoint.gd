@@ -323,6 +323,12 @@ static func _contest(s: Dictionary) -> bool:
 	var roster=_members(c.get("sides"),n)
 	if roster.is_empty() or roster!=c.get("roster") or not c.get("hosts") is Array:return false
 	if c.finale and roster.size()!=n or not c.finale and roster.size()!=2:return false
+	var size=c.sides[0].size()
+	for pair in c.sides:
+		if pair.size()!=size:return false
+		if c.finale and s.duo:
+			if pair!=[2*(pair[0]/2),2*(pair[0]/2)+1]:return false
+		elif size==2 and c.game!=2:return false
 	if c.hosts.size()>3 or not _index(c.cut,C.HOUSE_LIMIT+1):return false
 	for owner in c.hosts:
 		if not _index(owner,n):return false
@@ -358,7 +364,10 @@ static func _contest(s: Dictionary) -> bool:
 		for k in a.cars.size():
 			var car=a.cars[k]
 			if car.rig!=base.cars[k].rig:return false
-			if car.crew!=base.cars[k].crew or car.side!=k or car.gunner not in car.crew or car.driver not in car.crew:return false
+			if car.crew!=base.cars[k].crew or car.side!=k:return false
+			if car.driver!=car.crew[-1 if a.swap else 0] or car.gunner!=car.crew[0 if a.swap else -1]:return false
+			if car.has("hold_aim") or car.has("hold_fire"):
+				if size!=2 or not car.get("hold_fire") is bool or not car.get("hold_aim") is Vector2:return false
 		for shot in a.shots:
 			if not _shape({"p":Vector2.ZERO,"v":Vector2.ZERO,"side":0,"life":0.0},shot) or not _index(shot.side,a.cars.size()):return false
 	var packed=Wire.pack(a)

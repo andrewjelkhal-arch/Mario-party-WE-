@@ -24,6 +24,7 @@ func _initialize() -> void:
 	rooftop_order()
 	parachute()
 	racers()
+	handoff()
 	if failed==0: print("PASS actions / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -222,3 +223,53 @@ func racers() -> void:
 	c.cd=0.0
 	Ride.step(race,{0:IDLE,1:PRESS,2:IDLE,3:IDLE},C.TICK)
 	check(c.driver==1 and c.gunner==0 and c.boost>0,"new driver active exactly at swap")
+
+func handoff() -> void:
+	# A gunner holding fire while aiming behind the car. The other gunner
+	# presses the button for the first time on the actual switch frame.
+	var aim={"dir":Vector2.LEFT,"a":true,"b":false}
+	var guide={"dir":Vector2.LEFT,"a":true,"b":true}
+	var steer={"dir":Vector2.DOWN,"a":true,"b":false}
+	var crew={0:IDLE,1:aim,2:IDLE,3:IDLE}
+	var race=Ride.make(crew.keys(),[[0,1],[2,3]],-1,887)
+	race.props=[]
+	race.pads=[]
+	race.t=race.duration*0.5-2*C.TICK
+	Ride.step(race,crew,C.TICK)
+	var a=race.cars[0]
+	var b=race.cars[1]
+	var idle=race.duplicate(true)
+	check(not race.swap and a.hold_fire and a.hold_aim==Vector2.LEFT,"sample aimed hold")
+	crew[1]=guide
+	crew[3]=PRESS
+	Ride.step(race,crew,C.TICK)
+	check(race.swap and a.driver==1 and a.gunner==0 and b.driver==3,"switch on scheduled physics frame")
+	check(a.boost==0 and a.cd==0 and a.turbo_key==0 and a.wave>0,"inherited fire cannot burn turbo or silence pulse")
+	check(b.boost>0 and b.cd>0,"new press at switch respected")
+	check(crew[1]==guide and guide.dir==Vector2.LEFT and guide.a,"unmodified sampled input")
+	for i in 6:Ride.step(race,crew,C.TICK)
+	check(a.f.dot(Ride.tangent(a.theta))>0.98,"old aim follows road")
+	var spun=race.duplicate(true)
+	var frame=Wire.pack(race)
+	check(Wire.unpack(idle,frame) and idle.cars[0].hold_fire and idle.cars[0].driver==1,"handoff in sparse packet")
+	for k in ceili(Ride.HANDOFF_GRACE/C.TICK):
+		Ride.step(spun,crew,C.TICK)
+	check(spun.cars[0].f.dot(a.f)<0.95 and spun.cars[0].hold_aim==Vector2.ZERO,"aim filter expires on time")
+	var last=a.f
+	crew[1]=steer
+	Ride.step(race,crew,C.TICK)
+	check(a.f.dot(Vector2.DOWN)>last.dot(Vector2.DOWN) and a.hold_aim==Vector2.ZERO,"new steering wins immediately")
+	check(a.boost==0 and a.hold_fire,"fire still held")
+	crew[1]=IDLE
+	Ride.step(race,crew,C.TICK)
+	check(not a.get("hold_fire",false) and a.boost==0,"release is neutral")
+	check(Wire.unpack(idle,Wire.pack(race)) and not idle.cars[0].has("hold_fire"),"new datagram clears released input")
+	crew[1]=PRESS
+	Ride.step(race,crew,C.TICK)
+	check(a.boost>0 and a.cd>0,"next press launches turbo")
+	var bot=spun.cars[0]
+	bot.plan={"a":true,"dir":Vector2.RIGHT,"b":false}
+	bot.think_at=99999
+	crew.erase(1)
+	Ride.step(spun,crew,C.TICK)
+	check(not bot.has("hold_fire") and bot.boost>0,"bot takeover independent of disconnected controls")

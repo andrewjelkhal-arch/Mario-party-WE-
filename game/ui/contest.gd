@@ -432,7 +432,8 @@ func ride(s: Dictionary) -> void:
 		var drive=c.driver==i
 		var first="Turbo" if drive else "Fire"
 		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/Ride.ASSIST_DELAY
-		_powers(i,charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
+		var held=a.swap and drive and c.get("hold_fire",false)
+		_powers(i,0.0 if held else charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
 		var role="DRIVE" if drive else "AIM"
 		var display="%s   /   #%d    •    %.2f laps"%[role,table.rank[idx],c.dist]
 		var accent=pc(i)
@@ -450,6 +451,9 @@ func ride(s: Dictionary) -> void:
 		elif drive and c.f.dot(Ride.tangent(c.theta))< -0.42:
 			display="WRONG WAY    /    Release to steer"
 			accent=HOT
+		elif held:
+			display="DRIVE    /    Release, then tap Turbo"
+			accent=GOLD
 		elif a.t<1.15:
 			display="DRIVE     /     Start right   >" if drive else "AIM     /     Hold fire"
 		elif duos and absf(a.duration/2.0-a.t)<3.1:

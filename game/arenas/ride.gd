@@ -20,6 +20,8 @@ const SHOT_LEAD = 0.83
 const PULSE_RADIUS = 3.1
 const PULSE_WINDOW = 0.48
 const KEY_BUFFER = 0.125
+const HANDOFF_GRACE = 0.38
+const AIM_CHANGE_DOT = 0.94
 const PIT = Vector2(8.52,2.72)
 const AIM_REACH = 9.4
 const MIN_AIM_DOT = 0.906
@@ -250,9 +252,37 @@ static func _pulses(s: Dictionary, pulsing: Array) -> void:
 			if c.p.distance_to(obstacle.p)<PULSE_RADIUS:
 				obstacle.cd=4.2
 
+# Paired cars use the same physical button for sustained fire and turbo.
+# Remember the gunner's last sample, including through a stun. A genuinely
+# new press or direction on the handoff tick must work immediately.
+static func handoff(s: Dictionary,c: Dictionary,moves: Dictionary,drive: Dictionary,gun: Dictionary) -> Dictionary:
+	if c.crew.size()==1:return drive
+	var age=s.t-s.duration*0.5
+	if not s.swap:
+		if age>=-KEY_BUFFER and not gun.is_empty():
+			c.hold_fire=gun.a
+			c.hold_aim=gun.dir.normalized() if gun.dir.length_squared()>0.1 else Vector2.ZERO
+		elif c.has("hold_fire"):
+			c.erase("hold_fire")
+			c.erase("hold_aim")
+		return drive
+	if not c.has("hold_fire"):return drive
+	var human=moves.has(c.driver)
+	c.hold_fire=c.hold_fire and human and drive.a
+	# An unchanged backwards aim should not throw the car into a U-turn.
+	# Moving the stick (or pointing the other way) takes over at once.
+	var guiding=human and age<HANDOFF_GRACE and drive.dir.length_squared()>0.1 and drive.dir.normalized().dot(c.hold_aim)>AIM_CHANGE_DOT
+	if not guiding:
+		c.hold_aim=Vector2.ZERO
+		if not c.hold_fire:
+			c.erase("hold_fire")
+			c.erase("hold_aim")
+			return drive
+	return {"a":drive.a and not c.hold_fire,"b":drive.b,"dir":tangent(c.theta) if guiding else drive.dir}
+
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.t += dt
-	s.swap = s.t>=s.duration*0.5
+	s.swap = s.t+0.000001>=s.duration*0.5
 	if s.get("twist",false): traffic(s)
 	for prop in s.props:
 		prop.cd = maxf(0,prop.cd-dt)
@@ -272,8 +302,9 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			previous.append(c.p)
 			c.gate_flash=move_toward(c.gate_flash,0,dt)
 		var drive = moves[c.driver] if moves.has(c.driver) else _drive_ai(s,c)
-		driving.append(drive)
 		var gun = moves.get(c.gunner,{})
+		drive=handoff(s,c,moves,drive,gun)
+		driving.append(drive)
 		var auto = gun.is_empty() or c.gunner==c.driver
 		var manual = not auto and gun.dir.length_squared()>0.1
 		var aim = steer_gun(s,c,gun.dir.normalized()) if manual else _aim(s,c)
