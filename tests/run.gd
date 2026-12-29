@@ -14,6 +14,7 @@ func verify(ok: bool, why: String) -> void:
 func _initialize() -> void:
 	test_economy()
 	test_permits()
+	test_tempo()
 	test_markets()
 	test_games()
 	test_rig_and_personalities()
@@ -191,6 +192,14 @@ func test_matches() -> void:
 		verify(not m.s.market_open and m.s.bets.is_empty(),"settled on finish")
 		verify(m.s.round==C.QUICK,"round cap")
 		verify(m.s.winner==B.standing(m.s)[0].seat,"net worth trophy")
+		for idx in m.s.accounts.size():
+			var ledger=m.s.accounts[idx].history
+			verify(ledger.size()==C.QUICK+1,"one account statement per round")
+			verify(ledger.back()[0]==B.worth(m.s,B.holder(m.s,idx)),"statement reconciles with standings")
+			for entry in ledger:
+				var final=ledger.front()[0]
+				for k in range(1,entry.size()): final+=entry[k]
+				verify(entry[0]==final,"net worth movement balances")
 		verify(seen.has("owner") and seen.has("bet") and seen.has("result"),"loop coverage")
 		verify(m.s.duels<=C.QUICK,"one rent fight per round")
 		for k in range(1,games.size()):
@@ -303,3 +312,33 @@ func test_permits() -> void:
 	s.lots[1].level=C.MAX_LEVEL
 	m._turn()
 	verify(s.projects==[3,2] and not m.decide(0,s.epoch,"build",1),"a full tower can't grow again")
+
+func test_tempo() -> void:
+	var m=Match.new()
+	for n in [4,7,8]:
+		m.start(n,false,C.ROUNDS,7742)
+		for k in 2:
+			m._prepare(0,[[1],[2]],false,2,-1,[],0,0)
+			m._brief()
+			verify(m.s.duration==C.BRIEF_SECONDS,"duels cannot shorten a new player's briefing")
+			B.settle(m.s,0,[],0)
+		m._finale(0)
+		m._brief()
+		verify(m.s.duration==C.BRIEF_SECONDS,"first finale gives full instructions")
+		B.settle(m.s,0,[],0)
+		m._finale(0)
+		m._brief()
+		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if n>=C.LARGE_TABLE else C.BRIEF_SECONDS),"shorten only familiar large-table instructions")
+		B.settle(m.s,0,[],0)
+		m.s.round=3
+		m._news("Test","Routine")
+		verify(m.s.duration==(C.FAST_NOTICE_SECONDS if n>=C.LARGE_TABLE else C.NOTICE_SECONDS),"compact large-table receipts")
+		m._news("Test","Headline","card","advance",true)
+		verify(m.s.duration==C.LONG_NOTICE,"headlines keep their full duration")
+	m.start(8,false,C.ROUNDS,719)
+	for n in [1,2,2]:
+		m.s.round=n
+		m._finale(2)
+		m._brief()
+		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if m.orientations.size()==2 and m.s.epoch>6 else C.BRIEF_SECONDS),"switching to shared driving gets a full brief")
+		B.settle(m.s,0,[],0)

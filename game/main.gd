@@ -43,6 +43,9 @@ var showing=0
 var latest_device=-2
 var before_lesson={}
 var sheet=0
+var history_view=false
+var history_round=0
+var history_single=false
 var first=true
 var project_index=0
 var message=""
@@ -294,6 +297,7 @@ func show_menu(which: String,focus: String="") -> void:
 	if which=="guide":
 		guide_page=0
 	if which=="details":
+		history_view=false
 		sheet=room.seats.front()
 	if focus=="":
 		focus={"pause":"resume","guide":"next","leave":"resume","quit":"resume","details":"resume","settings":"back"}.get(which,"")
@@ -712,6 +716,22 @@ func activate(id: String) -> void:
 		"from":
 			reaction_from=room.seats[(room.seats.find(reaction_from)+1)%room.seats.size()]
 		"details":show_menu("details")
+		"trend":
+			if room.state.is_empty() or room.state.accounts[0].history.size()<2:return
+			if modal!="details":show_menu("details")
+			history_view=true
+			history_single=false
+			history_round=room.state.accounts[0].history.size()-1
+			_focus("account"+str(B.holder(room.state,room.state.seats[sheet].team)))
+		"balances":
+			history_view=false
+			_focus("trend")
+		"round-","round+":
+			history_round=clampi(history_round+step,1,room.state.accounts[0].history.size()-1)
+			if history_round==1 or history_round==room.state.accounts[0].history.size()-1:
+				_focus("round+" if history_round==1 else "round-")
+		"whole","delta":
+			history_single=id=="delta"
 		"pause":show_menu("pause")
 		"back","cancel","resume":back()
 		"quit","leave":show_menu(id)
@@ -736,6 +756,8 @@ func activate(id: String) -> void:
 				_swap_cast(int(id[4]),step)
 			elif id.begins_with("view"):
 				showing=int(id[4])
+			elif id.begins_with("account") and modal=="details":
+				sheet=int(id.trim_prefix("account"))
 			elif id.begins_with("sheet"):
 				if modal!="details":
 					show_menu("details")

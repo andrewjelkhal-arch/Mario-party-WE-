@@ -59,7 +59,7 @@ func setup(mode: String):
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
-	if mode=="summary":
+	if mode in ["summary","trend"]:
 		app.goto("match")
 		var seconds=0.0
 		app.session.id=-1
@@ -72,7 +72,8 @@ func setup(mode: String):
 			m.tick(dt,[],{})
 			seconds+=dt
 		app._sync()
-		app.show_menu("summary")
+		if mode=="summary":app.show_menu("summary")
+		else:app.activate("trend")
 		return
 	if game_id<0:
 		if mode!="start":

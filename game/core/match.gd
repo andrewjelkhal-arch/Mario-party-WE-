@@ -14,6 +14,7 @@ var last_finale = -1
 var cont = ""
 var decisive_at = {}
 var previous_deck = -1
+var orientations=[]
 
 func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1) -> void:
 	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
@@ -21,6 +22,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	rng.seed = seed_value
 	deck.clear()
 	bag.clear()
+	orientations.clear()
 	recent_game = -1
 	last_finale = -1
 	previous_deck = -1
@@ -63,7 +65,9 @@ func _news(title: String, body: String, kind: String = "cash", after: String = "
 	s.notice_key = kind
 	cont = after
 	_log(title+"   "+body)
-	_stage("notice",C.LONG_NOTICE if long else C.NOTICE_SECONDS,s.turn)
+	var short=s.seats.size()>=C.LARGE_TABLE and s.round>=C.FAST_NOTICE_FROM_ROUND
+	var duration=C.FAST_NOTICE_SECONDS if short else C.NOTICE_SECONDS
+	_stage("notice",C.LONG_NOTICE if long else duration,s.turn)
 
 func _round() -> void:
 	s.spotlight = false
@@ -243,8 +247,7 @@ func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 
 func _pay() -> void:
 	var deal = s.contract
-	var paid = B.transfer(s,deal.guest,deal.owner,deal.amount)
-	s.seats[deal.owner].rent += paid
+	var paid = B.pay_rent(s,deal.guest,deal.owner,deal.amount)
 	_news("Rent collected","%s hands %d to %s." % [s.seats[deal.guest].name,paid,s.seats[deal.owner].name])
 
 func _choose_game(finale: bool) -> int:
@@ -336,13 +339,20 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 
 func _brief() -> void:
 	s.arena=Arena.make(s.contest)
-	_stage("brief",C.BRIEF_SECONDS)
+	# Keep the full instructions until everyone has played that control
+	# scheme. A shared car is a separate assignment from driving solo.
+	var layout=s.contest.game
+	if layout==2 and s.contest.sides.front().size()>1:
+		layout=C.TITLES.size()
+	var short=s.seats.size()>=C.LARGE_TABLE and layout in orientations
+	if s.contest.finale and layout not in orientations:
+		orientations.append(layout)
+	_stage("brief",C.REPEAT_BRIEF_SECONDS if short else C.BRIEF_SECONDS)
 
 func _resolve_deal(deal: Dictionary, winner: int) -> Dictionary:
 	var result = {"guest":deal.guest,"owner":deal.owner,"amount":0,"saved":0,"bounty":0}
 	if winner==deal.owner:
-		result.amount=B.transfer(s,deal.guest,deal.owner,deal.amount*C.CHALLENGE_MULT)
-		s.seats[deal.owner].rent += result.amount
+		result.amount=B.pay_rent(s,deal.guest,deal.owner,deal.amount*C.CHALLENGE_MULT)
 	else:
 		s.seats[deal.guest].dodged += deal.amount
 		result.saved = deal.amount
@@ -376,11 +386,13 @@ func _resolve() -> void:
 					if s.duo and i!=side[0]:
 						continue
 					result.prizes[i]=award
+					B.account(s,i).prizes+=award
 					B.credit(s,i,award)
 			for d in s.overflow:
 				var guest=B.side_of(contest.sides,d.guest)
 				var owner=B.side_of(contest.sides,d.owner)
 				result.deals.append(_resolve_deal(d,d.guest if stats.sides.find(guest)<stats.sides.find(owner) else d.owner))
+			B.close_round(s)
 		else:
 			result.deals.append(_resolve_deal(s.contract,s.finalists[0]))
 	s.settlement=result

@@ -13,7 +13,9 @@ static func book(count: int, duo: bool, cast: Array = []) -> Dictionary:
 			"slush": C.BETRAYAL_BUDGET if duo else 0, "dodged":0, "big_win":0,
 			"wins":0, "rent":0, "fees":0, "kos":0,"calls":0,"correct":0})
 		if team >= s.accounts.size():
-			s.accounts.append({"cash":C.PAIR_CASH if duo else C.START_CASH, "debt":0})
+			var start=C.PAIR_CASH if duo else C.START_CASH
+			s.accounts.append({"cash":start,"debt":0,"rent_paid":0,"prizes":0,
+				"wagers":0,"interest":0,"history":[PackedInt32Array([start,0,0,0,0,0,0,0])]})
 	for i in C.SPACES:
 		s.lots.append({"owner":-1, "level":0})
 	return s
@@ -164,6 +166,28 @@ static func transfer(s: Dictionary, i: int, j: int, amount: int) -> int:
 	credit(s,j,paid)
 	return paid
 
+## Record a closed round only. Unsettled bets and incomplete duels never
+## become permanent results. The last line captures civic events and changes
+## in asset value, including swaps. Shopping at cost has no effect on net.
+static func close_round(s: Dictionary) -> void:
+	for team in s.accounts.size():
+		var idx=holder(s,team)
+		var wallet=s.accounts[team]
+		var collected=s.seats[idx].rent
+		var fees=s.seats[idx].fees
+		if s.duo:
+			collected+=s.seats[idx+1].rent
+			fees+=s.seats[idx+1].fees
+		var net=worth(s,idx)
+		var city=net-wallet.history[0][0]-collected+wallet.rent_paid-fees-wallet.wagers-wallet.prizes+wallet.interest
+		wallet.history.append(PackedInt32Array([net,collected,-wallet.rent_paid,fees,wallet.wagers,wallet.prizes,-wallet.interest,city]))
+
+static func pay_rent(s: Dictionary,guest: int,owner: int,due: int) -> int:
+	var paid=transfer(s,guest,owner,due)
+	s.seats[owner].rent+=paid
+	account(s,guest).rent_paid+=paid
+	return paid
+
 static func debt_due() -> int:
 	return C.LOAN + C.LOAN * C.INTEREST / 100
 
@@ -300,6 +324,12 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 		var backed = b.pick == winner
 		var profit = bonus.get(seat,0)
 		net[seat] = 0 if voided else (profit if backed else -b.amount)
+		if not voided:
+			# A betrayal stake risks a personal allowance, never the shared
+			# wallet. A winning bonus, like other income, reaches the wallet.
+			account(s,seat).wagers+=profit if b.private else net[seat]
+			if b.loan:
+				account(s,seat).interest+=debt_due()-C.LOAN
 		if voided or backed:
 			if b.private:
 				s.seats[seat].slush += b.amount

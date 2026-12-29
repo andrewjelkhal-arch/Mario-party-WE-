@@ -1,4 +1,4 @@
-extends "res://ui/social.gd"
+extends "res://ui/statement.gd"
 
 func _draw() -> void:
 	if not app:
@@ -92,7 +92,9 @@ func finish(s: Dictionary) -> void:
 		text("Final order",x+7,77,w,36,WHITE,BOLD)
 		_ranks(s,x,141,w,70,false)
 	else:
-		text("STANDINGS",x+4,64,483,46,WHITE,BIG)
+		text("STANDINGS",x+4,64,300,46,WHITE,BIG)
+		if s.accounts[0].history.size()>1:
+			button("trend",Rect2(x+260,39,284,54),"Round history",false,true,21)
 		text("NET WORTH",x+586,68,231,20,GOLD,BOLD,R)
 		var ranking=B.standing(s)
 		var h=mini(80,463/ranking.size())
@@ -176,8 +178,13 @@ func confirm() -> void:
 func details(s: Dictionary) -> void:
 	if s.is_empty():
 		return
+	if app.history_view and s.accounts[0].history.size()>1:
+		history(s)
+		return
 	draw_rect(ALL,Color("031427ed"))
 	text("STANDINGS",64,91,640,72,WHITE,BIG)
+	if s.accounts[0].history.size()>1:
+		button("trend",Rect2(981,56,302,55),"Round history",false,true,21)
 	button("resume",Rect2(1313,56,214,55),"Back",true)
 	var standings=B.standing(s)
 	var left=66
