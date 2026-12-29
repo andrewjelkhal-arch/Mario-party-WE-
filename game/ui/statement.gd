@@ -96,3 +96,86 @@ func history(s: Dictionary) -> void:
 		text(team(s,i),box.position.x+indent,mid.y-18,width,19,color,BOLD)
 		text(amount(s.accounts[j].history[cursor][0]),box.position.x+indent,mid.y+13,width,23,WHITE,BOLD)
 	text("Select a wallet and a completed round. Purchases convert cash to property at the same value.",67,856,1466,22,SILVER,BODY)
+
+func _books_title(label: String) -> void:
+	draw_rect(ALL,Color("031427f5"))
+	text(label,64,91,860,70,WHITE,BIG)
+	button("balances",Rect2(1004,56,282,56),"Standings",false,true,22)
+	button("resume",Rect2(1310,56,216,56),"Back",true,true,22)
+
+func pending_rents(s: Dictionary) -> void:
+	var deals=B.pending(s)
+	_books_title("RENT AT THE BELL")
+	text("Beat the owner’s side in this round’s finale to skip rent. A tie costs normal rent.",70,172,1448,26,WHITE,BODY)
+	var heads=["CHALLENGER","OWNER","PROPERTY","RENT","IF LOST","BOUNTY"]
+	var cols=[91,394,689,976,1151,1335]
+	for j in heads.size():
+		text(heads[j],cols[j],252,273 if j<3 else 147,18,SILVER,BOLD,L if j<3 else R)
+	for k in deals.size():
+		var d=deals[k]
+		var mid=317+k*67
+		var ours=app.room.seats.any(func(i):return B.same(s,i,d.guest) or B.same(s,i,d.owner))
+		panel(Rect2(68,mid-30,1460,60),TOP if ours else NAVY,11,2,GOLD if ours else STROKE)
+		for j in 2:
+			var who=d.guest if j==0 else d.owner
+			avatar(s.seats[who].face,who,Vector2(cols[j]+22,mid),21)
+			text(team(s,who),cols[j]+59,mid-1,218,23,WHITE,BOLD)
+		text(C.space(d.lot).name if d.lot>=0 else "City lease",cols[2],mid,279,22,SILVER,BODY)
+		text(amount(d.amount),cols[3],mid,147,25,WHITE,BOLD,R)
+		text(amount(d.amount*C.CHALLENGE_MULT),cols[4],mid,147,25,HOT,BOLD,R)
+		text(plus(C.BOUNTY) if d.bounty else "—",cols[5],mid,147,25,GOLD if d.bounty else SILVER,BOLD,R)
+	text("The gold rows involve your wallet. Rent is limited by the cash available when each claim settles.",66,828,1462,22,SILVER)
+	if app.room.mode!="couch":text("Online clocks keep running.",66,862,1462,21,HOT,BOLD)
+
+func _receipt_name(s: Dictionary,r: Dictionary,side: int) -> String:
+	if side<0: return "—"
+	var people=[]
+	for i in r.sides[side]:
+		people.append(s.seats[i].name+("'s temp" if i==r.proxy else ""))
+	return " & ".join(people)
+
+func receipts(s: Dictionary) -> void:
+	_books_title("RECEIPTS")
+	var n=s.receipts.size()
+	var idx=clampi(app.receipt_index,0,n-1)
+	var r=s.receipts[idx]
+	knob("previous_bill",463,91,-1,idx<n-1)
+	text("Latest" if idx==0 else str(idx)+" back",492,91,143,21,WHITE,BOLD,M)
+	knob("next_bill",665,91,1,idx>0)
+	var event="Finale" if r.finale else "Rigged duel" if r.rig>=0 else "Rent duel   /   Temp"
+	text("Round %d    /    %s    /    %s"%[r.round,C.TITLES[r.game],event],68,171,833,28,GOLD,BOLD)
+	var outcome="Shared first place" if r.winners.size()>1 else "Winner    "+_receipt_name(s,r,r.winners[0])
+	text(outcome,906,170,611,26,WHITE,BOLD,R)
+	var summary="Pool    "+amount(r.total)+"      /      Cut    "+amount(r.fee)
+	if r.total==0:summary="No bets placed"
+	elif r.voided:summary="Pool    "+amount(r.total)+"     /     All bets refunded"
+	if r.proxy>=0 and r.fee<C.HOST_GUARANTEE:summary+="     /     City paid "+amount(C.HOST_GUARANTEE-r.fee)+" toward the house minimum"
+	text(summary,70,217,1432,22,SILVER,BODY)
+	var headers=["PLAYER","BACKED","STAKE","BET","INTEREST","HOUSE","PRIZE","RENT","BOUNTY","TOTAL"]
+	var x=[89,337,539,643,752,885,996,1106,1220,1352]
+	var w=[232,193,88,96,105,88,90,99,105,145]
+	for k in headers.size():
+		text(headers[k],x[k],286,w[k],18,SILVER,BOLD,L if k<2 else R)
+	var personal=false
+	for i in s.seats.size():
+		var row=r.rows[i]
+		var mid=337+56*i
+		var ours=i in app.room.seats
+		panel(Rect2(65,mid-25,1465,50),TOP if ours else NAVY,10,2,pc(i) if ours else STROKE)
+		avatar(s.seats[i].face,i,Vector2(x[0]+16,mid),18)
+		var tag="T%d    "%(s.seats[i].team+1) if s.duo else ""
+		text(tag+s.seats[i].name,x[0]+49,mid-1,w[0]-57,20,pc(i),BOLD)
+		text(_receipt_name(s,r,row[B.Entry.PICK]),x[1],mid-1,w[1],20,WHITE,BOLD)
+		var stake=row[B.Entry.STAKE]
+		var private_fund=bool(row[B.Entry.PERSONAL])
+		if private_fund: personal=true
+		text((amount(stake)+("*" if private_fund else "")) if stake else "—",x[2],mid,w[2],21,GOLD if private_fund else WHITE,BOLD,R)
+		for key in range(B.Entry.BET,B.Entry.NET+1):
+			var val=row[key]
+			var accent=HOT if val<0 else COOL if val>0 else SILVER
+			text(plus(val) if val or key==B.Entry.NET else "—",x[key],mid,w[key],24 if key==B.Entry.NET else 20,accent,BOLD,R)
+	var note="Total shows each player’s change to net worth from this game."
+	if s.duo: note="Add teammates’ totals for the shared wallet."
+	if personal:note+="   * Personal losses stay out of the shared total."
+	text(note,67,808,1460,21,WHITE,BODY)
+	text("Bets show profit or loss after the cut. Loan interest is separate. Rent includes all claims paid in this contest.",67,851,1460,21,SILVER,BODY)

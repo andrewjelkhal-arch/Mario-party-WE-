@@ -19,6 +19,7 @@ func _initialize() -> void:
 	accounting()
 	tied_tables()
 	dead_heats()
+	receipts()
 	if failed==0: print("PASS terms / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -174,3 +175,43 @@ func dead_heats() -> void:
 		check(s.settlement.tie and B.account(s,2).cash==0 and B.account(s,2).debt==0,"dead heat voids borrowed funds")
 		check(B.account(s,0).cash==C.START_CASH+80+C.HOST_GUARANTEE,"temp guarantee still paid")
 		check(s.seats[0].wins==0 and s.seats[0].kos==0,"proxy cannot earn personal awards")
+
+func receipts() -> void:
+	var m=preload("res://core/match.gd").new()
+	for duo in [false,true]:
+		m.start(8,duo,4,6141)
+		var s=m.s
+		for n in 40:
+			var duel=n%2==0
+			s.turn=0
+			var sides=[[0],[2]] if duel else m._groups(0)
+			var before=[]
+			for group in s.accounts.size():
+				var acc=s.accounts[group]
+				acc.cash=0 if group==2 and n%3 else 1300
+				acc.debt=0
+				before.append(B.worth(s,B.holder(s,group)))
+			s.contract={"guest":0,"owner":2,"amount":65,"game":0,"lot":9,"cut":10,"bounty":true}
+			s.overflow=[] if duel else [s.contract.duplicate(),{"guest":7,"owner":2,"amount":167,"lot":3,"bounty":true}]
+			if duel:m._duel(n%4==0)
+			else:m._prepare(0,sides,true,-1,-1,[0,2,2],20,0)
+			for i in 8:
+				s.seats[i].slush=C.BETRAYAL_BUDGET
+				var pick=B.side_of(sides,i)
+				if pick<0:pick=1 if i==1 else 0
+				var limit=B.ceiling(s,sides,i,pick)
+				var paid=mini(70,limit)
+				if paid>=C.MIN_STAKE:
+					check(B.stake(s,sides,i,pick,paid,B.borrowing(s,sides,i,pick)),"receipt stake")
+			m._brief()
+			if n%5:
+				s.arena.actors[2 if n%3 else 0].score=27
+			m._resolve()
+			check(s.receipts.size()==mini(n+1,B.RECEIPT_LIMIT),"bounded receipt history")
+			var rows=s.receipts[0].rows
+			for group in s.accounts.size():
+				var member=B.holder(s,group)
+				var got=rows[member][B.Entry.NET]
+				if duo: got+=rows[member+1][B.Entry.NET]
+				check(got==B.worth(s,member)-before[group],"receipt equals wealth change for wallet %d"%group)
+			check(B.pending(s).is_empty(),"no stale claims after settlement")

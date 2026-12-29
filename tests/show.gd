@@ -185,6 +185,17 @@ func setup(mode: String):
 				else:
 					for i in range(locals,count):
 						m._pick(i,true)
+			"claims","closing_bets","bill":
+				for i in range(1,count):
+					if B.same(s,0,i): continue
+					s.overflow.append({"guest":i,"owner":0,"lot":1,"amount":76+i*9,"bounty":i%2==0})
+				if mode!="claims":
+					m._finale(0)
+					for i in range(locals if mode=="closing_bets" else 0,count):m._pick(i,true)
+				if mode=="bill":
+					m._brief()
+					for i in count: s.arena.actors[i].score=(count-i)*10
+					m._resolve()
 			"stalemate","level":
 				if mode=="stalemate":
 					s.turn=2
@@ -298,6 +309,8 @@ func setup(mode: String):
 		m._land()
 		m.decide(7,s.epoch,"buy")
 		app._sync()
+	if mode=="bill":app.activate("receipts")
+	if mode=="claims":app.activate("claims")
 	if mode in ["pause","details","leave"]:
 		app.show_menu(mode)
 

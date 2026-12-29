@@ -383,3 +383,48 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 	var closing_tickets=s.bets
 	s.bets = []
 	return {"total":total,"voided":voided,"fee":fee,"hosts":fees,"net":net,"tickets":closing_tickets}
+
+# Keep recent results compact enough to include even when a guest rejoins a
+# 15-round match. Each line records one player's contribution to the wallet.
+# A personal stake can be lost without reducing the shared balance.
+enum Entry {PICK,STAKE,PERSONAL,BET,INTEREST,HOUSE,PRIZE,RENT,BOUNTY,NET}
+const RECEIPT_LIMIT=8
+
+static func record_receipt(s: Dictionary) -> void:
+	var c=s.contest
+	var r=s.settlement
+	var pool_info=r.pool
+	var rows=[]
+	for i in s.seats.size():
+		var row=PackedInt32Array()
+		row.resize(Entry.size())
+		row[Entry.PICK]=-1
+		row[Entry.HOUSE]=pool_info.hosts.get(i,0)
+		row[Entry.PRIZE]=r.prizes.get(i,0)
+		rows.append(row)
+	for ticket in pool_info.tickets:
+		var row=rows[ticket.seat]
+		row[Entry.PICK]=ticket.pick if ticket.amount>0 else -1
+		row[Entry.STAKE]=ticket.amount
+		row[Entry.PERSONAL]=int(ticket.private)
+		row[Entry.BET]=pool_info.net.get(ticket.seat,0)
+		if ticket.loan and not pool_info.voided:
+			row[Entry.INTEREST]=C.LOAN-debt_due()
+	for deal in r.deals:
+		rows[deal.owner][Entry.RENT]+=deal.amount
+		rows[deal.guest][Entry.RENT]-=deal.amount
+		rows[deal.guest][Entry.BOUNTY]+=deal.bounty
+	for row in rows:
+		var wager=row[Entry.BET]
+		row[Entry.NET]=maxi(0,wager) if row[Entry.PERSONAL] else wager
+		for offset in range(Entry.INTEREST,Entry.NET):
+			row[Entry.NET]+=row[offset]
+	s.receipts.push_front({"round":s.round,"game":c.game,"finale":c.finale,"proxy":c.proxy,
+		"rig":c.rig,"sides":c.sides,"winners":r.stats.winners,"rows":rows,
+		"total":pool_info.total,"fee":pool_info.fee,"voided":pool_info.voided})
+	if s.receipts.size()>RECEIPT_LIMIT:s.receipts.pop_back()
+
+static func pending(s: Dictionary) -> Array:
+	if s.get("phase")=="finish" or (s.get("phase")=="result" and s.contest.get("finale",false)):
+		return []
+	return s.get("overflow",[])

@@ -628,7 +628,9 @@ func result(s: Dictionary) -> void:
 	var after="Lesson summary" if s.get("lesson",false) else "Back to the city"
 	if s.contest.finale:
 		after="Final standings" if s.round==s.rounds else "Round "+str(s.round+1)
-	text(after,69,836,1412,22,SILVER,BOLD,R)
+	if not s.get("receipts",[]).is_empty():
+		button("receipts",Rect2(69,802,232,48),"Full receipt",false,true,20)
+	text(after,320,833,1160,22,SILVER,BOLD,R)
 	valuebar(Rect2(68,862,1459,7),s.timer/s.duration,COOL)
 
 func _calls(s: Dictionary) -> void:

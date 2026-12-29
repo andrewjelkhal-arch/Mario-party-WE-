@@ -173,8 +173,9 @@ func board_header(s: Dictionary) -> void:
 				text(str(i+1),pos.x-13,54,26,15,SILVER,BOLD,M)
 			else:
 				avatar(s.seats[i].face,i,pos,21 if j==s.number else 15,j==s.number)
-		if s.overflow.size()>0:
-			banner(str(s.overflow.size())+" RENT CLAIMS",box.end.x+14,54,149,HOT)
+		var claims=B.pending(s).size()
+		if claims>0:
+			button("claims",Rect2(box.end.x+12,27,154,53),"1 rent claim" if claims==1 else str(claims)+" claims",true,true,19,HOT)
 	button("details",Rect2(1284,27,208,53),"Standings",false,true,22)
 	menu_icon()
 
@@ -182,30 +183,33 @@ func board_scores(s: Dictionary) -> void:
 	var n=s.seats.size()
 	var width=minf(278,1546.0/n)
 	var start=(1600.0-width*n)*0.5
-	var top=B.sole_leader(s)
+	var ranking=B.standing(s)
+	var top=ranking[0].seat if ranking[1].rank>1 else -1
+	var worth={}
+	for item in ranking: worth[s.seats[item.seat].team]=item.worth
 	fade(Rect2(0,770,1600,130),Color("02162900"),Color("021429cb"),true)
 	for i in n:
 		var x=start+i*width
 		var seat=s.seats[i]
 		var col=pc(i)
-		var panel_rect=Rect2(x+4,796,width-8,83)
+		var panel_rect=Rect2(x+4,783,width-8,105)
 		var active=s.actor==i
 		var hot=hit("sheet"+str(i),panel_rect)
 		panel(panel_rect,TOP if active or hot else NAVY,14,3 if active else 2,WHITE if active else col)
-		avatar(seat.face,i,Vector2(x+42,837),29)
-		var cash=B.account(s,i).cash
-		var label=seat.name
-		text(label,x+82,818,width-94,20,col,BOLD)
-		coin(Vector2(x+91,852),9.5)
-		text(amount(cash),x+108,851,width-120,25,WHITE,BOLD)
+		avatar(seat.face,i,Vector2(x+40,834),27)
+		var wallet=B.account(s,i)
+		text(seat.name,x+75,806,width-89,20,col,BOLD)
+		coin(Vector2(x+85,836),9)
+		text(amount(wallet.cash),x+101,835,width-114,23,WHITE,BOLD)
+		text("Worth  "+amount(worth[seat.team]),x+73,864,width-87,18,GOLD if B.same(s,top,i) else SILVER,BOLD)
 		if i in app.room.seats or s.duo:
 			var tag=app.device_name(app.device(i),true) if i in app.room.seats else ""
 			if s.duo:
 				tag=("T%d "%(1+seat.team))+tag
-			panel(Rect2(x+14,778,86,24),col,6)
-			text(tag.strip_edges(),x+17,789,80,16,BLACK,BOLD,M)
+			panel(Rect2(x+11,768,86,24),col,6)
+			text(tag.strip_edges(),x+14,779,80,16,BLACK,BOLD,M)
 		if B.same(s,top,i):
-			icon("crown",Vector2(x+width-24,795),14,GOLD)
+			icon("crown",Vector2(x+width-24,783),14,GOLD)
 
 func board(s: Dictionary) -> void:
 	board_header(s)
@@ -494,6 +498,15 @@ func wagering(s: Dictionary) -> void:
 		if not c.finale and s.contract.has("amount"):
 			text(note,69,472,957,24,GOLD,BOLD)
 			text("Rent     "+amount(s.contract.amount)+"     /     Double or nothing     "+amount(s.contract.amount*C.CHALLENGE_MULT),1040,472,497,22,WHITE,BOLD,R)
+		elif not B.pending(s).is_empty():
+			var claims=B.pending(s)
+			var risk=0
+			for d in claims:
+				if d.guest in local or d.owner in local or s.duo and local.any(func(i):return B.same(s,d.guest,i) or B.same(s,d.owner,i)):
+					risk+=d.amount*C.CHALLENGE_MULT
+			text(note,69,472,941,24,GOLD,BOLD)
+			if risk>0: text("At stake   "+amount(risk),1011,472,268,22,WHITE,BOLD,R)
+			button("claims",Rect2(1301,448,195,47),"%d rent claim"%claims.size()+("s" if claims.size()>1 else ""),true,true,19,HOT)
 		else:
 			text(note,69,472,1446,24,GOLD,BOLD)
 	var w=minf(709,(1480.0-17.0*(n-1))/n)
@@ -677,7 +690,7 @@ func _money(s: Dictionary) -> void:
 		var color=COOL if positive else HOT
 		var move=not app.prefs.motion
 		var raised=19.0*(1.0-exp(-elapsed*8)) if move else 12.0
-		var top=738-raised
+		var top=712-raised
 		if not positive and not targets.is_empty():
 			finish=Vector2(start+(float(targets[0].j)+0.5)*single,785)
 		if positive:

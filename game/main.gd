@@ -52,6 +52,8 @@ var before_lesson={}
 var sheet=0
 var medal_page=-1
 var finish_time=0.0
+var book_view=""
+var receipt_index=0
 var history_view=false
 var history_round=0
 var history_single=false
@@ -342,6 +344,7 @@ func show_menu(which: String,focus: String="") -> void:
 	if which=="guide":
 		guide_page=0
 	if which=="details":
+		book_view=""
 		history_view=false
 		sheet=room.seats.front()
 	if focus=="":
@@ -907,16 +910,32 @@ func activate(id: String) -> void:
 			if page in ["lobby","match"] and not room.seats.is_empty():
 				show_menu("controls","device0+")
 		"details":show_menu("details")
+		"receipts","claims":
+			if page!="match":return
+			if id=="receipts" and room.state.get("receipts",[]).is_empty():return
+			if id=="claims" and B.pending(room.state).is_empty():return
+			if modal!="details":show_menu("details")
+			history_view=false
+			book_view=id
+			receipt_index=0
+			_focus("balances")
+		"previous_bill","next_bill":
+			if book_view=="receipts":
+				var total=room.state.receipts.size()
+				receipt_index=clampi(receipt_index+(1 if id=="previous_bill" else -1),0,total-1)
+				if receipt_index in [0,total-1]:_focus("previous_bill" if receipt_index==0 else "next_bill")
 		"trend":
 			if room.state.is_empty() or room.state.accounts[0].history.size()<2:return
 			if modal!="details":show_menu("details")
+			book_view=""
 			history_view=true
 			history_single=false
 			history_round=room.state.accounts[0].history.size()-1
 			_focus("account"+str(B.holder(room.state,room.state.seats[sheet].team)))
 		"balances":
 			history_view=false
-			_focus("trend")
+			_focus(book_view if book_view!="" else "trend")
+			book_view=""
 		"round-","round+":
 			history_round=clampi(history_round+step,1,room.state.accounts[0].history.size()-1)
 			if history_round==1 or history_round==room.state.accounts[0].history.size()-1:

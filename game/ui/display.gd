@@ -97,9 +97,11 @@ func finish(s: Dictionary) -> void:
 		text("Final order",x+7,77,w,36,WHITE,BOLD)
 		_ranks(s,x,141,w,70,false)
 	else:
-		text("STANDINGS",x+4,64,300,46,WHITE,BIG)
+		text("STANDINGS",x+4,64,218,46,WHITE,BIG)
+		if not s.get("receipts",[]).is_empty():
+			button("receipts",Rect2(x+231,39,163,54),"Receipts",false,true,21)
 		if s.accounts[0].history.size()>1:
-			button("trend",Rect2(x+260,39,284,54),"Round history",false,true,21)
+			button("trend",Rect2(x+414,39,194,54),"Round history",false,true,21)
 		text("NET WORTH",x+586,68,231,20,GOLD,BOLD,R)
 		var ranking=B.standing(s)
 		var h=mini(80,463/ranking.size())
@@ -213,11 +215,21 @@ func confirm() -> void:
 func details(s: Dictionary) -> void:
 	if s.is_empty():
 		return
+	if app.book_view=="receipts" and not s.get("receipts",[]).is_empty():
+		receipts(s)
+		return
+	if app.book_view=="claims" and not B.pending(s).is_empty():
+		pending_rents(s)
+		return
 	if app.history_view and s.accounts[0].history.size()>1:
 		history(s)
 		return
 	draw_rect(ALL,Color("031427ed"))
-	text("STANDINGS",64,91,640,72,WHITE,BIG)
+	text("STANDINGS",64,91,432,72,WHITE,BIG)
+	if not B.pending(s).is_empty():
+		button("claims",Rect2(502,56,209,55),"Rent claims",false,true,21)
+	if not s.get("receipts",[]).is_empty():
+		button("receipts",Rect2(730,56,226,55),"Receipts",false,true,21)
 	if s.accounts[0].history.size()>1:
 		button("trend",Rect2(981,56,302,55),"Round history",false,true,21)
 	button("resume",Rect2(1313,56,214,55),"Back",true)

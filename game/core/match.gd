@@ -36,7 +36,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	s.merge({"epoch":0,"skill":clampi(skill,0,C.DIFFICULTY.size()-1),"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
 		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
-		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
+		"contest":{},"arena":{},"settlement":{},"receipts":[],"contract":{},"market":{},"passed":false,
 		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
 		venues[practice]=int(alternate)
@@ -490,6 +490,7 @@ func _resolve() -> void:
 		else:
 			result.deals.append(_resolve_deal(s.contract,-1 if tie else s.finalists[0]))
 	s.settlement=result
+	if s.practice<0: B.record_receipt(s)
 	var names=[]
 	for i in s.finalists:
 		names.append(s.seats[i].name+("'s temp" if i==contest.proxy else ""))
