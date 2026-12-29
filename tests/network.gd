@@ -127,7 +127,10 @@ func _initialize() -> void:
 	check(host.state.phase=="move","client action applied")
 	# Force a real market, then remove a peer while its wager is in escrow.
 	host.game._prepare(0,[[0],[1]],false,1,-1,[],0,0)
-	host.game.s.contract={"guest":0,"owner":1,"amount":50,"bounty":false}
+	host.game._contract(1,1,50,false)
+	host.state.contract.guest=0
+	host.state.contract.game=0
+	host.state.contract.bounty=false
 	host._full_state()
 	spin()
 	a.choose(2,a.state.epoch,"bet",0,30)

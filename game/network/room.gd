@@ -29,6 +29,7 @@ var download_book={}
 var mode = "off" # off / couch / host / client
 var lobby: Dictionary = {}
 var seats: Array = []
+var pending_seats=[]
 var state: Dictionary = {}
 var game = null
 var extra_time=false:
@@ -136,6 +137,7 @@ func stop() -> void:
 	table=Table.new()
 	lobby={}
 	seats=[]
+	pending_seats=[]
 	game=null
 	state={}
 	status=""
@@ -609,10 +611,13 @@ func _client_packet(p: Array) -> void:
 		"welcome":
 			if p.size()!=4 or not p[1] is int or not p[2] is Array or not p[3] is String:
 				return
+			if p[1]<1 or p[1]>C.MAX_PLAYERS or p[2].size()!=seat_count or not Checkpoint._distinct(p[2],C.MAX_PLAYERS):return
 			_clear_submissions()
 			input_stream.reset()
 			group=p[1]
-			seats=p[2]
+			# Keep the old roster intact if this arrives one frame before
+			# a different table after a missed rematch.
+			pending_seats=p[2]
 			token=p[3]
 			connected=true
 			opening=[]
@@ -639,8 +644,18 @@ func _client_packet(p: Array) -> void:
 				table.accept(p[2],p[3],ticks)
 		"lobby":
 			if connected and p.size()==3 and p[1] is Dictionary and p[2] is int:
+				if not lobby.is_empty() and p[2]<lobby_version:return
+				if not Options.roster(p[1]):return
 				var assigned=_for_device(p[1],group)
-				if assigned.is_empty() or assigned.size()!=seat_count: return
+				if assigned.is_empty() or assigned.size()!=seat_count:return
+				if not pending_seats.is_empty() and assigned!=pending_seats:return
+				if not state.is_empty() and (seats!=assigned or not Options.matches(p[1],state)):
+					if pending_seats.is_empty():return
+					state={}
+					download_book={}
+					table.clear()
+					acknowledged=-1
+				pending_seats=[]
 				if not lobby.is_empty():
 					table.realign(lobby.players,p[1].players)
 				seats=assigned
@@ -662,9 +677,11 @@ func _client_packet(p: Array) -> void:
 				return
 			if p[1]<game_number or p[2]<last_snapshot or not Checkpoint.snapshot(p[3]):
 				return
+			if not pending_seats.is_empty() or (not lobby.is_empty() and not Options.matches(lobby,p[3])):return
 			if p[1]==game_number and not state.is_empty() and p[3].epoch<state.epoch:
 				return
 			var same_stage=game_number==p[1] and not state.is_empty() and state.epoch==p[3].epoch
+			if same_stage and (state.phase!=p[3].phase or state.contest!=p[3].contest or state.duration!=p[3].duration):return
 			if game_number!=p[1]:
 				_clear_submissions()
 				download_book={}

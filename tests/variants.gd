@@ -190,7 +190,10 @@ func duel(game: int,variant: int,rigged: bool) -> void:
 	m.last_finale=(game+1)%3
 	m.finales=[(game+2)%3]
 	m.duel_counts[game]=variant
-	s.turn=7
+	s.number=s.round_order.find(7)
+	m._turn()
+	s.seats[7].pos=1
+	s.lots[1].owner=4
 	m._contract(4,1,56,false)
 	m._challenge()
 	check(s.contract.game==game and s.contract.course==variant,"owner sees exact course before choosing")

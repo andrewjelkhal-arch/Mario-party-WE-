@@ -267,6 +267,7 @@ func remote_tickets() -> void:
 		host.lobby.players[i].slot=i-2
 		host.lobby.players[i].group=2
 	guest.mode="client"
+	guest.seat_count=2
 	guest._client_packet(["welcome",2,[2,3],"test"])
 	guest._client_packet(["lobby",host.lobby.duplicate(true),1])
 	var wallet=B.account(host.state,2)
@@ -306,7 +307,7 @@ func remote_tickets() -> void:
 	orders.reset(guest.state,guest.seats)
 	check(orders.act(guest,2,4),"forecast sent")
 	var late=guest.queue.pop_front()
-	host.game._stage("notice",1.5)
+	host.game._news("Market closed","Forecast finished.")
 	host._full_state()
 	host._host_packet(16,late)
 	while not host.queue.is_empty():guest._client_packet(host.queue.pop_front())

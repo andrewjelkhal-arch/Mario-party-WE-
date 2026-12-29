@@ -150,7 +150,10 @@ func _initialize() -> void:
 	check(friend.state.die==boss.state.die and boss.state.phase=="move","roll replicates")
 	var room=hub._lookup(boss.pin,"")
 	room.game._prepare(0,[[0],[2]],false,2,-1,[],0,0)
-	room.game.s.contract={"guest":0,"owner":2,"amount":80,"bounty":false}
+	room.game._contract(2,1,80,false)
+	room.state.contract.guest=0
+	room.state.contract.game=0
+	room.state.contract.bounty=false
 	room._full_state()
 	step(15)
 	boss.choose(0,boss.state.epoch,"bet",0,60)
@@ -210,7 +213,8 @@ func _initialize() -> void:
 	step(58)
 	check(room.state.arena.actors[0].lane==0 and spectator.state.arena.t>0.4,"input reaches server and motion reaches the guests")
 	room.state.round=room.state.rounds
-	room.game._stage("finish",0)
+	room.game._resolve()
+	room.game._after_game()
 	room._full_state()
 	step()
 	check(boss.download_book.get("human_seats")==8 and spectator.download_book.is_empty(),"only organizer gets the service's private report")
@@ -250,7 +254,8 @@ func _initialize() -> void:
 	check(other.state.get("phase")=="brief" and other.state.arena.special,"practice match on remaining service")
 	var last=hub._lookup(other.pin,"")
 	for request in ["same","switch","lobby"]:
-		last.game._stage("finish",0)
+		last.game._resolve()
+		last.game._after_game()
 		last._full_state()
 		step(16)
 		check(other.rematch(request),"make a practice request")

@@ -43,6 +43,9 @@ case "${1:-all}" in
         check_godot --script ../tests/saves.gd
         cat "$out"
         grep -q '^PASS saves' "$out"
+        check_godot --script ../tests/snapshots.gd --quit-after 120
+        cat "$out"
+        grep -q '^PASS snapshots' "$out"
         check_godot --script ../tests/rotation.gd
         cat "$out"
         grep -q '^PASS rotation' "$out"
@@ -58,7 +61,7 @@ case "${1:-all}" in
         check_godot --script ../tests/netinput.gd
         cat "$out"
         grep -q '^PASS guest input' "$out"
-        check_godot --script ../tests/network.gd
+        check_godot --script ../tests/network.gd --quit-after 240
         cat "$out"
         grep -q '^PASS network' "$out"
         check_godot --script ../tests/hosted.gd --quit-after 240
