@@ -31,6 +31,15 @@ func _initialize() -> void:
 		quit(1)
 		return
 	invite="127.0.0.1:"+str(port)+"#"+host.pin
+	var direct=Room.local_routes(["10.0.0.1","172.15.1.1","172.31.1.2","192.168.1.9",
+		"::1","10.0.0.1","999.3.3.3","172.32.0.1","203.0.113.12"])
+	check(direct==["192.168.1.9","10.0.0.1","172.31.1.2"],"show only distinct private addresses")
+	check(Room.local_routes(["::1","127.0.0.1"])==["127.0.0.1"],"offline fallback")
+	var routes=host.addresses
+	host.addresses=[host.address,"192.168.35.5" if host.address!="192.168.35.5" else "10.0.0.65"]
+	var original=host.invite
+	var credential=host.pin
+	check(host.next_route() and host.invite!=original and host.pin==credential,"select the right network, retain key")
 	check(a.join(invite,2),"local guests dial")
 	spin(50)
 	if not a.connected or a.seats.is_empty():
@@ -38,6 +47,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	check(a.seats==[2,3],"two remote seats")
+	check(host.next_route() and host.invite==original and not a.next_route(),"host can wrap invitations, guests cannot")
+	host.addresses=routes
+	spin()
+	check(a.connected and a.seats==[2,3],"invite route does not disturb connected players")
 	var bad_key = "00000000" if host.pin!="00000000" else "12345678"
 	b.join("127.0.0.1:"+str(port)+"#"+bad_key,1)
 	spin(36)

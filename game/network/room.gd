@@ -31,6 +31,7 @@ var status = ""
 var error = ""
 var invite = ""
 var address = ""
+var addresses=[]
 var pin = ""
 var port = C.NET_PORT
 var serial = 0
@@ -103,6 +104,8 @@ func stop() -> void:
 	token=""
 	pin=""
 	invite=""
+	address=""
+	addresses=[]
 	owners.clear()
 	sequence.clear()
 	credentials.clear()
@@ -159,7 +162,8 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		_bind(ENetMultiplayerPeer.new())
 		if peer.create_server(port,C.MAX_PLAYERS+3,3)!=OK:
 			return _fail("Could not open UDP port %d. Close any other host." % port)
-		address=lan_address()
+		addresses=local_routes(IP.get_local_addresses())
+		address=addresses.front()
 		_rotate_key()
 	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"ready":false}
 	for i in count:
@@ -171,16 +175,27 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 	connected=true
 	return true
 
-static func lan_address() -> String:
-	var fallback="127.0.0.1"
-	for ip in IP.get_local_addresses():
-		if ip.contains(":"):
+static func local_routes(interfaces: PackedStringArray) -> Array:
+	var preferred=[]
+	var others=[]
+	for ip in interfaces:
+		if ip.contains(":") or not ip.is_valid_ip_address() or ip in preferred or ip in others:
 			continue
 		if ip.begins_with("192.168."):
-			return ip
-		if ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.get_slice(".",1)) in range(16,32)):
-			fallback=ip
-	return fallback
+			preferred.append(ip)
+		elif ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.get_slice(".",1)) in range(16,32)):
+			others.append(ip)
+	var routes=preferred+others
+	return ["127.0.0.1"] if routes.is_empty() else routes
+
+# ENet already listens on the host's interfaces. This changes only the
+# address in the organizer's invitation. Connected seats are untouched.
+func next_route() -> bool:
+	if mode!="host" or deliver.is_valid() or addresses.size()<2 or not state.is_empty():
+		return false
+	address=addresses[(addresses.find(address)+1)%addresses.size()]
+	invite=address+":"+str(port)+"#"+pin
+	return true
 
 func open_hosted(options: Array,send: Callable) -> bool:
 	if not open(options[2],options[3],options[4],options[5],options[6]):

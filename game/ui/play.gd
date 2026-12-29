@@ -71,7 +71,12 @@ func lobby() -> void:
 		if not show:
 			label="Connected    •    "+str(room.rtt)+" ms"
 		panel(Rect2(right,109,840,61),BLACK,13,2,STROKE)
-		text(label,right+24,138,585,24,COOL,BODY)
+		var routes=show and room.addresses.size()>1
+		if show and room.addresses==["127.0.0.1"] and not app.prefs.hide_key:
+			label="This computer only    /    "+label
+		text(label,right+19,138,397 if routes else 585,23 if show else 24,COOL,BODY)
+		if routes:
+			button("route",Rect2(right+420,115,190,46),"Network %d / %d"%[room.addresses.find(room.address)+1,room.addresses.size()],false,true,19)
 		if show:
 			button("copy",Rect2(right+625,115,207,46),"Copy invite",false,true,21)
 	else:

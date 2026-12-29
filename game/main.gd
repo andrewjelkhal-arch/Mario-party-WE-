@@ -551,7 +551,8 @@ func _copy() -> void:
 				return
 		else:
 			DisplayServer.clipboard_set(room.invite)
-		toast("Invite copied. Send it privately to friends.")
+		var local=room.address.begins_with("http://127.0.0.1:") or room.address=="127.0.0.1"
+		toast("Invite copied. This room is only reachable from this computer." if local else "Invite copied. Send it privately to friends.")
 
 func _paste() -> void:
 	var code=str(browser.ask()).strip_edges().left(160) if browser else DisplayServer.clipboard_get().strip_edges().left(160)
@@ -814,6 +815,9 @@ func activate(id: String) -> void:
 		"quit","leave":show_menu(id)
 		"end_app":shutdown()
 		"clear":join_code=""; _focus("type")
+		"route":
+			if page=="lobby" and room.next_route():
+				toast("Network changed for new invites. Copy again to share.")
 		"copy":_copy()
 		"paste":_paste()
 		"type":_focus("type")
@@ -985,7 +989,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			# Keep personal cast changes on left/right. Vertical movement
 			# must reach the host tools even when no mouse is available.
-			var choices=["launch","arrange","controls","players","copy","back"].filter(
+			var choices=["launch","arrange","controls","players","route","copy","back"].filter(
 				func(id):return ui.cards.any(func(card):return card.id==id))
 			if not choices.is_empty():
 				var from=choices.find(ui.focus)

@@ -67,6 +67,14 @@ func setup(mode: String):
 		return
 	if mode=="lobby":
 		return
+	if mode in ["routes","private","loopback"]:
+		app.room.mode="host"
+		app.room.addresses=["192.168.100.111","10.100.0.5"] if mode!="loopback" else ["127.0.0.1"]
+		app.room.address=app.room.addresses[0]
+		app.room.pin="ABCD1234"
+		app.room.invite=app.room.address+":26142#"+app.room.pin
+		app.prefs.hide_key=mode=="private"
+		return
 	if mode.begins_with("alt"):
 		app.room.game_number=1
 		mode=mode.trim_prefix("alt")

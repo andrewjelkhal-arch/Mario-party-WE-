@@ -22,8 +22,8 @@ npm start
 1. Try **How to play → Try a guided Rent Duel**. Buy to act as landlord. Pass to challenge Vix. The practice decisions wait for you.
 2. Choose **Play Local**, four players, four rounds and one local seat. Bots take the other seats. The 12-round game is the playtest standard. The other options are 4, 8 and 15.
 3. For couch play, select up to four local players and assign a distinct input to each. For **Duos**, choose 4, 6 or 8 total players. Each row shares one wallet. Use **Edit teams** to separate friends or put them together.
-4. For a private online game, the desktop host selects **Host Online → Open room → Copy invite**. Each guest pastes the full invitation into **Join Room**. Keep the same build on every device. The host starts when everyone has arrived. Use **Move players** to change the seat order in free-for-all.
-5. For a browser group, see [private browser setup](server/README.md). Desktop builds can also join a browser organizer's link.
+4. For a private online game, the desktop host selects **Host Online → Open room → Copy invite**. If a **Network** button appears, cycle through local addresses until the invite shows the network your guests can reach. Copy the new invite. Each guest pastes the full invitation into **Join Room**. Keep the same build on every device. The host starts when everyone has arrived. Use **Move players** to change the seat order in free-for-all.
+5. For a browser group, open **Browser playtest** in the server folder. For instructions, see [private browser setup](server/README.md). Desktop builds can also join a browser organizer's link.
 
 Direct desktop play requires a trusted LAN or reachable private network on UDP 26142. The optional browser server runs a separate Godot authority on the host machine. Its Node.js 22+ launcher binds to loopback by default. There is no automatic port forwarding, relay, persistent account or host migration. Invitations are private. Use **Streamer mode** before showing the lobby. Reconnect keeps seats for 40 seconds after a detected interruption. Keep the same client open. Closing the host intentionally ends the room.
 
