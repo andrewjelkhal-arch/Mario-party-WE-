@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare paired seeds across the two investment policies."""
+"""Compare paired seeds across three investment policies."""
 import csv
 from statistics import mean
 from pathlib import Path
@@ -18,47 +18,89 @@ def table(name):
     return scans
 
 
-a, b = table('before'), table('after')
-assert a.keys() == b.keys()
-full = [row for key, row in a.items() if key[:2] == (8, 0)]
-offers = mean(row['opportunities'] for row in full)
-print("# Building permits\n")
-print("The first version offered an upgrade only on landing at home. "
-      f"Across {len(full)} eight-player free-for-alls, the bots averaged {offers:.2f} "
-      "upgrade decisions across the whole table. A few properties also grew through event cards.\n")
-print("In the revised game each wallet gets a permit with its first turn of rounds 3 and 8. "
-      "The player can pick an eligible holding, pay the normal upgrade price and roll, "
-      "or simply roll. Either option uses the existing six-second window. "
-      "The regular land-on-your-own-lot upgrades still work. "
-      "A fifteen-round game adds a permit in round 13.\n")
-print("Each configuration uses 24 seeds twice. Within each cell, the older rule is on the left "
-      "and the revised rule on the right. Except for the last two columns, the values are table-wide averages per match.\n")
-print("| Mode | Upgrade offers | Wallets ending with upgrades | Extra floors | House income | Rent paid | Games with a max tower | Halfway leader won |")
-print("|---|---:|---:|---:|---:|---:|---:|---:|")
-for seats, duo in sorted({k[:2] for k in a}):
-    keys = [k for k in a if k[:2] == (seats, duo)]
-    assert len(keys) == 24
-    cells = [f"{seats} {'Duos' if duo else 'FFA'}"]
-    for column in ['opportunities','improving_teams','floors','fees','rent','tallest','leading_at_half']:
-        values = []
-        for source in (a, b):
-            if column == 'tallest':
-                value = str(sum(source[k][column] == 3 for k in keys))
-            elif column == 'leading_at_half':
-                value = str(sum(source[k][column] == source[k]['won'] for k in keys))
-            else:
-                value = f"{mean(source[k][column] for k in keys):.2f}"
-            values.append(value)
-        cells.append(" → ".join(values))
-    print("| " + " | ".join(cells) + " |")
-print("\nThe permits give more owners a chance to influence traffic and house income. "
-      "The bots favor lots with rivals within one roll. They buy a floor only if they can keep a cash reserve. "
-      "Diverging choices change later events. The order of finish is noisy, particularly in eight-player Duos. "
-      "Watch for players running out of liquid cash and for stronger early leads during real play. "
-      "Full three-lot districts remain rare in large individual games.\n")
-print("These simulations measure bot decisions. Repeat the comparison after changes to the rules.\n")
-print("""```sh
-./tools/godot.sh --headless --path game --script ../tests/portfolio.gd -- 24 baseline | grep '^BOOK,' | cut -c 6- > qa/holdings-before.csv
-./tools/godot.sh --headless --path game --script ../tests/portfolio.gd -- 24 | grep '^BOOK,' | cut -c 6- > qa/holdings-after.csv
-python3 tools/holdings.py > qa/holdings.md
-```""")
+original, floors, current = table('before'), table('floors'), table('after')
+assert original.keys() == current.keys() == floors.keys()
+modes = sorted({k[:2] for k in current})
+
+
+def lookup(cfg, mode):
+    rows = [row for key, row in cfg.items() if key[:2] == mode]
+    assert len(rows) == 48
+    return rows
+
+
+def label(mode):
+    seats, duo = mode
+    return f"{seats} {'Duos' if duo else 'FFA'}"
+
+
+def compare(mode, policies, metrics):
+    groups = [lookup(policy, mode) for policy in policies]
+    values = [" → ".join(str(metric(group)) for group in groups) for metric in metrics]
+    print("| " + " | ".join([label(mode)] + values) + " |")
+
+
+def average(field, precision=2):
+    return lambda rows: f"{mean(row[field] for row in rows):.{precision}f}"
+
+
+def missing(rows):
+    return sum(row['funded_teams'] < row['seats'] // (1 + row['duo']) for row in rows)
+
+
+def districts(rows):
+    return sum(row['sets'] > 0 for row in rows)
+
+
+def front(rows):
+    return str(sum(row['half_won'] for row in rows)) + "/" + str(sum(row['leader_hold'] for row in rows))
+
+
+def towers(rows):
+    return sum(row['tallest'] == 3 for row in rows)
+
+
+print("""# City permits
+
+A wallet can invest before its first roll in rounds 3, 8 and 13. A permit offers normal floor upgrades and at most one full-price vacant lot. A player without deeds sees the next affordable vacancy ahead. Other players can expand only where their wallet is the sole landlord. Completing a district takes priority. No rival loses a lot. The player can always roll and keep the cash.
+
+## Did more people get to own a block?
+
+We ran 720 complete 12-round bot games. Each rule used the same 48 starting seeds per table, beginning at 143294. Each cell below compares **floor-only permits → the new permit**. The first two columns count games. A propertyless finish means at least one wallet had no lot when the bell rang. A complete district means one wallet owned all three lots at the end. The next three columns show average purchases per match made with a permit.
+
+| Mode | Propertyless finishes | Complete districts | First deeds | Second deeds | Set completions |
+|---|---:|---:|---:|---:|---:|""")
+for mode in modes:
+    compare(mode, (floors, current), [missing, districts, average('first_deeds'), average('expansions'), average('set_completions')])
+
+full = (8, 0)
+print(f"""
+At eight individual seats, propertyless finishes fell from {missing(lookup(floors, full))} to {missing(lookup(current, full))} of 48. This includes both luck on the board and bots willing to buy. Players can still decline. Completed districts in this format were {districts(lookup(floors, full))} and {districts(lookup(current, full))} respectively. A permit is a route to ownership, with no guarantee of a complete district.
+
+## What did those choices cost?
+
+Each cell now compares **no permits → floor-only permits → the new permit**. Landing at home and random renovation events can add floors under all three rules. The bots keep 220 chips in reserve when using a permit. A second or third deed competes with a new floor. Watch what friends prefer, especially at two seats, where bots build fewer towers.
+
+| Mode | Extra floors | Wallets with floors | Games with a max tower | Rent paid | House fees |
+|---|---:|---:|---:|---:|---:|""")
+for mode in modes:
+    compare(mode, (original, floors, current), [average('floors'), average('improving_teams'), towers, average('rent', 0), average('fees', 0)])
+print("""
+## Can a late player still catch up?
+
+The lead column counts games in which the unique halfway leader shared or took first place, divided by games with a unique halfway leader. The spread is average final net worth of the richest wallet less that of the poorest. The last column is the mean number of wallets ending below the bots’ 220-chip reserve. The order of choices affects subsequent dice, opponents and venues. These samples alone cannot isolate the influence of a set or establish human win rates.
+
+| Mode | Halfway leader won | Spread in chips | Low cash wallets |
+|---|---:|---:|---:|""")
+for mode in modes:
+    compare(mode, (original, floors, current), [front, average('spread', 0), average('cash_poor')])
+print("""
+## Reproduce
+
+The comparisons use the same 60 Hz arena simulation and 100 ms board updates. The [timing study](pacing.md) uses 60 Hz throughout. The raw records cover [no permits](holdings-before.csv), [floor only](holdings-floors.csv) and [city permits](holdings-after.csv).
+
+```sh""")
+for policy, suffix in [('baseline', 'before'), ('floors', 'floors'), ('current', 'after')]:
+    print(f"./tools/godot.sh --headless --path game --script ../tests/portfolio.gd -- 48 {policy} "
+          f"| grep '^BOOK,' | cut -c 6- > qa/holdings-{suffix}.csv")
+print("python3 tools/holdings.py > qa/holdings.md\n```")
