@@ -1,6 +1,23 @@
 # Private test record
 
-The first release gate requires a room of people. No automated check establishes willingness to replay, a clip-worthy moment or a review score. Use [the local scorecard](../design/playtest.html) with five actual group sessions. Keep the first match in each session independent of rematches. Record an unsolicited request before asking for feedback.
+The first release gate requires a room of people. No automated check establishes willingness to replay, a clip-worthy moment or a review score. Use [the local scorecard](../design/playtest.html) with five actual group sessions. Count only the first match in each session. Record an unsolicited request before asking for feedback.
+
+## Measured in 0.4.0
+
+The checks below ran on 29 December 2026. These are scripted results, all on one Apple M5 Mac.
+
+| Test | Result |
+|---|---|
+| Core and transport | The type check loaded 45 scripts. The automated suite passed 4,799 base checks, 60 ENet checks and 38 WebSocket checks, 3,600 decoded real-time samples and 139 announcer checks. |
+| Visible Metal app | 4,747 assertions passed across 33,513 scripted input steps and 1,054 rendered states. Includes controller replacement, both landlord choices, the challenge, two local players in Duos, all three practice games, repeat hazards, rematches and replay. |
+| [Duel portraits](../tests/rivals.gd) | 672 sampled renders, zero frames outside the allowed portrait bounds. Each of 56 ordered rivals was measured with and without a substitute at three times in both graphics modes. |
+| ENet, four endpoints | Eight Duo seats. 225 checks passed, seven contest results and 3,706 dropped packets. Largest real-time update was 644 bytes. |
+| ENet, eight endpoints | Eight individual seats. 493 checks passed, eight contest results and 9,482 dropped packets. Largest real-time update was 647 bytes. |
+| Guest frame age | 100 ms median and 150 ms p95 at each guest in both runs. This includes induced delay and variation. |
+
+[Renderer samples](renderer.csv) cover nine scenes per run. Each run included the daytime and nighttime city, both rooftop variants, one, two and four mine cameras and solo and shared vehicles. The quality run at 1920×1080 averaged 119.6–120.0 FPS per scene. At 1280×720, both quality and performance runs averaged 119.7–120.1 FPS per scene. Warm p95 frame time was at most 9.38 ms across these runs. There is little evidence here about the upper frame rate limit. Frames clustered near the 120 Hz display cadence. At 1080p, returning a cached board to play cost a median of 2.98 ms of CPU time across nine returns, with a maximum of 5.25 ms. This excludes GPU presentation.
+
+The test harness steps a fixed 1/60 second per rendered frame to compare identical events. Actual gameplay uses a 60 Hz physics clock independent of rendering. These short measurements used Metal and silent audio after a warm-up. Test again on other machines and browsers.
 
 ## Repeat the verification
 
@@ -24,9 +41,12 @@ To inspect performance on a display, run once per profile. These tests draw 60 w
 ```sh
 ./tools/godot.sh --path game --disable-vsync --resolution 1280x720 --audio-driver Dummy --script ../tests/performance.gd
 ./tools/godot.sh --path game --disable-vsync --resolution 1280x720 --audio-driver Dummy --script ../tests/performance.gd -- low
+./tools/godot.sh --path game --disable-vsync --resolution 1920x1080 --audio-driver Dummy --script ../tests/performance.gd
 ```
 
 ### Private package checks
+
+All three 0.4.0 archives survived extraction. Each matching desktop and Web data pack compared byte-for-byte with its export. The universal Mac executable passed ad hoc signature verification on macOS. On Apple silicon the packaged game ran the two-seat local exercise and exported a 254-frame AVI. The other desktop data packs and the Web data pack passed the same game exercise in the local engine without movie export.
 
 Extract the full archive in a new folder. The Mac smoke test exercises a two-seat local game with bots, every action game, a return to the lobby and a separate AVI export by the actual packaged app. The movie check validates the file header and removes only its test file. Use a spare display and a writable user data directory.
 
@@ -45,7 +65,7 @@ node tests/guide.cjs "/path/to/extracted/Start Here.html"
 node tests/scorecard.cjs
 ```
 
-The browser suite uses desktop Chromium with software WebGL. It opens two pages, copies an invitation inside the test, moves a guest, launches the board and rolls. It exercises real-time input on all three Web games. The isolated scorecard test uses synthetic fixtures and removes them when the temporary browser context closes. The guide test checks six viewport sizes, fonts, images and local links. Neither uploads data. Stop the launcher with Control+C.
+Run `node tests/launcher.mjs /path/to/extracted/server/start.mjs` on a Mac to check the chooser, cancellation, loopback default and static responses in a separate temporary process. The browser suite uses desktop Chromium with software WebGL. It opens two pages, copies an invitation inside the test, moves a guest, launches the board and rolls. It follows the offline guided duel through buying, the substitute choice and wagering, then exercises real-time input on all three Web games. The isolated scorecard test uses synthetic fixtures and removes them when the temporary browser context closes. The guide test checks six viewport sizes, fonts, images and local links. Neither uploads data. Stop the launcher with Control+C.
 
 ### What still needs people or hardware
 

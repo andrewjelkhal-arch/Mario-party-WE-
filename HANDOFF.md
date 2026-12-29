@@ -11,10 +11,11 @@
 
 ## 0. TL;DR for the incoming agent
 
-**Current state · 29 December 2026.** The private build is playable. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
+**Current state · 29 December 2026.** The private 0.4.0 build is playable. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
 
 - **Research completed.** [Closest competitor](research/were-all-in.md), [comparison table](research/comparables.md), [other entrants](research/new-entrants.md), [40 pitches](design/minigame-backlog.md) and [technical options](research/tech-options.md) cover R1–R5. Refresh time-sensitive claims before making market decisions.
 - **Phase 1 implemented.** One Godot project runs the 3D desktop and browser clients and the headless authority. Bolster reliability and testability in this branch. Keep the early concept, AI-assisted asset provenance and observed limits clear.
+- **Playtest package.** The [export and packaging steps](README.md#build-and-verify) produce a full desktop game and the optional browser host for each platform. Use matching packages across devices.
 - **G1 remains open.** Five actual group sessions are needed. Collect anonymous timing reports and observer notes with the [offline playtest sheet](design/playtest.html). No public hosting, Steam page, release date or spending has been authorized.
 - Preserve property, rent challenges, the visible choice between an advantage and a fee, optional fictional stakes, varied physical action, 2–8 seats and shared-wallet Duos. Keep the characters, game names, artwork, sound, board and interface original.
 

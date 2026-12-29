@@ -6,7 +6,7 @@ Buy the hottest buildings in Bullion Bay. When a friend refuses to pay rent, dec
 
 ![Bullion Bay title illustration](game/assets/opening.png)
 
-This branch contains a playable private test build. It has one 3D board, eight original executives, three different action games, variants for repeat appearances, single-contest practice and a guided Rent Duel. There are no purchases, redeemable chips, accounts or public matchmaking.
+This branch contains the playable **0.4.0 private test build**. It has one 3D board, eight original executives, three different action games, variants for repeat appearances, single-contest practice and a guided Rent Duel. There are no purchases, redeemable chips, accounts or public matchmaking.
 
 ## Play
 
