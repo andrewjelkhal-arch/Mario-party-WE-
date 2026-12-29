@@ -1,0 +1,200 @@
+extends SceneTree
+## Real files in an isolated test directory. The player's saves stay untouched.
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+const Saves=preload("res://core/saves.gd")
+const Room=preload("res://network/room.gd")
+var folder="user://test-saves-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
+var absolute=ProjectSettings.globalize_path(folder)
+var passed=0
+var failed=0
+var loads=0
+
+func check(ok: bool,what: String) -> bool:
+	if ok:passed+=1
+	else:
+		if failed<9:printerr("FAIL ",what)
+		failed+=1
+	return ok
+
+func _initialize() -> void:
+	if DirAccess.make_dir_recursive_absolute(absolute)!=OK:
+		quit(1)
+		return
+	integrity()
+	for duo in [false,true]:
+		for locals in [1,2,4]:
+			roundtrip(duo,locals)
+	credit()
+	call_deferred("through_menu")
+
+func cleanup() -> void:
+	for file in DirAccess.get_files_at(folder):
+		if file.begins_with("bullion-") and file.ends_with(".sav"):
+			DirAccess.remove_absolute(absolute.path_join(file))
+	DirAccess.remove_absolute(absolute)
+	if failed==0:print("PASS saves / ",passed," checks / ",loads," deterministic restores")
+	else:printerr("Saves failed ",failed)
+	quit(1 if failed else 0)
+
+func integrity() -> void:
+	var store=Saves.new()
+	store.setup(folder)
+	var room=Room.new()
+	room.open(4,1,false,4,-1)
+	room.launch(141)
+	var dev=[-2]
+	check(store.observe(room,dev) and store.slots.has("auto"),"first automatic save")
+	check(store.save("manual",room,dev),"independent manual save")
+	room.game._roll()
+	check(store.observe(room,dev) and store.serials.auto==2,"next transition")
+	var broken=FileAccess.open(store._path("auto",2),FileAccess.WRITE)
+	broken.store_8(0)
+	broken.close()
+	var after=Saves.new()
+	after.setup(folder)
+	check(after.serials.auto==1 and after.damage.has("auto"),"fall back through torn write")
+	check(after.slots.get("manual",{}).get("phase")=="roll","manual unaffected")
+	check(after.save("auto",room,dev) and not after.damage.has("auto"),"repair next generation")
+	var record=after.read("auto")
+	if not record.is_empty():
+		record.state.lots[0].owner=12
+		check(not after._write("auto",record),"invalid owner refused")
+		record.format=91
+		check(not Saves._valid(record),"version rejected")
+	check(after.erase("auto") and after.read("auto").is_empty(),"clear auto including backup")
+	room.mode="host"
+	check(not after.save("manual",room,dev),"network host never saved")
+	room.mode="client"
+	check(not after.save("manual",room,dev),"network client never saved")
+	room.mode="couch"
+	room.launch_lesson()
+	check(not after.save("manual",room,dev),"lesson never saved")
+	room.open(4,1,false,4,2)
+	room.launch(345)
+	check(not after.save("manual",room,dev),"practice never saved")
+	room.stop()
+
+func restore(store,room,devices: Array) -> bool:
+	var backup=Room.new()
+	if not check(store.save("auto",room,devices),"write "+room.state.phase):return false
+	var actual=store.restore("auto",backup,devices)
+	if not check(actual==devices,"restore "+room.state.phase):return false
+	loads+=1
+	check(room.lobby==backup.lobby and room.seats==backup.seats,"roster, identities and controller order")
+	check(room.game.rng.state==backup.game.rng.state,"random stream preserved")
+	for key in Saves.PRIVATE_FIELDS:
+		check(backup.game.get(key)==room.game.get(key),"private "+key)
+	if not check(room.state==backup.state,"round trip "+room.state.phase):return false
+	room.stop()
+	return true
+
+func roundtrip(duo: bool,locals: int) -> void:
+	var anchor=Room.new()
+	var live=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	var inputs=[-1,-2,2,0].slice(0,locals)
+	var stages={}
+	for room in [anchor,live]:
+		room.open(8,locals,duo,4,-1,false,C.NET_PORT,locals%3)
+		room.swap_seats(0,6,room.lobby_version)
+		room.face(6,5)
+		room.launch(771+locals+int(duo))
+	var last=-1
+	var clock=0
+	while live.state.phase!="finish" and clock<120000:
+		var s=live.state
+		var dt=C.TICK if s.phase=="live" else 0.125
+		var key=s.phase
+		if s.phase=="live":
+			key+=str(s.arena.game)+("_late" if s.arena.t>22 else "_early")
+		if s.epoch!=last or clock%300==0:
+			last=s.epoch
+			if not check(anchor.state==live.state,"exact simulation at "+key):break
+			if not stages.has(key):
+				stages[key]=true
+				if not restore(store,live,inputs):break
+				var replacement=store.restore("auto",live,inputs)
+				if not check(replacement==inputs,"replacement match open"):break
+		anchor.game.tick(dt,[],{})
+		live.game.tick(dt,[],{})
+		clock+=1
+	check(live.state.get("phase")=="finish" and live.state==anchor.state,"all closing accounts and awards")
+	check(store.observe(live,inputs) and not store.slots.has("auto"),"finished match retired")
+	live.stop()
+	anchor.stop()
+
+func credit() -> void:
+	var room=Room.new()
+	room.open(4,3,true,4,-1)
+	room.launch(1)
+	var s=room.state
+	B.account(s,0).cash=0
+	room.game._prepare(0,[[0,1],[2,3]],true,-1,-1,[0],15,1)
+	check(B.stake(s,s.contest.sides,0,0,20,true),"outstanding credit")
+	var store=Saves.new()
+	store.setup(folder)
+	check(store.save("manual",room,[-2,-1,0]),"keep loan")
+	room.stop()
+	check(store.restore("manual",room,[-2,-1])==[-2,-1],"fallback to available controls")
+	if not room.state.is_empty():
+		check(room.seats==[0,1] and not room.lobby.players[2].online,"bot covers missing device")
+		check(B.account(room.state,0).debt==B.debt_due() and room.state.bets.size()==1,"credit once")
+		B.settle(room.state,-1,[],0)
+		check(B.account(room.state,0).debt==0 and B.account(room.state,0).cash==0,"void restores after load")
+	room.stop()
+
+func through_menu() -> void:
+	var app=preload("res://main.tscn").instantiate()
+	app.test_mode=true
+	root.add_child(app)
+	app.set_physics_process(false)
+	app.saves.setup(folder)
+	await process_frame
+	await process_frame
+	app.activate("local")
+	app.activate("connect")
+	app.activate("launch")
+	app._poll_room()
+	app._sync()
+	if not check(app.page=="match" and app.saves.slots.has("auto"),"app tracks automatic state"):
+		cleanup()
+		return
+	var earlier=app.room.state.duplicate(true)
+	app.show_menu("pause")
+	app.activate("bookmark")
+	app.activate("save_approve")
+	app.back()
+	app.room.game._roll()
+	app._sync()
+	app.show_menu("pause")
+	app.activate("leave")
+	app.activate("return_title")
+	app.activate("continue")
+	check(app.page=="saves" and app.saves.slots.auto.phase=="move","automatic saved on leave")
+	app.activate("read_manual")
+	check(app.modal=="save_confirm","opening a different match warns about auto")
+	app.activate("save_approve")
+	check(app.room.state==earlier and app.modal=="pause" and app.saves.slots.auto.phase=="move","manual opens paused, automatic stays intact")
+	app.activate("resume")
+	check(app.saves.slots.auto.phase=="roll" and not app.session.closed and app.session.book=={},"resumed game excluded from uninterrupted sessions")
+	app._close()
+	app.activate("local")
+	app.activate("connect")
+	app.activate("launch")
+	check(app.modal=="save_confirm" and app.room.state.is_empty(),"protect previous auto")
+	app.back()
+	check(app.modal=="" and app.page=="lobby" and app.saves.slots.has("auto"),"cancel preserves save")
+	app._close()
+	app.activate("continue")
+	for id in ["manual","auto"]:
+		app.activate("delete_"+id)
+		app.activate("save_approve")
+	check(app.saves.slots.is_empty() and app.page=="home","deleting last save opens title")
+	await process_frame
+	await process_frame
+	app.audio.quiet()
+	app.queue_free()
+	await create_timer(0.24,true,false,true).timeout
+	cleanup()

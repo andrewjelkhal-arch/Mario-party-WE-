@@ -17,6 +17,10 @@ var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":
 	"auto_roll":false,"reactions":true}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
+var saves=preload("res://core/saves.gd").new()
+var save_target=""
+var restore_pending=false
+var resumed=false
 var session=preload("res://core/report.gd").new()
 var reel=preload("res://replay/highlights.gd").new()
 var movie_mode=false
@@ -97,6 +101,8 @@ func _ready() -> void:
 		prefs.low=true
 	if not test_mode:
 		_load_prefs()
+		if not OS.has_feature("web") or OS.is_userfs_persistent():
+			saves.setup()
 		if browser: prefs.fullscreen=false
 		_window()
 	Input.joy_connection_changed.connect(_joy_changed)
@@ -109,7 +115,9 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(ui)
 	ui.attach(self)
-	ui.focus="local"
+	ui.focus="continue" if not saves.slots.is_empty() else "local"
+	if not saves.damage.is_empty():
+		toast("A save was damaged. Only verified matches are available.")
 	get_tree().auto_accept_quit=false
 	if browser and browser.key!="":
 		join_code=browser.key
@@ -285,9 +293,11 @@ func goto(next: String,focus: String="") -> void:
 	origin=""
 	_focus(focus)
 	if next=="home":
+		resumed=false
 		if focus=="":
-			ui.focus="local"
+			ui.focus="continue" if not saves.slots.is_empty() else "local"
 	elif next=="lobby":
+		resumed=false
 		if not room.seats.is_empty():
 			showing=room.seats.front()
 		ui.focus="launch" if room.manages() else "back"
@@ -304,9 +314,15 @@ func goto(next: String,focus: String="") -> void:
 func show_menu(which: String,focus: String="") -> void:
 	if which in ["guide","settings","leave","quit","details","players","controls"] and which!=modal:
 		origin=modal
+	if which in ["pause","leave","quit"] and page=="match" and modal!=which:
+		_checkpoint(true)
 	modal=which
 	if room.mode=="couch":
 		session.watch_pause(modal!="")
+		if restore_pending and modal=="":
+			restore_pending=false
+			saves.suppressed=false
+			_checkpoint(true)
 	if which=="summary":
 		focus="save_stats" if session.path=="" else "open_stats"
 	reaction_tray=false
@@ -357,6 +373,9 @@ func _join() -> void:
 
 func _close(next: String="home") -> void:
 	room.stop()
+	restore_pending=false
+	saves.suppressed=false
+	resumed=false
 	if not before_lesson.is_empty():
 		devices=before_lesson.devices
 		locals=before_lesson.locals
@@ -444,7 +463,9 @@ func _sync() -> void:
 			audio.cue({})
 		shown_epoch=-1
 		return
-	session.observe(room,test_mode)
+	if not resumed:
+		session.observe(room,test_mode)
+	_checkpoint()
 	if room.manages() and not room.download_book.is_empty() and not session.closed:
 		session.book=room.download_book
 		session.closed=true
@@ -476,6 +497,38 @@ func _sync() -> void:
 		_focus("")
 	if s.phase in ["live","bet","market","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
 		show_menu("")
+
+func can_save() -> bool:
+	return page=="match" and not saves.folder.is_empty() and saves.eligible(room) and room.state.phase!="finish"
+
+func _checkpoint(force: bool=false) -> void:
+	if page!="match" or saves.folder.is_empty():return
+	var had_error=not saves.failure.is_empty()
+	if not saves.observe(room,devices,force) and not had_error:
+		toast(saves.failure)
+
+func load_local(id: String) -> void:
+	if page!="saves" or id not in saves.slots:return
+	var assigned=saves.restore(id,room,available_devices())
+	if assigned.is_empty():
+		toast("Could not open that match. The other slot is unchanged.")
+		return
+	online=false
+	practice=-1
+	resumed=true
+	devices=assigned
+	locals=devices.size()
+	count=room.lobby.count
+	rounds=room.lobby.rounds
+	duo=room.lobby.duo
+	skill=room.lobby.skill
+	# Loading a bookmark does not replace the automatic slot until the
+	# player actually resumes. The first frame is always paused.
+	saves.suppressed=true
+	restore_pending=true
+	goto("match")
+	show_menu("pause","resume")
+	toast("Match restored. Check Controls before resuming.")
 
 func _physics_process(dt: float) -> void:
 	if hub:
@@ -569,6 +622,16 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="save_confirm":
+		var target=save_target
+		save_target=""
+		if target=="new_match":
+			show_menu("","launch")
+		elif target=="manual_write":
+			show_menu("pause","bookmark")
+		else:
+			show_menu("","read_"+target.trim_prefix("delete_"))
+		return
 	if modal=="controls":
 		var next=origin
 		origin=""
@@ -599,6 +662,7 @@ func back() -> void:
 		"home":
 			if browser: goto("guide")
 			else: show_menu("quit")
+		"saves":goto("home","continue" if not saves.slots.is_empty() else "local")
 		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
 		"setup":goto("arcade","game"+str(practice)) if practice>=0 else goto("home","host" if online else "local")
 		"waiting":room.stop(); goto("setup" if launching_room else "join","connect")
@@ -692,6 +756,43 @@ func activate(id: String) -> void:
 			audio.play("select" if int(data[1])>=4 else "tap")
 		return
 	match id:
+		"continue":
+			if page=="home" and not saves.slots.is_empty():
+				goto("saves","read_auto" if saves.slots.has("auto") else "read_manual")
+		"read_auto","read_manual":
+			if page=="saves":
+				var slot=id.trim_prefix("read_")
+				if slot=="manual" and saves.slots.has("auto"):
+					save_target=slot
+					show_menu("save_confirm","resume")
+				else: load_local(slot)
+		"delete_auto","delete_manual":
+			if page=="saves":
+				save_target=id
+				show_menu("save_confirm","resume")
+		"bookmark":
+			if can_save():
+				save_target="manual_write"
+				show_menu("save_confirm","resume")
+		"save_approve":
+			if modal!="save_confirm": return
+			var target=save_target
+			save_target=""
+			if target=="new_match" and page=="lobby" and room.mode=="couch":
+				room.launch()
+				if not room.state.is_empty(): goto("match")
+			elif target=="manual_write":
+				var success=saves.save("manual",room,devices)
+				show_menu("pause","bookmark")
+				toast("Manual save updated." if success else saves.failure)
+			elif target.begins_with("delete_"):
+				var success=saves.erase(target.trim_prefix("delete_"))
+				if saves.slots.is_empty():
+					goto("home","local")
+				else:
+					show_menu("","read_auto" if saves.slots.has("auto") else "read_manual")
+				toast("Saved match removed." if success else saves.failure)
+			else: load_local(target)
 		"local","host","join":
 			practice=-1
 			online=id!="local"
@@ -737,7 +838,11 @@ func activate(id: String) -> void:
 			_update_seats()
 		"connect":_join()
 		"launch":
-			if room.manages() and page=="lobby":
+			if room.manages() and page=="lobby" and modal=="":
+				if room.mode=="couch" and room.lobby.practice<0 and saves.slots.has("auto"):
+					save_target="new_match"
+					show_menu("save_confirm","resume")
+					return
 				room.launch()
 				if not room.state.is_empty(): goto("match")
 		"export_clip":

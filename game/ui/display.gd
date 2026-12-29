@@ -15,6 +15,7 @@ func _draw() -> void:
 	buttons_alive=app.modal=="" and not disconnected
 	match app.page:
 		"home":home()
+		"saves":saved_matches()
 		"setup","join":options()
 		"lobby":lobby()
 		"waiting":waiting()
@@ -48,6 +49,7 @@ func _draw() -> void:
 			"seating":seating()
 			"summary":summary()
 			"remove":remove_confirm()
+			"save_confirm":save_confirm()
 			"pause":pause_menu()
 			"quit","leave":confirm()
 	if app.message_time>0.0 and not app.message.is_empty():
@@ -165,12 +167,18 @@ func pause_menu() -> void:
 	var offline=app.room.mode=="couch"
 	var intro="Game paused" if offline else "Room menu"
 	text(intro.to_upper(),511,180,578,70,WHITE,BIG,M)
-	text("Local game" if offline else "The match continues while this menu is open.",531,245,538,22,COOL if offline else HOT,BOLD,M)
+	var status="Local game" if offline else "The match continues while this menu is open."
+	if app.can_save():
+		status="Saved on this device" if app.saves.failure=="" else "Could not write the automatic save"
+		if app.restore_pending: status="Resume to continue from here"
+	text(status,519,245,562,22,COOL if offline and app.saves.failure=="" else HOT,BOLD,M)
 	var list=[["resume","Resume"],["details","Standings"],["controls","Controls"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
 	if app.room.state.practice>=0:
 		list.remove_at(1)
 	if not offline:
 		list.insert(1,["players","Players"])
+	elif app.can_save():
+		list.insert(5,["bookmark","Save a copy"])
 	for k in list.size():
 		var row=list[k]
 		var step=68 if list.size()>6 else 79 if list.size()>5 else 89
@@ -180,13 +188,22 @@ func confirm() -> void:
 	draw_rect(ALL,Color("021021ce"))
 	lift(Rect2(425,238,750,408))
 	var closing=app.modal=="quit"
-	var label="Quit game?" if closing else "Leave the room?"
+	var label="Quit game?" if closing else "Leave match?" if app.room.mode=="couch" else "Leave the room?"
 	text(label.to_upper(),453,323,694,67,WHITE,BIG,M)
 	var body="Return to the desktop." if closing else "You will return to the main menu."
 	if app.room.mode!="couch" and app.room.manages():
 		body="This closes the room for everyone. The session cannot be restored."
 	elif app.room.mode=="couch" and not app.room.state.is_empty():
 		body="Your current session will end. Match progress is not saved."
+		if app.can_save():
+			if app.saves.failure!="":
+				body="The latest save failed. Leaving will lose progress since the last good save."
+			elif app.restore_pending:
+				body="Your saved games will stay as they were."
+			else:
+				body="Match saved on this device. Choose Continue on the main menu to pick up where you left off."
+		elif app.room.state.phase=="finish":
+			body="Highlights and unsaved reports will be lost."
 	elif app.room.mode=="client":
 		body="A bot will take your place in the room."
 	paragraph(body,500,412,600,25,SILVER,BODY,M)

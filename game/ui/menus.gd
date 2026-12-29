@@ -6,13 +6,15 @@ func home() -> void:
 	fade(Rect2(0,667,1600,233),Color("04162900"),Color("021427d6"),true)
 	_wordmark()
 	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
-	for k in 4:
+	var saved=not app.saves.slots.is_empty()
+	if saved: opts.push_front(["continue","CONTINUE","gamepad"])
+	for k in opts.size():
 		var x=84.0
-		var y=410.0+k*83
+		var y=395.0+k*74 if saved else 410.0+k*83
 		var item=opts[k]
 		var hot=hit(item[0],Rect2(x,y,435,72))
-		var display=Rect2(x+(9.0 if hot else 0.0),y,435,68)
-		var primary=k==0
+		var display=Rect2(x+(9.0 if hot else 0.0),y,435,63 if saved else 68)
+		var primary=hot or (k==0 and focus not in ["local","host","join","arcade","continue"])
 		var fg=BLACK if primary else WHITE
 		slash(Rect2(display.position+Vector2(1,6),display.size),Color("c97421") if primary else BLACK)
 		slash(display.grow(2.0),WHITE if hot else GOLD if primary else Color("5d8aa0"))
@@ -218,3 +220,58 @@ func guide() -> void:
 	button("next",Rect2(1238,756,283,66),"Done" if page==2 else "Next",true,true,25,GOLD,true)
 	for k in 3:
 		draw_circle(Vector2(760+40*k,792),9 if k==page else 6,GOLD if k==page else STROKE,true,-1,true)
+
+func saved_matches() -> void:
+	bg("Continue","LOCAL MATCHES")
+	text("Choose a match to open it paused.",480,149,853,25,SILVER,BOLD)
+	for k in 2:
+		var id=app.saves.SLOTS[k]
+		var slot=app.saves.slots.get(id,{})
+		var x=70+746*k
+		var accent=COOL if k==0 else GOLD
+		lift(Rect2(x,234,705,462),NAVY,20,accent)
+		banner("AUTOMATIC" if k==0 else "MANUAL SAVE",x+36,287,229,accent)
+		if slot.is_empty():
+			text("No match here",x+36,396,629,39,WHITE,BOLD)
+			var hint="Starting a new local board match fills this slot." if k==0 else "Choose Save a copy from the pause menu. This slot stays until you replace or delete it."
+			paragraph(hint,x+36,465,603,26,SILVER)
+			continue
+		text(slot.when.left(16),x+270,286,397,21,SILVER,BOLD,R)
+		text("ROUND  %d  /  %d"%[slot.round,slot.rounds],x+35,366,622,65,WHITE,BIG)
+		var phase=C.TITLES[slot.game] if slot.game>=0 else "City board"
+		text(phase+"    /    "+("Duos" if slot.duo else "Free-for-all"),x+39,430,612,28,accent,BOLD)
+		var players="%d local   +   %d CPU    /    %s"%[slot.locals,slot.count-slot.locals,C.DIFFICULTY[slot.skill]]
+		text(players,x+39,483,612,25,WHITE,BOLD)
+		if app.device_limit()<slot.locals:
+			text("Connect %d more or let bots fill in."%(slot.locals-app.device_limit()),x+39,540,622,21,GOLD,BOLD)
+		elif app.saves.damage.has(id):
+			text("Recovered the previous copy.",x+39,540,622,21,GOLD,BOLD)
+		button("read_"+id,Rect2(x+35,587,413,68),"Open match",true,true,24,accent,true)
+		button("delete_"+id,Rect2(x+470,587,198,68),"Delete",false,true,22)
+	paragraph("New local matches replace the automatic save. Your board, wallets and controls carry over. Highlights start fresh and resumed games are excluded from playtest reports.",105,756,1390,23,SILVER,BODY,M)
+
+func save_confirm() -> void:
+	draw_rect(ALL,Color("021021ce"))
+	lift(Rect2(370,221,860,459))
+	var action=app.save_target
+	var title="Open manual save?"
+	var body="Resuming this copy will replace the current automatic save. The manual copy stays available."
+	var yes="Open match"
+	if action=="new_match":
+		title="Start a new match?"
+		var existing=app.saves.slots.auto
+		body="Starting will replace your automatic save from round %d of %d. Your manual save stays available."%[existing.round,existing.rounds]
+		yes="Start match"
+	elif action=="manual_write":
+		var slot=app.saves.slots.get("manual",{})
+		title="Save this match?" if slot.is_empty() else "Replace manual save?"
+		body="Keep this position on this device, even if you start a new game." if slot.is_empty() else "This replaces your manual copy from %s, round %d of %d."%[slot.when.left(16),slot.round,slot.rounds]
+		yes="Save a copy" if slot.is_empty() else "Replace"
+	elif action.begins_with("delete_"):
+		title="Delete saved match?"
+		body="The "+("manual" if action=="delete_manual" else "automatic")+" save will be permanently removed from this device."
+		yes="Delete"
+	text(title.to_upper(),417,307,766,59,WHITE,BIG,M)
+	paragraph(body,455,390,690,26,SILVER,BODY,M)
+	button("resume",Rect2(437,541,349,70),"Cancel",true)
+	button("save_approve",Rect2(812,541,349,70),yes)

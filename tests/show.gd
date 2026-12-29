@@ -29,6 +29,14 @@ func setup(mode: String):
 	if mode.begins_with("pair"):
 		cast=[int(mode[4]),int(mode[5])]
 		mode="duel"
+	if mode in ["continue","saves","replace"]:
+		app.saves.slots={"auto":{"when":"2026-12-29 09:15","round":9,"rounds":12,"count":8,"locals":1,"duo":false,"phase":"live","skill":1,"game":2},
+			"manual":{"when":"2026-12-28 15:20","round":3,"rounds":8,"count":6,"locals":4,"duo":true,"phase":"roll","skill":2,"game":-1}}
+		app.ui.focus="continue"
+		if mode!="continue":app.activate("continue")
+		if mode=="replace":app.activate("read_manual")
+		return
+	app.saves.slots={}
 	if mode=="home":
 		return
 	if mode.begins_with("lesson"):
