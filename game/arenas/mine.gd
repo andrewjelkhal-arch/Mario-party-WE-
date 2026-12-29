@@ -1,0 +1,144 @@
+extends RefCounted
+## A three-lane first-person excavation race. Everyone reads the same seeded
+## rock face but each miner breaks their own route. Depth is measured in rows.
+const C = preload("res://core/config.gd")
+const ROWS = 30
+const STRIDE = 3.7
+const WIDTH = 2.7
+const SPEED = 1.58
+const PICK = 0.335
+const START_BLASTS = 2
+const BONUS = 2
+const RELOAD = 4
+const LANE_TIME = 0.235
+const QUAKE_INTERVAL = 6.5
+const ALERT = 1.72
+
+static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var rows = PackedByteArray()
+	for n in ROWS:
+		var costs = [rng.randi_range(1,2),rng.randi_range(2,4),rng.randi_range(4,6)]
+		if n%4==2:
+			costs[0]=0
+		if n%5==4:
+			costs[0]=2
+			costs[1]=5
+		if n%6==4:
+			costs[1]=7 # Striped powder crate. Two hits, adds dynamite.
+		if n==0:
+			costs = [0,0,0]
+		for j in 3:
+			rows.append(costs.pop_at(rng.randi_range(0,costs.size()-1)))
+	var actors = {}
+	for k in sides.size():
+		for i in sides[k]:
+			actors[i] = {"z":0.0,"x":1.0,"lane":1,"step_cd":0.0,"pick":0.0,
+				"stun":0.0,"blink":0.0,"boom":0.0,"left":0,"dir":0,
+				"hp":[0,0,0],"rock":-1,"score":0,"finish":-1.0,
+				"side":k,"blasts":START_BLASTS + (BONUS if i==rig else 0),
+				"last_hit":-1.0,"dust_at":Vector2.ZERO,"choice":1,"hits":0,
+				"crate":0.0,"pace":(seed_value+roster.find(i)*7)%12}
+	return {"game":1,"t":0.0,"duration":C.DURATION[1],"actors":actors,
+		"rows":rows,"seed":seed_value,"event":{},"alarm":-1,"cleared":false}
+
+static func hp_for(code: int) -> int:
+	return 2 if code==7 else code
+
+static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
+	var n = mini(ROWS-1,floori(a.z))
+	var target = a.lane
+	var best = 100.0
+	var costly = false
+	if a.rock>=0:
+		n = a.rock
+	for lane in 3:
+		var hp = a.hp[lane] if a.rock>=0 else hp_for(s.rows[n*3+lane])
+		var rate = hp+absf(lane-a.x)*0.72
+		rate += sin(n*5.67+i*3.777+lane*2.8)*(1.38-float(a.pace)*0.076)
+		if lane == s.alarm:
+			rate += 5.0
+		if rate < best:
+			best = rate
+			target = lane
+			costly = hp>=3
+	if a.rock<0 and a.pace<5 and s.alarm<0:
+		target = a.lane
+	return {"dir":Vector2(signi(target-a.lane),0),
+		"a":sin(s.t*3.1+i) > -0.67-a.pace*0.024,
+		"b":costly and a.rock>=0 and a.blasts>0 and target==a.lane}
+
+static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
+	var old_time: float = s.t
+	s.t += dt
+	var wave = floori(s.t/QUAKE_INTERVAL)
+	var fall = wave > floori(old_time/QUAKE_INTERVAL)
+	var warned = s.alarm
+	s.alarm = (s.seed + wave*5)%3 if fmod(s.t,QUAKE_INTERVAL) >= QUAKE_INTERVAL-ALERT else -1
+	for i in s.actors:
+		var a = s.actors[i]
+		for key in ["step_cd","pick","stun","blink","boom","crate"]:
+			a[key]=maxf(0,a[key]-dt)
+		if fall and a.lane==warned:
+			a.stun=1.18
+			s.event={"t":s.t,"type":"collapse","i":i}
+		var m = moves[i] if moves.has(i) else ai(s,i,a)
+		var dir = 0
+		if absf(m.dir.x)>0.3:
+			dir=1 if m.dir.x>0.0 else -1
+		if dir!=0 and (a.step_cd<=0 or dir!=a.dir) and a.stun<=0:
+			a.lane = clampi(a.lane+dir,0,2)
+			a.step_cd = LANE_TIME
+		a.dir = dir
+		a.x = move_toward(a.x,a.lane,dt*6.3)
+		if a.stun>0:
+			continue
+		if a.rock<0:
+			var next = floori(a.z)+1
+			a.z = minf(a.z+dt*SPEED,next)
+			if a.z>=next:
+				if next > ROWS:
+					a.finish = s.t
+					s.cleared = true
+					a.score = ROWS
+					continue
+				a.rock=next-1
+				for lane in 3:
+					a.hp[lane]=hp_for(s.rows[a.rock*3+lane])
+		if a.rock>=0 and absf(a.x-a.lane)<0.06:
+			var lane = a.lane
+			if a.hp[lane]>0 and a.pick <= 0 and (m.a or (m.b and a.blasts>0)):
+				var blast = m.b and a.blasts>0
+				a.pick = PICK
+				a.last_hit=s.t
+				a.dust_at=Vector2(lane,a.rock)
+				a.hits+=1
+				if blast:
+					a.hp = [0,0,0]
+					a.blasts-=1
+					a.boom=0.36
+				else:
+					a.hp[lane]-=1
+					a.blink=0.14
+				if a.hp[lane]==0 and s.rows[a.rock*3+lane]==7:
+					a.blasts=mini(RELOAD,a.blasts+1)
+					a.crate=0.55
+				s.event={"type":"blast" if blast else "dig","i":i,"t":s.t}
+			if a.hp[lane]<=0:
+				a.score=a.rock+1
+				a.rock=-1
+
+static func ranking(s: Dictionary) -> Array:
+	var order = s.actors.keys()
+	order.sort_custom(func(i,j):
+		var a = s.actors[i]
+		var b = s.actors[j]
+		if a.z != b.z:
+			return a.z>b.z
+		if a.score != b.score:
+			return a.score>b.score
+		if a.hits!=b.hits:
+			return a.hits<b.hits
+		return i<j)
+	return order

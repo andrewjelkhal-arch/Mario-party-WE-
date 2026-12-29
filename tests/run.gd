@@ -14,6 +14,7 @@ func verify(ok: bool, why: String) -> void:
 func _initialize() -> void:
 	test_economy()
 	test_markets()
+	test_games()
 	if failed == 0:
 		print("PASS ",passed," checks")
 	else:
@@ -102,3 +103,43 @@ func test_markets() -> void:
 	for amount in 120:
 		var parts = B.split(amount,{3:10,0:11,1:7})
 		verify(parts[3]+parts[0]+parts[1]==amount,"rounding")
+
+const Arena = preload("res://arenas/contest.gd")
+
+func test_games() -> void:
+	for game in 3:
+		for count in [2,4,8]:
+			var roster = range(count)
+			var sides = []
+			for i in roster:
+				if count == 4:
+					if i%2 == 0:
+						sides.append([i,i+1])
+				else:
+					sides.append([i])
+			var descriptor={"game":game,"roster":roster,"sides":sides,"rig":0,"seed":4251}
+			var a = Arena.make(descriptor)
+			var b = Arena.make(descriptor)
+			var done = false
+			for tick in 3200:
+				done = Arena.step(a,{},C.TICK)
+				Arena.step(b,{},C.TICK)
+				if done:
+					break
+			verify(done,"game ends on timer or finish")
+			var standings = Arena.standings(a)
+			verify(standings == Arena.standings(b),"bots repeat from seed")
+			verify(standings.order.size()==count and standings.sides.size()==sides.size(),"everyone ranked")
+			match game:
+				0:
+					var hits = 0
+					for x in a.actors.values():
+						hits += x.hits
+						verify(x.p.is_finite(),"finite collisions")
+					verify(hits>0,"brawlers land hits")
+				1:
+					verify(a.cleared,"bots find gem")
+				2:
+					for car in a.cars:
+						verify(car.dist>1.0,"AI finishes a lap")
+						verify(car.driver==car.crew[-1],"crew swaps")

@@ -1,0 +1,208 @@
+extends RefCounted
+## Fixed-step planar contacts and short impulses make every fall reproducible.
+## Client ragdolls are visual only. Local and remote fighters use the same step.
+const C = preload("res://core/config.gd")
+const RADIUS = 8.45
+const FINAL_RADIUS = 4.45
+const SHRINK_DELAY = 6.0
+const SPEED = 6.85
+const ATTACK_RANGE = 2.95
+const SWING = 0.77
+const WINDUP = 0.115
+const GUARD = 0.42
+const GUARD_RESET = 1.68
+const HIT = 7
+const KO = 100
+const FALL = 23
+const CREDIT_TIME = 3.7
+
+static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
+	var actors = {}
+	for n in roster.size():
+		var i = roster[n]
+		var p = Vector2.LEFT.rotated(TAU*n/roster.size()+float(seed_value%10)*0.05)*5.3
+		actors[i] = {"p":p,"v":Vector2.ZERO,"face":-p.normalized(),"cd":0.0,
+			"guard":0.0,"gcd":0.0,"stun":0.0,"safe":0.0,"out":0.0,
+			"hit_by":-1,"recent":0.0,"hits":0,"kos":0,"falls":0,"score":0,
+			"chute":i==rig, "rescue":0.0,"parries":0,"charge":0.0,
+			"side":0,"skill":(seed_value+i*17)%8}
+	for k in sides.size():
+		for i in sides[k]:
+			actors[i].side = k
+	return {"game":0,"t":0.0,"duration":C.DURATION[0],"actors":actors,
+		"radius":RADIUS,"event":{}, "gust":Vector2.ZERO, "seed":seed_value}
+
+static func ai(s: Dictionary, i: int) -> Dictionary:
+	var f = s.actors[i]
+	var target = null
+	var distance = INF
+	for j in s.actors:
+		var o = s.actors[j]
+		if f.side == o.side or o.out > 0 or o.rescue > 0:
+			continue
+		var d = f.p.distance_to(o.p) + o.safe*1.7
+		if d < distance:
+			distance = d
+			target = o
+	var toward: Vector2 = -f.p.normalized()
+	var go = false
+	var block = false
+	if target != null:
+		toward = f.p.direction_to(target.p)
+		var rhythm = sin(s.t*(2.4+f.skill*0.14)+i*8.0)
+		if distance > ATTACK_RANGE or f.cd>0.1:
+			toward = toward.rotated(rhythm * (0.36 if f.cd<0.15 else 1.12))
+		if f.cd>0.4 and distance<2.2:
+			toward = (toward.rotated(1.5)-f.p*0.15).normalized()
+		go = distance < ATTACK_RANGE+0.2 and rhythm > -0.62 - 0.038*f.skill
+		block = not go and distance<3.3 and target.cd < 0.24 and rhythm < -0.5
+		if target.charge > 0 and f.skill>=6 and rhythm>0.35:
+			block = true
+	if f.p.length()>s.radius-1.15:
+		toward = (-f.p.normalized()+toward*0.33).normalized()
+	return {"dir":toward, "a":go, "b":block}
+
+static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
+	s.t += dt
+	s.radius = lerpf(RADIUS,FINAL_RADIUS,smoothstep(SHRINK_DELAY,s.duration-1.0,s.t))
+	var gust_age = fmod(s.t,9.0)
+	s.gust = Vector2.ZERO
+	if gust_age > 7.6:
+		var angle = floori(s.t/9.0)*1.85 + (s.seed%4)*PI*0.5
+		s.gust = Vector2.RIGHT.rotated(angle)*sin((gust_age-7.6)*PI/1.4)
+	var attacks = []
+	for i in s.actors:
+		var f = s.actors[i]
+		for key in ["cd","gcd","guard","stun","safe","recent"]:
+			f[key] = maxf(0.0,f[key]-dt)
+		if f.out > 0:
+			f.out = maxf(0,f.out-dt)
+			f.p += f.v*dt
+			f.v *= exp(-4.0*dt)
+			if f.out <= 0:
+				f.p = Vector2.RIGHT.rotated(i*2.4+s.t*0.21)*1.85
+				f.v = Vector2.ZERO
+				f.safe = 1.15
+				f.face = -f.p.normalized()
+			continue
+		if f.rescue > 0:
+			f.rescue = maxf(0.0,f.rescue-dt)
+			f.p = f.p.move_toward(Vector2.ZERO,dt*5.25)
+			if f.rescue == 0:
+				f.safe = 0.4
+			continue
+		var m = moves[i] if moves.has(i) else ai(s,i)
+		var dir: Vector2 = m.dir.limit_length()
+		if f.charge > 0:
+			f.charge = maxf(0.0, f.charge-dt)
+			if f.charge == 0:
+				attacks.append(i)
+		if f.stun <= 0 and f.charge <= 0 and not i in attacks:
+			if dir.length() > 0.1:
+				f.face = dir.normalized()
+			if m.b and f.gcd <= 0 and f.cd < SWING-0.2:
+				f.guard = GUARD
+				f.gcd = GUARD_RESET
+			if m.a and f.cd <= 0 and f.guard <= 0:
+				f.charge = WINDUP
+				f.cd = SWING
+				f.safe = 0.0
+				f.v += f.face*5.6
+			else:
+				var desired = dir*SPEED*(0.34 if f.guard > 0 else 1.0)
+				f.v = f.v.move_toward(desired,52.0*dt)
+		elif f.stun > 0:
+			f.v *= exp(-3.2*dt)
+		f.v += s.gust * (2.0 if f.guard > 0 else 12.0)*dt
+		f.p += f.v*dt
+	_contacts(s)
+	for i in attacks:
+		_swing(s,i)
+	for i in s.actors:
+		var f = s.actors[i]
+		if f.p.length() <= s.radius+0.08 or f.out > 0 or f.rescue > 0:
+			continue
+		f.charge = 0.0
+		f.stun = 0.0
+		f.guard = 0.0
+		if f.chute:
+			f.chute = false
+			f.rescue = 1.14
+			f.v = Vector2.ZERO
+			s.event = {"t":s.t,"type":"rescue","i":i,"j":i,"p":f.p}
+		else:
+			var j = f.hit_by if f.recent > 0 else -1
+			if j != -1:
+				s.actors[j].score += KO
+				s.actors[j].kos += 1
+			else:
+				f.score -= FALL
+			f.falls += 1
+			f.out = 1.35
+			f.v = f.v.limit_length(12)
+			s.event = {"t":s.t,"type":"fall","i":i,"j":j,"p":f.p}
+		f.recent = 0.0
+		f.hit_by = -1
+
+static func _contacts(s: Dictionary) -> void:
+	for i in s.actors:
+		var a = s.actors[i]
+		if a.out > 0 or a.rescue > 0:
+			continue
+		for j in s.actors:
+			if j <= i:
+				continue
+			var b = s.actors[j]
+			if b.out > 0 or b.rescue > 0:
+				continue
+			var delta: Vector2 = b.p-a.p
+			var d = delta.length()
+			if d >= 1.12:
+				continue
+			var normal = delta/d if d>0.001 else Vector2.RIGHT
+			var push = normal*(1.12-d)*0.5
+			a.p -= push
+			b.p += push
+			var impulse = maxf(0.0,(a.v-b.v).dot(normal))*0.56
+			a.v -= normal*impulse
+			b.v += normal*impulse
+
+static func _swing(s: Dictionary, i: int) -> void:
+	var f = s.actors[i]
+	for j in s.actors:
+		var o = s.actors[j]
+		if o.side==f.side or o.out>0 or o.safe>0 or o.rescue>0:
+			continue
+		var diff: Vector2 = o.p-f.p
+		if diff.length()>ATTACK_RANGE or diff.normalized().dot(f.face)<0.04:
+			continue
+		var counter = o.guard > 0
+		var victim = f if counter else o
+		var hitter = o if counter else f
+		var force = (21.8 if counter else 18.4) + minf(victim.hits*0.23,2.4)
+		var aim = (diff.normalized()*0.8+f.face*0.2).normalized()
+		victim.v = aim*force*(-1.0 if counter else 1.0)
+		victim.stun = 0.34
+		victim.hit_by = j if counter else i
+		victim.recent = CREDIT_TIME
+		victim.safe = 0.27
+		hitter.score += HIT
+		hitter.hits += 1
+		if counter:
+			hitter.parries += 1
+		s.event = {"t":s.t,"type":"counter" if counter else "hit","i":i if counter else j,
+			"j":victim.hit_by,"p":victim.p}
+
+static func ranking(s: Dictionary) -> Array:
+	var order = s.actors.keys()
+	order.sort_custom(func(i,j):
+		var a = s.actors[i]
+		var b = s.actors[j]
+		if a.score != b.score:
+			return a.score > b.score
+		if a.falls != b.falls:
+			return a.falls < b.falls
+		if not is_equal_approx(a.p.length(), b.p.length()):
+			return a.p.length() < b.p.length()
+		return i < j)
+	return order
