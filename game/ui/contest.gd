@@ -5,7 +5,7 @@ const Dig=preload("res://arenas/mine.gd")
 const Roof=preload("res://arenas/rooftop.gd")
 const Ride=preload("res://arenas/ride.gd")
 const TIP=[
-	"Hit for %d points. Knock a rival off for %d. A well-timed counter sends the attacker flying.",
+	"Shove for %d points. Knock a rival off for %d. Counter when their gold arc appears.",
 	"Hold to dig. Pick low numbers or open tracks. Striped crates refill dynamite. Dodge red lanes.",
 	"Point where you want to go. Turbo smashes crates. A pulse hits nearby cars."
 ]
@@ -233,20 +233,33 @@ func roof(s: Dictionary) -> void:
 			banner(call,1273,150,281,pc(i),BLACK,26)
 			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)
 	var swing=Roof.swing(a) if a.get("twist",false) else {}
-	if a.gust.length_squared()>0.009 or swing.get("warning",false):
+	var wind_eta=Roof.WIND_START-fmod(a.t,Roof.WIND_PERIOD)
+	var forecast=swing.is_empty() and wind_eta<=Roof.WIND_WARNING and wind_eta<a.duration-a.t
+	if forecast or swing.get("warning",false):
 		var source=Vector2(1444,396)
 		draw_circle(source,65,NAVY,true,-1,true)
-		var dir=swing.get("direction",a.gust.normalized())
+		var dir=swing.get("direction",Roof.gust_dir(a))
 		draw_set_transform(source,dir.angle())
 		stroke(Vector2(-38,0),Vector2(40,0),GOLD,7)
 		chevron(Vector2(30,0),1,GOLD,26,7)
 		draw_set_transform(Vector2.ZERO)
-		text("GUST" if swing.is_empty() else "DODGE!",1321,484,245,27,WHITE,BOLD,M,4)
+		var call="GUST" if forecast else "DODGE!"
+		if forecast and wind_eta>0: call+=" IN %.1f"%wind_eta
+		text(call,1321,484,245,27,WHITE,BOLD,M,4)
 	var span=minf(461.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
 		var i=local[k]
 		var f=a.actors[i]
-		_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],805+(k-0.5*local.size())*span,span-10)
+		var left=805+(k-0.5*local.size())*span
+		if f.out>0 or f.rescue>0:
+			var wait=f.out if f.out>0 else f.rescue
+			panel(Rect2(left,814,span-10,71),NAVY,11,2,pc(i))
+			banner("P"+str(i+1),left+13,848,55,pc(i))
+			var label="Back in %.1fs"%wait if f.out>0 else "Rescue    /    %.1fs"%wait
+			text(label,left+83,840,span-114,22,WHITE,BOLD,M)
+			valuebar(Rect2(left+83,863,span-114,7),1.0-wait/(Roof.FALL_TIME if f.out>0 else 1.14),pc(i))
+		else:
+			_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],left,span-10)
 	_spectators(s)
 
 func ride(s: Dictionary) -> void:

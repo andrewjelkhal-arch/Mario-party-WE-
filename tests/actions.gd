@@ -20,6 +20,7 @@ func check(ok: bool,what: String) -> void:
 
 func _initialize() -> void:
 	miners()
+	fighters()
 	if failed==0: print("PASS actions / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -64,3 +65,50 @@ func miners() -> void:
 	Mine.step(mine,{0:ALT,1:IDLE},C.TICK)
 	for k in 19: Mine.step(mine,{0:IDLE,1:IDLE},C.TICK)
 	check(f.score==7 and f.blasts==0,"blast buffered through pick recovery")
+
+func fighters() -> void:
+	for pair in [[0,1],[1,0]]:
+		var world=Roof.make(pair,[[0],[1]],-1,546)
+		var x=world.actors[0]
+		var y=world.actors[1]
+		x.p=Vector2.LEFT
+		y.p=Vector2.RIGHT
+		x.face=Vector2.RIGHT
+		y.face=Vector2.LEFT
+		x.hits=21
+		var idle=world.duplicate(true)
+		Roof._resolve_attacks(world,pair)
+		check(x.score==Roof.HIT and y.score==Roof.HIT,"simultaneous shoves trade")
+		check(x.v== -y.v and x.v.x<0,"scoring more does not make a player lighter")
+		var early=idle.duplicate(true)
+		early.actors[1].charge=0.03
+		early.actors[0].charge=0.01
+		for k in 3:Roof.step(early,{0:IDLE,1:IDLE},C.TICK)
+		check(early.actors[1].stun>0 and early.actors[1].charge==0 and early.actors[0].score==Roof.HIT and early.actors[1].score==0,"earlier shove interrupts opponent")
+		var guard=idle.duplicate(true)
+		guard.actors[0].charge=0.01
+		guard.actors[1].gcd=0.0
+		Roof.step(guard,{0:PRESS,1:ALT},C.TICK)
+		check(guard.actors[1].parries==1 and guard.actors[0].v.x<0,"parry on contact")
+		guard=idle.duplicate(true)
+		guard.actors[1].gcd=0.065
+		guard.actors[0].cd=0.074
+		Roof.step(guard,{0:PRESS,1:ALT},C.TICK)
+		for k in 6:Roof.step(guard,{0:IDLE,1:IDLE},C.TICK)
+		check(guard.actors[1].guard>0 and guard.actors[0].charge>0,"buffer near cooldown")
+		var miss=idle.duplicate(true)
+		miss.actors[0].face=Vector2.LEFT
+		Roof._resolve_attacks(miss,[0])
+		check(miss.actors[1].damage==0,"no hits behind attacker")
+		miss.actors[0].p=Vector2.LEFT*Roof.RADIUS
+		miss.actors[0].damage=6
+		miss.actors[0].v=Vector2.LEFT*14
+		Roof.step(miss,{0:IDLE,1:IDLE},C.TICK)
+		check(miss.actors[0].out>0 and miss.actors[0].damage==0,"fall resets knockback")
+		var three=Roof.make([0,1,2],[[0],[1],[2]],-1,9)
+		for i in 2:
+			three.actors[i].face=Vector2.RIGHT
+			three.actors[i].p=Vector2.LEFT*(2.9-i*1.3)
+		three.actors[2].p=Vector2.ZERO
+		Roof._resolve_attacks(three,pair)
+		check(three.actors[2].hit_by==1 and three.actors[2].damage==1,"nearest attacker gets one credit")

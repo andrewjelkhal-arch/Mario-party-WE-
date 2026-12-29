@@ -9,6 +9,13 @@ const SPEED = 6.85
 const ATTACK_RANGE = 2.95
 const SWING = 0.88
 const WINDUP = 0.225
+const AIM_DOT = 0.04
+const BUFFER = 0.135
+const FALL_TIME = 1.35
+const RESPAWN_SHIELD = 1.15
+const WIND_PERIOD = 9.0
+const WIND_START = 7.6
+const WIND_WARNING = 1.25
 const GUARD = 0.42
 const GUARD_RESET = 1.68
 const HIT = 7
@@ -23,7 +30,7 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 		var p = Vector2.LEFT.rotated(TAU*n/roster.size()+float(seed_value%10)*0.05)*5.3
 		actors[i] = {"p":p,"v":Vector2.ZERO,"face":-p.normalized(),"cd":0.0,
 			"guard":0.0,"gcd":0.0,"stun":0.0,"safe":0.0,"out":0.0,
-			"hit_by":-1,"recent":0.0,"hits":0,"kos":0,"falls":0,"score":0,
+			"hit_by":-1,"recent":0.0,"damage":0,"shove":0.0,"block":0.0,"hits":0,"kos":0,"falls":0,"score":0,
 			"chute":i==rig, "rescue":0.0, "wave":0.0,"parries":0,"charge":0.0,
 			"side":0,"skill":C.bot_style(seed_value,i,8)}
 	for k in sides.size():
@@ -68,18 +75,22 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 	f.plan={"dir":toward, "a":go, "b":block}
 	return f.plan
 
+static func gust_dir(s: Dictionary) -> Vector2:
+	var angle = floori(s.t/WIND_PERIOD)*1.85 + (s.seed%4)*PI*0.5
+	return Vector2.RIGHT.rotated(angle)
+
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.t += dt
 	s.radius = lerpf(RADIUS,FINAL_RADIUS,smoothstep(SHRINK_DELAY,s.duration-1.0,s.t))
-	var gust_age = fmod(s.t,9.0)
+	var gust_age = fmod(s.t,WIND_PERIOD)
 	s.gust = Vector2.ZERO
-	if gust_age>7.6 and not s.get("twist",false):
-		var angle = floori(s.t/9.0)*1.85 + (s.seed%4)*PI*0.5
-		s.gust = Vector2.RIGHT.rotated(angle)*sin((gust_age-7.6)*PI/1.4)
+	if gust_age>WIND_START and not s.get("twist",false):
+		s.gust = gust_dir(s)*sin((gust_age-WIND_START)*PI/(WIND_PERIOD-WIND_START))
 	var attacks = []
+	var reentries=[]
 	for i in s.actors:
 		var f = s.actors[i]
-		for key in ["cd","gcd","guard","stun","safe","recent","wave"]:
+		for key in ["cd","gcd","guard","stun","safe","recent","wave","shove","block"]:
 			f[key] = maxf(0.0,f[key]-dt)
 		if f.out > 0:
 			f.out = maxf(0,f.out-dt)
@@ -88,7 +99,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			if f.out <= 0:
 				f.p = Vector2.RIGHT.rotated(i*2.4+s.t*0.21)*1.85
 				f.v = Vector2.ZERO
-				f.safe = 1.15
+				f.safe = RESPAWN_SHIELD
 				f.face = -f.p.normalized()
 			continue
 		if f.rescue > 0:
@@ -96,10 +107,15 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			f.p = f.p.move_toward(Vector2.ZERO,dt*8.1)
 			if f.rescue == 0:
 				f.safe = 0.8
-				_return_wave(s,i)
+				reentries.append(i)
 			continue
 		var m = moves[i] if moves.has(i) else ai(s,i)
 		var dir: Vector2 = m.dir.limit_length()
+		# A short grace period for taps made just before a cooldown ends.
+		# Held buttons still repeat, and a guard always beats a shove.
+		if f.stun<=0:
+			if m.a: f.shove=BUFFER
+			if m.b: f.block=BUFFER
 		if f.charge > 0:
 			f.charge = maxf(0.0, f.charge-dt)
 			if f.charge == 0:
@@ -107,10 +123,13 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		if f.stun <= 0 and f.charge <= 0 and not i in attacks:
 			if dir.length() > 0.1:
 				f.face = dir.normalized()
-			if m.b and f.gcd <= 0 and f.cd < SWING-0.2:
+			if f.block>0 and f.gcd <= 0 and f.cd < SWING-0.2:
+				f.block=0.0
+				f.shove=0.0
 				f.guard = GUARD
 				f.gcd = GUARD_RESET
-			if m.a and f.cd <= 0 and f.guard <= 0:
+			if f.shove>0 and f.cd <= 0 and f.guard <= 0:
+				f.shove=0.0
 				f.charge = WINDUP
 				f.cd = SWING
 				f.safe = 0.0
@@ -127,13 +146,16 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	_contacts(s)
 	if s.get("twist",false):
 		_collision(s,swing(s))
-	for i in attacks:
-		_swing(s,i)
+	for i in reentries:
+		_return_wave(s,i)
+	if not attacks.is_empty():
+		_resolve_attacks(s,attacks)
 	for i in s.actors:
 		var f = s.actors[i]
 		if f.p.length() <= s.radius+0.08 or f.out > 0 or f.rescue > 0:
 			continue
-		f.charge = 0.0
+		_cancel(f)
+		f.damage=0
 		f.stun = 0.0
 		f.guard = 0.0
 		if f.chute:
@@ -149,7 +171,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			else:
 				f.score -= FALL
 			f.falls += 1
-			f.out = 1.35
+			f.out = FALL_TIME
 			f.v = f.v.limit_length(12)
 			s.event = {"t":s.t,"type":"fall","i":i,"j":j,"p":f.p}
 		f.recent = 0.0
@@ -163,7 +185,8 @@ static func _return_wave(s: Dictionary,i: int) -> void:
 		if o.side==f.side or o.guard>0 or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
 			continue
 		o.v=f.p.direction_to(o.p)*C.RIG_REENTRY_FORCE
-		o.charge=0.0
+		_cancel(o)
+		o.damage+=1
 		o.stun=0.41
 		o.hit_by=i
 		o.recent=CREDIT_TIME
@@ -194,31 +217,56 @@ static func _contacts(s: Dictionary) -> void:
 			a.v -= normal*impulse
 			b.v += normal*impulse
 
-static func _swing(s: Dictionary, i: int) -> void:
-	var f = s.actors[i]
-	for j in s.actors:
-		var o = s.actors[j]
-		if o.side==f.side or o.out>0 or o.safe>0 or o.rescue>0:
+static func _cancel(f: Dictionary) -> void:
+	f.charge=0.0
+	f.shove=0.0
+	f.block=0.0
+
+static func _resolve_attacks(s: Dictionary, attacks: Array) -> void:
+	# Collect before applying. Opposing shoves on exactly the same step can
+	# trade. A shield or earlier hit interrupts an unfinished swing. Multiple
+	# impacts on one target score once, favouring a counter then the closest
+	# impact. Rotate the last-resort priority on a truly symmetric exchange.
+	var impacts={}
+	var first=posmod(s.seed+roundi(s.t/C.TICK),C.MAX_PLAYERS)
+	for i in attacks:
+		var f=s.actors[i]
+		if f.stun>0 or f.out>0 or f.rescue>0:
 			continue
-		var diff: Vector2 = o.p-f.p
-		if diff.length()>ATTACK_RANGE or diff.normalized().dot(f.face)<0.04:
-			continue
-		var counter = o.guard > 0
-		var victim = f if counter else o
-		var hitter = o if counter else f
-		var force = (21.8 if counter else 18.4) + minf(victim.hits*0.23,2.4)
-		var aim = (diff.normalized()*0.8+f.face*0.2).normalized()
-		victim.v = aim*force*(-1.0 if counter else 1.0)
-		victim.stun = 0.34
-		victim.hit_by = j if counter else i
-		victim.recent = CREDIT_TIME
-		victim.safe = 0.27
-		hitter.score += HIT
-		hitter.hits += 1
-		if counter:
-			hitter.parries += 1
-		s.event = {"t":s.t,"type":"counter" if counter else "hit","i":i if counter else j,
-			"j":victim.hit_by,"p":victim.p}
+		for j in s.actors:
+			var o=s.actors[j]
+			if o.side==f.side or o.out>0 or o.safe>0 or o.rescue>0:
+				continue
+			var diff: Vector2=o.p-f.p
+			var distance=diff.length()
+			if distance>ATTACK_RANGE or diff.normalized().dot(f.face)<AIM_DOT:
+				continue
+			var counter=o.guard>0
+			var victim=i if counter else j
+			var hitter=j if counter else i
+			var priority=(0 if counter else 1)*100000+roundi(distance*1000)*C.MAX_PLAYERS+posmod(hitter-first,C.MAX_PLAYERS)
+			if impacts.has(victim) and impacts[victim].priority<priority:
+				continue
+			var aim=(diff.normalized()*0.8+f.face*0.2).normalized()
+			impacts[victim]={"hitter":hitter,"counter":counter,"aim":-aim if counter else aim,"priority":priority}
+	for i in impacts:
+		var hit=impacts[i]
+		var victim=s.actors[i]
+		var hitter=s.actors[hit.hitter]
+		var force=(21.8 if hit.counter else 18.4)+minf(victim.damage*0.23,2.4)
+		_cancel(victim)
+		victim.v=hit.aim*force
+		victim.stun=0.34
+		victim.hit_by=hit.hitter
+		victim.recent=CREDIT_TIME
+		victim.safe=0.27
+		victim.damage+=1
+		hitter.score+=HIT
+		hitter.hits+=1
+		if hit.counter:
+			hitter.parries+=1
+		s.event={"t":s.t,"type":"counter" if hit.counter else "hit","i":i,
+			"j":hit.hitter,"p":victim.p}
 
 static func ranking(s: Dictionary) -> Array:
 	var order = s.actors.keys()
@@ -273,6 +321,6 @@ static func _collision(s: Dictionary,ball: Dictionary) -> void:
 			f.v=Vector2.ZERO
 		else:
 			f.v=ball.direction*IMPACT
-			f.charge=0.0
+			_cancel(f)
 			f.stun=0.42
 		s.event={"type":"brace" if guarded else "vault","i":i,"j":-1,"p":f.p,"t":s.t}

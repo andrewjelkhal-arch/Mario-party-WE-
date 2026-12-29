@@ -102,6 +102,8 @@ func _preview(s: Dictionary) -> void:
 			view.face=pred.face
 			view.cd=pred.cd
 			view.guard=pred.guard
+			view.gcd=pred.gcd
+			view.charge=pred.charge
 		elif source.game==1 and view.stun<=0.0:
 			view.x=pred.x
 			view.lane=pred.lane

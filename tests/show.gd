@@ -201,6 +201,17 @@ func setup(mode: String):
 		while app.reel.playhead<app.reel.clip.moment.moment_at-0.207:
 			app.reel.advance(C.TICK)
 		return
+	if mode=="charge":
+		m._stage("live",s.arena.duration)
+		s.arena.t=6.61
+		s.timer-=s.arena.t
+		var first=s.arena.actors[0]
+		first.p=Vector2(-1.7,0)
+		first.face=Vector2.RIGHT
+		first.charge=0.13
+		first.cd=0.785
+		s.arena.actors[1].p=Vector2(0.83,-0.6)
+		if count>=4: s.arena.actors[2].out=1.0
 	if mode in ["gem","seams"]:
 		m._stage("live",s.arena.duration)
 		for k in 315:m.tick(C.TICK,[],{})

@@ -63,13 +63,18 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		var face=S.group(root)
 		S.drum(face,Vector3(0,0.09,1.12),0.242,0.242,0.075,C.INK[i],"lit",3)
 		var shell=S.ball(root,Vector3.UP*0.892,Vector3(2.26,2.68,2.26),Color(0.51,0.98,1,0.42),"lit")
+		var tell=S.group(face,Vector3.UP*0.035)
+		var arc=acos(Arena.AIM_DOT)
+		S.sector(tell,Vector3.ZERO,0.82,Arena.ATTACK_RANGE,arc,Color(1,0.48,0.088,0.32))
+		S.sector(tell,Vector3.UP*0.012,Arena.ATTACK_RANGE-0.102,Arena.ATTACK_RANGE,arc,Color(1,0.87,0.42,0.96))
+		var sweep=S.sector(tell,Vector3.UP*0.018,Arena.ATTACK_RANGE-0.16,Arena.ATTACK_RANGE,arc,Color(1.0,0.98,0.84,0.87))
 		var swipe=S.group(root)
 		for j in 7:
 			var slice=Vector3.BACK.rotated(Vector3.UP,(j-3)*0.345)*1.86
 			var streak=S.ball(swipe,slice+Vector3.UP*1.059,Vector3(0.81,0.086,0.125),Color(1,0.89,0.54,0.78),"lit",8)
 			streak.rotation.y=(j-3)*0.345
 		actors[i]={"root":root,"character":figure,"circle":band,"shadow":shadow,"face":face,
-			"shield":shell,"swipe":swipe,"init":false,"prev_out":false}
+			"tell":tell,"sweep":sweep,"shield":shell,"swipe":swipe,"init":false,"prev_out":false}
 		tags[i]=Vector2.ZERO
 	for k in 54:
 		var bill=S.box(self,Vector3.ZERO,Vector3(0.414,0.022,0.206),
@@ -147,7 +152,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	platform.scale=Vector3(scale_arena,1,scale_arena)
 	airship.position=Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
 	if crane:_sweep(a)
-	var danger=strip.visible if strip else fmod(a.t,9.0)>6.76
+	var danger=strip.visible if strip else fmod(a.t,Arena.WIND_PERIOD)>Arena.WIND_START-Arena.WIND_WARNING
 	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(t*9)>0) else "ffb642","lit")
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
@@ -170,7 +175,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var p=Vector3(f.p.x,0.072,f.p.y)
 		var out=f.out>0
 		var deploying=f.rescue>0
-		var airborne=1.35-f.out if out else 0.0
+		var airborne=Arena.FALL_TIME-f.out if out else 0.0
 		if out:
 			p.y+=3.4*airborne-11.86*airborne*airborne
 		if deploying:
@@ -204,8 +209,12 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		figure.rescue.visible=deploying
 		n.circle.visible=not out and not deploying
 		n.shadow.visible=n.circle.visible
-		n.shield.visible=f.guard>0 or f.safe>0.48
-		n.swipe.visible=grounded and hit>0.105 and hit<0.871
+		n.shield.visible=grounded and (f.guard>0 or (f.safe>0 and f.stun<=0))
+		n.tell.visible=grounded and f.charge>0 and f.stun<=0
+		if n.tell.visible:
+			n.sweep.visible=not reduced
+			n.sweep.scale=Vector3.ONE*lerpf(1.0,0.34,f.charge/Arena.WINDUP)
+		n.swipe.visible=grounded and f.stun<=0 and hit>0.105 and hit<0.871
 		n.swipe.rotation.y=target
 		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
 		n.face.rotation.y=target

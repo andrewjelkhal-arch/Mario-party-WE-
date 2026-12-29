@@ -157,6 +157,25 @@ static func ring(parent: Node, pos: Vector3, radius: float, thickness: float, co
 	n.scale=Vector3.ONE*radius
 	return n
 
+# A circular sector on the local XZ plane, centred on +Z. Front-facing
+# winding and unshaded tint keep range cues legible in the mobile renderer.
+static func sector(parent: Node, pos: Vector3, inner: float, outer: float, half_angle: float, col, segments: int=36) -> MeshInstance3D:
+	var key="sector:%s:%s:%s:%s"%[inner,outer,half_angle,segments]
+	if not shapes.has(key):
+		var data=[]
+		data.resize(Mesh.ARRAY_MAX)
+		var verts=PackedVector3Array()
+		for k in segments+1:
+			var angle=lerpf(-half_angle,half_angle,float(k)/segments)
+			var unit=Vector3(sin(angle),0,cos(angle))
+			verts.append(unit*inner)
+			verts.append(unit*outer)
+		data[Mesh.ARRAY_VERTEX]=verts
+		var mesh=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP,data)
+		shapes[key]=mesh
+	return item(parent,shapes[key],pos,col,"flat")
+
 static func text3(parent: Node, txt: String, pos: Vector3, height: float, color, outline: int=0) -> Label3D:
 	var tag=Label3D.new()
 	tag.font=preload("res://assets/fonts/BarlowCondensed-Black.ttf")
