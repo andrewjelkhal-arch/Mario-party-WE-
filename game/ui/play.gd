@@ -2,6 +2,9 @@ extends "res://ui/lobby_rules.gd"
 ## Cast selection, city turns, portfolio and markets.
 const Auction=preload("res://core/auction.gd")
 const Pad=preload("res://controls.gd")
+const Ledger=preload("res://core/ledger.gd")
+const Col=Ledger.Field
+const Type=Ledger.Kind
 
 func id_name(s: Dictionary,i: int,short_name: bool=false) -> String:
 	return "P"+str(i+1) if short_name else s.seats[i].name

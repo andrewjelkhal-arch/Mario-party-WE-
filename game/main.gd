@@ -3,6 +3,7 @@ extends Node
 const C=preload("res://core/config.gd")
 const Press=preload("res://core/press.gd")
 const B=preload("res://core/bank.gd")
+const Ledger=preload("res://core/ledger.gd")
 const Room=preload("res://network/room.gd")
 const Pad=preload("res://controls.gd")
 const Mix=preload("res://mix.gd")
@@ -93,6 +94,7 @@ var medal_page=-1
 var finish_time=0.0
 var book_view=""
 var receipt_index=0
+var ledger_page=0
 var history_view=false
 var history_round=0
 var history_single=false
@@ -1365,15 +1367,23 @@ func activate(id: String) -> void:
 			if page in ["lobby","match"] and not room.seats.is_empty():
 				show_menu("controls","device0+")
 		"details":show_menu("details")
-		"receipts","claims":
+		"receipts","claims","ledger":
 			if page!="match":return
 			if id=="receipts" and room.state.get("receipts",[]).is_empty():return
 			if id=="claims" and B.pending(room.state).is_empty():return
+			if id=="ledger" and room.state.get("ledger",[]).is_empty():return
 			if modal!="details":show_menu("details")
 			history_view=false
 			book_view=id
 			receipt_index=0
-			_focus("balances")
+			ledger_page=0
+			_focus("account"+str(B.holder(room.state,room.state.seats[sheet].team)) if id=="ledger" else "balances")
+		"ledger-","ledger+","oldest","latest":
+			if modal!="details" or book_view!="ledger":return
+			var rows=Ledger.statement(room.state,room.state.seats[sheet].team)
+			var last=maxi(0,(rows.size()-1)/UI.STATEMENT_ROWS)
+			ledger_page=0 if id=="latest" else last if id=="oldest" else clampi(ledger_page+step,0,last)
+			if ledger_page in [0,last]:_focus("ledger+" if ledger_page==0 else "ledger-")
 		"previous_bill","next_bill":
 			if book_view=="receipts":
 				var total=room.state.receipts.size()
@@ -1434,6 +1444,7 @@ func activate(id: String) -> void:
 				showing=int(id[4])
 			elif id.begins_with("account") and modal=="details":
 				sheet=int(id.trim_prefix("account"))
+				ledger_page=0
 			elif id.begins_with("sheet"):
 				if modal!="details":
 					show_menu("details")

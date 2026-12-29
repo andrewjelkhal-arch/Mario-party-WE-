@@ -108,12 +108,14 @@ func finish(s: Dictionary) -> void:
 	if practice:
 		_practice_order(s,x,w)
 	else:
-		text("STANDINGS",x+4,64,218,46,WHITE,BIG)
+		text("STANDINGS",x+4,64,193,46,WHITE,BIG)
+		if not s.get("ledger",[]).is_empty():
+			button("ledger",Rect2(x+214,39,118,54),"Ledger",false,true,21)
 		if not s.get("receipts",[]).is_empty():
-			button("receipts",Rect2(x+231,39,163,54),"Receipts",false,true,21)
+			button("receipts",Rect2(x+349,39,128,54),"Receipts",false,true,21)
 		if s.accounts[0].history.size()>1:
-			button("trend",Rect2(x+414,39,194,54),"Round history",false,true,21)
-		text("NET WORTH",x+586,68,231,20,GOLD,BOLD,R)
+			button("trend",Rect2(x+494,39,163,54),"Round history",false,true,21)
+		text("NET WORTH",x+665,68,152,20,GOLD,BOLD,R)
 		var ranking=B.standing(s)
 		var h=mini(80,463/ranking.size())
 		for k in ranking.size():
@@ -247,6 +249,9 @@ func confirm() -> void:
 func details(s: Dictionary) -> void:
 	if s.is_empty():
 		return
+	if app.book_view=="ledger" and not s.get("ledger",[]).is_empty():
+		wallet_ledger(s)
+		return
 	if app.book_view=="receipts" and not s.get("receipts",[]).is_empty():
 		receipts(s)
 		return
@@ -257,13 +262,15 @@ func details(s: Dictionary) -> void:
 		history(s)
 		return
 	draw_rect(ALL,Color("031427ed"))
-	text("STANDINGS",64,91,432,72,WHITE,BIG)
+	text("STANDINGS",64,91,365,72,WHITE,BIG)
+	if not s.get("ledger",[]).is_empty():
+		button("ledger",Rect2(441,56,177,55),"Ledger",false,true,21)
 	if not B.pending(s).is_empty():
-		button("claims",Rect2(502,56,209,55),"Rent claims",false,true,21)
+		button("claims",Rect2(639,56,192,55),"Rent claims",false,true,21)
 	if not s.get("receipts",[]).is_empty():
-		button("receipts",Rect2(730,56,226,55),"Receipts",false,true,21)
+		button("receipts",Rect2(852,56,173,55),"Receipts",false,true,21)
 	if s.accounts[0].history.size()>1:
-		button("trend",Rect2(981,56,302,55),"Round history",false,true,21)
+		button("trend",Rect2(1046,56,244,55),"Round history",false,true,21)
 	button("resume",Rect2(1313,56,214,55),"Back",true)
 	var standings=B.standing(s)
 	var left=66

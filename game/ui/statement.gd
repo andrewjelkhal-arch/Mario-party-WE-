@@ -181,3 +181,90 @@ func receipts(s: Dictionary) -> void:
 	if personal:note+="   * Personal losses stay out of the shared total."
 	text(note,67,808,1460,21,WHITE,BODY)
 	text("Bets show profit or loss after the cut. Loan interest is separate. Rent includes all claims paid in this contest.",67,851,1460,21,SILVER,BODY)
+
+const STATEMENT_ROWS=7
+
+func _line_copy(s: Dictionary,line: PackedInt32Array,wallet: int) -> Array:
+	var i=line[Col.WHO]
+	var k=line[Col.OTHER]
+	var tag=line[Col.TAG]
+	var lot=line[Col.LOT]
+	var second=line[Col.SECOND]
+	var us=s.seats[i].team==wallet
+	var site=C.space(lot).name if lot>=0 else ""
+	var other=team(s,k) if k>=0 else ""
+	var who=team(s,i)
+	var peer=other if us else who
+	var player=s.seats[i].name
+	match line[Col.KIND]:
+		Type.BUY:return ["Purchase",site,BLUE]
+		Type.BUILD:return ["Upgrade",site+"    /    Floor "+str(tag),BLUE]
+		Type.RENT:return ["Rent paid" if us else "Rent received",site+("    /    To " if us else "    /    From ")+peer,GOLD]
+		Type.AUCTION:return ["Won auction" if us else "Commission",site+"    /    "+("Listed by "+other if us else "Sold to "+who),GOLD]
+		Type.PAYDAY:return ["Payday","Passed or landed on Payday",COOL]
+		Type.TAX:return ["Tax audit","Fine paid to the city",HOT]
+		Type.RELIEF:return ["Bailout","City aid to last place",COOL]
+		Type.EVENT:
+			var detail=["Market crash","Repaid expenses","Signing bonus","Dividend income",
+				"To "+other if us else "From "+who,"Breakup fee","Advice sold" if us else "Paid "+who,
+				"Permit sold",player+" took the credit",player+" passed the blame"][tag]
+			if tag==5 and lot>=0 and second>=0:
+				detail="Gave "+(site if us else C.space(second).name)+" for "+(C.space(second).name if us else site)
+			if tag==7 and lot>=0:detail="Free floor at "+site
+			return [C.EVENTS[tag],detail,GOLD]
+		Type.FORECAST:return ["Forecast","Three dice    /    "+str(tag)+("    High" if tag>=C.PROP_LINE else "    Low"),BLUE]
+		Type.FINALE:return ["Finale",C.TITLES[tag],COOL]
+		Type.DUEL:return ["Rent Duel",C.TITLES[tag]+"    /    "+(site if site!="" else "City lease"),COOL]
+	return ["","",SILVER]
+
+func wallet_ledger(s: Dictionary) -> void:
+	_books_title("WALLET LEDGER")
+	var wallet=s.seats[app.sheet].team
+	var rows=Ledger.statement(s,wallet)
+	var end=maxi(0,(rows.size()-1)/STATEMENT_ROWS)
+	var page=clampi(app.ledger_page,0,end)
+	var span=1478.0/s.accounts.size()
+	for j in s.accounts.size():
+		var seat=B.holder(s,j)
+		var area=Rect2(61+span*j+5,151,span-10,76)
+		var col=pc(seat)
+		var over=hit("account"+str(seat),area)
+		panel(area,TOP if j==wallet or over else TILE,13,3 if j==wallet else 1,WHITE if over else col if j==wallet else STROKE)
+		var mid=area.get_center()
+		var dx=115 if s.duo else 67
+		avatar(s.seats[seat].face,seat,Vector2(area.position.x+35,mid.y),24,j==wallet)
+		if s.duo:avatar(s.seats[seat+1].face,seat+1,Vector2(area.position.x+82,mid.y),24)
+		var status=("T" if s.duo else "P")+str(j+1)
+		if app.room.seats.any(func(p):return s.seats[p].team==j):status+="   YOU"
+		text(status,area.position.x+dx,mid.y-15,area.size.x-dx-8,17,col,BOLD)
+		text(team(s,seat),area.position.x+dx,mid.y+10,area.size.x-dx-8,22,WHITE,BOLD)
+	var cols=[84,203,462,913,1052,1212,1350]
+	var width=[91,237,424,120,142,120,158]
+	var labels=["ROUND","TRANSACTION","DETAIL","CASH","PROPERTY","DEBT","NET WORTH"]
+	for j in cols.size():
+		text(labels[j],cols[j],269,width[j],18,SILVER,BOLD,L if j<3 else R)
+	if rows.is_empty():
+		text("No transactions yet",63,495,1474,46,WHITE,BIG,M)
+		text("This wallet’s purchases, bets and payouts will appear here.",67,558,1466,27,SILVER,BODY,M)
+	for j in mini(STATEMENT_ROWS,rows.size()-page*STATEMENT_ROWS):
+		var line=rows[page*STATEMENT_ROWS+j]
+		var result=Ledger.change(line,wallet)
+		var copy=_line_copy(s,line,wallet)
+		var y=333+j*63
+		panel(Rect2(65,y-28,1465,56),TILE if j%2==0 else NAVY,9)
+		text(str(line[Col.ROUND]),cols[0],y-1,width[0],23,WHITE,BOLD,M)
+		text(copy[0],cols[1],y-1,width[1],23,copy[2],BOLD)
+		text(copy[1],cols[2],y-1,width[2],21,WHITE,BODY)
+		for k in 4:
+			var amount_delta=[result.cash,result.assets,result.debt,result.net][k]
+			var effect=-amount_delta if k==2 else amount_delta
+			var tint=COOL if effect>0 else HOT if effect<0 else SILVER
+			text(plus(amount_delta) if amount_delta or k==3 else "—",cols[3+k],y-1,width[3+k],27 if k==3 else 22,tint,BOLD,R)
+	var note="Income clears debt first. Bets post at settlement."
+	if app.room.mode!="couch" and s.phase!="finish":note="Online clocks keep running. Bets post at settlement."
+	text(note,68,810,778,22,SILVER)
+	button("latest",Rect2(873,780,154,56),"Latest",false,page>0,21)
+	knob("ledger-",1084,807,-1,page>0,56)
+	text("%d of %d"%[page+1,end+1],1133,807,143,24,WHITE,BOLD,M)
+	knob("ledger+",1328,807,1,page<end,56)
+	button("oldest",Rect2(1378,780,150,56),"Oldest",false,page<end,21)
