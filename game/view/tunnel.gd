@@ -129,6 +129,7 @@ func setup(aspect: float) -> void:
 	_point(token,Vector3.UP,5.6,"44ffde",2.56)
 	add_child(dust)
 	dust.setup(42)
+	dust.filter=_clear_signs
 	var mote=S.ball(self,Vector3.ZERO,Vector3.ONE,"fabe87","lit",6)
 	sparkles.mesh=mote.mesh
 	sparkles.transform_format=MultiMesh.TRANSFORM_3D
@@ -366,6 +367,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				["ffac4e","fff198","8a6552","b58a63"],28 if a.boom>0 else 12,1.46 if a.boom>0 else 0.87)
 	flash.light_energy=a.boom*17
 	flash.position.x=lane.position.x
+	_protect_signs()
 	dust.step(dt)
 	hazard.visible=s.alarm>=0
 	if hazard.visible:
@@ -393,6 +395,38 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	for k in 3:
 		cross[k]=camera.unproject_position(Vector3((k-1)*SPAN,2.89,pos.z))/camera.get_viewport().get_visible_rect().size
 	target=cross[a.lane]
+
+# A projection from the eye through a rectangular sign intersects all
+# flying chips that could cover it, independently of zoom or split size.
+var guards=[]
+func _reserve(center: Vector3,w: float,h: float) -> void:
+	var line=center-camera.position
+	guards.append(Vector4(line.x,line.y,w,h)/(-line.z))
+
+func _protect_signs() -> void:
+	guards.clear()
+	for k in 3:
+		if ore[k].base.visible:
+			_reserve(ore[k].base.position+ore[k].amount.position,0.69,0.596)
+		elif passages[k].node.visible:
+			_reserve(passages[k].node.position+Vector3(0,1.53,0.549),0.803,0.49)
+		elif not doors.is_empty() and doors[k].root.visible:
+			var opened=doors[k].free.visible
+			var mid=Vector3(0,3.267,0.68) if opened else Vector3(0,1.625,0.747)
+			_reserve(doors[k].root.position+mid,0.79 if opened else 0.61,0.25 if opened else 0.61)
+	if medallion.visible:
+		_reserve(medallion.position+Vector3.BACK*0.09,0.387,0.387)
+
+func _clear_signs(point: Vector3,radius: float) -> float:
+	var v=point-camera.position
+	# A fragment should never grow to fill the camera at the near plane.
+	var room=-v.z-0.99
+	for sign in guards:
+		var across=absf(v.x+sign.x*v.z)+sign.z*v.z
+		var up=absf(v.y+sign.y*v.z)+sign.w*v.z
+		room=minf(room,maxf(across,up))
+	# 1.6 bounds the greatest projected slope of a sign edge.
+	return clampf(room/(1.6*radius),0.0,1.0)
 
 func _swing_pick(t: float,impact: float) -> void:
 	tool.position=Vector3(0.767-impact*0.228,-0.676+sin(t*4)*0.024,-1.185-impact*0.34)

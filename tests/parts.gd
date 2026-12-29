@@ -19,6 +19,7 @@ func check(ok: bool,message: String) -> void:
 
 func _initialize() -> void:
 	budget()
+	particles()
 	geometry()
 	crowds()
 	districts()
@@ -380,3 +381,38 @@ func skyline() -> void:
 		city.free()
 		scene.airship.free()
 	scene.free()
+
+func particles() -> void:
+	var FX=preload("res://view/particles.gd")
+	var a=FX.new()
+	var b=FX.new()
+	for v in [a,b]:
+		v.setup(28)
+		v.burst(Vector3(1,2,3),["eeffdd",Color.SALMON],28,1.46)
+		check(v.cloud.visible_instance_count==0,"unused particle slots are hidden")
+		check(v.get_child_count()==1,"single draw for every launch")
+	var trace_a=[]
+	var trace_b=[]
+	a.filter=func(p,r):trace_a.append(Vector4(p.x,p.y,p.z,r));return 1.0
+	b.filter=func(p,r):trace_b.append(Vector4(p.x,p.y,p.z,r));return 1.0
+	for k in 24:a.step(1.0/60)
+	for k in 6:b.step(1.0/15)
+	check(a.cloud.visible_instance_count==28 and b.cloud.visible_instance_count==28,"all chips visible at 400 ms")
+	# The dummy server acknowledges writes but cannot read the GPU buffer.
+	var graphics=DisplayServer.get_name()!="headless"
+	for k in 28:
+		check(trace_a[k-28].is_equal_approx(trace_b[k-28]),"fixed launch at both frame rates")
+		if graphics:
+			check(a.cloud.get_instance_transform(k).is_equal_approx(b.cloud.get_instance_transform(k)),"same particle transform")
+			check(a.cloud.get_instance_color(k).is_equal_approx(b.cloud.get_instance_color(k)),"preserve particle material")
+	a.filter=func(p,_r):return 1.0 if p.x>1.0 else 0.0
+	a.step(0.01)
+	check(a.cloud.visible_instance_count>0 and a.cloud.visible_instance_count<28,"clip only obstructing particles")
+	if graphics:
+		for i in a.cloud.visible_instance_count:
+			check(a.cloud.get_instance_transform(i).origin.x>1.0,"visible slots packed in order")
+	a.rewind()
+	b.step(3.0)
+	for v in [a,b]:
+		check(v.cloud.visible_instance_count==0,"all chips cleared on seek or expiry")
+		v.free()

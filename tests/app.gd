@@ -1163,13 +1163,13 @@ func check_seek() -> void:
 			for i in a.actors:
 				var p=app.stage.actors[i].root.position
 				expect(Vector2(p.x,p.z).distance_to(a.actors[i].p)<0.001,"place brawler at selected instant")
-			expect(app.stage.effects.pieces.all(func(fx):return not fx.node.visible),"clear old roof debris")
+			expect(app.stage.effects.cloud.visible_instance_count==0,"clear old roof debris")
 		1:
 			for i in app.stage.feeds:
 				var tunnel=app.stage.feeds[i]
 				expect(tunnel.damp_z==a.actors[i].z and tunnel.damp_x==a.actors[i].x,"match tunnel camera to row")
 				expect(app.audio.previous[i]==a.actors[i].hits,"skip past dig sounds")
-				expect(tunnel.dust.pieces.all(func(fx):return not fx.node.visible),"clear old dust")
+				expect(tunnel.dust.cloud.visible_instance_count==0,"clear old dust")
 		2:
 			for i in a.cars.size():
 				var p=app.stage.cars[i].root.position
