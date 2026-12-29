@@ -124,5 +124,37 @@ def main():
           "python3 tools/pacing.py > qa/pacing.md\n```")
 
 
+def render_dashboard():
+    """Store just the numeric simulation fields in a standalone offline page."""
+    import json
+    path = SOURCE.parents[1] / "design" / "pacing.html"
+    keys = ("seats", "duo", "seed", "seconds", "duels", "queued", "matched", "rolls",
+            "choices", "main_orders", "prop_orders", "permits", "fast_rolls", "fast_ms",
+            "auctions", "short_choices", "choice_ms", "fixed_ms", "play_ms")
+    normal = read(SOURCE)
+    stress = read(SOURCE.with_name("clock-stress.csv"))
+    assert len(normal) == 480 and len(stress) == 64
+    traces = [[r[k] for k in keys] for r in normal]
+    late = [[r["duo"], r["seconds"]] for r in stress]
+    payload = json.dumps(dict(keys=keys, matches=traces, stress=late), separators=(",", ":"))
+    html = path.read_text()
+    start = html.index('>', html.index('<script id="traces"')) + 1
+    finish = html.index("</script>", start)
+    return path, html[:start] + payload + html[finish:]
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--embed", action="store_true", help="Refresh design/pacing.html")
+    group.add_argument("--check", action="store_true", help="Verify embedded traces")
+    args = parser.parse_args()
+    if args.embed or args.check:
+        target, html = render_dashboard()
+        if args.embed:
+            target.write_text(html)
+        elif html != target.read_text():
+            raise SystemExit("Stale pacing data. Run python3 tools/pacing.py --embed")
+    else:
+        main()

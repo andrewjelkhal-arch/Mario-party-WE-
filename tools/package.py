@@ -66,6 +66,7 @@ def embed(match):
 def guide():
     page = (ROOT / "design/start.html").read_text()
     page = page.replace("playtest.html", "Playtest%20Scorecard.html")
+    page = page.replace("pacing.html", "Match%20Timing.html")
     page = page.replace("../server/README.md", "server/README.md")
     page = page.replace("PRIVATE PLAYTEST", "PRIVATE PLAYTEST &nbsp; " + VERSION)
     return re.sub(r'\.\./game/assets/([\w./-]+\.(?:ttf|png))', embed, page)
@@ -74,6 +75,7 @@ def guide():
 def shared(dest):
     (dest / "Start Here.html").write_text(guide())
     shutil.copy2(ROOT / "design/playtest.html", dest / "Playtest Scorecard.html")
+    shutil.copy2(ROOT / "design/pacing.html", dest / "Match Timing.html")
     shutil.copy2(BUILD / "Notices.txt", dest)
     server = dest / "server"
     web = server / "Web"
@@ -138,7 +140,7 @@ def main():
         for file in archives:
             file.replace(DEST / file.name)
         (DEST / "SHA256SUMS.txt").write_text(sums)
-        for file in ("Start Here.html", "Playtest Scorecard.html"):
+        for file in ("Start Here.html", "Playtest Scorecard.html", "Match Timing.html"):
             shutil.copy2(common / file, DEST)
 
 
