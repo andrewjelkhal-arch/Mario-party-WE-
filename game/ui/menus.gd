@@ -8,13 +8,14 @@ func home() -> void:
 	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
 	var saved=app.saves.has_entries()
 	if saved: opts.push_front(["continue","SAVED GAMES" if app.saves.slots.is_empty() else "CONTINUE","gamepad"])
+	else:opts.append(["learn","GUIDED DUEL","tower"])
 	for k in opts.size():
 		var x=84.0
-		var y=395.0+k*74 if saved else 410.0+k*83
+		var y=395.0+k*74
 		var item=opts[k]
 		var hot=hit(item[0],Rect2(x,y,435,72))
-		var display=Rect2(x+(9.0 if hot else 0.0),y,435,63 if saved else 68)
-		var primary=hot or (k==0 and focus not in ["local","host","join","arcade","continue"])
+		var display=Rect2(x+(9.0 if hot else 0.0),y,435,63)
+		var primary=hot or (k==0 and focus not in ["local","host","join","arcade","continue","learn"])
 		var fg=BLACK if primary else WHITE
 		slash(Rect2(display.position+Vector2(1,6),display.size),Color("c97421") if primary else BLACK)
 		slash(display.grow(2.0),WHITE if hot else GOLD if primary else Color("5d8aa0"))
@@ -201,28 +202,82 @@ func guide() -> void:
 	if app.modal=="":
 		button("learn",Rect2(1035,125,486,60),"Try a guided Rent Duel",true,true,24,GOLD,true)
 	var rows=[
-		[["Buy the block","Buy or auction a lot for a %d%% commission. Add floors at home or on rounds %s. Complete a district for double rent."%[C.SALE_LISTING,", ".join(C.PERMIT_ROUNDS)]],
-		["Fight the rent","Win a challenge to skip rent. Lose and owe double. A tie costs normal rent. After the first duel, the round finale settles any further challenges."],
-		["Win the city","One final contest ends each round. Finish with the most cash plus property and upgrades, less outstanding debt. Nobody goes bankrupt."]],
-		[["Take the cut","Hire a temp to play for you. Take a percentage of losing bets with a guaranteed minimum of "+str(C.HOST_GUARANTEE)+". Or play rigged with one visible perk."],
-		["Read the room","Winning bets share the losing stakes after the house cut. Unmatched bets and tied wins get refunds. Tied finalists share the prizes for their places."],
-		["Share the damage","Duos share a wallet. Betrayal bets use your personal allowance. A broke player may borrow "+str(C.LOAN)+" and owe "+str(B.debt_due())+". Winnings and income repay the loan."]],
-		[["On the board","Choose with directions and confirm with the primary action. In betting, left and right change your pick. Up and down adjust your stake. The second action passes."],
-		["Action games","Brawl with a shove or counter. Mine with a pickaxe or dynamite. Point your car around the track and boost or pulse. A separate gunner can aim and shoot."],
-		["Controls","K1     "+app.device_name(-2)+"\nK2     "+app.device_name(-1)+"\nPad    Stick / "+app.pad.buttons()+"\nEsc or Start opens the menu. F11 toggles fullscreen."]]
+		[["Buy the block","Roll and buy the lot you land on. Your chips become property of equal value. Add floors on a return visit or with a permit in rounds %s. Own all three lots for double rent."%", ".join(C.PERMIT_ROUNDS)],
+		["Fight the rent","On a rival’s lot, pay rent or challenge. Win to pay nothing. Lose and pay double. A draw costs normal rent. After one duel, the round finale settles any more challenges."],
+		["Win the city","Everyone plays the round finale. The district with the most floors hosts it. Finish with the most cash plus property and floors, minus debt. You stay in even if you run out of cash."]],
+		[["Cut or rig","Send a temp to defend your rent and collect a cut of losing bets, at least %d chips. Or play with a perk instead. Pass on a lot to auction it when offered. A sale earns you %d%%."%[C.HOST_GUARANTEE,C.SALE_LISTING]],
+		["Back a winner","Bet at least %d, up to %d%% of your wallet. Contestants can only back their side. Winners get their stake plus a share of losses after fees. Tied or unmatched pools get refunds."%[C.MIN_STAKE,C.MAX_STAKE_PCT]],
+		["Share a wallet","Duos split one betting limit. Spectating partners can bet against their teammate with a separate %d chips. If short, you may borrow %d and repay %d from future income."%[C.BETRAYAL_BUDGET,C.LOAN,B.debt_due()]]],
+		[[C.TITLES[0],"Shove rivals off the roof. Counter as a gold arc appears. In Market Share, only time inside the moving ring scores. Dodge the swinging safe."],
+		[C.TITLES[1],"Dig low numbers, dodge red lanes and blast locked doors. Be first to the gem. In Pay Dirt, dig stars for extra gold. Blasting loses the bonus."],
+		[C.TITLES[2],"Point to steer. Boost through crates. A gunner aims and fires. Pulse to shield the car. Swap jobs halfway. In Express Lane, hit the most gold gates."]],
+		[["Your seat","K1     "+app.device_name(-2)+"\nK2     "+app.device_name(-1)+"\nPad    Stick / "+app.pad.buttons()+"\nChange keys or swap gamepad buttons in Settings."],
+		["Make a choice","Use directions and confirm with the first action. When betting, choose left or right, adjust the stake up or down, then lock. The second action passes."],
+		["Shortcuts","Tab   Check standings\n[  ]   Inspect properties\nF8 or Y   Mark a highlight\nEsc or Start   Open the menu\nF11   Toggle fullscreen\nOnline clocks keep running."]]
 	]
 	for k in 3:
 		var x=65+497*k
-		lift(Rect2(x,234,467,464))
-		avatar((k+page*3)%8,(k+page*3)%8,Vector2(x+80,315),54)
-		banner("0"+str(k+1+page*3),x+368,279,65,pc(k+page*3))
-		text(rows[page][k][0].to_upper(),x+34,417,404,44,WHITE,BIG)
-		paragraph(rows[page][k][1],x+34,482,398,24,SILVER)
-	if page>0:
-		button("prev",Rect2(68,763,237,58),"Previous")
-	button("next",Rect2(1238,756,283,66),"Done" if page==2 else "Next",true,true,25,GOLD,true)
-	for k in 3:
-		draw_circle(Vector2(760+40*k,792),9 if k==page else 6,GOLD if k==page else STROKE,true,-1,true)
+		lift(Rect2(x,215,467,493))
+		_guide_art(page,k,x)
+		text(rows[page][k][0].to_upper(),x+30,405,408,44,WHITE,BIG)
+		paragraph(rows[page][k][1],x+30,464,407,23,SILVER)
+	if page>0:button("prev",Rect2(68,763,212,58),"Previous")
+	for k in app.CHAPTERS.size():
+		button("chapter"+str(k),Rect2(332+229*k,762,213,58),app.CHAPTERS[k],k==page,true,22,COOL)
+	button("next",Rect2(1280,756,241,66),"Done" if page==app.CHAPTERS.size()-1 else "Next",true,true,25,GOLD,true)
+
+func _guide_art(page: int,k: int,x: float) -> void:
+	var center=Vector2(x+233,303)
+	var col=[GOLD,COOL,HOT][k]
+	var area=Rect2(x+11,226,445,147)
+	if page==2:
+		var tex=app.thumbs[k]
+		var dim=tex.get_size()
+		var crop=dim.x*area.size.y/area.size.x
+		draw_texture_rect_region(tex,area,Rect2(0,(dim.y-crop)*0.5,dim.x,crop))
+		fade(area,Color("06162700"),Color("0616279c"),true)
+		banner(["SHOVE  /  COUNTER","DIG  /  BLAST","TURBO  /  PULSE"][k],x+27,348,197,col,BLACK,17)
+		return
+	panel(area,col.darkened(0.82),11)
+	if page==0:
+		if k==0:
+			die(center+Vector2(-100,0),5,71,WHITE,BLACK,-0.16)
+			chevron(center,1,GOLD,13,5)
+			icon("tower",center+Vector2(96,0),47,col)
+		elif k==1:
+			avatar(0,0,center-Vector2(99,0),51)
+			text("VS",center.x-40,center.y,80,48,GOLD,BIG,M,5)
+			avatar(1,1,center+Vector2(99,0),51)
+		else:
+			for j in [0,2,1]:
+				var pt=center+Vector2((j-1)*83,12)
+				avatar(j+1,j+1,pt,46 if j==1 else 37)
+			icon("crown",center+Vector2(0,-47),20,GOLD)
+	elif page==1:
+		if k==0:
+			icon("tower",center-Vector2(104,0),42,col)
+			chevron(center,1,GOLD,13,5)
+			coin(center+Vector2(104,0),42)
+		elif k==1:
+			for j in 3:
+				var point=center+Vector2((j-1)*92,0)
+				for v in [2,4,3][j]:
+					coin(point+Vector2(0,21-v*14),30)
+		else:
+			avatar(0,0,center-Vector2(98,0),48)
+			avatar(4,4,center+Vector2(98,0),48)
+			coin(center,30)
+	else:
+		if k==0:
+			icon("gamepad",center,56,col)
+		elif k==1:
+			for j in 3:
+				keycap(app.pad.label(-2,[app.Pad.L,app.Pad.D,app.Pad.R][j]),x+111+j*84,329,74,44)
+			keycap(app.pad.label(-2,app.Pad.U),x+195,274,74,44)
+		else:
+			keycap("F8",x+108,303,110,56,col)
+			text("/",x+220,302,28,29,SILVER,BOLD,M)
+			keycap("Y",x+250,303,110,56,col)
 
 func saved_matches() -> void:
 	bg("Saved games","LOCAL MATCHES")

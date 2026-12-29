@@ -40,6 +40,7 @@ var ui=UI.new()
 var page="home"
 var modal=""
 var origin=""
+const CHAPTERS=["Board","Betting","Minigames","Controls"]
 var guide_page=0
 var count=4
 var duo=false
@@ -395,7 +396,8 @@ func show_menu(which: String,focus: String="") -> void:
 		confirming_group=room.lobby.players[subject].group
 		confirming_version=room.lobby_version
 	if which=="guide":
-		guide_page=0
+		var phase=room.state.get("phase")
+		guide_page=2 if phase in ["brief","countdown","live"] else 1 if phase in ["sale","bet","owner","market"] else 0
 	if which=="details":
 		book_view=""
 		history_view=false
@@ -1031,11 +1033,14 @@ func activate(id: String) -> void:
 			else:
 				goto(id,"music+" if id=="settings" else "next")
 		"next":
-			if guide_page>=2:
+			if guide_page>=CHAPTERS.size()-1:
 				back()
 			else:
 				guide_page+=1
 		"prev":guide_page=maxi(0,guide_page-1)
+		"chapter0","chapter1","chapter2","chapter3":
+			guide_page=int(id.right(1))
+			_focus("next")
 		"arcade":goto("arcade","game0")
 		"practice_local","practice_online":online=id=="practice_online"
 		"skill-","skill+":skill=posmod(skill+step,C.DIFFICULTY.size())

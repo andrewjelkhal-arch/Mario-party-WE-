@@ -62,12 +62,14 @@ func setup(mode: String):
 				app.activate("lesson_ready")
 			app._physics_process(C.TICK)
 		return
-	if mode in ["keys","bind","reference"]:
-		app.goto("guide" if mode=="reference" else "settings")
-		if mode=="reference":app.guide_page=2
-		else:
-			app.activate("bindings")
-			if mode=="bind":app.activate("map05")
+	if mode in ["reference","betguide","gameguide"]:
+		app.goto("guide")
+		app.guide_page={"reference":3,"betguide":1,"gameguide":2}[mode]
+		return
+	if mode in ["keys","bind"]:
+		app.goto("settings")
+		app.activate("bindings")
+		if mode=="bind":app.activate("map05")
 		return
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)

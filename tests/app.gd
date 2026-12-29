@@ -92,6 +92,7 @@ func start() -> void:
 	app.set_physics_process(false)
 	await draw()
 	expect(app.page=="home","title")
+	expect(app.ui.cards.any(func(card):return card.id=="learn"),"guided duel appears without saved games")
 	validate_menu()
 	stick(0,JOY_BUTTON_DPAD_DOWN)
 	expect(app.ui.focus=="host","directional nav")
@@ -100,7 +101,12 @@ func start() -> void:
 	mouse("guide")
 	await draw()
 	validate_menu()
-	for j in 3:
+	for number in [3,1,2,0]:
+		mouse("chapter"+str(number))
+		await draw()
+		expect(app.guide_page==number,"direct guide tab")
+		validate_menu()
+	for j in app.CHAPTERS.size():
 		tap(KEY_ENTER)
 		await draw()
 	expect(app.page=="home","guide completed with keyboard")
@@ -703,6 +709,17 @@ func walkthrough() -> void:
 				seen=s.epoch
 				await draw()
 				validate_menu()
+				if route=="challenge" and s.phase in ["roll","bet","brief"]:
+					tap(KEY_ESCAPE)
+					await draw()
+					mouse("guide")
+					await draw()
+					expect(app.modal=="guide" and app.guide_page==["roll","bet","brief"].find(s.phase),"contextual guide chapter")
+					tap(KEY_ESCAPE)
+					await draw()
+					tap(KEY_ESCAPE)
+					await draw()
+					expect(app.modal=="" and s.epoch==seen,"exit guide without spending a turn")
 				if s.actor==0 and s.phase in app.PRIMARY:
 					var action={"roll":"roll","buy":"pass" if route in ["pay","challenge"] else "buy",
 						"owner":route,"rent":route}[s.phase]
