@@ -44,5 +44,5 @@ void fragment() {
 	sea*=1.0-0.49*light*(1.0-smoothstep(0.07,0.59,scan));
 	sea+=light*mix(vec3(0.004,0.102,0.135),vec3(0.011,0.054,0.10),night);
 	sea+=light*(curl+echo*0.26)*(0.24+sparkle*0.33)*vec3(0.056,0.248,0.293);
-	ALBEDO=sea;
+	ALBEDO=OUTPUT_IS_SRGB ? pow(max(sea,vec3(0.0)),vec3(1.0/2.2)) : sea;
 }

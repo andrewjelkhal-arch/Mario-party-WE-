@@ -144,6 +144,13 @@ func _read_result(s: Dictionary) -> void:
 			book.orders+=1
 			if ticket.private: book.betrayals+=1
 
+func filename() -> String:
+	var code=str(book.get("code",""))
+	if code.length()!=16 or not code.is_valid_hex_number(false):
+		code=Crypto.new().generate_random_bytes(8).hex_encode()
+	# A remote organizer's report must never control paths on this device.
+	return "Party-"+Time.get_date_string_from_system()+"-"+code+".json"
+
 func write(folder: String=FOLDER) -> bool:
 	if not closed or book.is_empty():
 		return false
@@ -152,7 +159,7 @@ func write(folder: String=FOLDER) -> bool:
 	var absolute=ProjectSettings.globalize_path(folder)
 	if DirAccess.make_dir_recursive_absolute(absolute)!=OK:
 		return false
-	var target=absolute.path_join("Party-"+book.day+"-"+book.code+".json")
+	var target=absolute.path_join(filename())
 	if FileAccess.file_exists(target):
 		return false
 	var file=FileAccess.open(target+".tmp",FileAccess.WRITE)

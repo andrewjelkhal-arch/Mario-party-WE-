@@ -59,6 +59,8 @@ var confirming_group=0
 var confirming_version=-1
 var test_mode=false
 var hub=null
+var browser=null
+var launching_room=false
 
 func _ready() -> void:
 	var args=OS.get_cmdline_user_args()
@@ -76,8 +78,12 @@ func _ready() -> void:
 	var verify="--verify-local" in OS.get_cmdline_user_args()
 	movie_mode=exporter.is_movie()
 	test_mode=test_mode or verify or movie_mode
+	if OS.has_feature("web"):
+		browser=JavaScriptBridge.get_interface("Party")
+		prefs.low=true
 	if not test_mode:
 		_load_prefs()
+		if browser: prefs.fullscreen=false
 		_window()
 	Input.joy_connection_changed.connect(_joy_changed)
 	add_child(audio)
@@ -91,6 +97,10 @@ func _ready() -> void:
 	ui.attach(self)
 	ui.focus="local"
 	get_tree().auto_accept_quit=false
+	if browser and browser.key!="":
+		join_code=browser.key
+		online=true
+		goto("join","connect")
 	if movie_mode:
 		set_process_input(false)
 		set_physics_process(false)
@@ -247,7 +257,7 @@ func goto(next: String,focus: String="") -> void:
 	elif next=="lobby":
 		if not room.seats.is_empty():
 			showing=room.seats.front()
-		ui.focus="launch" if room.authority() else "back"
+		ui.focus="launch" if room.manages() else "back"
 	elif next=="match":
 		shown_game=-1
 		shown_epoch=-1
@@ -291,7 +301,17 @@ func show_menu(which: String,focus: String="") -> void:
 
 func _join() -> void:
 	var ok=false
-	if page=="join":
+	launching_room=page!="join"
+	if browser and online:
+		if not launching_room:
+			var parts=join_code.strip_edges().split("#")
+			if parts.size()>1 and parts[0].trim_suffix("/")!=browser.origin:
+				toast("Open the link from your host or enter a key for this server.")
+				return
+			ok=room.web(browser.origin,parts[-1],locals)
+		else:
+			ok=room.web(browser.origin,"",locals,[count,duo,rounds,practice])
+	elif page=="join":
 		ok=room.join(join_code,locals)
 	else:
 		ok=room.open(count,locals,duo,rounds,practice,online)
@@ -316,7 +336,10 @@ func _poll_room() -> void:
 	if not room.error.is_empty():
 		var reason=room.error
 		room.error=""
-		goto("join" if online and page=="waiting" else "home")
+		if online and page=="waiting":
+			goto("setup" if launching_room else "join","connect")
+		else:
+			goto("home")
 		toast(reason)
 		return
 	if room.mode=="off":
@@ -380,7 +403,7 @@ func _sync() -> void:
 	first=true
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
-		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.authority() else "exit")
+		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.manages() else "exit")
 		_world(0)
 		var winners=s.finalists if s.practice>=0 else [s.winner,s.winner+1] if s.duo else [s.winner]
 		stage.show_cast(winners.map(func(i):return s.seats[i].face),true)
@@ -467,12 +490,17 @@ func _swap_cast(i: int,dir: int) -> void:
 	toast("Each executive is already taken.")
 
 func _copy() -> void:
-	if room.mode=="host" and room.invite!="":
-		DisplayServer.clipboard_set(room.invite)
+	if room.manages() and room.invite!="":
+		if browser:
+			if not browser.copy(room.invite):
+				toast("Use the eight-character key shown in your lobby.")
+				return
+		else:
+			DisplayServer.clipboard_set(room.invite)
 		toast("Invite copied. Send it privately to friends.")
 
 func _paste() -> void:
-	var code=DisplayServer.clipboard_get().strip_edges().left(160)
+	var code=str(browser.ask()).strip_edges().left(160) if browser else DisplayServer.clipboard_get().strip_edges().left(160)
 	if not code.is_empty():
 		join_code=code
 		_focus("connect")
@@ -495,13 +523,15 @@ func back() -> void:
 		origin=""
 		show_menu("" if modal=="pause" else prev)
 		if page=="match" and room.state.phase=="finish" and modal=="":
-			_focus("lesson_party" if room.state.get("lesson",false) else "again" if room.authority() else "exit")
+			_focus("lesson_party" if room.state.get("lesson",false) else "again" if room.manages() else "exit")
 		return
 	match page:
-		"home": show_menu("quit")
+		"home":
+			if browser: goto("guide")
+			else: show_menu("quit")
 		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
 		"setup":goto("arcade","game"+str(practice)) if practice>=0 else goto("home","host" if online else "local")
-		"waiting":room.stop(); goto("join","connect")
+		"waiting":room.stop(); goto("setup" if launching_room else "join","connect")
 		"lobby":
 			if room.mode!="couch":
 				show_menu("leave")
@@ -611,9 +641,9 @@ func activate(id: String) -> void:
 			_update_seats()
 		"connect":_join()
 		"launch":
-			if room.authority() and page=="lobby":
+			if room.manages() and page=="lobby":
 				room.launch()
-				goto("match")
+				if not room.state.is_empty(): goto("match")
 		"export_clip":
 			var fail=exporter.begin(reel,prefs)
 			if fail!="":
@@ -625,7 +655,10 @@ func activate(id: String) -> void:
 				toast("Highlights folder at "+exporter.directory())
 		"summary":show_menu("summary")
 		"save_stats":
-			if session.write():
+			if browser and session.closed:
+				JavaScriptBridge.download_buffer((JSON.stringify(session.book,"  ")+"\n").to_utf8_buffer(),session.filename(),"application/json")
+				toast("Report download requested.")
+			elif session.write():
 				_focus("open_stats")
 				toast("Report saved on this device.")
 			else:
@@ -793,7 +826,7 @@ func _input(e: InputEvent) -> void:
 			inspection.cycle(room.state,1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		return
 	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
-		if page=="lobby" and room.authority() and modal=="":
+		if page=="lobby" and room.manages() and modal=="":
 			activate("launch")
 		elif page=="match" or modal!="":
 			back()

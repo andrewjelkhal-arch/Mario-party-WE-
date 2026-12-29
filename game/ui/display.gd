@@ -134,7 +134,7 @@ func finish(s: Dictionary) -> void:
 	if app.session.closed:
 		button("summary",Rect2(369,839,293,46),"Match report",false,true,19)
 	var rematch="Play again" if practice else "Back to lobby"
-	button("again",Rect2(x,762,512,71),rematch if app.room.authority() else "Waiting for host…",true,app.room.authority(),26,GOLD,true)
+	button("again",Rect2(x,762,512,71),rematch if app.room.manages() else "Waiting for host…",true,app.room.manages(),26,GOLD,true)
 	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
 	button("exit",Rect2(x+531,762,311,71),label)
 	if not practice:
@@ -163,7 +163,7 @@ func confirm() -> void:
 	var label="Quit game?" if closing else "Leave the room?"
 	text(label.to_upper(),453,323,694,67,WHITE,BIG,M)
 	var body="Return to the desktop." if closing else "You will return to the main menu."
-	if app.room.mode=="host":
+	if app.room.mode!="couch" and app.room.manages():
 		body="This closes the room for everyone. The session cannot be restored."
 	elif app.room.mode=="couch" and not app.room.state.is_empty():
 		body="Your current session will end. Match progress is not saved."
@@ -303,6 +303,9 @@ func cinema() -> void:
 		button("lens",Rect2(544,816,236,56),"Close camera" if drive.wide else "Wide camera",false,true,22)
 	var tempo="Half speed" if drive.speed()<1 and not stopped else "Paused" if stopped else "Normal speed"
 	text(tempo,809,844,232,20,SILVER,BOLD,M)
+	if app.browser:
+		text("Save video clips in the desktop edition.",1069,843,479,20,SILVER,BODY,R)
+		return
 	var writing=app.exporter.pid>=0
 	button("open_clips",Rect2(1069,816,211,56),"Open folder",false,true,21)
 	button("export_clip",Rect2(1305,816,250,56),"Rendering…" if writing else "Export AVI",false,not writing,22,COOL,true)
@@ -340,6 +343,9 @@ func summary() -> void:
 	for k in entries.size():
 		_pair(entries[k][0],str(entries[k][1]),966,467+k*45,526,GOLD if k<2 else WHITE)
 	paragraph("Longest wait estimates time between chances to act. A gold bar marks the first landlord choice. Saving writes a local JSON file without names or invitations.",65,793,841,21,SILVER)
+	if app.browser:
+		button("save_stats",Rect2(939,788,587,64),"Download report",true,true,24)
+		return
 	var saved=report.path!=""
 	button("save_stats",Rect2(939,788,302,64),"Saved" if saved else "Save report",true,not saved,24)
 	button("open_stats",Rect2(1264,788,262,64),"Open folder",false,saved,23)

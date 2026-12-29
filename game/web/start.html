@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#061225">
+<title>$GODOT_PROJECT_NAME</title>
+$GODOT_HEAD_INCLUDE
+<style>
+*{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#061225;color:#fff4dc;font:600 16px system-ui,sans-serif;touch-action:none}
+canvas{display:block;outline:0}
+main{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 52% 40%,#085165,#081e32 68%,#061225)}
+section{width:min(94vw,680px);padding:26px}img{width:clamp(84px,22vh,180px);filter:drop-shadow(0 12px 16px #010c2473);transform:rotate(-6deg)}
+h1{font:italic 1000 clamp(24px,5vw,56px)/.98 system-ui,sans-serif;text-transform:uppercase;letter-spacing:-.055em;margin:24px 0 36px;text-shadow:0 4px #040d21}
+h1 span{color:#ffcb48}
+progress{display:block;appearance:none;width:min(100%,410px);overflow:hidden;background:#07182e;border:none;border-radius:99px;margin:0 auto;height:10px}
+progress::-webkit-progress-bar{background:#07182e}progress::-webkit-progress-value{background:#ffca48;border-radius:99px}progress::-moz-progress-bar{background:#ffca48;border-radius:99px}
+p{color:#a2e3db;font-size:15px;letter-spacing:.02em}small{font-size:13px;color:#b0cad3}
+@media(max-height:460px){img{width:58px}h1{font-size:27px;margin:12px 0 20px}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Capitalist Party" oncontextmenu="event.preventDefault()"></canvas>
+<main id="loading">
+<section>
+<img src="index.icon.png" alt="">
+<h1>Capitalist <span>Party</span></h1>
+<progress aria-label="Game download"></progress>
+<p role="status" id="status">Opening Bullion Bay…</p>
+<small>Play with a keyboard or gamepad. For the best view, use a desktop browser.</small>
+<noscript>Enable JavaScript to play.</noscript>
+</section>
+</main>
+<script src="$GODOT_URL"></script>
+<script>
+const stage = document.getElementById('canvas');
+const start = document.getElementById('loading');
+const note = document.getElementById('status');
+const bar = document.querySelector('progress');
+// The key is in the fragment, never in an HTTP request. Remove it before play.
+const key = /^#[A-F0-9]{8}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+if (location.hash) history.replaceState(null,'',location.pathname);
+window.Party = {
+  origin: location.origin, key,
+  ask(){const answer=prompt('Paste the private invitation or type a room key.');stage.focus();return answer||''},
+  copy(value) {
+    // Non-HTTPS LAN hosts can still copy with a user gesture.
+    const field = document.createElement('textarea');
+    field.value = String(value);
+    field.style.cssText='position:fixed;left:-10000px;top:0;font-size:16px';
+    document.body.append(field);
+    let done=false;
+    try {field.focus(); field.select(); done=document.execCommand('copy')} catch {}
+    field.remove(); stage.focus();
+    return done;
+  }
+};
+function failed(error) {
+  bar.remove();
+  note.textContent='Could not open the game. Try reloading in a desktop browser with WebGL 2 enabled.';
+  console.error(error);
+}
+try {
+  const config = $GODOT_CONFIG;
+  const engine = new Engine(config);
+  if(Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED}).length) throw new Error('WebAssembly and WebGL 2 are required.');
+  engine.startGame({
+    canvas:stage,
+    onProgress(n,total){
+      if(total>0){bar.max=total;bar.value=n}
+      if(n>=total&&total>0) note.textContent='Waking up the board of directors…';
+    }
+  }).then(()=>{start.remove();stage.focus()}).catch(failed);
+} catch(error){failed(error)}
+</script>
+</body>
+</html>

@@ -22,11 +22,13 @@ func home() -> void:
 		text(item[1],display.position.x+103,y+32,248,37,fg,BIG)
 		chevron(display.position+Vector2(389,34),1,fg if hot or primary else SILVER,10.5,4)
 	for item in [["guide","How to play",87,147],["settings","Settings",262,105],["quit","Quit",414,66]]:
+		if item[0]=="quit" and app.browser: continue
 		var hot=hit(item[0],Rect2(item[2]-5,783,item[3]+9,53))
 		text(item[1],item[2],807,item[3],25,GOLD if hot else WHITE,BOLD)
 		if hot:
 			stroke(Vector2(item[2],831),Vector2(item[2]+item[3]-13,831),GOLD,3)
 	for x in [239,386]:
+		if x==386 and app.browser: continue
 		sparkle(Vector2(x,809),4)
 	text("BULLION BAY    /    PLAYTEST  "+str(ProjectSettings.get_setting("application/config/version")),1080,851,462,16,Color("edf3eae0"),BOLD,R,2)
 
@@ -83,7 +85,7 @@ func options() -> void:
 	lift(Rect2(815,217,710,590))
 	if is_join:
 		heading("Direct invitation",105,268,GOLD)
-		paragraph("Ask the host for their invitation. Paste the full address and room key below.",105,328,608,26,WHITE)
+		paragraph("Type the eight-character room key or paste the invitation link." if app.browser else "Paste the host’s full address and room key or a private browser link.",105,328,608,26,WHITE)
 		var box=Rect2(104,422,630,72)
 		var hot=hit("type",box)
 		panel(box,BLACK,12,2,GOLD if hot else STROKE)
@@ -91,13 +93,13 @@ func options() -> void:
 		if app.prefs.hide_key and not txt.is_empty():
 			txt="Private invitation"
 		if txt.is_empty():
-			txt="Address:port#key"
+			txt="Room key" if app.browser else "Address:port#key"
 		if int(t*2)%2==0:
 			txt+="|"
 		text(txt,125,457,575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)
 		button("paste",Rect2(106,517,237,54),"Paste invite",false,true,22)
 		button("clear",Rect2(361,517,127,54),"Clear",false,true,22)
-		paragraph("Direct UDP. Use a LAN address on the same network or a reachable host address over the internet.",105,636,586,22,SILVER)
+		paragraph("Join a room on this server. Desktop guests can paste the full browser invitation in Join Room." if app.browser else "Use a LAN or reachable host address for direct play. Browser invitations include the full link.",105,636,586,22,SILVER)
 	else:
 		heading("Table size",103,269)
 		_stepper("count",102,323,633,"%d players"%app.count,app.count>(4 if app.duo else 2),app.count<C.MAX_PLAYERS)
@@ -140,7 +142,7 @@ func options() -> void:
 	var label="Join room" if is_join else "Open room" if app.online else "Choose your cast"
 	button("connect",Rect2(849,714,639,68),label,true,not is_join or not app.join_code.is_empty(),27,GOLD,true)
 	if not is_join and app.online:
-		text("Direct UDP    •    Invite by address and private key    •    No public matchmaking",67,852,1435,21,SILVER)
+		text("Private service    •    Invite by link or room key    •    No public matchmaking" if app.browser else "Direct UDP    •    Invite by address and private key    •    No public matchmaking",67,852,1435,21,SILVER)
 
 func arcade() -> void:
 	bg("Practice","ARCADE")

@@ -1,0 +1,112 @@
+// Optional local end-to-end browser check. Run against the private launcher.
+// Playwright is a separate test dependency. The shipped game uses none.
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {resolve}=require('node:path')
+const {mkdirSync}=require('node:fs')
+const base=new URL(process.env.PARTY_ORIGIN||'http://127.0.0.1:8787/').origin+'/'
+assert.equal(new URL(base).hostname,'127.0.0.1','Use an isolated local test service.')
+const captures=process.env.CAPTURES
+if(captures)mkdirSync(captures,{recursive:true})
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const errors=[]
+async function until(predicate,label,timeout=18000) {
+  const end=Date.now()+timeout
+  while(!predicate() && Date.now()<end) {
+    if(errors.length) throw Error(errors.join('\n'))
+    await sleep(125)
+  }
+  assert.ok(predicate(),label)
+}
+async function open(browser,url,label) {
+  const page=await browser.newPage({viewport:{width:800,height:450}})
+  const stats={sent:0,received:0,closed:false,heavy:0}
+  page.on('console',m=>{if(m.type()==='error')errors.push(label+' '+m.text().slice(0,360))})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('request',req=>{
+    if(req.url().match(/^https?:/)&&!req.url().startsWith(base))errors.push('Unexpected origin')
+    if(req.url().includes('#'))errors.push('Key sent with request')
+  })
+  page.on('websocket',ws=>{
+    ws.on('framesent',()=>stats.sent++)
+    ws.on('framereceived',m=>{
+      stats.received++
+      if(m.payload.length>240)stats.heavy++
+    })
+    ws.on('close',()=>{stats.closed=true})
+  })
+  await page.goto(url)
+  await page.waitForSelector('#loading',{state:'detached'})
+  // Emulate copying inside an isolated page without touching the OS clipboard.
+  await page.evaluate(()=>{document.execCommand=cmd=>{
+    if(cmd!=='copy')return false
+    window.copiedInvite=document.activeElement?.value
+    return !!window.copiedInvite
+  }})
+  await page.waitForTimeout(1700)
+  const click=async(x,y)=>{await page.mouse.click(x,y);await page.waitForTimeout(680)}
+  const shot=async(name)=>{
+    if(captures)await page.screenshot({path:resolve(captures,name+'.png'),timeout:25000})
+  }
+  return {page,click,shot,stats}
+}
+async function party(browser) {
+  const h=await open(browser,base,'organizer')
+  await h.click(130,265) // host
+  await h.click(585,375) // open
+  await until(()=>h.stats.received>=4,'create browser lobby')
+  await sleep(2150)
+  await h.click(707,69)
+  await h.page.waitForFunction(()=>!!window.copiedInvite,null,{timeout:7500})
+  const link=await h.page.evaluate(()=>window.copiedInvite)
+  assert.ok(link.startsWith(base+'#') && /#[A-F0-9]{8}$/.test(link),'valid private link')
+  const g=await open(browser,link,'guest')
+  assert.ok(g.page.url()===base,'remove key from address bar')
+  await g.click(580,375)
+  await until(()=>g.stats.received>=3 && h.stats.received>=5,'two participants joined')
+  await sleep(2000)
+  await g.shot('guest-lobby')
+  const prev=g.stats.heavy
+  await h.click(590,398)
+  await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')
+  await sleep(2100)
+  await h.page.keyboard.press('Space')
+  await until(()=>g.stats.heavy>=prev+2,'new turn state on second browser')
+  await g.shot('guest-board')
+  assert.ok(!g.stats.closed&&!h.stats.closed)
+  await g.page.close()
+  await h.page.close()
+  console.log('PASS browser / private invite, guest lobby, launch and roll')
+}
+async function practice(browser,i) {
+  const h=await open(browser,base,'contest '+i)
+  await h.click(123,349) // Practice
+  await h.click(140+249*i,266)
+  await h.click(205,379) // Private online
+  await h.click(578,376)
+  await until(()=>h.stats.received>=4,'create practice lobby '+i)
+  await sleep(1900)
+  await h.click(600,395)
+  await until(()=>h.stats.heavy>0,'brief '+i)
+  await sleep(10600)
+  await h.page.keyboard.down('Space')
+  await h.page.keyboard.down('KeyD')
+  await sleep(1100)
+  await h.page.keyboard.up('KeyD')
+  await h.page.keyboard.press('KeyF')
+  await until(()=>h.stats.sent>28 && h.stats.heavy>28,'network play '+i)
+  await h.shot('contest-'+i)
+  await h.page.keyboard.up('Space')
+  assert.ok(!h.stats.closed)
+  await h.page.close()
+  console.log('PASS browser / '+['Hostile Takeover','Gem Rush','Two-Seater'][i]+' live input')
+}
+;(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:[
+    '--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
+  try {
+    if(!process.env.PRACTICE_ONLY)await party(browser)
+    if(process.argv.includes('--full'))for(let i=0;i<3;i++)await practice(browser,i)
+    assert.deepEqual(errors,[])
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e.message);process.exitCode=1})

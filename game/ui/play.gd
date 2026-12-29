@@ -63,8 +63,10 @@ func lobby() -> void:
 		button("players",Rect2(1175,34,184,48),"Players",false,true,21)
 	button("back",Rect2(1382,34,147,48),"Leave",false,true,21)
 	if online:
-		var show=room.mode=="host"
+		var show=room.manages()
 		var label=room.invite if not app.prefs.hide_key else "Hidden for streaming"
+		if show and room.endpoint!="" and not app.prefs.hide_key:
+			label="ROOM KEY     /     "+room.pin
 		if not show:
 			label="Connected    •    "+str(room.rtt)+" ms"
 		panel(Rect2(right,109,840,61),BLACK,13,2,STROKE)
@@ -108,12 +110,13 @@ func lobby() -> void:
 			copy="Two teammates share a wallet. Each character still gets their own turn."
 		paragraph(copy,right+13,top,746,24,SILVER)
 	var button_text="Play "+C.TITLES[l.practice] if l.practice>=0 else "Start match"
-	if room.authority():
+	if room.manages():
 		button("launch",Rect2(right,759,840,72),button_text,true,true,29,GOLD,true)
 	else:
 		lift(Rect2(right,759,840,72))
 		text("Waiting for the host to start…",right+20,794,800,26,WHITE,BOLD,M)
 	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
+	if room.endpoint!="": note="Private link   /   Share the invitation with people you trust"
 	text(note,right+2,864,824,19,SILVER,BODY,M)
 
 func waiting() -> void:

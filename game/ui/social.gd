@@ -94,7 +94,7 @@ func players() -> void:
 		var can_mute=not table.blocked.has(i)
 		button("mute",Rect2(x+39,454,293,59),"Unmute seat" if table.muted.has(i) else "Mute seat",false,can_mute,23)
 		button("block",Rect2(x+350,454,320,59),"Unblock device" if table.blocked.has(i) else "Block device",false,true,23)
-		if room.mode=="host":
+		if room.manages():
 			button("remove",Rect2(x+39,541,631,60),"Remove this device",true,true,23,HOT)
 			paragraph("All its seats return to bots and the invitation key changes. Other players stay connected.",x+40,659,612,21,SILVER)
 		elif player.group!=1:
