@@ -465,12 +465,25 @@ func setup(mode: String):
 		first.cd=0.785
 		s.arena.actors[1].p=Vector2(0.83,-0.6)
 		if count>=4: s.arena.actors[2].out=1.0
-	if mode in ["gem","seams"]:
+	if mode in ["gem","seams","lode","breakout","rockfall","dash","arrival"]:
 		m._stage("live",s.arena.duration)
 		for k in 315:m.tick(C.TICK,[],{})
 		for user in locals:
 			var avatar=s.arena.actors[user]
-			avatar.z=39.83 if mode=="gem" else [6.0,15.0,30.0,38.0][user]
+			avatar.z=39.83
+			if mode=="seams":avatar.z=[6.0,15.0,30.0,38.0][user]
+			if mode=="lode":avatar.z=[38.25,38.53,38.76,38.99][user]
+			if mode=="breakout":avatar.z=[39.02,39.13,39.26,39.40][user]
+			if mode=="dash":avatar.z=[39.51,39.68,39.83,39.96][user]
+			if mode=="rockfall":
+				s.arena.t=6.32
+				avatar.z=[39.32,39.49,39.52,39.96][user]
+			if mode=="arrival":avatar.z=39.98
+			if mode not in ["gem","seams"]:
+				avatar.lane=[2,0,1,2][user]
+				avatar.x=float(avatar.lane)
+				avatar.boom=0.0
+				avatar.last_hit=-1.0
 			avatar.score=floori(avatar.z)
 			avatar.rock=-1
 			avatar.hp=[0,0,0]

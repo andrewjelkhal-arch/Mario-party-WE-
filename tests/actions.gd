@@ -20,6 +20,7 @@ func check(ok: bool,what: String) -> void:
 
 func _initialize() -> void:
 	miners()
+	final_dash()
 	margins()
 	fighters()
 	rooftop_order()
@@ -83,6 +84,33 @@ func miners() -> void:
 	Mine.step(mine,{0:ALT,1:IDLE},C.TICK)
 	for k in 19: Mine.step(mine,{0:IDLE,1:IDLE},C.TICK)
 	check(f.score==7 and f.blasts==0,"blast buffered through pick recovery")
+
+# Move the fall across both sides of every possible last-row finish tick.
+# Compare the preview, including its guest packet, to the actual physics.
+func final_dash():
+	for depth in [Mine.ROWS,31]:
+		var mine=Mine.make([0],[[0]],-1,1)
+		mine.rows.resize(depth*3)
+		mine.actors[0].score=depth-Mine.FINAL_ROWS-1
+		check(not Mine.closing(mine),"don't ring before the last four rows")
+		mine.actors[0].score+=1
+		check(Mine.closing(mine),"warn other tunnels")
+		mine.actors[0].score=depth
+		for tick in range(1,ceili(1.0/(Mine.SPEED*C.TICK))+1):
+			for offset in [-1,0,1,2]:
+				var frame=tick+offset
+				if frame<1:continue
+				var run=mine.duplicate(true)
+				run.actors[0].z=depth+1.0-(tick-0.5)*C.TICK*Mine.SPEED
+				run.t=Mine.QUAKE_INTERVAL-(frame-0.5)*C.TICK
+				run.alarm=1
+				var guest=mine.duplicate(true)
+				var warned=Mine.threatened(run,run.actors[0])
+				check(Wire.unpack(guest,Wire.pack(run)) and Mine.threatened(guest,guest.actors[0])==warned,"guest final warning")
+				for j in tick:
+					Mine.step(run,{0:IDLE},C.TICK)
+					if run.actors[0].stun>0:break
+				check(warned==(not run.cleared) and warned==(frame<=tick),"final dash tick %d offset %d"%[tick,offset])
 
 func margins() -> void:
 	var Pace=preload("res://ui/mine_pace.gd")

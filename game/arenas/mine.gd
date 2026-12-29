@@ -54,6 +54,24 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 static func depth(s: Dictionary) -> int:
 	return s.rows.size()/3
 
+const FINAL_ROWS=4
+
+# The obstruction-free last row still advances at 60 Hz. If the roof
+# falls on the very tick the miner would arrive, the stun resolves first.
+# Leave a little headroom for the time/position rounding in a guest view.
+static func threatened(s: Dictionary,miner: Dictionary) -> bool:
+	if s.alarm<0:return false
+	if miner.score<depth(s):return true
+	var arrival=maxf(0.0,(depth(s)+1-miner.z)/SPEED)
+	var warning=QUAKE_INTERVAL-fmod(s.t,QUAKE_INTERVAL)
+	return warning<=ceili((arrival+0.00001)/C.TICK)*C.TICK+miner.stun+0.00001
+
+static func closing(s: Dictionary) -> bool:
+	var start=depth(s)-FINAL_ROWS
+	for i in s.actors:
+		if s.actors[i].score>=start:return true
+	return false
+
 static func hp_for(code: int) -> int:
 	return 2 if code==7 else code
 

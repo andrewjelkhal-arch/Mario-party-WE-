@@ -33,7 +33,7 @@ var tool: Node3D
 # even in the narrow, two-panel view. The angle is measured in camera space.
 const PICK_SLOPE=0.184
 var tool_bounds=PackedVector3Array()
-var token: Node3D
+var token=preload("res://view/treasure.gd").new()
 var warning: Node3D
 var hazard: Node3D
 var dust=Particles.new()
@@ -123,9 +123,8 @@ func setup(aspect: float,quarter: bool=false) -> void:
 	for k in 10:
 		var rock=S.drum(warning,Vector3(0,0,0),0.41,0.26,0.62,WALLS[k%5],"satin",6)
 		rock.rotation=Vector3(k*1.6,k*2.54,k*0.765)
-	token=S.group(self)
-	_cut_gem()
-	_point(token,Vector3.UP,5.6,"44ffde",2.56)
+	add_child(token)
+	token.build()
 	add_child(dust)
 	dust.setup(42)
 	dust.filter=_clear_signs
@@ -150,35 +149,6 @@ func _strata(z: float,t: float) -> void:
 	rim_light.light_color=env.fog_light_color.lightened(0.23)
 	var glow=LAMPS[layer].lerp(LAMPS[layer+1],f)
 	terrain.travel(z,0.0 if reduced else t,glow,CRYSTALS[layer].lerp(CRYSTALS[layer+1],f))
-
-func _cut_gem() -> void:
-	# Offset the smaller top ring half a face from the girdle. Solid colors
-	# keep even the smallest facets legible in split-screen and on WebGL.
-	var facets=SurfaceTool.new()
-	facets.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in 9:
-		var angle=TAU*j/9
-		var start=Vector3.BACK.rotated(Vector3.UP,angle)*1.19+Vector3.UP*0.13
-		var end=Vector3.BACK.rotated(Vector3.UP,angle+TAU/9)*1.19+Vector3.UP*0.13
-		var low=Vector3.BACK.rotated(Vector3.UP,angle-PI/9)*0.59+Vector3.UP*0.62
-		var high=Vector3.BACK.rotated(Vector3.UP,angle+PI/9)*0.59+Vector3.UP*0.62
-		_facet(facets,start,end,Vector3.DOWN*1.16,["00c4a2","00facc","00879c"][j%3])
-		_facet(facets,end,start,high,["32fcd2","baffef","59ffdb"][j%3])
-		_facet(facets,start,low,high,"ecffdc" if j%3==1 else "15dca1")
-		_facet(facets,low,Vector3.UP*0.62,high,"cbffee")
-		S.bar(token,Vector3.DOWN*1.16,start,0.016,"ddfffc","lit",6)
-		S.bar(token,start,end,0.017,"90ffee","lit",6)
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=facets.commit()
-	var mat=S.paint("ffffff","flat").duplicate()
-	mat.vertex_color_use_as_albedo=true
-	mat.vertex_color_is_srgb=true
-	mesh.material_override=mat
-	token.add_child(mesh)
-
-func _facet(facets: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,hex: String) -> void:
-	facets.set_color(Color(hex))
-	for point in [a,b,c]:facets.add_vertex(point)
 
 func _point(parent: Node3D,pos: Vector3,radius: float,color: String,power: float) -> OmniLight3D:
 	var n=OmniLight3D.new()
@@ -293,12 +263,8 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				medallion.position=wall.base.position+Vector3(0.785 if k==0 else -0.785,1.542,0.824)
 			if blink and not reduced:
 				wall.base.position.x+=sin(t*87)*0.061
-	token.visible=damp_z>Mine.depth(s)-5
-	if token.visible:
-		var glint=0.0 if reduced else sin(t*5)*0.115
-		token.position=Vector3(0,1.92+glint,(damp_z-Mine.depth(s)-1)*DEPTH)
-		token.rotation.y=t*(0.58 if reduced else 1.63)
-		token.scale=Vector3.ONE*lerpf(1.16,1.49,smoothstep(Mine.depth(s)-0.26,Mine.depth(s)+0.75,damp_z))
+	token.advance(damp_z-Mine.depth(s)-1,t,reduced)
+	lane.visible=a.score<Mine.depth(s) or Mine.threatened(s,a)
 	lane.position.x=(damp_x-1)*SPAN
 	var jitter=0.0 if reduced else a.stun*0.135+a.boom*0.31
 	var bob=0.0 if reduced else sin(t*6)*0.022+jitter*sin(t*56)
@@ -314,10 +280,11 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	flash.position.x=lane.position.x
 	_protect_signs()
 	dust.step(dt)
-	hazard.visible=s.alarm>=0
+	var warned=Mine.threatened(s,a)
+	hazard.visible=warned
 	if hazard.visible:
 		hazard.position.x=(s.alarm-1)*SPAN
-	warning.visible=s.alarm>=0 or a.stun>0.69
+	warning.visible=warned or a.stun>0.69
 	if warning.visible:
 		if s.alarm>=0:
 			warning.position.x=(s.alarm-1)*SPAN
@@ -337,6 +304,9 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	if reduced:
 		impact*=0.34
 	_swing_pick(t,impact)
+	if a.score==Mine.depth(s):
+		var clear=smoothstep(0.0,0.31,damp_z-Mine.depth(s))
+		tool.position.y-=clear*1.26
 	for k in 3:
 		cross[k]=camera.unproject_position(Vector3((k-1)*SPAN,2.89,pos.z))/camera.get_viewport().get_visible_rect().size
 	target=cross[a.lane]
