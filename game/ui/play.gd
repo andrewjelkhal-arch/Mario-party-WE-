@@ -1,19 +1,7 @@
-extends "res://ui/lobby_rules.gd"
+extends "res://ui/bulletin.gd"
 ## Cast selection, city turns, portfolio and markets.
 const Auction=preload("res://core/auction.gd")
 const Pad=preload("res://controls.gd")
-const Ledger=preload("res://core/ledger.gd")
-const Col=Ledger.Field
-const Type=Ledger.Kind
-
-func id_name(s: Dictionary,i: int,short_name: bool=false) -> String:
-	return "P"+str(i+1) if short_name else s.seats[i].name
-
-func team(s: Dictionary,i: int) -> String:
-	if not s.duo:
-		return s.seats[i].name
-	var seat=B.holder(s,s.seats[i].team)
-	return s.seats[seat].name+" & "+s.seats[seat+1].name
 
 func side_name(s: Dictionary,k: int) -> String:
 	var pair=s.contest.sides[k]
@@ -424,7 +412,7 @@ func board(s: Dictionary) -> void:
 	if s.phase=="roll" and not s.projects.is_empty() and i in app.room.seats:
 		tag="CITY PERMIT"
 	if s.phase=="notice":
-		tag="CITY DESK"
+		tag="CARD DRAW" if s.notice_key=="card" else "CITY DESK"
 	elif s.phase=="move":
 		tag="ON THE MOVE"
 	banner(tag,x+24,y-4,166,col)
@@ -521,22 +509,23 @@ func board(s: Dictionary) -> void:
 				_claim_notice(s,x,y,w)
 				return
 			var accent=HOT if s.notice_key in ["audit","duel"] else GOLD if s.notice_key in ["card","cash"] else COOL
-			var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","home":"YOUR PROPERTY","market":"SIDE MARKET"}
-			banner(note[s.notice_key],a,by+13,205,accent)
-			text(s.title.to_upper(),a,by+80,bw,45,WHITE,BIG)
-			paragraph(s.body,a,by+138,bw,25,SILVER)
-			if s.notice_key=="market":
-				for j in 3:
-					die(Vector2(a+44+j*93,y+409),s.market.dice[j],53)
-				var payout=0
-				for j in app.room.seats:
-					if j in s.market.won:
-						payout+=C.PROP_PAY
-				text("Local return   "+plus(payout),a,y+472,bw,23,COOL,BOLD,M)
+			var line=Ledger.latest(s)
+			if s.notice_key=="card" and app.stage.bulletin and app.inspection.visible_lot(s.phase,t,use_mouse)<0 and not line.is_empty() and line[Col.KIND]==Type.EVENT:
+				_front_page(s,app.stage.bulletin)
+				_headline_result(s,line,a,y+143,bw)
 			else:
-				sparkle(Vector2(mid,y+427),26,accent)
-				for k in [-1,1]:
-					sparkle(Vector2(mid+49*k,y+427),9,accent)
+				var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","home":"HOME TURF","market":"SIDE MARKET"}
+				banner(note[s.notice_key],a,by+12,205,accent)
+				text(s.title.to_upper(),a,by+74,bw,45,WHITE,BIG)
+				paragraph(s.body,a,by+128,bw,24,SILVER)
+				if s.notice_key=="market":
+					_forecast_result(s,line,a,y,bw)
+				elif not _quick_result(s,line,a,y+385,bw):
+					if s.notice_key=="card" and app.stage.bulletin:
+						draw_texture_rect(app.stage.bulletin.get_texture(),Rect2(mid-58,y+378,116,116),false)
+					else:
+						sparkle(Vector2(mid,y+442),26,accent)
+						for k in [-1,1]:sparkle(Vector2(mid+49*k,y+442),9,accent)
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
@@ -884,7 +873,7 @@ func _deed(s: Dictionary) -> void:
 			at+=43
 	var heading=C.DISTRICTS[space.district][0] if space.type=="lot" else "City stop" if space.type=="civic" else "Event"
 	text(heading.to_upper(),x+20,y+26,220,18,color,BOLD)
-	var tag="CLICK TO PIN" if lens.pinned<0 else "PINNED"
+	var tag=("TAP TO PIN" if app.pointer_mode()==Surface.TOUCH else "CLICK TO PIN") if lens.pinned<0 else "PINNED"
 	text(tag,x+238,y+26,108,15,SILVER,BOLD,R)
 	text(space.name.to_upper(),x+20,y+64,325,41,WHITE,BIG)
 	if space.type!="lot":
@@ -900,45 +889,39 @@ func _deed(s: Dictionary) -> void:
 
 func _money(s: Dictionary) -> void:
 	var lens=app.inspection
-	if lens.transfers.is_empty():
-		return
+	if lens.transfers.is_empty() and lens.flights.is_empty():return
 	var width=minf(278,1546.0/s.seats.size())
 	var start=(1600-width*s.seats.size())*0.5
 	var single=width*(2.0 if s.duo else 1.0)
-	var receipts=lens.transfers
-	lens.transfers=receipts.filter(func(d):return t-d.at<1.78)
-	var sources=receipts.filter(func(d):return d.money<0)
-	var targets=receipts.filter(func(d):return d.money>0)
-	for d in lens.transfers:
-		var elapsed=maxf(0.0,t-d.at)
-		var center=start+(float(d.j)+0.5)*single
-		var origin=Vector2(center,793)
-		var finish=app.stage.projected(app.stage.points[d.lot]+Vector3.UP*0.82)
-		var positive=d.money>0
-		var color=COOL if positive else HOT
-		var move=not app.prefs.motion
-		var raised=19.0*(1.0-exp(-elapsed*8)) if move else 12.0
-		var top=712-raised
-		if not positive and not targets.is_empty():
-			finish=Vector2(start+(float(targets[0].j)+0.5)*single,785)
-		if positive:
-			origin=Vector2(638,273)
-			finish=Vector2(center,793)
-		var flow=move and elapsed<1.12 and (not positive or sources.is_empty())
-		if flow:
+	lens.transfers=lens.transfers.filter(func(d):return t-d.at<1.78)
+	lens.flights=lens.flights.filter(func(d):return t-d.at<1.12)
+	if not app.prefs.motion:
+		# Draw every flight before the counters. Never connect consecutive
+		# receipts just because one was a gain and one was a loss.
+		for d in lens.flights:
+			var via=Vector2(638,273)
+			if d.site>=0:via=app.stage.projected(app.stage.points[d.site]+Vector3.UP*0.82)
+			var origin=via if d.src<0 else Vector2(start+(d.src+0.5)*single,790)
+			var finish=via if d.dst<0 else Vector2(start+(d.dst+0.5)*single,790)
 			for k in 5:
-				var u=clampf((elapsed-k*0.073)/0.75,0,1)
-				if u<=0 or u>=1: continue
+				var u=clampf((t-d.at-k*0.073)/0.75,0,1)
+				if u<=0 or u>=1:continue
 				var pos=origin.lerp(finish,u)
 				pos.y-=sin(u*PI)*(146+5*k)
 				coin(pos,10+1.5*sin(u*TAU*3))
+	for d in lens.transfers:
+		var elapsed=maxf(0.0,t-d.at)
+		var center=start+(float(d.j)+0.5)*single
+		var color=COOL if d.money-d.debt>=0 else HOT
+		var raised=12.0 if app.prefs.motion else 19.0*(1.0-exp(-elapsed*8))
 		var opacity=1.0-smoothstep(1.4,1.75,elapsed)
-		var label=plus(d.money)
-		var extent=156 if s.duo else 103
+		var extent=154 if s.duo or d.debt else 103
 		var zx=center-extent*0.5
-		var yy=top
+		var yy=712-raised
 		panel(Rect2(zx,yy,extent,43),Color(BLACK,opacity),12,2,Color(color,opacity))
-		text(("Team  " if s.duo else "")+label,zx+4,yy+20,extent-8,24,Color(color,opacity),BOLD,M)
+		var label=("Team  " if s.duo else "")+plus(d.money)
+		if d.debt:label=(plus(d.money)+"  •  " if d.money else "")+"Loan "+plus(d.debt)
+		text(label,zx+5,yy+20,extent-10,24,Color(color,opacity),BOLD,M)
 
 func _lesson_hint(s: Dictionary) -> void:
 	var title="Your first deal"

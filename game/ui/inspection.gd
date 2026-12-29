@@ -8,7 +8,12 @@ var hover=-1
 var changed=0.0
 var dismissed=-1
 var last=[]
+var owed=[]
 var transfers=[]
+var flights=[]
+const Ledger=preload("res://core/ledger.gd")
+const Kind=Ledger.Kind
+const F=Ledger.Field
 var in_board=false
 
 func reset() -> void:
@@ -17,6 +22,8 @@ func reset() -> void:
 	pinned=-1
 	changed=0.0
 	transfers.clear()
+	flights.clear()
+	owed.clear()
 	last.clear()
 	in_board=false
 
@@ -30,13 +37,45 @@ func phase(s: Dictionary,t: float,on_board: bool) -> void:
 		hover=-1
 		changed=t
 	var now=s.accounts.map(func(a):return a.cash)
+	var debt=s.accounts.map(func(a):return a.debt)
 	if last.size()==now.size():
+		# A label reports the wallet change. A coin goes from the real
+		# payer to the real payee. A lap and a bill can happen at once.
+		var entries=s.get("ledger",[])
+		for at in range(entries.size()-1,-1,-1):
+			var line=entries[at]
+			if line[F.EPOCH]!=s.epoch:break
+			_routes(s,line,t)
 		for j in now.size():
-			if last[j]!=now[j]:
+			if last[j]!=now[j] or owed[j]!=debt[j]:
 				transfers=transfers.filter(func(d):return d.j!=j)
-				var lot=s.built if s.phase=="move" and s.built>=0 else s.seats[s.turn].pos
-				transfers.append({"j":j,"money":now[j]-last[j],"at":t,"lot":lot})
+				transfers.append({"j":j,"money":now[j]-last[j],"debt":debt[j]-owed[j],"at":t})
 	last=now
+	owed=debt
+
+func _flight(src: int,dst: int,site: int,amount: int,t: float) -> void:
+	if amount>0:
+		flights.append({"src":src,"dst":dst,"site":site,"value":amount,"at":t})
+
+func _routes(s: Dictionary,line: PackedInt32Array,t: float) -> void:
+	var kind=line[F.KIND]
+	if kind in [Kind.AUCTION,Kind.FORECAST,Kind.DUEL,Kind.FINALE]:return
+	var who=s.seats[line[F.WHO]].team
+	var peer=line[F.OTHER]
+	var tag=line[F.TAG]
+	var d=Ledger.change(line,who)
+	if kind in [Kind.BUY,Kind.BUILD]:
+		_flight(who,-1,line[F.LOT],-d.cash,t)
+	elif kind==Kind.RENT or (kind==Kind.EVENT and tag==4):
+		if peer>=0:_flight(who,s.seats[peer].team,-1,-d.cash,t)
+	elif kind==Kind.EVENT and tag==6:
+		for wallet in s.accounts.size():
+			if wallet!=who:_flight(wallet,who,-1,-Ledger.change(line,wallet).cash,t)
+	elif d.cash<0:
+		_flight(who,-1,8 if kind==Kind.TAX else -1,-d.cash,t)
+	elif d.cash>d.debt:
+		var site=0 if kind==Kind.PAYDAY else 24 if kind==Kind.RELIEF else -1
+		_flight(-1,who,site,d.cash-d.debt,t)
 
 func cycle(s: Dictionary,direction: int) -> void:
 	if not in_board:

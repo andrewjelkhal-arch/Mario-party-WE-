@@ -12,6 +12,7 @@ const F=L.Field
 const K=L.Kind
 const Checkpoint=preload("res://core/checkpoint.gd")
 const Bills=B.Bills
+const Inspection=preload("res://ui/inspection.gd")
 var checks=0
 var failures=0
 var most=0
@@ -29,6 +30,16 @@ func check(ok: bool,why: String) -> void:
 
 func apply_line(s: Dictionary,books: PackedInt32Array,line: PackedInt32Array) -> void:
 	kinds[line[F.KIND]]=true
+	if line[F.KIND] not in [K.AUCTION,K.FORECAST,K.DUEL,K.FINALE]:
+		var view=Inspection.new()
+		view._routes(s,line,0.0)
+		for j in s.accounts.size():
+			var receipts=0
+			for arc in view.flights:
+				if arc.src==j:receipts-=arc.value
+				if arc.dst==j:receipts+=arc.value
+			var impact=L.change(line,j)
+			check(receipts==impact.cash-impact.debt,"coin paths reconcile to paid amounts")
 	if line[F.KIND]==K.EVENT:events[line[F.TAG]]=true
 	for j in s.accounts.size():
 		var amount=L.change(line,j)
@@ -153,6 +164,30 @@ func special() -> void:
 			if event==7 and option:
 				check(line[F.LOT]>=0,"identify the upgraded property")
 
+func crossed_payday() -> void:
+	var model=Model.new()
+	model.start(6,true,4,127788)
+	var s=model.s
+	s.turn=1
+	s.from=31
+	s.die=5
+	s.passed=true
+	s.accounts[0].debt=C.LOAN
+	model.deck=[1]
+	var lens=Inspection.new()
+	lens.phase(s,0.0,true)
+	model._arrive()
+	lens.phase(s,2.1,true)
+	check(lens.flights.size()==2 and lens.transfers.size()==1,"two payments, one label")
+	var d=lens.transfers[0]
+	check(d.j==0 and d.money==C.PAYDAY-C.EVENT_EXPENSE-C.LOAN and d.debt==-C.LOAN,"cash and loan both accounted for")
+	check(lens.flights[0].src==0 and lens.flights[0].value==C.EVENT_EXPENSE,"the city receives expenses")
+	check(lens.flights[1].dst==0 and lens.flights[1].site==0 and lens.flights[1].value==C.PAYDAY,"Payday reaches the same wallet")
+	lens.phase(s,2.8,false)
+	check(lens.last.is_empty() and lens.owed.is_empty() and lens.flights.is_empty() and lens.transfers.is_empty(),"clear during a different activity")
+	lens.phase(s,3.1,true)
+	check(lens.flights.is_empty(),"do not replay past transactions on reconnect")
+
 func damaged_book() -> void:
 	var m=Model.new()
 	m.start(8,false,12,1351426)
@@ -254,6 +289,7 @@ func _initialize() -> void:
 			if C.allowed(count,duo):
 				for k in 2:run_game(count,duo,18774+count*812+k*1040)
 	forecasts()
+	crossed_payday()
 	special()
 	damaged_book()
 	check(bytes<Room.MAX_DOWN,"full statements fit on the wire")

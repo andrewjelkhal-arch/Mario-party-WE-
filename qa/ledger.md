@@ -6,6 +6,8 @@ The cash, property and debt columns show changes. Net worth changes by cash plus
 
 An earlier format-2 checkpoint can still have up to eight aggregate receipts. It keeps them on resume. The ledger starts at the first whole transaction recorded by the new build. Earlier unrecorded transactions and individual disputes cannot be recovered. When a saved market lacks a starting balance, it can still settle, but there is no invented ledger entry.
 
+The Bullion Post shows the settled wallet impact for a headline. For a merger the numbers are the two changes in property value. With a grant, only a sold permit generates cash. If an inspector is open the headline moves to the side until the inspector closes. Cash labels above the wallets show the combined change when passing Payday and drawing a bill. Coins still travel separately for each payment. The forecast result counts each local wallet once, even if both partners are sitting at this screen.
+
 ## Repeatable checks
 
 - [Ledger tests](../tests/ledger.gd), part of `npm test`, run twenty 15-round schedules across all table sizes and both modes. Arenas are shortened for this accounting check. An independent set of balances must match each purchase, sale, transfer, grant, loan, contest settlement and end-of-round total. All ten event cards and both grant and merger fallbacks have dedicated fixtures. The 495 archived receipts matched their originals. The largest result in this sample was 44,332 bytes before compression.

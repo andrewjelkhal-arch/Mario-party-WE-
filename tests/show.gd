@@ -34,6 +34,10 @@ func setup(mode: String):
 		app.pad.bindings[0]=[KEY_PAGEUP,KEY_PAGEDOWN,KEY_A,KEY_D,KEY_HOME,KEY_SPACE]
 		app.pad.bindings[1]=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_INSERT]
 	else:app.pad.reset()
+	var wanted=-1
+	if mode.begins_with("event"):
+		wanted=int(mode.trim_prefix("event"))
+		mode="card_event"
 	var cast=[]
 	if mode.begins_with("pair"):
 		cast=[int(mode[4]),int(mode[5])]
@@ -286,6 +290,46 @@ func setup(mode: String):
 				m._land()
 				m._challenge()
 			"news":m._event()
+			"card_event","scuttled","sold_permit","bill_debt","paid_event","inspect_event":
+				s.turn=0
+				s.seats[0].pos=4
+				if mode in ["scuttled","sold_permit"]:
+					for lot in s.lots:lot.owner=-1
+					wanted=5 if mode=="scuttled" else 7
+				if mode in ["bill_debt","inspect_event"]:
+					s.accounts[0].cash=0
+					s.accounts[0].debt=105
+					wanted=2
+				if mode=="paid_event":
+					s.from=31
+					s.die=5
+					s.passed=true
+					wanted=1
+				app.inspection.phase(s,2.93,true)
+				m.deck=[wanted]
+				if mode=="paid_event":m._arrive()
+				else:m._event()
+				s.timer-=0.88
+			"split_forecast","missed_forecast","market_skip","payday","relief","home_turf":
+				s.turn=0
+				s.seats[0].pos=16
+				if mode=="payday":
+					s.from=31
+					s.die=1
+					s.passed=true
+					m._arrive()
+				elif mode=="relief":
+					s.seats[0].pos=24
+					m._land()
+				elif mode=="home_turf":
+					s.seats[0].pos=1
+					s.lots[1].level=C.MAX_LEVEL
+					m._land()
+				else:
+					m._land()
+					for j in count:m.decide(j,s.epoch,"prop",j%2 if mode=="split_forecast" else 1 if mode=="missed_forecast" else -1)
+					if s.phase=="market":m._market_result()
+				s.timer-=0.85
 			"move":
 				m._roll()
 				s.timer-=C.MOVE_START*0.82
@@ -453,6 +497,8 @@ func setup(mode: String):
 		app.room.mode="host"
 		app.room.table.reports[4]=[2]
 		app.show_menu("players")
+	elif mode=="inspect_event":
+		app.inspection.pinned=14
 	elif mode=="inspect":
 		app.inspection.pinned=15
 	elif mode=="transfer":
