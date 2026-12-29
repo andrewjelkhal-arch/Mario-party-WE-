@@ -442,7 +442,7 @@ func setup(mode: String):
 		if mode=="cheer_call":
 			for k in 3:app.room.table.bubbles[k]={"code":k,"start":app.room.ticks-k}
 		return
-	if mode=="reel":
+	if mode in ["reel","shot","cutend","farshot"]:
 		m._stage("live",s.arena.duration)
 		app.goto("match")
 		while s.phase=="live":
@@ -451,8 +451,14 @@ func setup(mode: String):
 		m._after_game()
 		app._sync()
 		app._watch(0)
-		while app.reel.playhead<app.reel.clip.moment.moment_at-0.207:
-			app.reel.advance(C.TICK)
+		app.reel.wide=mode=="farshot"
+		var at=app.reel.clip.moment.moment_at+(-0.207 if mode=="reel" else 0.143)
+		if mode=="cutend":at=app.reel.clip.end
+		app._seek(at)
+		if mode!="cutend":
+			app.reel.paused=false
+			app.reel.hold=0.0
+		else:app.ui.focus="replay_cut"
 		return
 	if mode=="charge":
 		m._stage("live",s.arena.duration)

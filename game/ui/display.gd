@@ -315,6 +315,37 @@ func details(s: Dictionary) -> void:
 				text(value,963+[0,191,300,403][j],y,[183,104,98,125][j],mini(22,row_size-1),Color(C.DISTRICTS[space.district][1]) if j==0 else WHITE,BOLD,L if j==0 else R)
 	text("Net worth includes real estate and outstanding wagers, less debt. Select a player to inspect their holdings.",67,858,1462,22,SILVER)
 
+var cast_tags=preload("res://ui/shot_labels.gd").new()
+
+func _subjects(drive,saved: bool) -> void:
+	var labels=cast_tags.show(drive,app.stage,saved)
+	for label in labels:
+		var accent=pc(label.seats[0])
+		for segment in label.parts:
+			stroke(segment[0],segment[1],BLACK,6)
+			stroke(segment[0],segment[1],accent,3)
+		if label.dot:
+			draw_circle(label.point,6.0,BLACK,true,-1,true)
+			draw_circle(label.point,4.0,accent,true,-1,true)
+	for label in labels:
+		var rect=label.box
+		var span=rect.size.x/label.seats.size()
+		panel(rect.grow(2),BLACK,12)
+		for j in label.seats.size():
+			var k=label.seats[j]
+			var field=Rect2(rect.position+Vector2(j*span,0),Vector2(span,rect.size.y)).grow(-1)
+			var single=label.seats.size()==1
+			var tint=pc(k)
+			var x=field.position.x
+			var y=field.get_center().y
+			panel(field,tint,9)
+			var title=_fighter(drive.state,k)
+			if single:
+				panel(Rect2(x+4,y-14,38,28),BLACK,7)
+				text("P%d"%(k+1),x+5,y-1,36,19,tint,BOLD,M)
+			var pad=44 if single else 2
+			text(title,x+pad,y-1,field.size.x-pad-3,22,BLACK,BOLD,M)
+
 func cinema() -> void:
 	var drive=app.reel
 	var clip=drive.clip
@@ -341,57 +372,33 @@ func cinema() -> void:
 		stroke(Vector2(800,0),Vector2(800,900),BLACK,6)
 		for i in app.stage.areas:
 			var rect=app.stage.areas[i]
-			var x=rect.position.x+249
-			var y=171
 			var player=a.actors[i]
-			panel(Rect2(x,y,304,65),NAVY,15,2,pc(i))
+			var rich=a.get("special",false)
+			var crew=s.contest.sides[player.side]
+			var joint=rich and crew.size()>1
+			var width=466 if joint else 312
+			var x=rect.get_center().x-width*0.5
+			var y=171
+			panel(Rect2(x,y,width,65),NAVY,15,2,pc(i))
 			avatar(s.seats[i].face,i,Vector2(x+38,y+31),24)
 			var name_text=s.seats[i].name if i!=s.contest.proxy else "Temp"
-			text(name_text,x+78,y+29,112,22,pc(i),BOLD)
-			var record="%d gold"%player.gold if a.get("special",false) else str(player.score)+" / "+str(Dig.depth(a))
-			text(record,x+187,y+30,95,20,WHITE,BOLD,R)
-			valuebar(Rect2(x+70,y+51,213,6),player.z/(Dig.depth(a)+1),pc(i))
+			text(name_text,x+78,y+29,108,22,pc(i),BOLD)
+			var record="%d gold"%player.gold if rich else str(player.score)+" / "+str(Dig.depth(a))
+			text(record,x+191,y+30,100,20,WHITE,BOLD,R)
+			if joint:
+				var gold=0
+				for k in crew:gold+=a.actors[k].gold
+				banner("Team    %d"%gold,x+312,y+27,135,GOLD,BLACK,19)
+			valuebar(Rect2(x+70,y+51,width-92,6),player.z/(Dig.depth(a)+1),pc(i))
 	else:
-		var seen={}
-		for k in [event.i,event.j]:
-			if k<0 or seen.has(k):
-				continue
-			var actor=a.actors[k]
-			var node=app.stage.actors[k].root if clip.game==0 else app.stage.cars[actor.side].root
-			if clip.game==0 and actor.out>0.47:
-				continue
-			var p=node.position+Vector3.UP*(2.77 if clip.game==0 else 1.85)
-			var cam=app.stage.camera
-			if cam.is_position_behind(p):
-				continue
-			var tag=cam.unproject_position(p)*Vector2(1600,900)/cam.get_viewport().get_visible_rect().size
-			if not Rect2(92,160,1416,485).has_point(tag):
-				continue
-			if not seen.is_empty() and tag.distance_to(seen.values()[0])<149:
-				continue
-			seen[k]=tag
-			slash(Rect2(tag.x-70,tag.y-18,140,36),pc(k),6.0)
-			var label=s.seats[k].name if k!=s.contest.proxy else "Temp"
-			text(label,tag.x-66,tag.y-1,132,21,BLACK,BOLD,M)
+		_subjects(drive,saved)
 	var end=drive.playhead>=clip.end
-	var response={"wave":"Golden parachute","rescue":"Saved by the rig","fall":"Going down!",
-		"hit":"Shoved","counter":"Counter!","smash":"Road clear","crash":"Pileup!",
-		"stopped":"Shockwave blocked!","vault":"Safe landing?","brace":"Held the line!",
-		"ring":"Time in the ring","gate":"Gate secured!","seam":"Struck gold!","exit":"Exit bonus!",
-		"play":"In play","lead":"Late lead change!","tie":"Too close to call","photo":"Photo finish",
-		"mark":"P%d    /    %s"%[event.i+1,"Temp" if event.i==s.contest.proxy else s.seats[event.i].name],
-		"finish":"Race for the gem" if clip.game==1 and not a.get("special",false) else "Closing seconds"}
-	var headline=info.summary.name+(" win" if " & " in info.summary.name else " wins") if end else response.get(event.what,"Closing seconds")
-	if end and info.summary.get("tie",false):headline="Dead heat!"
-	if end and info.summary.get("unfinished",false):headline="Bookmarked play"
+	var copy=preload("res://replay/call.gd").copy(drive)
 	var lower=767 if saved else 697
-	var sub=info.summary.outcome if end else ""
-	if not end and s.contest.rig>=0:
-		sub=s.seats[s.contest.rig].name+" rigged the game    /    "+C.perk(clip.game,a.twist,a.special)
-	if not sub.is_empty():
-		text(sub,165,lower+45,1270,24,GOLD,BOLD,M,5)
-	if end or absf(drive.playhead-event.moment_at)<1.14 or event.what in ["mark","finish","play"]:
-		text(headline.to_upper(),138,lower-14,1324,65,WHITE,BIG,M,7)
+	if not copy.detail.is_empty():
+		text(copy.detail,165,lower+45,1270,24,GOLD,BOLD,M,5)
+	if not copy.line.is_empty():
+		text(copy.line.to_upper(),138,lower-14,1324,65,WHITE,BIG,M,7)
 	if saved:
 		return
 	var bar=drive.TIMELINE

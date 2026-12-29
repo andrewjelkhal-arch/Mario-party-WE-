@@ -122,6 +122,9 @@ case "${1:-all}" in
         check_godot --script ../tests/treasure.gd
         cat "$out"
         grep -q '^PASS treasure' "$out"
+        check_godot --script ../tests/orbit.gd
+        cat "$out"
+        grep -q '^PASS orbit' "$out"
         ;;
     graphics)
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/parts.gd > "$out" 2>&1
