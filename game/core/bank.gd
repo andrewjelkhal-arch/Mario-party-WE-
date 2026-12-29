@@ -44,6 +44,11 @@ static func worth(s: Dictionary, seat: int) -> int:
 	for j in C.SPACES:
 		if same(s, s.lots[j].owner, seat):
 			total += value(s, j)
+	# A dice prediction is also escrow until the roll is revealed. Passing
+	# is a negative pick. Both partners may have open tickets.
+	if s.get("phase")=="market":
+		for who in s.seats.size():
+			if same(s,who,seat) and s.market.picks.get(who,-1)>=0:total+=C.PROP_COST
 	for bet in s.bets:
 		if not bet.private and same(s, bet.seat, seat):
 			total += bet.amount

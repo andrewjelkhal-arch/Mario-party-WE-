@@ -6,6 +6,7 @@ const B=preload("res://core/bank.gd")
 const Arena=preload("res://arenas/contest.gd")
 const Wire=preload("res://network/wire.gd")
 const Auction=preload("res://core/auction.gd")
+const Ledger=preload("res://core/ledger.gd")
 
 static func _index(value,limit: int,first: int=0) -> bool:
 	return value is int and value>=first and value<limit
@@ -148,7 +149,7 @@ static func board(s: Dictionary,hidden: Dictionary) -> bool:
 # that drives the board, the HUD and the camera must pass the same checks
 # as a local restore. Only the authority checks private state.
 static func _public(s: Dictionary) -> bool:
-	if not _city(s) or not _markets(s) or not _receipts(s) or not _contest(s):return false
+	if not _city(s) or not _markets(s) or not _receipts(s) or not _contest(s) or not Ledger.valid(s):return false
 	if s.phase=="finish":
 		var champions=s.finalists if s.practice>=0 else B.champions(s)
 		return not champions.is_empty() and s.champions==champions and s.winner==champions.front()

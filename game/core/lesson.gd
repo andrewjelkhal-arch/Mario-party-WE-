@@ -38,7 +38,9 @@ func decide(i: int,epoch: int,cmd: String,option: int=0,value: int=0) -> bool:
 		if s.phase=="buy" and cmd=="pass":
 			s.lesson_role="challenger"
 			s.seats[1].pos=LOT
+			var prior=Ledger.capture(s)
 			B.buy(s,1,LOT)
+			Ledger.post(s,prior,Ledger.Kind.BUY,1,-1,LOT)
 			_news("Vix bought it","You passed on the property. Now Vix wants %d rent. You can pay or call for a duel."%B.rent(s,LOT),"duel","advance",true)
 			return true
 		if s.phase=="buy" and cmd=="buy":

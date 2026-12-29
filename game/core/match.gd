@@ -6,6 +6,7 @@ const B = preload("res://core/bank.gd")
 const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
 const Auction=preload("res://core/auction.gd")
+const Ledger=preload("res://core/ledger.gd")
 var seated=[]
 # A local preference. Never part of the guest protocol or a live simulation.
 var extra_time=false
@@ -45,7 +46,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	s.merge({"epoch":0,"skill":clampi(skill,0,C.DIFFICULTY.size()-1),"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
 		"sale":{},"next_sale":1,"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
-		"contest":{},"arena":{},"settlement":{},"receipts":[],"contract":{},"market":{},"passed":false,
+		"contest":{},"arena":{},"settlement":{},"receipts":[],"ledger":[],"contract":{},"market":{},"passed":false,
 		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"priority":[],"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
 		venues[practice]=int(alternate)+int(special)*2
@@ -179,7 +180,9 @@ func _arrive() -> void:
 	# log and position together when all clients have seen the roll.
 	s.seats[s.turn].pos=(s.from+s.die)%C.SPACES
 	if s.passed:
+		var prior=Ledger.capture(s)
 		B.credit(s,s.turn,C.PAYDAY)
+		Ledger.post(s,prior,Ledger.Kind.PAYDAY,s.turn)
 		_log("%s passed Payday  +%d" % [s.seats[s.turn].name,C.PAYDAY])
 	_land()
 
@@ -226,10 +229,12 @@ func _list(index: int) -> void:
 	_stage("sale",C.SALE_WINDOW)
 
 func _hammer() -> void:
+	var prior=Ledger.capture(s)
 	var sold=Auction.settle(s,sealed)
 	var lot=C.space(s.sale.lot)
 	var text="%s stays on the market. No commission."%lot.name
 	if sold:
+		Ledger.post(s,prior,Ledger.Kind.AUCTION,s.sale.winner,s.sale.seller,s.sale.lot)
 		text="%s takes %s for %d. %s earns %d."%[s.seats[s.sale.winner].name,lot.name,
 			s.sale.price,s.seats[s.sale.seller].name,s.sale.commission]
 	s.title="Sold!" if sold else "No bids"
@@ -243,14 +248,19 @@ func _civic(index: int) -> void:
 		0:
 			_news("Payday","%s collects %d. The printers are still warm." % [name,C.PAYDAY])
 		8:
+			var prior=Ledger.capture(s)
 			var amount = B.debit(s,s.turn,C.AUDIT)
+			Ledger.post(s,prior,Ledger.Kind.TAX,s.turn)
 			_news("Tax audit","%s wrote off a yacht as office supplies. Fine of %d." % [name,amount],"audit")
 		16:
+			Ledger.start_market(s)
 			s.market={"picks":{},"dice":[],"high":false,"won":[]}
 			_stage("market",C.SIDE_SECONDS)
 		24:
 			var i = _targets().back()
+			var prior=Ledger.capture(s)
 			B.credit(s,i,C.BAILOUT)
+			Ledger.post(s,prior,Ledger.Kind.RELIEF,i)
 			_news("Too small to fail","%s gets a %d bailout for impeccable losses." % [s.seats[i].name,C.BAILOUT])
 
 # Draw fairly among tied wallets, without disturbing the on-screen order.
@@ -279,12 +289,18 @@ func _event() -> void:
 	var i = s.turn
 	var name = s.seats[i].name
 	var body = ""
+	var prior=Ledger.capture(s)
+	var who=i
+	var other=-1
+	var target_lot=-1
+	var second_lot=-1
 	var places = B.standing(s)
 	var targets=_targets() if event in [0,4,5] else []
 	var top=targets[0] if targets else -1
 	var last=targets[1] if targets else -1
 	match event:
 		0:
+			who=top
 			var amount = B.debit(s,top,B.account(s,top).cash*C.EVENT_CRASH_PCT/100)
 			body = "%s loses %d in the crash. Perfect timing." % [s.seats[top].name,amount]
 		1:
@@ -298,6 +314,8 @@ func _event() -> void:
 			B.credit(s,i,amount)
 			body = "%s earns %d in passive income. Exhausting." % [name,amount]
 		4:
+			who=top
+			other=last
 			var amount = B.transfer(s,top,last,C.EVENT_AWARD)
 			body = "%s reluctantly hands %d to %s." % [s.seats[top].name,amount,s.seats[last].name]
 		5:
@@ -306,11 +324,16 @@ func _event() -> void:
 			if not a.is_empty() and not b.is_empty():
 				a.sort_custom(func(x,y): return B.value(s,x)>B.value(s,y))
 				b.sort_custom(func(x,y): return B.value(s,x)<B.value(s,y))
+				who=top
+				other=last
+				target_lot=a[0]
+				second_lot=b[0]
 				var temp = s.lots[a[0]].owner
 				s.lots[a[0]].owner=s.lots[b[0]].owner
 				s.lots[b[0]].owner=temp
 				body = "%s and %s swap owners." % [C.space(a[0]).name,C.space(b[0]).name]
 			else:
+				who=last
 				B.credit(s,last,C.EVENT_AWARD)
 				body = "Deal scuttled. %s pockets a %d breakup fee." % [s.seats[last].name,C.EVENT_AWARD]
 		6:
@@ -321,17 +344,21 @@ func _event() -> void:
 		7:
 			for j in B.portfolio(s,i):
 				if B.upgrade(s,i,j,true):
+					target_lot=j
 					body = "The city pays for a new floor at "+C.space(j).name+"."
 					break
 			if body.is_empty():
 				B.credit(s,i,C.EVENT_AWARD)
 				body = "%s sells the building permit for %d." % [name,C.EVENT_AWARD]
 		8:
+			other=i^1
 			B.credit(s,i,C.EVENT_TEAM)
 			body = "%s takes credit for %s's work. Team bonus of %d." % [name,s.seats[i^1].name,C.EVENT_TEAM]
 		9:
+			other=i^1
 			var amount = B.debit(s,i,C.EVENT_TEAM)
 			body = "%s blames %s. Both lose %d from the team fund." % [name,s.seats[i^1].name,amount]
+	Ledger.post(s,prior,Ledger.Kind.EVENT,who,other,target_lot,second_lot,event)
 	_news(title,body,"card","advance",true)
 
 func _market_result() -> void:
@@ -345,6 +372,7 @@ func _market_result() -> void:
 		if s.market.picks[i]==int(s.market.high):
 			B.credit(s,i,C.PROP_PAY)
 			s.market.won.append(i)
+	Ledger.close_market(s,Ledger.Kind.FORECAST,s.turn,-1,-1,total)
 	_news("Market %s  •  %d" % ["up" if s.market.high else "down",total],
 		"%d + %d + %d     /     %d correct predictions" % [s.market.dice[0],
 			s.market.dice[1],s.market.dice[2],s.market.won.size()],"market","advance",true)
@@ -356,7 +384,9 @@ func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 
 func _pay() -> void:
 	var deal = s.contract
+	var prior=Ledger.capture(s)
 	var paid = B.pay_rent(s,deal.guest,deal.owner,deal.amount)
+	Ledger.post(s,prior,Ledger.Kind.RENT,deal.guest,deal.owner,deal.lot)
 	_news("Rent collected","%s hands %d to %s." % [s.seats[deal.guest].name,paid,s.seats[deal.owner].name])
 
 func _choose_game(finale: bool) -> int:
@@ -483,6 +513,7 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	if s.practice>=0:
 		_brief()
 	else:
+		Ledger.start_market(s)
 		B.open_market(s)
 		_stage("bet",C.BET_SECONDS)
 
@@ -564,7 +595,12 @@ func _resolve() -> void:
 		else:
 			result.deals.append(_resolve_deal(s.contract,-1 if tie else s.finalists[0]))
 	s.settlement=result
-	if s.practice<0: B.record_receipt(s)
+	if s.practice<0:
+		B.record_receipt(s)
+		if contest.finale:
+			Ledger.close_market(s,Ledger.Kind.FINALE,s.finalists[0],-1,-1,contest.game)
+		else:
+			Ledger.close_market(s,Ledger.Kind.DUEL,s.contract.guest,s.contract.owner,s.contract.lot,contest.game)
 	var names=[]
 	for i in s.finalists:
 		names.append(s.seats[i].name+("'s temp" if i==contest.proxy else ""))
@@ -615,22 +651,26 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 		"roll":
 			if cmd=="build":
 				if option not in s.projects:return false
+				var prior=Ledger.capture(s)
 				var vacant=s.lots[option].owner<0
 				if vacant:
 					if not B.buy(s,i,option):return false
 				elif not B.upgrade(s,i,option):return false
 				s.built=option
+				Ledger.post(s,prior,Ledger.Kind.BUY if vacant else Ledger.Kind.BUILD,i,-1,option,-1,s.lots[option].level)
 				_log("%s %s %s. Rent is %d."%[s.seats[i].name,"bought" if vacant else "built on",
 					C.space(option).name,B.rent(s,option)])
 			elif cmd!="roll":
 				return false
 			_roll()
 		"buy","upgrade":
+			var prior=Ledger.capture(s)
 			if cmd=="list" and s.phase=="buy" and Auction.can_list(s,index):
 				_list(index)
 			elif cmd=="pass":
 				_advance()
 			elif cmd=="buy" and s.phase=="buy" and B.buy(s,i,index):
+				Ledger.post(s,prior,Ledger.Kind.BUY,i,-1,index)
 				if B.set_owned(s,index):
 					_news("Full district","%s owns %s. Rent ×%d and +%d%% house cut on all three lots." % [s.seats[i].name,
 						C.DISTRICTS[index/4][0],C.SET_MULTIPLIER,C.SET_CUT],"deed")
@@ -638,6 +678,7 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 					_news("Deed secured","%s buys %s. Rent is %d." % [s.seats[i].name,
 						C.space(index).name,B.rent(s,index)],"deed")
 			elif cmd=="upgrade" and s.phase=="upgrade" and B.upgrade(s,i,index):
+				Ledger.post(s,prior,Ledger.Kind.BUILD,i,-1,index,-1,s.lots[index].level)
 				_news("New floor","%s now charges %d rent with a %d%% cut." % [
 					C.space(index).name,B.rent(s,index),B.cut(s,index)],"deed")
 			else:
