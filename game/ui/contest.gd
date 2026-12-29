@@ -359,7 +359,9 @@ func mine(s: Dictionary) -> void:
 	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1057,43),17,GOLD)
 	text(s.seats[leader].name+" leads",1090,43,213,21,WHITE,BOLD)
-	text("%d rows left"%[maxi(0,Dig.ROWS-a.actors[leader].score)],1307,43,163,22,GOLD,BOLD,R)
+	var remaining=maxi(0,Dig.ROWS-a.actors[leader].score)
+	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
+	text(distance,1307,43,163,22,GOLD,BOLD,R)
 	_spectators(s)
 
 func _score_text(s: Dictionary,idx: int) -> String:

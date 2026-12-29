@@ -18,7 +18,7 @@ static func studio(parent: Node3D, bg: String="0d425a", cold: bool=false, shadow
 	w.environment=env
 	parent.add_child(w)
 	sun(parent,Vector3(-49,-42,-10),"ffe1b7" if not cold else "aaddff",1.43,shadows)
-	sun(parent,Vector3(-28,138,35),"ffaf5e" if not cold else "38dffa",1.71)
+	sun(parent,Vector3(-28,138,35),"ffaf5e" if not cold else "38dffa",1.71).name="RimLight"
 	sun(parent,Vector3(-12,55,0),"8cd7ff",0.50)
 	return w
 

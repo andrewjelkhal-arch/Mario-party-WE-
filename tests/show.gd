@@ -175,6 +175,15 @@ func setup(mode: String):
 		while app.reel.playhead<app.reel.clip.moment.moment_at-0.207:
 			app.reel.advance(C.TICK)
 		return
+	if mode in ["gem","seams"]:
+		m._stage("live",s.arena.duration)
+		for k in 315:m.tick(C.TICK,[],{})
+		for user in locals:
+			var avatar=s.arena.actors[user]
+			avatar.z=39.83 if mode=="gem" else [6.0,15.0,30.0,38.0][user]
+			avatar.score=floori(avatar.z)
+			avatar.rock=-1
+			avatar.hp=[0,0,0]
 	if mode=="gate":
 		m._stage("live",s.arena.duration)
 		for k in 315:m.tick(C.TICK,[],{})

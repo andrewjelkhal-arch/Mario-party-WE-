@@ -330,7 +330,10 @@ func summary() -> void:
 	draw_rect(ALL,Color("021322f5"))
 	banner("HOST COPY",67,57,185)
 	text("MATCH REPORT",63,136,931,74,WHITE,BIG)
-	text("%d rounds    •    %d human seats    •    %d bots"%[b.rounds,b.human_seats,b.seats-b.human_seats],65,204,906,25,SILVER,BODY)
+	var bots=b.seats-b.human_seats
+	var seats="1 human seat" if b.human_seats==1 else "%d human seats"%b.human_seats
+	var ai="1 bot" if bots==1 else "%d bots"%bots
+	text("%d rounds    •    %s    •    %s"%[b.rounds,seats,ai],65,204,906,25,SILVER,BODY)
 	button("resume",Rect2(1329,45,198,55),"Back",true)
 	for k in 4:
 		var x=66+k*369

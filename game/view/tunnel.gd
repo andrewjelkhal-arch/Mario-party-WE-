@@ -13,10 +13,23 @@ const PLANK="925336"
 const BAND="425063"
 const DEPTH=Mine.STRIDE
 const SPAN=Mine.WIDTH
+# Each camera descends through its own mineral seams. None of the lighting
+# choices change the number or the cost of a block.
+const MIST=[Color("404175"),Color("117c93"),Color("b64134"),Color("14a577")]
+const HUE=[Color("9ac4dd"),Color("69f8fb"),Color("ffb579"),Color("85ffda")]
+const KEY=[Color("ffcb77"),Color("80ffff"),Color("ff9745"),Color("c6ffe9")]
+const LAMPS=[Color("ff9737"),Color("2cdbff"),Color("ff5926"),Color("00ff9f")]
+var env: Environment
+var key_light: OmniLight3D
+var rim_light: DirectionalLight3D
 var camera: Camera3D
 var terrain: Node3D
 var ore=[]
 var tool: Node3D
+# The camera looks down -Z. Keep all tool geometry below the lane labels
+# even in the narrow, two-panel view. The angle is measured in camera space.
+const PICK_SLOPE=0.184
+var tool_bounds=PackedVector3Array()
 var token: Node3D
 var warning: Node3D
 var dust=Particles.new()
@@ -36,9 +49,10 @@ var target=Vector2.ZERO
 var reduced=false
 var cross=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
 
-func setup(narrow: bool) -> void:
+func setup(aspect: float) -> void:
 	rng.seed=9527
-	var env=L.studio(self,"122841",true,false).environment
+	env=L.studio(self,"122841",true,false).environment
+	rim_light=$RimLight
 	env.ambient_light_color=Color("9ac4dd")
 	env.ambient_light_energy=0.41
 	env.tonemap_white=2.33
@@ -47,14 +61,14 @@ func setup(narrow: bool) -> void:
 	env.adjustment_saturation=1.12
 	env.fog_enabled=true
 	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin=5.02
+	env.fog_depth_begin=7.72
 	env.fog_depth_end=25.0
 	env.fog_light_color=Color("404175")
 	env.fog_density=0.99
 	env.fog_depth_curve=0.75
 	camera=L.camera(self,Vector3(0,1.87,5.56),Vector3(0,1.45,0))
 	camera.keep_aspect=Camera3D.KEEP_WIDTH
-	camera.fov=92.8 if narrow else 91.0
+	camera.fov=111.0 if aspect>2.0 else (92.8 if aspect<1.1 else 91.0)
 	terrain=S.group(self)
 	_carve()
 	for j in 4:
@@ -62,6 +76,11 @@ func setup(narrow: bool) -> void:
 			ore.append(_vein())
 	tool=S.group(camera)
 	_pickaxe()
+	tool.scale=Vector3.ONE*0.88
+	for part in tool.get_children():
+		var bounds=part.get_aabb()
+		for corner in 8:
+			tool_bounds.append(part.transform*bounds.get_endpoint(corner))
 	lane=S.group(self)
 	for side in [-1,1]:
 		S.box(lane,Vector3(side*1.019,0.087,2.042),Vector3(0.085,0.033,3.73),"ffc046",0,"neon")
@@ -69,24 +88,58 @@ func setup(narrow: bool) -> void:
 		for side in [-1,1]:
 			S.box(lane,Vector3(side*0.296,0.147,k*0.501+1.266),Vector3(0.702,0.042,0.152),"ffe97f",0,"lit").rotation.y=-side*0.474
 	flash=_point(self,Vector3(0,2,2),5,"ffa337",0)
-	var key=_point(self,Vector3(0,3,3.2),7.4,"ffcb77",1.45)
-	key.omni_attenuation=0.9
+	key_light=_point(self,Vector3(0,3,3.2),7.4,"ffcb77",1.45)
+	key_light.omni_attenuation=0.9
 	warning=S.group(self)
 	for k in 10:
 		var rock=S.drum(warning,Vector3(0,0,0),0.41,0.26,0.62,WALLS[k%5],"satin",6)
 		rock.rotation=Vector3(k*1.6,k*2.54,k*0.765)
 	token=S.group(self)
-	S.drum(token,Vector3(0,-0.51,0),0.01,1.119,1.28,"34fee0","lit",7)
-	S.drum(token,Vector3(0,0.35,0),1.119,0.537,0.454,"b9fff4","lit",7)
-	for j in 7:
-		var dir=Vector3.BACK.rotated(Vector3.UP,j*TAU/7)
-		S.bar(token,Vector3.DOWN*1.15,dir*1.119+Vector3.UP*0.13,0.036,"f1fffc","lit")
-		S.bar(token,dir*1.119+Vector3.UP*0.13,dir*0.537+Vector3.UP*0.577,0.027,"ffffea","lit")
-	_point(token,Vector3.UP,6.65,"44ffde",3.36)
+	_cut_gem()
+	_point(token,Vector3.UP,5.6,"44ffde",2.56)
 	add_child(dust)
 	dust.setup(42)
 	for k in 60:
 		sparkles.append(S.ball(self,Vector3.ZERO,Vector3.ONE*rng.randf_range(0.016,0.063),"fabe87","lit",6))
+
+func _strata(z: float) -> void:
+	var layer=0 if z<20 else (1 if z<33 else 2)
+	var f=smoothstep([8.0,22.0,34.0][layer],[14.0,28.0,38.0][layer],z)
+	env.fog_light_color=MIST[layer].lerp(MIST[layer+1],f)
+	env.ambient_light_color=HUE[layer].lerp(HUE[layer+1],f)
+	key_light.light_color=KEY[layer].lerp(KEY[layer+1],f)
+	rim_light.light_color=env.fog_light_color.lightened(0.23)
+	var glow=LAMPS[layer].lerp(LAMPS[layer+1],f)
+	for lamp in lamps:lamp.light_color=glow
+
+func _cut_gem() -> void:
+	# Offset the smaller top ring half a face from the girdle. Solid colors
+	# keep even the smallest facets legible in split-screen and on WebGL.
+	var facets=SurfaceTool.new()
+	facets.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in 9:
+		var angle=TAU*j/9
+		var start=Vector3.BACK.rotated(Vector3.UP,angle)*1.19+Vector3.UP*0.13
+		var end=Vector3.BACK.rotated(Vector3.UP,angle+TAU/9)*1.19+Vector3.UP*0.13
+		var low=Vector3.BACK.rotated(Vector3.UP,angle-PI/9)*0.59+Vector3.UP*0.62
+		var high=Vector3.BACK.rotated(Vector3.UP,angle+PI/9)*0.59+Vector3.UP*0.62
+		_facet(facets,start,end,Vector3.DOWN*1.16,["00c4a2","00facc","00879c"][j%3])
+		_facet(facets,end,start,high,["32fcd2","baffef","59ffdb"][j%3])
+		_facet(facets,start,low,high,"ecffdc" if j%3==1 else "15dca1")
+		_facet(facets,low,Vector3.UP*0.62,high,"cbffee")
+		S.bar(token,Vector3.DOWN*1.16,start,0.016,"ddfffc","lit",6)
+		S.bar(token,start,end,0.017,"90ffee","lit",6)
+	var mesh=MeshInstance3D.new()
+	mesh.mesh=facets.commit()
+	var mat=S.paint("ffffff","flat").duplicate()
+	mat.vertex_color_use_as_albedo=true
+	mat.vertex_color_is_srgb=true
+	mesh.material_override=mat
+	token.add_child(mesh)
+
+func _facet(facets: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,hex: String) -> void:
+	facets.set_color(Color(hex))
+	for point in [a,b,c]:facets.add_vertex(point)
 
 func _point(parent: Node3D,pos: Vector3,radius: float,color: String,power: float) -> OmniLight3D:
 	var n=OmniLight3D.new()
@@ -198,6 +251,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	damp_z=lerpf(damp_z,a.z,1-exp(-27*dt))
 	damp_x=lerpf(damp_x,a.x,1-exp(-31*dt))
 	terrain.position.z=fposmod(damp_z,2.0)*DEPTH
+	_strata(damp_z)
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
 	for door in doors: door.root.visible=false
 	for depth in 4:
@@ -232,12 +286,16 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	for k in lamps.size():
 		lamps[k].light_energy=2.921+sin(t*8.71+k)*0.19
 	token.visible=damp_z>Mine.ROWS-5
-	token.position=Vector3(0,1.91+0.125*sin(t*5),(damp_z-Mine.ROWS-1)*DEPTH)
-	token.rotation.y=t*1.84
+	if token.visible:
+		var glint=0.0 if reduced else sin(t*5)*0.115
+		token.position=Vector3(0,1.92+glint,(damp_z-Mine.ROWS-1)*DEPTH)
+		token.rotation.y=t*(0.58 if reduced else 1.63)
+		token.scale=Vector3.ONE*lerpf(1.16,1.49,smoothstep(Mine.ROWS-0.26,Mine.ROWS+0.75,damp_z))
 	lane.position.x=(damp_x-1)*SPAN
 	var jitter=0.0 if reduced else a.stun*0.135+a.boom*0.31
-	camera.position=Vector3((damp_x-1)*0.458,1.791+sin(t*6)*0.022+jitter*sin(t*56),5.51)
-	camera.rotation.z=0.025*(damp_x-a.lane)+sin(t*46)*jitter*0.48
+	var bob=0.0 if reduced else sin(t*6)*0.022+jitter*sin(t*56)
+	camera.position=Vector3((damp_x-1)*0.458,1.791+bob,5.51)
+	camera.rotation.z=0.0 if reduced else 0.025*(damp_x-a.lane)+sin(t*46)*jitter*0.48
 	var pos=Vector3((a.lane-1)*SPAN,1.59,0.614+(damp_z-nearest-1)*DEPTH)
 	if a.last_hit!=last_hit:
 		last_hit=a.last_hit
@@ -265,12 +323,21 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	var impact=sin(PI*clampf((s.t-a.last_hit)/0.32,0,1))
 	if reduced:
 		impact*=0.34
-	tool.position=Vector3(0.826-impact*0.133,-0.707+sin(t*4)*0.031,-1.236-impact*0.43)
-	tool.rotation.z=-0.461+0.062*sin(t*5)+impact*0.91
-	tool.rotation.x=-0.284-impact*1.10
+	_swing_pick(t,impact)
 	for k in 3:
 		cross[k]=camera.unproject_position(Vector3((k-1)*SPAN,2.89,pos.z))/camera.get_viewport().get_visible_rect().size
 	target=cross[a.lane]
+
+func _swing_pick(t: float,impact: float) -> void:
+	tool.position=Vector3(0.767-impact*0.228,-0.676+sin(t*4)*0.024,-1.185-impact*0.34)
+	tool.rotation.z=-0.461+0.062*sin(t*5)+impact*0.94
+	tool.rotation.x=-0.284-impact*1.18
+	var plane=Vector3(0,1,-PICK_SLOPE)
+	var offset=0.0
+	var pose=tool.transform
+	for point in tool_bounds:
+		offset=maxf(offset,plane.dot(pose*point))
+	tool.position.y-=offset
 
 # Only one bank of doors can be in the four visible rows at once.
 var doors=[]

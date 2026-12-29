@@ -412,7 +412,7 @@ func wagering(s: Dictionary) -> void:
 				count+=int(s.market.picks[key]==pick)
 			text("LOW" if pick==0 else "HIGH",x+36,350,197,54,BLUE if pick==0 else GOLD,BIG)
 			text(amount_txt,x+213,351,264,33,WHITE,BOLD)
-			text("%d picks"%count,x+493,351,182,23,SILVER,BOLD,R)
+			text("1 pick" if count==1 else "%d picks"%count,x+493,351,182,23,SILVER,BOLD,R)
 		text("Choose the sum, then confirm. Each player gets one prediction.",69,475,1451,22,WHITE)
 	else:
 		var c=s.contest

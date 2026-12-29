@@ -390,6 +390,23 @@ func start() -> void:
 	expect(modes.size()==3,"all games and views loaded")
 	await finish()
 
+func check_swing(feed) -> void:
+	# All split-screen variants use the same camera-space half plane.
+	# Sweep the full arc of the swing and several phases of the idle bob.
+	var plane=Vector3(0,1,-feed.PICK_SLOPE)
+	var highest=-INF
+	var nearest=-INF
+	for i in 53:
+		for j in 13:
+			feed._swing_pick(j*0.317,i/52.0)
+			var pose=feed.tool.transform
+			for point in feed.tool_bounds:
+				var projected=pose*point
+				highest=maxf(highest,plane.dot(projected))
+				nearest=maxf(nearest,projected.z)
+	expect(feed.tool_bounds.size()>=8 and highest<=0.0001,"pick never obscures a lane cost")
+	expect(nearest < -feed.camera.near,"entire swing stays beyond the near clip plane")
+
 func run_match() -> void:
 	last_epoch=-1
 	var city=0
@@ -413,6 +430,8 @@ func run_match() -> void:
 				break
 			if s.phase=="live":
 				expect((s.practice>=0 and app.parked==null) or (s.practice<0 and app.parked and not app.parked.is_inside_tree()),"run only the contest world")
+				if s.contest.game==1 and not modes.has(1):
+					check_swing(app.stage.feeds.values()[0])
 				modes[s.contest.game]=true
 				expect(app.stage!=null and app.scene==s.contest.game+2,"correct 3D scene")
 				key(KEY_SPACE)

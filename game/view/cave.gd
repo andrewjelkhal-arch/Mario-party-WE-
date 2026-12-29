@@ -39,7 +39,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 			container.stretch_shrink=2
 		var tunnel=Tunnel.new()
 		vp.add_child(tunnel)
-		tunnel.setup(dim.x/dim.y<1.1)
+		tunnel.setup(dim.x/dim.y)
 		feeds[i]=tunnel
 	refresh(s,0.0,0.0)
 
