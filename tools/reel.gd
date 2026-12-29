@@ -12,6 +12,7 @@ var m
 var s
 var frame=0
 var failures=0
+var voiced="--booth" in OS.get_cmdline_user_args()
 var camera=preload("res://replay/highlights.gd").new()
 
 class Titling:
@@ -111,7 +112,11 @@ func setup(n: int=6,local: int=2,duos: bool=false,practice: int=-1,alternate: bo
 	app.room.launch(SEED if practice<0 else 7777)
 	m=app.room.game
 	s=m.s
+	if frame>0 and practice<0:
+		# Rewinding the first two rolls shouldn't repeat the greeting.
+		app.audio.booth.replay=true
 	app.goto("match")
+	app.audio.booth.replay=false
 
 func choose(i: int,verb: String):
 	check(m.decide(i,s.epoch,verb),"action "+verb)
@@ -190,7 +195,9 @@ func arcade(id: int,players: int,locals: int,duos: bool,seek: int,frames: int):
 func run():
 	app=Game.instantiate()
 	app.test_mode=true
-	app.prefs.music=0
+	if "--live-mix" not in OS.get_cmdline_user_args():
+		app.prefs.music=0
+		app.prefs.voice=100 if voiced else 0
 	root.add_child(app)
 	app.set_physics_process(false)
 	app.set_process_input(false)

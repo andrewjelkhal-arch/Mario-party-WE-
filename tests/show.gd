@@ -221,6 +221,10 @@ func paint():
 	var modes=args[1].split(",")
 	for mode in modes:
 		setup(mode)
+		if args.size()>8:
+			app.audio.booth.subtitles=true
+			app.audio.booth.last=-100.0
+			app.audio.booth.say(args[8],0.0,0.0)
 		app.t=3.41
 		for k in 14:
 			await process_frame

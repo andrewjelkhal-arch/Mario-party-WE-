@@ -13,7 +13,7 @@ const SCENES=[preload("res://view/vault.gd"),preload("res://view/board.gd"),
 const PRIMARY={"roll":"roll","buy":"buy","upgrade":"upgrade","rent":"challenge","owner":"cut"}
 const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
-var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
+var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
 	"auto_roll":false,"reactions":true}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
@@ -791,7 +791,7 @@ func activate(id: String) -> void:
 				if modal!="details":
 					show_menu("details")
 				sheet=int(id[5])
-			elif id.begins_with("set_") or id.begins_with("music") or id.begins_with("fx"):
+			elif id.begins_with("set_") or id.begins_with("music") or id.begins_with("fx") or id.begins_with("voice"):
 				_setting(id)
 	audio.play("select" if id in ["launch","connect","local","host","again","join"] else "tap")
 
@@ -955,12 +955,15 @@ func _watch(index: int) -> void:
 	message_time=0.0
 	_focus("pause_cut")
 	pad.clear()
+	audio.booth.clear()
+	audio.booth.replay=true
 	audio.cue(reel.state)
 	_world(-1)
 	_world(reel.clip.game+2)
 
 func _close_reel() -> void:
 	reel.stop()
+	audio.booth.replay=false
 	modal=""
 	shown_epoch=-1
 	_world(-1)

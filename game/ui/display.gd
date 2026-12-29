@@ -29,7 +29,9 @@ func _draw() -> void:
 					"brief","countdown","live","result":contest(s)
 					"finish":finish(s)
 					_:board(s)
-				if buttons_alive: reactions(s)
+				if buttons_alive:
+					reactions(s)
+					_caption(s)
 	buttons_alive=true
 	if disconnected and app.modal=="":
 		draw_rect(ALL,SHADE)
@@ -394,3 +396,22 @@ func _lesson_end(s: Dictionary) -> void:
 	button("exit",Rect2(x+422,789,409,59),"Main menu",false,true,22)
 	if not app.reel.collection.is_empty():
 		button("moments",Rect2(156,839,428,46),"Watch the replay",false,true,21)
+
+func _caption(s: Dictionary) -> void:
+	var line=app.audio.booth.subtitle
+	if line.is_empty():
+		return
+	# The center of the track already spells out this exact line.
+	if app.audio.booth.key=="swap" and s.phase=="live" and s.contest.game==2 and absf(s.arena.t-s.arena.duration*0.5)<3.3:
+		return
+	# These anchors keep the spoken copy clear of wagers, timers and local controls.
+	var center=Vector2(671,112)
+	match s.phase:
+		"bet","market": center=Vector2(777 if s.contest.get("twist",false) else 620,51)
+		"brief": center=Vector2(800,307)
+		"live","countdown": center=Vector2(800,181 if s.contest.game==2 else 169)
+		"result": center=Vector2(420,763)
+		"finish": center=Vector2(355,218)
+	var w=BOLD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x+58
+	panel(Rect2(center.x-w/2,center.y-24,w,48),BLACK,12,2,GOLD)
+	text(line,center.x-w/2+8,center.y-1,w-16,26,WHITE,BOLD,M)

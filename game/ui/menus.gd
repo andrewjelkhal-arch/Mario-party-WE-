@@ -168,21 +168,21 @@ func arcade() -> void:
 func settings() -> void:
 	bg("Settings","PREFERENCES")
 	lift(Rect2(63,202,1470,598))
-	for k in 8:
+	for k in 10:
 		var x=106+(k%2)*738
-		var y=242+(k/2)*129
-		var key=["music","fx","motion","low","hide_key","fullscreen","auto_roll","reactions"][k]
-		heading(["Music","Sound effects","Reduced motion","Graphics","Streamer mode","Display","Auto roll on this device","Player reactions"][k],x,y)
-		if k<2:
-			_stepper(key,x,y+57,602,str(app.prefs[key])+"%",app.prefs[key]>0,app.prefs[key]<100)
-			valuebar(Rect2(x,y+101,602,8),app.prefs[key]*0.01,COOL)
+		var y=231+(k/2)*106
+		var key=["music","fx","voice","subtitles","motion","low","hide_key","fullscreen","auto_roll","reactions"][k]
+		heading(["Music","Sound effects","Announcer","Announcer captions","Reduced motion","Graphics","Streamer mode","Display","Auto roll on this device","Player reactions"][k],x,y)
+		if k<3:
+			_stepper(key,x,y+46,602,str(app.prefs[key])+"%",app.prefs[key]>0,app.prefs[key]<100)
+			valuebar(Rect2(x,y+78,602,6),app.prefs[key]*0.01,COOL)
 		else:
 			var value="On" if app.prefs[key] else "Off"
 			if key=="low":
 				value="Performance" if app.prefs.low else "Quality"
 			elif key=="fullscreen":
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
-			button("set_"+key,Rect2(x,y+32,604,57),value,false,true,24)
+			button("set_"+key,Rect2(x,y+21,604,54),value,false,true,24)
 	text("Auto roll waits one second. It always stops for a building permit, purchase, challenge or bet.",108,757,1376,21,SILVER)
 	text("Streamer mode hides room invitations. Graphics settings take effect at the next scene.",69,844,1400,22,SILVER)
 

@@ -33,3 +33,11 @@ Sound effects and music were loudness-adjusted and lightly faded at file boundar
 ## Cast and type
 
 Godot models and animation in [actor.gd](../game/view/actor.gd) also supply [the portraits](../game/assets/faces). Rebuild them with [portraits.gd](../tools/portraits.gd). Barlow and Barlow Condensed from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlow) are bundled with their SIL Open Font Licenses in [assets/fonts](../game/assets/fonts).
+
+## The announcer
+
+Sound supplied a single English performance through its read-only VoiceCaster library. After comparing two sports commentary voices, I chose the one with a lively, compact delivery and clear punchlines. The recordings in `game/assets/announcer` are 26 separate, edited mono cues. The [English script and event rules](../game/booth.gd) also drive optional captions on this device. The game keeps both channels independent. The performance direction was
+
+> Clean, dry studio recording of a single performer delivering separate short announcements for a satirical party game. Play to the room with a confident, lively grin. The exciting calls have strong first consonants and satisfying full stops, the jokes are understated asides. Crisp, consistent close mic, natural conversational timing, articulate and projected. Each cue is its own complete take. Hold a full silent beat between lines. Let each final consonant finish cleanly. Say each line exactly once.
+
+The private gameplay preview uses the game's own renderers, an edited timeline and the in-game follow camera for the parachute shot. A script repeats the same rent duel with seed 476 and the same six decisions on wagers. Music comes from the opening theme and the victory fanfare. Run `tools/preview.sh` on a desktop with the Godot project imported and FFmpeg with libx264 installed. The output is `build/Capitalist Party - Gameplay.mp4`.
