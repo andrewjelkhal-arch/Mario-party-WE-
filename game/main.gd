@@ -1,1 +1,589 @@
 extends Node
+## Application shell. The authoritative match has no dependency on rendering.
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+const Room=preload("res://network/room.gd")
+const Pad=preload("res://controls.gd")
+const Mix=preload("res://mix.gd")
+const Orders=preload("res://ui/orders.gd")
+const UI=preload("res://ui/display.gd")
+const SCENES=[preload("res://view/vault.gd"),preload("res://view/board.gd"),
+	preload("res://view/roof.gd"),preload("res://view/cave.gd"),preload("res://view/track.gd")]
+const PRIMARY={"roll":"roll","buy":"buy","upgrade":"upgrade","rent":"challenge","owner":"cut"}
+const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
+const CONFIG="user://preferences.cfg"
+var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fullscreen":false}
+var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
+var room=Room.new()
+var pad=Pad.new()
+var orders=Orders.new()
+var audio=Mix.new()
+var ui=UI.new()
+var page="home"
+var modal=""
+var origin=""
+var guide_page=0
+var count=4
+var duo=false
+var rounds=C.ROUNDS
+var locals=1
+var devices=[-2]
+var online=false
+var practice=-1
+var join_code=""
+var showing=0
+var sheet=0
+var first=true
+var message=""
+var message_time=0.0
+var t=0.0
+var stage=null
+var scene=-1
+var shown_game=-1
+var shown_epoch=-1
+var synced_page=""
+var click_epoch=-1
+var ui_epoch=-1
+var connection_started=false
+var test_mode=false
+var last_slot=-1
+var return_page="home"
+var blocked_hold=false
+
+func _ready() -> void:
+	if not test_mode:
+		_load_prefs()
+		_window()
+	Input.joy_connection_changed.connect(_joy_changed)
+	add_child(audio)
+	audio.settings(prefs)
+	audio.song(0)
+	var layer=CanvasLayer.new()
+	layer.layer=12
+	add_child(layer)
+	layer.add_child(ui)
+	ui.attach(self)
+	ui.focus="local"
+	get_tree().auto_accept_quit=false
+
+func _load_prefs() -> void:
+	var file=ConfigFile.new()
+	if file.load(CONFIG)!=OK:
+		return
+	for k in prefs:
+		var val=file.get_value("user",k,prefs[k])
+		if typeof(val)==typeof(prefs[k]):
+			prefs[k]=val if val is bool else clampi(val,0,100)
+
+func _save() -> void:
+	if test_mode:
+		return
+	var file=ConfigFile.new()
+	for k in prefs:
+		file.set_value("user",k,prefs[k])
+	file.save(CONFIG)
+
+func _window() -> void:
+	if DisplayServer.get_name()=="headless" or test_mode:
+		return
+	get_window().min_size=Vector2i(800,450)
+	var fullscreen=get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if prefs.fullscreen!=fullscreen:
+		get_window().mode=Window.MODE_FULLSCREEN if prefs.fullscreen else Window.MODE_WINDOWED
+
+func _notification(what: int) -> void:
+	if not is_node_ready():
+		return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if page in ["lobby","match"]:
+			show_menu("quit")
+		else:
+			shutdown()
+	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		pad.clear()
+		pad.held.clear()
+		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
+			show_menu("pause")
+
+func shutdown() -> void:
+	set_process_input(false)
+	set_physics_process(false)
+	set_process(false)
+	audio.quiet()
+	room.stop()
+	# Give the audio thread a final callback to release active streams.
+	await get_tree().create_timer(0.08).timeout
+	get_tree().quit()
+
+func _exit_tree() -> void:
+	room.stop()
+	if is_instance_valid(ui):
+		ui.app=null
+
+func _joy_changed(id: int,connected: bool) -> void:
+	if connected:
+		toast(Pad.title(id,true)+" connected")
+	elif id in devices:
+		if page=="match" and modal=="" and room.mode=="couch":
+			show_menu("pause")
+		toast(Pad.title(id,true)+" disconnected. Reconnect that pad to continue.")
+		if page not in ["lobby","match","waiting"]:
+			_update_seats()
+
+func device_name(which: int,short_name: bool=false) -> String:
+	return Pad.title(which,short_name)
+
+func available_devices() -> Array:
+	return Pad.available()
+
+func device_limit() -> int:
+	return mini(C.MAX_LOCAL,available_devices().size())
+
+func device(i: int) -> int:
+	var idx=room.seats.find(i)
+	return devices[idx] if idx>=0 and idx<devices.size() else -2
+
+func _update_seats() -> void:
+	var limit=device_limit() if page=="join" else mini(count,device_limit())
+	locals=clampi(locals,1,limit)
+	var available=available_devices()
+	devices=devices.filter(func(d):return d in available)
+	if devices.size()>locals:
+		devices.resize(locals)
+	for d in available:
+		if devices.size()<locals and d not in devices:
+			devices.append(d)
+
+func _switch_device(index: int,step: int) -> void:
+	var all=available_devices()
+	var old=devices[index]
+	var target=all[posmod(all.find(old)+step,all.size())]
+	var prev=devices.find(target)
+	if prev>=0:
+		devices[prev]=old
+	devices[index]=target
+
+func toast(txt: String) -> void:
+	message=txt
+	message_time=3.8
+
+func _focus(key: String) -> void:
+	ui.focus=key
+	ui.hover=""
+	ui.cards.clear()
+	ui.queue_redraw()
+	ui_epoch=-1
+
+func goto(next: String,focus: String="") -> void:
+	page=next
+	modal=""
+	origin=""
+	_focus(focus)
+	if next=="home":
+		return_page="home"
+		if focus=="":
+			ui.focus="local"
+	elif next=="lobby":
+		if not room.seats.is_empty():
+			showing=room.seats.front()
+		ui.focus="launch" if room.authority() else "back"
+	elif next=="match":
+		shown_game=-1
+		shown_epoch=-1
+	elif next=="guide":
+		guide_page=0
+		ui.focus="next"
+	if next in ["setup","join"]:
+		_update_seats()
+	_sync()
+
+func show_menu(which: String,focus: String="") -> void:
+	if which in ["guide","settings","leave","quit","details"] and which!=modal:
+		origin=modal
+	modal=which
+	if which=="guide":
+		guide_page=0
+	if which=="details":
+		sheet=room.seats.front()
+	if focus=="":
+		focus={"pause":"resume","guide":"next","leave":"resume","quit":"resume","details":"resume","settings":"back"}.get(which,"")
+	_focus(focus)
+	pad.clear()
+
+func _join() -> void:
+	var ok=false
+	if page=="join":
+		ok=room.join(join_code,locals)
+	else:
+		ok=room.open(count,locals,duo,rounds,practice,online)
+	if not ok:
+		toast(room.error)
+		room.error=""
+		return
+	goto("waiting" if room.mode=="client" else "lobby")
+
+func _close(next: String="home") -> void:
+	room.stop()
+	join_code=""
+	online=false
+	practice=-1
+	goto(next)
+
+func _poll_room() -> void:
+	if not room.error.is_empty():
+		var reason=room.error
+		room.error=""
+		goto("join" if online and page=="waiting" else "home")
+		toast(reason)
+		return
+	if room.mode=="off":
+		return
+	if page in ["lobby","waiting"] and not room.state.is_empty() and not room.lobby.is_empty():
+		goto("match")
+	elif page in ["waiting","match"] and not room.lobby.is_empty() and room.state.is_empty():
+		goto("lobby")
+
+func _world(target: int) -> void:
+	if scene==target:
+		return
+	if stage!=null:
+		stage.free()
+		stage=null
+	scene=target
+	if scene<0:
+		return
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if prefs.low else Viewport.MSAA_2X
+	stage=SCENES[scene].new()
+	add_child(stage)
+	stage.reduced=prefs.motion
+	if scene==3:
+		stage.local=room.seats
+		stage.low=prefs.low
+	stage.build(room.state,not prefs.low)
+
+func _sync() -> void:
+	var s=room.state
+	if page!="match" or s.is_empty():
+		if page=="lobby" and not room.lobby.is_empty() and not room.seats.is_empty():
+			if showing not in room.seats:
+				showing=room.seats.front()
+			_world(0)
+			stage.show_cast([room.lobby.players[showing].face],false)
+		else:
+			_world(-1)
+		if shown_epoch!=-1 or audio.selected!=0:
+			audio.cue({})
+		shown_epoch=-1
+		return
+	if shown_game==room.game_number and shown_epoch==s.epoch:
+		return
+	shown_game=room.game_number
+	shown_epoch=s.epoch
+	pad.clear()
+	audio.cue(s)
+	first=true
+	orders.reset(s,room.seats)
+	if s.phase=="finish":
+		show_menu("","again" if room.authority() else "exit")
+		_world(0)
+		var winners=s.finalists if s.practice>=0 else [s.winner,s.winner+1] if s.duo else [s.winner]
+		stage.show_cast(winners.map(func(i):return s.seats[i].face),true)
+	elif s.phase in ["brief","countdown","live","result"]:
+		_world(2+s.contest.game)
+	else:
+		_world(1)
+	if modal=="" and s.phase!="finish":
+		_focus("")
+	if s.phase in ["live","bet","market","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
+		show_menu("")
+
+func _physics_process(dt: float) -> void:
+	if room.mode=="off" or (modal!="" and room.mode=="couch"):
+		return
+	var moves={}
+	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
+		for i in room.seats:
+			moves[i]=pad.sample(device(i))
+	room.tick(dt,moves)
+	_poll_room()
+	_sync()
+
+func _process(delta: float) -> void:
+	message_time=maxf(0.0,message_time-delta)
+	audio.paused=modal!=""
+	var dt=0.0 if modal!="" and room.mode=="couch" else delta
+	t+=dt
+	_sync()
+	if stage!=null:
+		stage.reduced=prefs.motion
+		stage.refresh(room.state,t,dt)
+	if not room.state.is_empty() and modal=="":
+		audio.game(room.state,room.seats)
+	ui.t=t
+	ui.step=dt
+	ui.queue_redraw()
+	if ui.use_mouse:
+		ui.hover=ui.point_id(get_viewport().get_mouse_position())
+		var cursor=Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW
+		if Input.get_current_cursor_shape()!=cursor:
+			Input.set_default_cursor_shape(cursor)
+
+func _swap_cast(i: int,dir: int) -> void:
+	if i not in room.seats:
+		return
+	showing=i
+	var face=room.lobby.players[i].face
+	for k in range(1,C.MAX_PLAYERS):
+		var target=posmod(face+k*dir,C.MAX_PLAYERS)
+		var occupied=false
+		for player in room.lobby.players:
+			if player.group!=0 and player.group!=room.group and player.face==target:
+				occupied=true
+		if not occupied:
+			room.face(i,target)
+			return
+	toast("Each executive is already taken.")
+
+func _copy() -> void:
+	if room.mode=="host" and room.invite!="":
+		DisplayServer.clipboard_set(room.invite)
+		toast("Invite copied. Send it privately to friends.")
+
+func _paste() -> void:
+	var code=DisplayServer.clipboard_get().strip_edges().left(160)
+	if not code.is_empty():
+		join_code=code
+		_focus("connect")
+	else:
+		toast("No invitation on the clipboard.")
+
+func back() -> void:
+	if modal!="":
+		var prev=origin
+		origin=""
+		show_menu("" if modal=="pause" else prev)
+		if page=="match" and room.state.phase=="finish" and modal=="":
+			_focus("again" if room.authority() else "exit")
+		return
+	match page:
+		"home": show_menu("quit")
+		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
+		"setup":goto("arcade","game"+str(practice)) if practice>=0 else goto("home","host" if online else "local")
+		"waiting":room.stop(); goto("join","connect")
+		"lobby":
+			if room.mode!="couch":
+				show_menu("leave")
+			else:
+				room.stop()
+				goto("setup","connect")
+		"match":
+			if room.state.phase=="finish" and room.mode=="couch":
+				_close("arcade" if room.lobby.practice>=0 else "home")
+			else:
+				show_menu("pause")
+
+func _setting(key: String) -> void:
+	var last=key.right(1)
+	if last in ["-","+"]:
+		var name_key=key.left(-1)
+		prefs[name_key]=clampi(prefs[name_key]+(5 if last=="+" else -5),0,100)
+	else:
+		var name_key=key.trim_prefix("set_")
+		prefs[name_key]=not prefs[name_key]
+		if name_key=="fullscreen":
+			_window()
+	audio.settings(prefs)
+	_save()
+
+func _respond(which: String) -> void:
+	var s=room.state
+	if s.is_empty() or not PRIMARY.has(s.phase) or s.actor not in room.seats:
+		return
+	if room.choose(s.actor,s.epoch,which):
+		audio.play("select")
+		_sync()
+
+func activate(id: String) -> void:
+	if id.is_empty():
+		return
+	var step=1 if id.ends_with("+") else -1
+	if id.begins_with("act_"):
+		_respond(id.trim_prefix("act_"))
+		return
+	if id.begins_with("order"):
+		var data=id.trim_prefix("order").split("_")
+		if room.state.get("phase","") in ["market","bet"] and orders.act(room,int(data[0]),int(data[1])):
+			audio.play("select" if int(data[1])>=4 else "tap")
+		return
+	match id:
+		"local","host","join":
+			practice=-1
+			online=id!="local"
+			goto("join" if id=="join" else "setup","paste" if id=="join" else "connect")
+		"guide","settings":
+			if modal!="":
+				show_menu(id)
+			else:
+				goto(id,"music+" if id=="settings" else "next")
+		"next":
+			if guide_page>=2:
+				back()
+			else:
+				guide_page+=1
+		"prev":guide_page=maxi(0,guide_page-1)
+		"arcade":goto("arcade","game0")
+		"venue":online=not online
+		"ffa","duo":
+			duo=id=="duo"
+			if duo:
+				count=maxi(C.MIN_DUO,count+count%2)
+		"count-","count+":
+			count=clampi(count+(2 if duo else 1)*step,C.MIN_DUO if duo else C.MIN_PLAYERS,C.MAX_PLAYERS)
+			_update_seats()
+		"locals-","locals+":
+			locals+=step
+			_update_seats()
+		"connect":_join()
+		"launch":
+			if room.authority() and page=="lobby":
+				room.launch()
+				goto("match")
+		"again":
+			if room.rematch():
+				_poll_room()
+				_sync()
+		"exit":
+			if room.mode=="couch":
+				_close("arcade" if room.lobby.practice>=0 else "home")
+			else:
+				show_menu("leave")
+		"return_title":_close()
+		"details":show_menu("details")
+		"pause":show_menu("pause")
+		"back","cancel","resume":back()
+		"quit","leave":show_menu(id)
+		"end_app":shutdown()
+		"clear":join_code=""; _focus("type")
+		"copy":_copy()
+		"paste":_paste()
+		"type":_focus("type")
+		_:
+			if id.begins_with("game"):
+				practice=int(id.trim_prefix("game"))
+				online=false
+				if practice==2:
+					duo=true
+					count=maxi(C.MIN_DUO,count+count%2)
+				goto("setup","connect")
+			elif id.begins_with("length"):
+				rounds=int(id.trim_prefix("length"))
+			elif id.begins_with("device"):
+				_switch_device(int(id[6]),step)
+			elif id.begins_with("cast") or id.begins_with("hero"):
+				_swap_cast(int(id[4]),step)
+			elif id.begins_with("view"):
+				showing=int(id[4])
+			elif id.begins_with("sheet"):
+				if modal!="details":
+					show_menu("details")
+				sheet=int(id[5])
+			elif id.begins_with("set_") or id.begins_with("music") or id.begins_with("fx"):
+				_setting(id)
+	audio.play("select" if id in ["launch","connect","local","host","again","join"] else "tap")
+
+func _key_input(e: InputEventKey) -> bool:
+	if not e.pressed:
+		return false
+	if e.keycode==KEY_ESCAPE and not e.echo:
+		back()
+		return true
+	if e.keycode==KEY_F11 and not e.echo:
+		_setting("set_fullscreen")
+		return true
+	if page=="join" and modal=="":
+		if e.keycode==KEY_V and (e.ctrl_pressed or e.meta_pressed):
+			_paste()
+			return true
+		if e.keycode==KEY_BACKSPACE:
+			join_code=join_code.left(-1)
+			return true
+		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and not join_code.is_empty() and not e.echo:
+			activate("connect")
+			return true
+		if e.unicode>=33 and e.unicode<127 and not e.meta_pressed and not e.ctrl_pressed:
+			join_code=(join_code+String.chr(e.unicode)).left(160)
+			if ui.focus in ["type","paste"]:
+				ui.focus="connect"
+			return true
+	if e.keycode==KEY_TAB and not e.echo:
+		if modal=="details":
+			back()
+		elif page=="match" and modal=="":
+			show_menu("details")
+		return true
+	return false
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		if e.relative.length()>0.4:
+			ui.use_mouse=true
+			var h=ui.point_id(e.position)
+			if h!="" and h!=ui.hover:
+				audio.play("tap",0.24,1.37,0.09)
+			ui.hover=h
+		return
+	if e is InputEventMouseButton and e.pressed:
+		ui.use_mouse=true
+		if e.button_index==MOUSE_BUTTON_LEFT:
+			var selected=ui.point_id(e.position)
+			ui.focus=selected
+			activate(selected)
+		elif e.button_index==MOUSE_BUTTON_RIGHT:
+			back()
+		return
+	if e is InputEventKey and _key_input(e):
+		return
+	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
+		if page=="lobby" and room.authority() and modal=="":
+			activate("launch")
+		elif page=="match" or modal!="":
+			back()
+		return
+	var pressed=pad.event(e)
+	if pressed.is_empty():
+		return
+	var dev=pressed[0]
+	var action=pressed[1]
+	var idx=devices.find(dev)
+	var i=room.seats[idx] if idx>=0 and idx<room.seats.size() else -1
+	if page=="match" and modal=="" and room.state.phase!="finish":
+		if i<0:
+			return
+		ui.use_mouse=false
+		var s=room.state
+		if s.phase in ["market","bet"]:
+			if orders.act(room,i,action):
+				audio.play("select" if action>=Pad.A else "tap")
+		elif i==s.actor and PRIMARY.has(s.phase):
+			if action<Pad.A:
+				first=action in [Pad.L,Pad.U] or s.phase=="roll"
+			elif action==Pad.A and first:
+				_respond(PRIMARY[s.phase])
+			elif SECONDARY.has(s.phase):
+				_respond(SECONDARY[s.phase])
+		return
+	if page=="lobby" and modal=="" and i>=0 and action in [Pad.L,Pad.R]:
+		_swap_cast(i,1 if action==Pad.R else -1)
+		audio.play("tap")
+		return
+	if action<Pad.A:
+		ui.nav(Pad.DIRS[action])
+		audio.play("tap",0.37,1.13)
+	elif action==Pad.A:
+		ui.use_mouse=false
+		if ui.cards.any(func(card):return card.id==ui.focus):
+			activate(ui.focus)
+		elif not ui.cards.is_empty():
+			ui.focus=ui.cards.front().id
+	elif action==Pad.B:
+		back()

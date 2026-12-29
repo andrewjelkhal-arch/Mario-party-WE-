@@ -41,13 +41,13 @@ func _wordmark() -> void:
 		draw_set_transform(Vector2(x,y+offset),-0.068)
 		if outline>0:
 			draw_string_outline(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,outline,col)
-			draw_string_outline(BIG,Vector2(13,248),"PARTY",L,-1,205,outline,col if layer!=3 else Color("ffe894"))
+			draw_string_outline(BIG,Vector2(3,250),"PARTY",L,-1,186,outline,col if layer!=3 else Color("ffe894"))
 		draw_string(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,col)
-		draw_string(BIG,Vector2(13,248),"PARTY",L,-1,205,GOLD if layer==4 else col)
+		draw_string(BIG,Vector2(3,250),"PARTY",L,-1,186,GOLD if layer==4 else col)
 		draw_set_transform(Vector2.ZERO)
-	die(Vector2(586,242),5,85,WHITE,BLACK,0.275)
+	die(Vector2(623,249),5,73,WHITE,BLACK,0.275)
 	sparkle(Vector2(560,163),16,WHITE)
-	sparkle(Vector2(653,216),9,GOLD)
+	sparkle(Vector2(678,218),9,GOLD)
 	sparkle(Vector2(596,312),12,GOLD)
 	# Sunburst and horizontal ticks above the title.
 	stroke(Vector2(91,90),Vector2(259,79),GOLD,3.5)

@@ -1,0 +1,125 @@
+extends SceneTree
+## Deterministic screen inspection with no debug endpoints in the shipped game.
+const Game=preload("res://main.tscn")
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+const Match=preload("res://core/match.gd")
+var args=OS.get_cmdline_user_args()
+var app
+var count=8
+var locals=1
+var duo=false
+var game_id=-1
+
+func _initialize():
+	call_deferred("paint")
+
+func setup(mode: String):
+	app.room.stop()
+	app.goto("home")
+	# Scripted seats for inspecting four-way layouts even without USB pads.
+	app.locals=locals
+	app.devices=[-2,-1,0,1].slice(0,locals)
+	app.count=count
+	app.duo=duo
+	app.practice=-1
+	app.online=false
+	app.message_time=0.0
+	if mode=="home":
+		return
+	if mode in ["settings","guide","setup","arcade","join"]:
+		app.goto(mode)
+		return
+	if mode=="solo":
+		app.practice=game_id
+		app.goto("setup")
+		return
+	app.room.open(count,locals,duo,12,game_id,false)
+	app.goto("lobby")
+	if mode=="lobby":
+		return
+	app.room.launch(7777)
+	var m=app.room.game
+	var s=m.s
+	if game_id<0:
+		if mode!="start":
+			for i in count:
+				s.seats[i].pos=[27,3,7,10,14,18,21,24][i]
+				B.buy(s,i,i*4+1)
+				B.buy(s,i,i*4+2)
+				for j in (i%4):
+					B.upgrade(s,i,i*4+1,true)
+			s.round=5
+		match mode:
+			"buy","rent","upgrade","owner":
+				if mode=="upgrade":
+					s.seats[0].pos=1
+				if mode=="rent":
+					s.seats[0].pos=13
+				if mode=="owner":
+					s.turn=2
+					s.seats[2].pos=1
+				m._land()
+				if mode=="owner":
+					m._challenge()
+			"news":m._event()
+			"move":m._roll()
+			"market":m._civic(16)
+			"duel","bet","brief","countdown","live","result","finish":
+				if mode=="duel":
+					s.turn=2
+					s.seats[2].pos=1
+					m._land()
+					m._challenge()
+					m._duel(true)
+				else:
+					m._finale()
+				if mode not in ["bet","duel"]:
+					for i in count:
+						m._pick(i,true)
+					m._brief()
+				else:
+					for i in range(locals,count):
+						m._pick(i,true)
+			"notice":m._civic(8)
+	if mode in ["countdown","live","result","finish"]:
+		m._stage("countdown",C.COUNTDOWN)
+		if mode!="countdown":
+			m._stage("live",s.arena.duration)
+			for k in (300 if mode=="live" else 3600):
+				if s.phase!="live":
+					break
+				m.tick(C.TICK,[],{})
+			if mode=="finish":
+				s.round=s.rounds
+				m._after_game()
+	app.goto("match")
+	if mode in ["pause","details","leave"]:
+		app.show_menu(mode)
+
+func paint():
+	app=Game.instantiate()
+	app.test_mode=true
+	root.add_child(app)
+	app.set_physics_process(false)
+	app.set_process_input(false)
+	if args.size()>2: locals=int(args[2])
+	if args.size()>3: count=int(args[3])
+	if args.size()>4: duo=bool(int(args[4]))
+	if args.size()>5: game_id=int(args[5])
+	var modes=args[1].split(",")
+	for mode in modes:
+		setup(mode)
+		app.t=3.41
+		for k in 14:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var path=args[0].replace(".png","-"+mode+".png") if modes.size()>1 else args[0]
+		if root.get_texture().get_image().save_png(path)!=OK:
+			quit(1)
+			return
+		print(mode," • ",app.room.state.get("phase","")," • draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," • ",path)
+	app.audio.quiet()
+	app.queue_free()
+	await create_timer(0.14).timeout
+	quit()

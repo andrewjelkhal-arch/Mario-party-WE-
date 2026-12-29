@@ -97,7 +97,7 @@ const EVENTS = [
 const TITLES = ["Hostile Takeover","Gem Rush","Two-Seater"]
 const VERBS = ["Brawl", "Dig", "Drive"]
 const LESSONS = [
-	"Send rivals over the edge. Most knockouts wins.",
+	"Score hits and knockouts. Most points wins.",
 	"Cut through the mine and steal the giant gem first.",
 	"Race the circuit. Blast traffic. Lead at the closing bell."
 ]

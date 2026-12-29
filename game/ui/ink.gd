@@ -220,7 +220,7 @@ func icon(kind: String,pos: Vector2,r: float,color: Color) -> void:
 	match kind:
 		"gamepad":
 			var shape=PackedVector2Array([Vector2(-14,-12),Vector2(14,-12),Vector2(21,12),Vector2(16,15),Vector2(8,7),Vector2(-8,7),Vector2(-16,15),Vector2(-21,12)])
-			draw_polyline(shape+[shape[0]],color,3.2,true)
+			draw_polyline(shape+PackedVector2Array([shape[0]]),color,3.2,true)
 			stroke(Vector2(-13,-2),Vector2(-5,-2),color,3)
 			stroke(Vector2(-9,-6),Vector2(-9,2),color,3)
 			draw_circle(Vector2(7,0),2.2,color,true,-1,true)

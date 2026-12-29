@@ -1,0 +1,472 @@
+extends "res://ui/menus.gd"
+## Cast selection, city turns, portfolio and markets.
+const Pad=preload("res://controls.gd")
+
+func id_name(s: Dictionary,i: int,short_name: bool=false) -> String:
+	return "P"+str(i+1) if short_name else s.seats[i].name
+
+func team(s: Dictionary,i: int) -> String:
+	if not s.duo:
+		return s.seats[i].name
+	var seat=B.holder(s,s.seats[i].team)
+	return s.seats[seat].name+" & "+s.seats[seat+1].name
+
+func side_name(s: Dictionary,k: int) -> String:
+	var pair=s.contest.sides[k]
+	var title=s.seats[pair[0]].name
+	if pair.size()>1:
+		title+=" & "+s.seats[pair[1]].name
+	if s.contest.proxy in pair:
+		title+="'s temp"
+	return title
+
+func input_name(i: int,action: int) -> String:
+	return Pad.label(app.device(i),action)
+
+func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
+	fade(Rect2(550,0,1050,900),Color("03122700"),Color("021027ed"))
+	fade(Rect2(0,0,1600,233),Color("021429ed"),Color("01122700"),true)
+	fade(Rect2(0,584,1600,316),Color("05152c00"),Color("011526ef"),true)
+	banner(sub,55,55,221,accent)
+	text(head.to_upper(),54,130,603,72,WHITE,BIG,L,5)
+
+func cast_title(name_text: String,subtitle: String,winner: bool=false,accent: Color=GOLD) -> void:
+	var y=754
+	slash(Rect2(94,y-56,548,91),BLACK,15)
+	slash(Rect2(91,y-60,547,87),accent,15)
+	text(name_text.to_upper(),127,y-21,472,63,DARK,BIG,M)
+	text(subtitle,49,y+66,632,27,WHITE,BOLD,M,4)
+	if winner:
+		for dx in [-259,259]:
+			sparkle(Vector2(366+dx,y-17),11,BLACK)
+
+func lobby() -> void:
+	var room=app.room
+	var l=room.lobby
+	if l.is_empty() or room.seats.is_empty():
+		waiting()
+		return
+	var i=app.showing
+	var actor=l.players[i].face
+	var online=room.mode!="couch"
+	var head="Choose your cast"
+	vault_title(head,"PRIVATE ROOM" if online else "LOCAL LOBBY")
+	cast_title(C.CAST[actor],C.ROLES[actor],false,pc(i))
+	for sign_dir in [-1,1]:
+		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
+	var right=688
+	var n=l.count
+	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
+	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
+	text(how_many,right+7,61,632,26,WHITE,BOLD)
+	button("back",Rect2(1382,34,147,48),"Leave",false,true,21)
+	if online:
+		var show=room.mode=="host"
+		var label=room.invite if not app.prefs.hide_key else "Hidden for streaming"
+		if not show:
+			label="Connected    •    "+str(room.rtt)+" ms"
+		panel(Rect2(right,109,840,61),BLACK,13,2,STROKE)
+		text(label,right+24,138,585,24,COOL,BODY)
+		if show:
+			button("copy",Rect2(right+625,115,207,46),"Copy invite",false,true,21)
+	else:
+		text("Select a local seat, then use the arrows to swap executives.",right+7,133,827,22,SILVER)
+	var taller=n<=6
+	var h=83 if taller else 67
+	for j in n:
+		var p=l.players[j]
+		var y=186+j*h
+		var box=Rect2(right,y,840,h-6)
+		var mine=j in room.seats
+		var hot=hit("view"+str(j),box,mine)
+		var selected=i==j
+		panel(box,TOP if hot or selected else NAVY,13,2,pc(j) if selected else GOLD if hot else STROKE)
+		var cy=box.get_center().y
+		slash(Rect2(right+18,cy-16,64,32),pc(j),6)
+		text("P"+str(j+1),right+21,cy-1,58,21,BLACK,BOLD,M)
+		avatar(p.face,j,Vector2(right+130,cy),30 if taller else 24)
+		text(C.CAST[p.face],right+179,cy-1,170,27,WHITE,BOLD)
+		var loc="Available" if online else "Auto"
+		if p.group!=0:
+			loc="Remote" if p.online else "Rejoining…"
+		if mine:
+			loc=app.device_name(app.device(j),true)
+		text(loc,right+369,cy,143,22,COOL if mine else SILVER,BOLD)
+		if l.duo:
+			text("Team "+str(1+j/2),right+510,cy,139,20,pc(j-j%2),BOLD,M)
+		if mine:
+			knob("cast%d-"%j,right+697,cy,-1)
+			knob("cast%d+"%j,right+788,cy,1)
+		else:
+			text("CPU" if p.group==0 else "GUEST",right+689,cy,115,18,SILVER,BOLD,M)
+	if n<=4:
+		var top=186+h*n+25
+		var copy="Open seats automatically fill with bots. Friends can join until you start." if online else "Your local players use the controls chosen in setup. Everyone else is a bot."
+		if l.duo:
+			copy="Two teammates share a wallet. Each character still gets their own turn."
+		paragraph(copy,right+13,top,746,24,SILVER)
+	var button_text="Play "+C.TITLES[l.practice] if l.practice>=0 else "Start match"
+	if room.authority():
+		button("launch",Rect2(right,759,840,72),button_text,true,true,29,GOLD,true)
+	else:
+		lift(Rect2(right,759,840,72))
+		text("Waiting for the host to start…",right+20,794,800,26,WHITE,BOLD,M)
+	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
+	text(note,right+2,864,824,19,SILVER,BODY,M)
+
+func waiting() -> void:
+	bg("Joining the room","PRIVATE PARTY",false)
+	lift(Rect2(316,264,966,360))
+	icon("host",Vector2(798,353),44,COOL)
+	text(app.room.status,354,452,891,37,WHITE,BOLD,M)
+	button("cancel",Rect2(634,516,337,61),"Cancel",true)
+
+func menu_icon(x: float=1510,y: float=27) -> void:
+	var box=Rect2(x,y,61,56)
+	var hot=hit("pause",box)
+	panel(box,GOLD if hot else NAVY,13,2,GOLD if hot else STROKE)
+	icon("pause",box.get_center(),17,BLACK if hot else WHITE)
+
+func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
+	var accent=HOT if s.timer<3.05 else GOLD
+	draw_circle(pos,r,BLACK,true,-1,true)
+	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,s.timer/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
+	text(str(ceili(s.timer)),pos.x-r+5,pos.y-1,r*2-10,roundi(r),accent,BOLD,M)
+
+func board_header(s: Dictionary) -> void:
+	fade(Rect2(0,0,1600,137),Color("021729b4"),Color("03172b00"),true)
+	lift(Rect2(27,24,409,63),NAVY,15,STROKE,4)
+	icon("tower",Vector2(67,55),18,GOLD)
+	text("BULLION BAY",100,52,145,28,WHITE,BIG)
+	stroke(Vector2(252,37),Vector2(252,74),STROKE,2)
+	text("Round  %d / %d"%[s.round,s.rounds],269,54,145,22,GOLD,BOLD,M)
+	var start=454
+	if s.phase not in ["bet","market"]:
+		var box=Rect2(start,29,71+s.seats.size()*47,51)
+		panel(box,NAVY,15,1,STROKE)
+		text("TURN",start+13,54,52,16,SILVER,BOLD)
+		for j in s.seats.size():
+			var i=s.round_order[j]
+			var pos=Vector2(start+83+j*47,54)
+			if j<s.number:
+				draw_circle(pos,13,TOP,true,-1,true)
+				text(str(i+1),pos.x-13,54,26,15,SILVER,BOLD,M)
+			else:
+				avatar(s.seats[i].face,i,pos,21 if j==s.number else 15,j==s.number)
+		if s.overflow.size()>0:
+			banner(str(s.overflow.size())+" RENT CLAIMS",box.end.x+14,54,149,HOT)
+	button("details",Rect2(1284,27,208,53),"Standings",false,true,22)
+	menu_icon()
+
+func board_scores(s: Dictionary) -> void:
+	var n=s.seats.size()
+	var width=minf(278,1546.0/n)
+	var start=(1600.0-width*n)*0.5
+	var top=B.standing(s)[0].seat
+	fade(Rect2(0,770,1600,130),Color("02162900"),Color("021429cb"),true)
+	for i in n:
+		var x=start+i*width
+		var seat=s.seats[i]
+		var col=pc(i)
+		var panel_rect=Rect2(x+4,796,width-8,83)
+		var active=s.actor==i
+		var hot=hit("sheet"+str(i),panel_rect)
+		panel(panel_rect,TOP if active or hot else NAVY,14,3 if active else 2,WHITE if active else col)
+		avatar(seat.face,i,Vector2(x+42,837),29)
+		var cash=B.account(s,i).cash
+		var label=seat.name
+		text(label,x+82,818,width-94,20,col,BOLD)
+		coin(Vector2(x+91,852),9.5)
+		text(amount(cash),x+108,851,width-120,25,WHITE,BOLD)
+		if i in app.room.seats or s.duo:
+			var tag=app.device_name(app.device(i),true) if i in app.room.seats else ""
+			if s.duo:
+				tag=("T%d "%(1+seat.team))+tag
+			panel(Rect2(x+14,778,86,24),col,6)
+			text(tag.strip_edges(),x+17,789,80,16,BLACK,BOLD,M)
+		if B.same(s,top,i):
+			icon("crown",Vector2(x+width-24,795),14,GOLD)
+
+func board(s: Dictionary) -> void:
+	board_header(s)
+	board_scores(s)
+	var i=s.actor if s.actor>=0 else s.turn
+	var col=pc(i)
+	var seat=s.seats[i]
+	var index=s.seats[s.turn].pos
+	var space=C.space(index)
+	var lot=s.lots[index]
+	var h=531
+	var x=1211
+	var y=169
+	var w=359
+	var hero=Rect2(x,y,w,h)
+	lift(hero,NAVY,22,STROKE)
+	var tag="YOUR TURN" if i in app.room.seats else "BOT TURN" if app.room.lobby.players[i].group==0 else "GUEST TURN"
+	if s.phase=="owner":
+		tag="LANDLORD"
+	if s.phase=="notice":
+		tag="CITY DESK"
+	banner(tag,x+24,y-4,166,col)
+	avatar(seat.face,i,Vector2(x+61,y+64),39)
+	text(seat.name,x+117,y+46,156,28,WHITE,BOLD)
+	var control=app.device_name(app.device(i),true) if i in app.room.seats else "P"+str(i+1)
+	if s.duo:
+		control+="  /  Team "+str(1+seat.team)
+	text(control,x+118,y+81,164,18,col,BOLD)
+	clock_arc(Vector2(x+305,y+63),s)
+	stroke(Vector2(x+22,y+119),Vector2(x+w-22,y+119),STROKE)
+	var a=x+25
+	var mid=x+w/2.0
+	var bw=w-50
+	var by=y+153
+	match s.phase:
+		"roll","move":
+			var age=s.duration-s.timer
+			var spin=s.phase=="move" and age<C.MOVE_START
+			var face=1+floori(t*17)%6 if spin else 5 if s.phase=="roll" else s.die
+			var angle=-0.117
+			if not app.prefs.motion:
+				angle=age*14 if spin else -0.117+0.11*sin(t*2.42)
+			die(Vector2(mid,y+223+(0.0 if app.prefs.motion else sin(t*3.9)*5)),face,109,WHITE,BLACK,angle)
+			if s.phase=="roll":
+				text("ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
+				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
+				_pick(s,"roll","Roll die",x,y+428,w,true)
+			else:
+				var out="In motion" if spin else "Rolled "+str(s.die)
+				text(out.to_upper(),a,y+345,bw,52,GOLD,BIG,M)
+				if not spin:
+					text(space.name,a,y+407,bw,28,WHITE,BOLD,M)
+					if s.passed:
+						text("Payday   +"+amount(C.PAYDAY),a,y+462,bw,24,COOL,BOLD,M)
+		"buy","upgrade":
+			var upgrade=s.phase=="upgrade"
+			var price=C.UPGRADE_COST[lot.level] if upgrade else space.cost
+			var rent=B.rent(s,index)
+			var cut=B.cut(s,index)
+			var label="ADD A FLOOR" if upgrade else "VACANT LOT"
+			var district=C.DISTRICTS[space.district]
+			text(label+"   /   "+district[0].to_upper(),a,by,bw,18,Color(district[1]),BOLD)
+			text(space.name.to_upper(),a,by+52,bw,48,WHITE,BIG)
+			var group=0
+			for j in range(space.district*4+1,space.district*4+4):
+				if B.same(s,i,s.lots[j].owner):
+					group+=1
+			var full=group==C.SET_SIZE-1 and not upgrade
+			if full:
+				cut+=C.SET_CUT
+				rent*=C.SET_MULTIPLIER
+			var new_rent=rent
+			if upgrade:
+				new_rent=(space.rent+C.LEVEL_RENT[lot.level+1])*(C.SET_MULTIPLIER if B.set_owned(s,index) else 1)
+			_pair("Rent",str(rent)+"  ›  "+str(new_rent) if upgrade else str(rent),a,by+110,bw)
+			_pair("House cut",str(cut)+"%  ›  "+str(mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT))+"%" if upgrade else str(cut)+"%",a,by+149,bw)
+			_pair("Floor" if upgrade else "District",str(lot.level+1)+" / "+str(C.MAX_LEVEL) if upgrade else "Full set!" if full else str(group)+" / "+str(C.SET_SIZE),a,by+187,bw,COOL if full else WHITE)
+			_pick(s,s.phase,("Upgrade" if upgrade else "Buy")+"   "+amount(price),x,y+377,w,true)
+			_pick(s,"pass","Pass",x,y+449,w,false)
+		"rent","owner":
+			var d=s.contract
+			var owner=s.seats[d.owner].name
+			var guest=s.seats[d.guest].name
+			var cost=amount(d.amount*C.CHALLENGE_MULT)
+			if s.phase=="rent":
+				text(("RENT   /   "+space.name).to_upper(),a,by,bw,18,HOT,BOLD)
+				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
+				var terms="Beat "+owner+" to skip rent. Lose and pay "+cost+"."
+				if not d.featured:
+					terms="Finish ahead of "+owner+" in the finale or pay "+cost+"."
+				paragraph(terms,a,by+101,bw,24,SILVER)
+				if d.bounty:
+					text("Leader bounty    +"+str(C.BOUNTY),a,by+190,bw,21,GOLD,BOLD)
+				_pick(s,"challenge","Challenge",x,y+377,w,true)
+				_pick(s,"pay","Pay rent   "+amount(d.amount),x,y+449,w,false)
+			else:
+				text(("VS "+guest+"   /   "+cost+" RENT").to_upper(),a,by,bw,18,HOT,BOLD)
+				text(C.TITLES[d.game].to_upper(),a,by+45,bw,44,WHITE,BIG)
+				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+97,bw,21,SILVER)
+				paragraph("Rig   /   "+C.PERKS[d.game],a,by+164,bw,21,COOL)
+				_pick(s,"cut","Take the cut",x,y+377,w,true)
+				_pick(s,"rig","Play rigged",x,y+449,w,false)
+		"notice":
+			var accent=HOT if s.notice_key in ["audit","duel"] else GOLD if s.notice_key in ["card","cash"] else COOL
+			var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","market":"SIDE MARKET"}
+			banner(note[s.notice_key],a,by+13,205,accent)
+			text(s.title.to_upper(),a,by+80,bw,45,WHITE,BIG)
+			paragraph(s.body,a,by+138,bw,25,SILVER)
+			if s.notice_key=="market":
+				for j in 3:
+					die(Vector2(a+44+j*93,y+409),s.market.dice[j],53)
+				var payout=0
+				for j in app.room.seats:
+					if j in s.market.won:
+						payout+=C.PROP_PAY
+				text("Local return   "+plus(payout),a,y+472,bw,23,COOL,BOLD,M)
+			else:
+				sparkle(Vector2(mid,y+427),26,accent)
+				for k in [-1,1]:
+					sparkle(Vector2(mid+49*k,y+427),9,accent)
+			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
+	if s.phase in ["roll","move","rent","buy","upgrade","owner"] and i in app.room.seats:
+		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
+
+func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:
+	text(left,x,y,w*0.51,21,SILVER,BODY)
+	text(right,x+w*0.48,y,w*0.52,23,col,BOLD,R)
+
+func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,primary: bool) -> void:
+	var mine=s.actor in app.room.seats
+	var box=Rect2(x+20,y,w-40,58)
+	if not mine:
+		panel(box,TILE,12)
+		text(label,x+29,y+28,w-58,24,SILVER,BOLD,M)
+		return
+	var focus_now=hit("act_"+id,box)
+	var active=(focus_now if use_mouse else app.first==primary)
+	var bg=GOLD if primary else TOP if active else TILE
+	var fg=BLACK if primary else WHITE
+	panel(Rect2(box.position+Vector2(0,5),box.size),bg.darkened(0.51),13)
+	panel(box,bg,13,3,WHITE if active else GOLD if primary else STROKE)
+	var cap=input_name(s.actor,Pad.A if primary or not app.first else Pad.B)
+	if primary and not app.first:
+		cap="Up"
+	keycap(cap,x+31,y+29,67,31,WHITE if primary else SILVER)
+	text(label,x+106,y+28,w-145,24,fg,BOLD,M)
+
+func wagering(s: Dictionary) -> void:
+	var side=s.phase=="market"
+	var orders=app.orders
+	var local=app.room.seats
+	var n=local.size()
+	var title="Three-dice forecast" if side else C.TITLES[s.contest.game]
+	var tag="MARKET FLOOR" if side else "ROUND FINALE" if s.contest.finale else "RENT DUEL"
+	draw_rect(ALL,Color("031428d9"))
+	banner(tag,66,64,218,HOT if not side and not s.contest.finale else GOLD)
+	text(title.to_upper(),62,145,781,82,WHITE,BIG)
+	var total=0
+	for bet in s.bets:
+		total+=bet.amount
+	var audience=0
+	if side:
+		audience=s.market.picks.size()
+	else:
+		audience=s.bets.size()
+	var body="The next %d dice. Stake %d to get %d back."%[C.PROP_DICE,C.PROP_COST,C.PROP_PAY] if side else C.LESSONS[s.contest.game]
+	text(body,65,223,886,26,SILVER,BODY)
+	clock_arc(Vector2(1428,107),s,56)
+	menu_icon()
+	valuebar(Rect2(957,190,550,10),s.timer/s.duration,GOLD if s.timer>3 else HOT)
+	text("%d / %d decided"%[audience,s.seats.size()],965,236,537,21,SILVER,BOLD,R)
+	if side:
+		for k in 3:
+			die(Vector2(1042+k*97,111),[4,6,1][k],67,WHITE,BLACK,(k-1)*0.115)
+	else:
+		text("BETTING POOL",967,73,340,19,COOL,BOLD)
+		coin(Vector2(994,132),25)
+		text(amount(total),1040,127,293,57,WHITE,BOLD)
+	if side:
+		for pick in 2:
+			var x=67+743*pick
+			lift(Rect2(x,282,724,146))
+			var amount_txt="Below "+str(C.PROP_LINE) if pick==0 else str(C.PROP_LINE)+" or more"
+			var count=0
+			for key in s.market.picks:
+				count+=int(s.market.picks[key]==pick)
+			text("LOW" if pick==0 else "HIGH",x+36,350,197,54,BLUE if pick==0 else GOLD,BIG)
+			text(amount_txt,x+213,351,264,33,WHITE,BOLD)
+			text("%d picks"%count,x+493,351,182,23,SILVER,BOLD,R)
+		text("Choose the sum, then confirm. Each player gets one prediction.",69,475,1451,22,WHITE)
+	else:
+		var c=s.contest
+		var num=c.sides.size()
+		var width=(1477.0-12*(num-1))/num
+		for k in num:
+			var x=64+k*(width+12)
+			var first=c.sides[k][0]
+			var accent=pc(first)
+			var on=0
+			for b in s.bets:
+				if b.pick==k:
+					on+=b.amount
+			lift(Rect2(x,272,width,160),NAVY,14,accent)
+			var center=x+width*0.5
+			for j in c.sides[k].size():
+				var i=c.sides[k][j]
+				var dx=(j-(c.sides[k].size()-1)*0.5)*75
+				avatar(s.seats[i].face,i,Vector2(center+dx,316),34)
+			var name_text=side_name(s,k)
+			text(name_text,x+8,372,width-16,22,WHITE,BOLD,M)
+			text(amount(on)+"  in",x+12,405,width-24,20,accent,BOLD,M)
+		var note="Winning stakes come back first. Unmatched bets are refunded."
+		if c.rig>=0:
+			note=s.seats[c.rig].name+" plays rigged    /    "+C.PERKS[c.game]
+		elif not c.hosts.is_empty():
+			var names=PackedStringArray()
+			for i in c.hosts:
+				if s.seats[i].name not in names:
+					names.append(s.seats[i].name)
+			note="House   /   "+", ".join(names)+"    •    "+str(c.cut)+"% of losing stakes"
+		if c.finale:
+			note=C.DISTRICTS[c.district][0]+"    •    "+note
+		text(note,69,472,1446,24,GOLD,BOLD)
+	var w=minf(709,(1480.0-17.0*(n-1))/n)
+	for j in n:
+		var i=local[j]
+		var left=800.0+(w+17)*(j-(n-1)*0.5)-w*0.5
+		_ticket(s,i,left,520,w)
+	text("Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side." if not side else "Left / right   Change prediction      •      Second button   Pass",68,852,1465,21,SILVER,BODY,M)
+
+func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
+	var order=app.orders
+	var col=pc(i)
+	var side=order.side_market
+	order.refresh(s,i)
+	var done=order.chosen(s,i)
+	var busy=order.locked(i)
+	var pick=order.picks[i]
+	var value=order.amounts[i]
+	if done:
+		pick=s.market.picks[i] if side else B.bet_of(s,i).pick
+		value=C.PROP_COST if side else B.bet_of(s,i).amount
+	var title="Low" if side and pick==0 else "High" if side else side_name(s,maxi(pick,0))
+	var middle=x+w/2
+	lift(Rect2(x,y,w,290),NAVY,18,col)
+	banner("P%d   %s"%[i+1,s.seats[i].name],x+16,y,170,col,BLACK,19)
+	text(app.device_name(app.device(i),true),x+197,y+23,w-217,18,SILVER,BOLD,R)
+	if done or busy:
+		text(("LOCKED IN" if pick>=0 else "PASSED") if done else "SENDING…",x+18,y+102,w-36,42,COOL if pick>=0 else SILVER,BIG,M)
+		if pick>=0:
+			text(title,x+15,y+164,w-30,28,WHITE,BOLD,M)
+			text(amount(value)+" at stake",x+17,y+216,w-34,23,GOLD,BOLD,M)
+		else:
+			text("No chips at risk",x+14,y+180,w-28,21,SILVER,BODY,M)
+		return
+	var movable=order.can_change(s,i)
+	var code="order%d_"%i
+	if movable:
+		knob(code+"0",x+42,y+73,-1)
+		knob(code+"1",x+w-42,y+73,1)
+	text(title if movable else "Back "+title,x+68,y+71,w-136,26,WHITE,BOLD,M)
+	var choices=order.values(s,i)
+	if not side:
+		button(code+"3",Rect2(x+20,y+107,48,41),"−",false,choices.size()>1 and value>choices.front(),23)
+		button(code+"2",Rect2(x+w-68,y+107,48,41),"+",false,choices.size()>1 and value<choices.back(),23)
+	text(amount(value)+" chips",x+73,y+128,w-146,26,GOLD,BOLD,M)
+	var line="Wallet   "+amount(B.account(s,i).cash)
+	var tone=SILVER
+	if not side:
+		if B.private_pick(s,s.contest.sides,i,pick):
+			line="Betrayal fund   "+amount(s.seats[i].slush)
+			tone=HOT
+		elif B.loan_available(s,i):
+			line="Borrow %d   /   owe %d"%[C.LOAN,B.debt_due()]
+			tone=HOT
+		else:
+			line+="   /   Limit "+amount(B.ceiling(s,s.contest.sides,i,pick))
+	if choices.is_empty():
+		line="No stake available"
+		tone=HOT
+	text(line,x+12,y+181,w-24,19,tone,BODY,M)
+	var span=(w-54)*0.5
+	button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   Lock",true,not choices.is_empty(),20)
+	button(code+"5",Rect2(middle+6,y+214,span,50),input_name(i,Pad.B)+"   Pass",false,true,20)
