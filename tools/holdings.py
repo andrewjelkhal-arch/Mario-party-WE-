@@ -20,9 +20,11 @@ def table(name):
 
 a, b = table('before'), table('after')
 assert a.keys() == b.keys()
+full = [row for key, row in a.items() if key[:2] == (8, 0)]
+offers = mean(row['opportunities'] for row in full)
 print("# Building permits\n")
-print(f"The first version offered an upgrade only on landing at home. "
-      f"In {len(a)} twelve-round bot games, the eight-player free-for-alls averaged just 1.71 "
+print("The first version offered an upgrade only on landing at home. "
+      f"Across {len(full)} eight-player free-for-alls, the bots averaged {offers:.2f} "
       "upgrade decisions across the whole table. A few properties also grew through event cards.\n")
 print("In the revised game each wallet gets a permit with its first turn of rounds 3 and 8. "
       "The player can pick an eligible holding, pay the normal upgrade price and roll, "
@@ -54,7 +56,7 @@ print("\nThe permits give more owners a chance to influence traffic and house in
       "Diverging choices change later events. The order of finish is noisy, particularly in eight-player Duos. "
       "Watch for players running out of liquid cash and for stronger early leads during real play. "
       "Full three-lot districts remain rare in large individual games.\n")
-print("These are simulations, not playtest votes. The same seeds have to be rerun after a rules change.\n")
+print("These simulations measure bot decisions. Repeat the comparison after changes to the rules.\n")
 print("""```sh
 ./tools/godot.sh --headless --path game --script ../tests/portfolio.gd -- 24 baseline | grep '^BOOK,' | cut -c 6- > qa/holdings-before.csv
 ./tools/godot.sh --headless --path game --script ../tests/portfolio.gd -- 24 | grep '^BOOK,' | cut -c 6- > qa/holdings-after.csv
