@@ -61,7 +61,7 @@ class Titling:
 			var lift_in=1.0-pow(1.0-clampf((age-0.17)*3.0,0,1),3)
 			var cash=app.room.state.settlement
 			var amount_due=cash.pool.hosts[0] if fee else cash.deals[0].amount
-			draw_set_transform(Vector2(74,1111-lift_in*563),-0.045)
+			draw_set_transform(Vector2(915+(1.0-lift_in)*760,119),-0.045,Vector2.ONE*0.662)
 			slash(Rect2(-4,-25,617,186),BLACK,27)
 			slash(Rect2(8,-30,617,186),col,27)
 			text("EXTRA CUT" if fee else "DOUBLE RENT",50,56,306,56,BLACK,BIG)
