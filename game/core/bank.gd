@@ -305,10 +305,37 @@ static func close_round(s: Dictionary) -> void:
 		wallet.history.append(PackedInt32Array([net,collected,-wallet.rent_paid,fees,wallet.wagers,wallet.prizes,-wallet.interest,city]))
 
 static func pay_rent(s: Dictionary,guest: int,owner: int,due: int) -> int:
-	var paid=transfer(s,guest,owner,due)
-	s.seats[owner].rent+=paid
-	account(s,guest).rent_paid+=paid
-	return paid
+	var claim={"guest":guest,"owner":owner,"amount":due}
+	pay_rents(s,[claim])
+	return claim.amount
+
+## One finishing rank at a time. Capture every outgoing payment before
+## crediting anyone at this rank. Tied entrants cannot bootstrap a loop of
+## payments. Both partners draw from a single proportional budget.
+static func pay_rents(s: Dictionary,claims: Array) -> void:
+	var wallets={}
+	for claim in claims:
+		var guest=claim.guest
+		if claim.amount<=0 or same(s,guest,claim.owner):
+			claim.amount=0
+			continue
+		var team=s.seats[guest].team
+		if not wallets.has(team):wallets[team]={}
+		wallets[team][guest]=claim.amount
+	var paid={}
+	for team in wallets:
+		var weights=wallets[team]
+		var due=0
+		for value in weights.values():due+=value
+		var cash=debit(s,holder(s,team),due)
+		s.accounts[team].rent_paid+=cash
+		paid.merge(weights if cash==due else split(cash,weights))
+	for claim in claims:
+		if claim.amount<=0:continue
+		var payment=paid[claim.guest]
+		claim.amount=payment
+		credit(s,claim.owner,payment)
+		s.seats[claim.owner].rent+=payment
 
 static func debt_due() -> int:
 	return C.LOAN + C.LOAN * C.INTEREST / 100

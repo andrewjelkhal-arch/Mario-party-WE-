@@ -124,7 +124,7 @@ func pending_rents(s: Dictionary) -> void:
 		text(amount(d.amount),cols[3],mid,147,25,WHITE,BOLD,R)
 		text(amount(d.amount*C.CHALLENGE_MULT),cols[4],mid,147,25,HOT,BOLD,R)
 		text(plus(C.BOUNTY) if d.bounty else "—",cols[5],mid,147,25,GOLD if d.bounty else SILVER,BOLD,R)
-	text("The gold rows involve your wallet. Rent is limited by the cash available when each claim settles.",66,828,1462,22,SILVER)
+	text("Gold marks your wallet. Last place pays first. Ties pay together. A short wallet splits cash in proportion to rent due.",66,828,1462,22,SILVER)
 	if app.room.mode!="couch":text("Online clocks keep running.",66,862,1462,21,HOT,BOLD)
 
 func _receipt_name(s: Dictionary,r: Dictionary,side: int) -> String:

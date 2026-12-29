@@ -533,13 +533,13 @@ func _brief() -> void:
 		orientations.append(layout)
 	_stage("brief",C.REPEAT_BRIEF_SECONDS if short else C.BRIEF_SECONDS)
 
-func _resolve_deal(deal: Dictionary, winner: int) -> Dictionary:
+func _invoice(deal: Dictionary, winner: int) -> Dictionary:
 	var result = {"guest":deal.guest,"owner":deal.owner,"amount":0,"saved":0,"bounty":0,
 		"base":deal.amount,"tie":winner<0,"lot":deal.get("lot",-1)}
 	if winner<0:
-		result.amount=B.pay_rent(s,deal.guest,deal.owner,deal.amount)
+		result.amount=deal.amount
 	elif winner==deal.owner:
-		result.amount=B.pay_rent(s,deal.guest,deal.owner,deal.amount*C.CHALLENGE_MULT)
+		result.amount=deal.amount*C.CHALLENGE_MULT
 	else:
 		s.seats[deal.guest].dodged += deal.amount
 		result.saved = deal.amount
@@ -586,14 +586,24 @@ func _resolve() -> void:
 					result.prizes[i]=award
 					B.account(s,i).prizes+=award
 					B.credit(s,i,award)
+			# Resolve all bounties first, then pay rent up the finishing
+			# order. Keep the original landing order on the receipt.
+			var by_place={}
 			for d in s.overflow:
 				var guest=B.side_of(contest.sides,d.guest)
 				var owner=B.side_of(contest.sides,d.owner)
 				var ahead=d.guest if stats.rank[guest]<stats.rank[owner] else d.owner
-				result.deals.append(_resolve_deal(d,-1 if stats.rank[guest]==stats.rank[owner] else ahead))
+				var place=stats.rank[guest]
+				var claim=_invoice(d,-1 if place==stats.rank[owner] else ahead)
+				result.deals.append(claim)
+				if not by_place.has(place):by_place[place]=[]
+				by_place[place].append(claim)
+			for place in range(contest.sides.size(),0,-1):
+				if by_place.has(place):B.pay_rents(s,by_place[place])
 			B.close_round(s)
 		else:
-			result.deals.append(_resolve_deal(s.contract,-1 if tie else s.finalists[0]))
+			result.deals.append(_invoice(s.contract,-1 if tie else s.finalists[0]))
+			B.pay_rents(s,result.deals)
 	s.settlement=result
 	if s.practice<0:
 		B.record_receipt(s)

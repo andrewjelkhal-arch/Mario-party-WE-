@@ -211,6 +211,10 @@ static func _markets(s: Dictionary) -> bool:
 		if not _index(deal.get("course",0),4):return false
 		if not deal.get("sponsored") is bool or deal.sponsored!=(deal.lot==-1): return false
 	if s.overflow.size()>count:return false
+	var tenants=[]
+	for claim in s.overflow:
+		if claim.guest in tenants:return false
+		tenants.append(claim.guest)
 	if s.phase=="owner" and (not _index(s.contract.get("game"),C.TITLES.size()) or s.actor!=s.contract.owner):return false
 	if s.market_open!=(s.practice<0 and s.phase in ["bet","brief","countdown","live"]):return false
 	if not s.market_open:return s.bets.is_empty()
