@@ -21,6 +21,7 @@ func check(ok: bool,what: String) -> void:
 func _initialize() -> void:
 	miners()
 	fighters()
+	rooftop_order()
 	parachute()
 	racers()
 	if failed==0: print("PASS actions / ",passed," checks")
@@ -135,6 +136,52 @@ func fighters() -> void:
 		three.actors[2].p=Vector2.ZERO
 		Roof._resolve_attacks(three,pair)
 		check(three.actors[2].hit_by==1 and three.actors[2].damage==1,"nearest attacker gets one credit")
+
+func rooftop_order() -> void:
+	# Reversing insertion order must not change anyone's inputs, collisions
+	# or the winner. To repeat the larger audit, pass 96 after --.
+	var args=OS.get_cmdline_user_args()
+	var count=clampi(int(args[0]),1,500) if args.size()>0 else 1
+	var rng=RandomNumberGenerator.new()
+	rng.seed=19890514
+	for layout in 4:
+		for k in count:
+			var owner=rng.randi_range(0,7)
+			var guest=(owner+rng.randi_range(1,7))%8
+			var seed_value=rng.randi()
+			for rig in [-1,owner]:
+				same_fight({"finale":false,"game":0,"roster":[guest,owner],"sides":[[guest],[owner]],
+					"rig":rig,"seed":seed_value,"twist":layout%2==1,"special":layout>=2})
+		same_fight({"finale":true,"game":0,"roster":range(8),"sides":[[0,1],[2,3],[4,5],[6,7]],
+			"rig":-1,"seed":19890514+layout,"twist":layout%2==1,"special":layout>=2})
+	# A fighter with a fast reaction cannot see a button that was first
+	# pressed this tick. Compare the stored bot input with and without it.
+	var changed=false
+	for time in 60:
+		var s=Roof.make([0,1],[[0],[1]],-1,318)
+		s.t=float(time)/60.0
+		s.actors[0].p=Vector2.LEFT
+		s.actors[1].p=Vector2.RIGHT
+		var b=s.duplicate(true)
+		Roof.step(s,{0:PRESS},C.TICK)
+		Roof.step(b,{0:IDLE},C.TICK)
+		if s.actors[1].plan!=b.actors[1].plan:changed=true
+	check(not changed,"no same-tick reaction to a human attack")
+
+func same_fight(setup: Dictionary) -> void:
+	var a=Arena.make(setup)
+	var b=a.duplicate(true)
+	var order=a.actors.keys()
+	order.reverse()
+	b.actors.clear()
+	for i in order:b.actors[i]=a.actors[i].duplicate(true)
+	var done=false
+	while not done:
+		done=Arena.step(a,{},C.TICK)
+		Arena.step(b,{},C.TICK)
+	check(Arena.standings(a)==Arena.standings(b),"same result when reordered")
+	check(a.event==b.event,"same last impact when reordered")
+	for i in order:check(a.actors[i]==b.actors[i],"same state when reordered")
 
 func racers() -> void:
 	for side in [[0,1],[1,0]]:

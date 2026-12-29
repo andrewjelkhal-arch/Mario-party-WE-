@@ -57,7 +57,7 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 	return {"game":0,"t":0.0,"duration":C.DURATION[0],"actors":actors,
 		"radius":RADIUS,"event":{}, "gust":Vector2.ZERO, "seed":seed_value}
 
-static func ai(s: Dictionary, i: int) -> Dictionary:
+static func ai(s: Dictionary, i: int, seats: Array) -> Dictionary:
 	var f = s.actors[i]
 	var level=s.get("difficulty",C.NORMAL)
 	var frame=roundi(s.t/C.TICK)
@@ -67,7 +67,7 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 	var target = null
 	var distance = INF
 	var block_wave=false
-	for j in s.actors:
+	for j in seats:
 		var o = s.actors[j]
 		if f.side==o.side or o.out>0:continue
 		if o.rescue>0:
@@ -118,9 +118,22 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.gust = Vector2.ZERO
 	if gust_age>WIND_START and not s.get("twist",false):
 		s.gust = gust_dir(s)*sin((gust_age-WIND_START)*PI/(WIND_PERIOD-WIND_START))
+	# Resolve coincident contacts, exact distance ties and overlapping
+	# highlights in a reproducible order. Rotate first turn each tick.
+	var seats=s.actors.keys()
+	seats.sort()
+	var first=posmod(s.seed+roundi(s.t/C.TICK),seats.size())
+	if first>0:seats=seats.slice(first)+seats.slice(0,first)
+	# Every fighter commits to an input before any fighter moves, starts a
+	# swing or recovers. No last seat gets a same-tick reaction advantage.
+	var plans=moves.duplicate()
+	for i in seats:
+		var f=s.actors[i]
+		if not plans.has(i) and f.out<=0 and f.rescue<=0:
+			plans[i]=ai(s,i,seats)
 	var attacks = []
 	var reentries=[]
-	for i in s.actors:
+	for i in seats:
 		var f = s.actors[i]
 		for key in ["cd","gcd","guard","stun","safe","recent","wave","shove","block"]:
 			f[key] = maxf(0.0,f[key]-dt)
@@ -141,7 +154,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				f.safe = 0.8
 				reentries.append(i)
 			continue
-		var m = moves[i] if moves.has(i) else ai(s,i)
+		var m = plans[i]
 		var dir: Vector2 = m.dir.limit_length()
 		# A short grace period for taps made just before a cooldown ends.
 		# Held buttons still repeat, and a guard always beats a shove.
@@ -175,14 +188,14 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			f.v *= exp(-3.2*dt)
 		f.v += s.gust * (2.0 if f.guard > 0 else 12.0)*dt
 		f.p += f.v*dt
-	_contacts(s)
+	_contacts(s,seats)
 	if s.get("twist",false):
-		_collision(s,swing(s))
+		_collision(s,swing(s),seats)
 	for i in reentries:
-		_return_wave(s,i)
+		_return_wave(s,i,seats)
 	if not attacks.is_empty():
-		_resolve_attacks(s,attacks)
-	for i in s.actors:
+		_resolve_attacks(s,attacks,seats)
+	for i in seats:
 		var f = s.actors[i]
 		if f.p.length() <= s.radius+0.08 or f.out > 0 or f.rescue > 0:
 			continue
@@ -216,11 +229,11 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				if inside(s,f):
 					f.score+=2 if f.get("sponsor",false) and f.score<C.RIG_RING_TICKS*2 else 1
 
-static func _return_wave(s: Dictionary,i: int) -> void:
+static func _return_wave(s: Dictionary,i: int,seats: Array) -> void:
 	var f=s.actors[i]
 	f.wave=WAVE_TIME
 	var guarded=-1
-	for j in s.actors:
+	for j in seats:
 		var o=s.actors[j]
 		if o.side==f.side or o.safe>0 or o.out>0 or f.p.distance_to(o.p)>C.RIG_REENTRY_RANGE:
 			continue
@@ -238,15 +251,13 @@ static func _return_wave(s: Dictionary,i: int) -> void:
 		f.hits+=1
 	s.event={"t":s.t,"type":"wave","i":i,"j":i,"p":f.p,"blocked":guarded}
 
-static func _contacts(s: Dictionary) -> void:
-	for i in s.actors:
-		var a = s.actors[i]
+static func _contacts(s: Dictionary,seats: Array) -> void:
+	for idx in seats.size()-1:
+		var a = s.actors[seats[idx]]
 		if a.out > 0 or a.rescue > 0:
 			continue
-		for j in s.actors:
-			if j <= i:
-				continue
-			var b = s.actors[j]
+		for j in range(idx+1,seats.size()):
+			var b = s.actors[seats[j]]
 			if b.out > 0 or b.rescue > 0:
 				continue
 			var delta: Vector2 = b.p-a.p
@@ -266,7 +277,8 @@ static func _cancel(f: Dictionary) -> void:
 	f.shove=0.0
 	f.block=0.0
 
-static func _resolve_attacks(s: Dictionary, attacks: Array) -> void:
+static func _resolve_attacks(s: Dictionary, attacks: Array,seats: Array=[]) -> void:
+	if seats.is_empty():seats=s.actors.keys()
 	# Collect before applying. Opposing shoves on exactly the same step can
 	# trade. A shield or earlier hit interrupts an unfinished swing. Multiple
 	# impacts on one target score once, favouring a counter then the closest
@@ -277,7 +289,7 @@ static func _resolve_attacks(s: Dictionary, attacks: Array) -> void:
 		var f=s.actors[i]
 		if f.stun>0 or f.out>0 or f.rescue>0:
 			continue
-		for j in s.actors:
+		for j in seats:
 			var o=s.actors[j]
 			if o.side==f.side or o.out>0 or o.safe>0 or o.rescue>0:
 				continue
@@ -353,9 +365,10 @@ static func swing(s: Dictionary) -> Dictionary:
 		"p":dir*x,"direction":dir,"height":height,"angle":angle,
 		"moving":time>=start and progress<1.0 and height<1.92}
 
-static func _collision(s: Dictionary,ball: Dictionary) -> void:
+static func _collision(s: Dictionary,ball: Dictionary,seats: Array=[]) -> void:
 	if not ball.moving:return
-	for i in s.actors:
+	if seats.is_empty():seats=s.actors.keys()
+	for i in seats:
 		var f=s.actors[i]
 		if f.safe>0 or f.rescue>0 or f.out>0 or f.p.distance_to(ball.p)>COLLISION_RADIUS:
 			continue
