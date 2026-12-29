@@ -8,20 +8,20 @@ func reactions(s: Dictionary) -> void:
 	if not (on_board or s.phase=="live") or not app.prefs.reactions:
 		return
 	var tray=app.reaction_tray
-	var button_rect=Rect2(1083,27,182,53) if on_board else Rect2(27,826,183,53)
+	var button_rect=Rect2(1083,27,182,53) if on_board else Strip.REACT
 	if on_board or watching:
 		button("cheer",button_rect,"Close" if tray else "React   1–4",false,true,20)
 	if not tray:
+		# In live play, spoken captions have priority in the same reserved gap.
+		if not on_board and not app.audio.booth.subtitle.is_empty():return
 		var active=table.bubbles.keys().filter(func(i):return (room.ticks-table.bubbles[i].start)*C.TICK<table.DURATION)
 		active.sort_custom(func(x,y):return table.bubbles[x].start>table.bubbles[y].start)
-		for k in mini(3,active.size()):
+		for k in mini(3 if on_board else 1,active.size()):
 			var i=active[k]
 			var info=table.bubbles[i]
 			var age=(room.ticks-info.start)*C.TICK
-			var y=123+57*k if on_board else 390+57*k
-			var x=869 if on_board else 23
-			if watching and k==2:
-				break
+			var y=123+57*k if on_board else 48
+			var x=869 if on_board else 399
 			if not app.prefs.motion:
 				x+=roundi(31.0*exp(-age*17))
 			var txt=table.PHRASES[info.code]

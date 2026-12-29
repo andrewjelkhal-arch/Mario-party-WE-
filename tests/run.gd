@@ -275,13 +275,20 @@ func test_press_box() -> void:
 		verify(m.decide(1,s.epoch,"call",1,0),"opposite call")
 		verify(not m.decide(1,s.epoch,"call",0,0),"cannot change answer")
 		verify(m.rng.state==rand_before and snapshot==var_to_bytes(s.arena),"spectator input leaves gameplay unchanged")
-		for k in 690:
-			m.tick(C.TICK,[],{})
+		var tracker=preload("res://core/press.gd")
+		verify(tracker.gains(s).is_empty(),"no partial points before calls close")
+		for k in 300:m.tick(C.TICK,[],{})
+		verify(s.desk.phase=="watch" and tracker.gains(s).size()==2,"live spectator progress")
+		for k in 390:m.tick(C.TICK,[],{})
 		verify(s.desk.phase=="reveal","showing outcome")
+		var settled=tracker.gains(s).duplicate()
+		verify(settled.size()==2 and settled==s.desk.gains,"both gains visible")
+		for k in 10:m.tick(C.TICK,[],{})
+		verify(tracker.gains(s)==settled,"call receipt freezes on settlement")
 		var score=0 if s.desk.winner<0 else 1
 		verify(s.seats[0].correct+s.seats[1].correct==score,"draws and correct calls")
 		verify(start==var_to_bytes(s.accounts),"no chip effect")
-		for k in 278:
+		for k in 268:
 			m.tick(C.TICK,[],{})
 		verify(not m.decide(1,s.epoch,"call",1,0),"old window remains locked")
 		verify(m.decide(1,s.epoch,"call",0,1),"next window accepts a fresh choice")

@@ -60,7 +60,8 @@ func _draw() -> void:
 			"pause":pause_menu()
 			"quit","leave":confirm()
 	if app.in_menu():keep_focus()
-	if app.message_time>0.0 and not app.message.is_empty():
+	var by_clock=app.page=="match" and app.modal=="" and app.room.state.get("phase") in ["countdown","live"]
+	if app.message_time>0.0 and not by_clock and not app.message.is_empty():
 		var width=clampf(BOLD.get_string_size(app.message,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+78,345,966)
 		panel(Rect2(800-width/2,801,width,66),BLACK,16,2,GOLD)
 		text(app.message,823-width/2,833,width-46,23,WHITE,BOLD,M)
@@ -485,9 +486,10 @@ func _caption(s: Dictionary) -> void:
 	match s.phase:
 		"bet","market": center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
 		"brief": center=Vector2(800,307)
-		"live","countdown": center=Vector2(800,181 if s.contest.game==2 else 169)
+		"live","countdown": center=Vector2(555,48)
 		"result": center=Vector2(860,77)
 		"finish": center=Vector2(355,218)
 	var w=BOLD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x+58
+	if s.phase in ["live","countdown"]:w=minf(w,334)
 	panel(Rect2(center.x-w/2,center.y-24,w,48),BLACK,12,2,GOLD)
 	text(line,center.x-w/2+8,center.y-1,w-16,26,WHITE,BOLD,M)

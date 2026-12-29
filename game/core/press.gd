@@ -25,6 +25,14 @@ static func _tally(s: Dictionary) -> Array:
 			2:totals.append(roundi(s.arena.cars[actor.side].dist*100))
 	return totals
 
+# The live desk and the final call use the same units and baseline. Once
+# settled, later movement can no longer change the figures on the receipt.
+static func gains(s: Dictionary) -> Array:
+	if s.desk.get("phase")=="reveal":return s.desk.gains
+	if s.desk.get("phase")!="watch":return []
+	var numbers=_tally(s)
+	return [numbers[0]-s.desk.base[0],numbers[1]-s.desk.base[1]]
+
 static func tick(s: Dictionary,ended: bool) -> void:
 	if s.contest.finale or s.contest.sides.size()!=2:
 		return
@@ -46,8 +54,7 @@ static func tick(s: Dictionary,ended: bool) -> void:
 			s.desk.phase="watch"
 			s.desk.until=elapsed+C.CALL_LENGTH
 		"watch":
-			var numbers=_tally(s)
-			var change=[numbers[0]-s.desk.base[0],numbers[1]-s.desk.base[1]]
+			var change=gains(s)
 			var winner=-1 if change[0]==change[1] else int(change[1]>change[0])
 			s.desk.phase="reveal"
 			s.desk.until=elapsed+C.CALL_SHOW

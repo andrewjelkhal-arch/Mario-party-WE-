@@ -285,16 +285,19 @@ func setup(mode: String):
 				m._resolve()
 				s.timer-=1.1
 			"notice":m._civic(8)
-	if mode in ["calls","call_result","mixed"]:
-		var left=0 if mode=="mixed" else count-2
-		m._prepare(game_id,[[left],[count-1]],false,count-1,-1,[],0,1)
+	if mode in ["calls","call_result","mixed","both_call","progress_call","cheer_call"]:
+		var left=count-2 if mode in ["calls","call_result"] else 0
+		var right=1 if mode=="both_call" else count-1
+		m._prepare(game_id,[[left],[right]],false,right,-1,[],0,1)
 		m._stage("live",s.arena.duration)
-		for k in (840 if mode=="call_result" else 244):
+		for k in (840 if mode=="call_result" else 614 if mode=="progress_call" else 244):
 			m.tick(C.TICK,[],{})
 			if k==201:
 				for j in locals:
 					if mode=="call_result" or j==1: m.decide(j,s.epoch,"call",j%2,0)
 		app.goto("match")
+		if mode=="cheer_call":
+			for k in 3:app.room.table.bubbles[k]={"code":k,"start":app.room.ticks-k}
 		return
 	if mode=="reel":
 		m._stage("live",s.arena.duration)

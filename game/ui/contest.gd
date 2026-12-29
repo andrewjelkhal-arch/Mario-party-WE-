@@ -1,4 +1,5 @@
 extends "res://ui/play.gd"
+const Strip=preload("res://ui/duel_strip.gd")
 const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
 const Dig=preload("res://arenas/mine.gd")
@@ -27,19 +28,14 @@ func contest(s: Dictionary) -> void:
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
 			menu_icon(1519,16)
-			if s.contest.rig>=0 and (s.phase=="countdown" or s.arena.t<2.5):
-				_rig_label(s)
 		"result":result(s)
 
 func _rig_label(s: Dictionary) -> void:
 	var i=s.contest.rig
-	var txt=s.seats[i].name+"   /   "+C.PERKS[s.contest.game]
-	var y=689 if s.contest.game==1 else 112
-	if s.contest.game==1 and app.stage.areas.size()>2:
-		y=448
-	var width=BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+54.0
-	panel(Rect2(800-width*0.5,y-22,width,44),BLACK,11,2,GOLD)
-	text(txt,815-width*0.5,y-1,width-30,21,GOLD,BOLD,M)
+	var perk=["Shockwave on first return","Start %d rows ahead"%C.RIG_MINE_START,"%d%% faster motor"%C.RIG_SPEED_PERCENT][s.contest.game]
+	lift(Rect2(18,17,355,63),NAVY,13,GOLD,4)
+	text("P%d   %s   /   RIGGED"%[i+1,s.seats[i].name],33,32,325,20,GOLD,BOLD,M)
+	text(perk,33,60,325,23,WHITE,BOLD,M)
 
 func _scheme(s: Dictionary,i: int) -> Array:
 	if s.contest.game==0:
@@ -157,6 +153,20 @@ func _clock(s: Dictionary,x: float=740,y: float=18) -> void:
 	valuebar(Rect2(x+14,y+52,92,5),left/s.arena.duration,color)
 
 func _ident(s: Dictionary,tag: String) -> void:
+	if app.message_time>0 and app.modal=="" and not app.message.is_empty():
+		lift(Rect2(18,17,355,63),NAVY,13,GOLD,4)
+		var notice=app.message
+		if BOLD.get_string_size(notice,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x>330:
+			var end=notice.rfind(" ",notice.length()/2+3)
+			if end>0:
+				text(notice.left(end),31,33,329,18,WHITE,BOLD,M)
+				text(notice.substr(end+1),31,60,329,18,WHITE,BOLD,M)
+				return
+		text(notice,33,46,325,20,WHITE,BOLD,M)
+		return
+	if s.contest.rig>=0 and (s.phase=="countdown" or s.arena.t<2.5):
+		_rig_label(s)
+		return
 	lift(Rect2(18,17,355,63),NAVY,13,STROKE,4)
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
 	banner(tag,266,48,95,GOLD,BLACK,15)
@@ -216,19 +226,23 @@ func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false,pl
 		draw_colored_polygon(PackedVector2Array([pos+Vector2(-7,-2),pos+Vector2(7,-2),pos+Vector2(0,6)]),col)
 
 func _spectators(s: Dictionary) -> void:
+	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))
+	if watchers.is_empty():return
+	var active=_locals(s).size()
+	var desk=Strip.calls(active,watchers.size())
 	if s.phase=="live" and s.desk.get("phase") in ["open","watch","reveal"]:
-		_calls(s)
-	if not _locals(s).is_empty():
+		_calls(s,watchers,desk)
 		return
 	var bets=[]
-	for i in app.room.seats:
+	for i in watchers:
 		var ticket=B.bet_of(s,i)
 		if not ticket.is_empty() and ticket.amount>0:
-			bets.append("%s   %d on %s"%[s.seats[i].name,ticket.amount,side_name(s,ticket.pick)])
+			bets.append("P%d   %d on %s"%[i+1,ticket.amount,side_name(s,ticket.pick)])
 	var txt="Spectating" if bets.is_empty() else "     •     ".join(bets)
-	var width=minf(1127,BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+80)
-	panel(Rect2(800-width/2,826,width,52),NAVY,13,2,GOLD)
-	text(txt,812-width/2,851,width-24,20,WHITE,BOLD,M)
+	var width=minf(desk.size.x-14,BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+80)
+	var x=desk.get_center().x-width/2
+	panel(Rect2(x,826,width,52),NAVY,13,2,GOLD)
+	text(txt,x+12,851,width-24,20,WHITE,BOLD,M)
 
 func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
 	var top=814
@@ -337,11 +351,12 @@ func roof(s: Dictionary) -> void:
 		var call="GUST" if forecast else "DODGE!"
 		if forecast and wind_eta>0: call+=" IN %.1f"%wind_eta
 		text(call,1321,484,245,27,WHITE,BOLD,M,4)
-	var span=minf(461.0,1544.0/maxi(1,local.size()))
+	var shared=local.size()<app.room.seats.size()
+	var span=Strip.controls(local.size(),0).size.x+10 if shared else minf(461.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
 		var i=local[k]
 		var f=a.actors[i]
-		var left=805+(k-0.5*local.size())*span
+		var left=Strip.controls(local.size(),k).position.x if shared else 805+(k-0.5*local.size())*span
 		if f.out>0 or f.rescue>0:
 			var wait=f.out if f.out>0 else f.rescue
 			panel(Rect2(left,814,span-10,71),NAVY,11,2,pc(i))
@@ -401,13 +416,14 @@ func ride(s: Dictionary) -> void:
 			panel(Rect2(682,379,236,100),BLACK,12,3,GOLD)
 			text(phrase,692,425,216,35,GOLD,BIG,M)
 		elif before>0:
-			banner(phrase,692,109,216,COOL)
-	var span=minf(500.0,1544.0/maxi(1,local.size()))
+			banner("SWAP %ds"%ceili(before),883,45,138,COOL)
+	var shared=local.size()<app.room.seats.size()
+	var span=Strip.controls(local.size(),0).size.x+10 if shared else minf(500.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
 		var i=local[k]
 		var idx=a.actors[i].side
 		var c=a.cars[idx]
-		var left=805+(k-local.size()*0.5)*span
+		var left=Strip.controls(local.size(),k).position.x if shared else 805+(k-local.size()*0.5)*span
 		var drive=c.driver==i
 		var first="Turbo" if drive else "Fire"
 		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/Ride.ASSIST_DELAY
@@ -482,6 +498,7 @@ func mine(s: Dictionary) -> void:
 	var order=Arena.standings(a)
 	var local=_locals(s)
 	var split=app.stage.areas.size()
+	var shared=local.size()<app.room.seats.size()
 	for i in app.stage.areas:
 		var box=app.stage.areas[i]
 		var p=box.position
@@ -515,12 +532,12 @@ func mine(s: Dictionary) -> void:
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
 		var target=feed.target*box.size+p
-		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+89,bottom-114))
+		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+89,bottom-(207 if shared else 114)))
 		var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
 		draw_colored_polygon(tri,col)
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
-		var footer=bottom-68
+		var footer=bottom-(139 if shared else 68)
 		if actor.rock>=0 and a.rows[actor.rock*3]==Dig.DOOR:
 			var open=Dig.opening(a,actor.rock)
 			var lane_x=clampf(p.x+w*feed.cross[open].x,p.x+137,box.end.x-137)
@@ -544,14 +561,19 @@ func mine(s: Dictionary) -> void:
 			banner("+ DYNAMITE",mid-101,footer-52,202,COOL)
 		if i in local:
 			var span=572.0 if split==1 else 464.0
+			if shared:
+				var strip=Strip.controls(local.size(),local.find(i))
+				span=strip.size.x
+				mid=strip.get_center().x
+			footer=bottom-68
 			var left=mid-span*0.5
 			panel(Rect2(left,footer,span,52),NAVY,12,2,col)
 			var lane=_lane_keys(i)
-			keycap(lane,left+11,footer+26,65,30)
-			text("Lane",left+86,footer+25,67,18,WHITE,BOLD)
-			keycap(input_name(i,Pad.A),mid-91,footer+26,61,30)
-			text("Dig",mid-21,footer+25,54,18,WHITE,BOLD)
-			keycap(input_name(i,Pad.B),left+span-151,footer+26,47,30)
+			keycap(lane,left+10,footer+26,65,30)
+			text("Lane",left+83,footer+25,45,18,WHITE,BOLD)
+			keycap(input_name(i,Pad.A),mid-70,footer+26,61,30)
+			text("Dig",mid-1,footer+25,42,18,WHITE,BOLD)
+			keycap(input_name(i,Pad.B),left+span-148,footer+26,47,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
 	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
@@ -733,53 +755,55 @@ func result(s: Dictionary) -> void:
 	text(after,320,833,1160,22,SILVER,BOLD,R)
 	valuebar(Rect2(68,862,1459,7),s.timer/s.duration,COOL)
 
-func _calls(s: Dictionary) -> void:
-	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))
-	if watchers.is_empty():
-		return
+func _delta(s: Dictionary,value: int) -> String:
+	match s.contest.game:
+		0:return "%+d pts"%value
+		1:return "%+.1f rows"%(value*0.1)
+	return "%+.2f laps"%(value*0.01)
+
+func _calls(s: Dictionary,watchers: Array,desk: Rect2) -> void:
 	var d=s.desk
 	var phase=d.phase
-	var n=watchers.size()
-	var width=minf(589.0,1312.0/n)
-	var left=800.0-width*n*0.5
-	var bottom=804 if _locals(s).is_empty() else 739
-	if s.contest.game==1 and not _locals(s).is_empty():
-		bottom=710
-	var percent=clampf((d.until-s.arena.t)/[C.CALL_PICK,C.CALL_LENGTH,C.CALL_SHOW][["open","watch","reveal"].find(phase)],0,1)
+	var remaining=maxf(d.until-s.arena.t,0.0)
+	var percent=clampf(remaining/[C.CALL_PICK,C.CALL_LENGTH,C.CALL_SHOW][["open","watch","reveal"].find(phase)],0,1)
 	var topic=["scores more","digs farther","drives farther"][s.contest.game]
-	var question="Who "+topic+" in the next %d s?"%int(C.CALL_LENGTH)
-	var sub="Free call    /    No chips"
-	var title=question+"      •      "+sub
-	if phase=="watch":
-		title="Measuring    /    "+str(maxi(0,ceili(d.until-s.arena.t)))+" seconds left"
-	elif phase=="reveal":
-		title="Even split   /   No points" if d.winner<0 else side_name(s,d.winner)+" takes the call"
-	var label_width=maxf(462.0,BOLD.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+60)
-	panel(Rect2(800-label_width/2,bottom-124,label_width,43),BLACK,12,1,STROKE)
-	text(title,818-label_width/2,bottom-104,label_width-36,20,GOLD,BOLD,M)
-	for k in n:
+	var title="Free call   /   Who "+topic+" in the next %d s?"%int(C.CALL_LENGTH)
+	var gains=Press.gains(s)
+	var names=[]
+	for idx in 2:
+		names.append("Temp" if s.contest.proxy in s.contest.sides[idx] else side_name(s,idx))
+	var color=GOLD if phase=="open" else COOL
+	if not gains.is_empty():
+		var action="Live   %ds"%ceili(remaining)
+		if phase=="reveal":
+			action="Tied" if d.winner<0 else names[d.winner]+" wins the call"
+		title="%s    •    %s  %s    /    %s  %s"%[action,names[0],_delta(s,gains[0]),names[1],_delta(s,gains[1])]
+	var header=Rect2(desk.position.x+5,desk.position.y,desk.size.x-10,40)
+	panel(header,BLACK,11,1,STROKE)
+	text(title,header.position.x+10,header.position.y+17,header.size.x-20,20,color,BOLD,M)
+	valuebar(Rect2(header.position.x+12,header.end.y-5,header.size.x-24,4),percent,color)
+	for k in watchers.size():
 		var i=watchers[k]
-		var x=left+k*width
-		var area=Rect2(x+4,bottom-81,width-8,77)
+		var area=Strip.ticket(desk,watchers.size(),k)
+		var p=area.position
 		panel(area,NAVY,13,2,pc(i))
-		text("P"+str(i+1),x+14,bottom-47,42,18,pc(i),BOLD,M)
+		text("P"+str(i+1),p.x+7,p.y+29,43,19,pc(i),BOLD,M)
 		if phase=="open" and not d.picks.has(i):
-			var bw=(width-81)*0.5
 			for option in 2:
-				var txt=side_name(s,option)
-				if option==1 and s.contest.proxy>=0:
-					txt="Temp"
 				var key=input_name(i,option)
-				button("call_%d_%d_%d"%[i,option,d.window],Rect2(x+59+option*(bw+5),bottom-71,bw,42),key+"   "+txt,false,true,19)
+				var rect=Strip.option(area,option)
+				button("call_%d_%d_%d"%[i,option,d.window],rect,key+"   "+names[option],false,true,19)
 		else:
 			var pick=d.picks.get(i,-1)
 			var label="Watching"
 			var ink=SILVER
 			if pick>=0:
-				label="Called  •  "+side_name(s,pick)
+				label="Called   •   "+names[pick]
 				ink=WHITE
-				if phase=="reveal" and d.winner>=0:
-					label="Good call!   +1" if d.winner==pick else "Missed it"
-					ink=COOL if d.winner==pick else HOT
-			text(label,x+59,bottom-48,width-79,22,ink,BOLD,M)
-		valuebar(Rect2(x+20,bottom-17,width-40,5),percent,GOLD if phase=="open" else COOL)
+				if phase=="reveal":
+					label="Draw" if d.winner<0 else "Good call!   +1" if d.winner==pick else "Missed it"
+					ink=SILVER if d.winner<0 else COOL if d.winner==pick else HOT
+			text(label,p.x+50,p.y+24,area.size.x-62,22,ink,BOLD,M)
+		var bet=B.bet_of(s,i)
+		var ticket="No bet" if bet.get("amount",0)==0 else "%d on %s"%[bet.amount,names[bet.pick]]
+		text(ticket,p.x+10,p.y+60,area.size.x-20,15,SILVER,BOLD,M)

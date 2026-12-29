@@ -123,8 +123,33 @@ func validate_menu() -> void:
 		expect(app.ui.point_id(card.rect.get_center())==card.id,"not covered "+card.id)
 	visited[app.page+"/"+app.modal]=true
 
+func spectator_controls() -> void:
+	var strip=preload("res://ui/duel_strip.gd")
+	for active in 3:
+		for watching in range(1,C.MAX_LOCAL-active+1):
+			var area=strip.calls(active,watching)
+			var reserved=[area]
+			if active==0:reserved.append(strip.REACT)
+			for j in active:reserved.append(strip.controls(active,j))
+			for panel in reserved:
+				expect(strip.FOOT.encloses(panel),"spectator and athlete controls stay off the track")
+				for other in reserved:
+					if panel!=other:
+						expect(not panel.grow(2).intersects(other.grow(2)),"room between live panels")
+			var previous=Rect2()
+			for j in watching:
+				var card=strip.ticket(area,watching,j)
+				expect(area.encloses(card) and not card.grow(4).intersects(previous),"distinct watcher tickets")
+				previous=card
+				var a=strip.option(card,0)
+				var b=strip.option(card,1)
+				expect(not a.grow(2).intersects(b.grow(2)),"opposite picks never overlap")
+				for button in [a,b]:
+					expect(card.encloses(button.grow(3)) and button.size.x>=125 and button.size.y>=40,"minimum target size")
+
 func start() -> void:
 	seed(725144)
+	spectator_controls()
 	app=Game.instantiate()
 	app.test_mode=true
 	root.add_child(app)
