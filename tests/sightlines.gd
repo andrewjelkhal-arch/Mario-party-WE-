@@ -10,6 +10,10 @@ const STEPS=384
 const LANES=13
 var points={}
 var probes=0
+# Covers every combination of sway and jump, including the tips of paws.
+# Ensure the envelope stays larger than bleachers.gdshader's maxima.
+const SWAY=0.055
+const RISE=0.265
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -38,6 +42,7 @@ func run() -> void:
 		var blocked={}
 		var count=0
 		var nearest={}
+		var sections=0
 		for part in meshes:
 			var verts=PackedVector2Array()
 			var top=0.0
@@ -49,6 +54,18 @@ func run() -> void:
 			if top<HEIGHT or verts.size()<3:continue
 			count+=1
 			var shape=Geometry2D.convex_hull(verts)
+			if part.mesh==stage.audience.fans:
+				sections+=1
+				var expanded=PackedVector2Array()
+				var right=part.global_transform.basis.x*SWAY
+				var shift=Vector2(right.x,right.z)
+				var high=-Vector2(ray.x,ray.z)*RISE/ray.y
+				for p in shape:
+					expanded.append(p+shift)
+					expanded.append(p-shift)
+					expanded.append(p+shift+high)
+					expanded.append(p-shift+high)
+				shape=Geometry2D.convex_hull(expanded)
 			var box=Rect2(verts[0],Vector2.ZERO)
 			for v in shape:box=box.expand(v)
 			for x in range(floori(box.position.x),floori(box.end.x)+1):
@@ -61,7 +78,7 @@ func run() -> void:
 								group=group.get_parent()
 							var key=Vector2i(roundi(group.position.x),roundi(group.position.z))
 							nearest[key]=nearest.get(key,0)+1
-		if count<100:errors+=1
+		if count<100 or sections!=4:errors+=1
 		if not nearest.is_empty():print("Occluders ",nearest)
 		print("ray ",ray,"   meshes ",count,"   probes ",probes,"   blocked ",blocked.size())
 		errors+=blocked.size()

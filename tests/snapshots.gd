@@ -277,6 +277,8 @@ func handoff() -> void:
 				for i in 2:
 					var c=a.cars[i]
 					check(c.driver==2*i+1 and c.gunner==2*i and c.get("hold_fire",false),"crew roles and held trigger restored")
+					if a==client.state.arena:
+						check(c.turret.is_equal_approx(s.arena.cars[i].turret) and c.hold_aim==s.arena.cars[i].hold_aim,"aim and hold direction match")
 					check(c.boost==0 or s.arena.cars[i].boost>0,"no predicted free turbo")
 			client.stop()
 		if course==3:examples["crew"]=full.duplicate(true)

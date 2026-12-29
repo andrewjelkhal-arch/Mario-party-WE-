@@ -55,3 +55,20 @@ node tests/webperf.cjs 0 1 2 b
 node tests/webperf.cjs metal 0
 node tests/webperf.cjs webkit 0
 ```
+
+### Two-Seater's stands
+
+The circuit now has a curved curb, a pit island and four stands with 160 spectators. [The geometry probe](../tools/geometry.gd) counts nominal triangles and visible mesh groups before culling at the six-second mark in an eight-player solo race. This measures scene complexity separately from GPU time and renderer draw calls.
+
+| Version | Triangles | Visible mesh groups |
+|---|---:|---:|
+| Before the new infield | 103,526 | 155 |
+| First pass with spectators | 133,456 | 166 |
+| Revised spectators, curbs and vehicles | 94,392 | 140 |
+
+The [sightline test](../tests/sightlines.gd) uses 384 angles, 13 lanes and five body points in each of the gameplay and replay cameras. It expands each grandstand's silhouette by 0.055 m to either side and up to 0.265 m vertically to cover a full wave. No scenery covered any of the 49,920 samples. Cars can still hide one another.
+
+```sh
+./tools/godot.sh --headless --path game --script ../tools/geometry.gd -- detail
+./tools/godot.sh --headless --path game --script ../tests/sightlines.gd
+```
