@@ -28,6 +28,7 @@ var movie_mode=false
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
+var keypad=preload("res://ui/keypad.gd").new()
 var editing=Pad.new()
 var binding_origin=""
 var listen_key=""
@@ -738,6 +739,10 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="keypad":
+		keypad.close()
+		show_menu("","keypad")
+		return
 	if modal=="bindings":
 		if listen_key!="":
 			_focus(listen_key)
@@ -861,6 +866,20 @@ func _respond(which: String) -> void:
 
 func activate(id: String) -> void:
 	if id.is_empty():
+		return
+	if page=="join" and id=="keypad" and modal=="":
+		keypad.open(join_code,browser!=null)
+		show_menu("keypad","key_1")
+		return
+	if modal=="keypad":
+		if id=="use_invite":
+			if not keypad.ready():return
+			join_code=keypad.draft
+			keypad.close()
+			show_menu("","connect")
+		elif id=="cancel":back()
+		elif id.begins_with("key_"):keypad.edit(id.trim_prefix("key_"))
+		audio.play("tap")
 		return
 	var step=1 if id.ends_with("+") else -1
 	if id=="lineup" and modal=="controls" and room.couch_handoffs():
@@ -1248,6 +1267,18 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode==KEY_F11 and not e.echo:
 		_setting("set_fullscreen")
 		return true
+	if modal=="keypad":
+		if e.keycode==KEY_BACKSPACE:
+			activate("key_delete")
+			return true
+		if e.keycode==KEY_DELETE:
+			activate("key_clear")
+			return true
+		if e.unicode>=33 and e.unicode<127:
+			var ch=String.chr(e.unicode).to_upper()
+			if ch in keypad.DIGITS+".:#":
+				activate("key_"+ch)
+				return true
 	if page=="join" and modal=="":
 		if e.keycode==KEY_V and (e.ctrl_pressed or e.meta_pressed):
 			_paste()
@@ -1256,7 +1287,7 @@ func _key_input(e: InputEventKey) -> bool:
 			join_code=join_code.left(-1)
 			return true
 		if ui.focus not in ["type","paste","connect","clear",""]:return false
-		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and not join_code.is_empty() and not e.echo:
+		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and ui.focus in ["type","connect"] and not join_code.is_empty() and not e.echo:
 			activate("connect")
 			return true
 		if e.unicode>=33 and e.unicode<127 and not e.meta_pressed and not e.ctrl_pressed:
@@ -1321,6 +1352,9 @@ func _input(e: InputEvent) -> void:
 			back()
 		return
 	if e is InputEventKey and _key_input(e):
+		return
+	if modal=="keypad" and e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_X,JOY_BUTTON_START]:
+		activate("key_delete" if e.button_index==JOY_BUTTON_X else "use_invite")
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and in_menu():
 		ui.cycle(-1 if e.button_index==JOY_BUTTON_LEFT_SHOULDER else 1)

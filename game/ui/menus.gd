@@ -105,6 +105,7 @@ func options() -> void:
 		text(txt,125,457,575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)
 		button("paste",Rect2(106,517,237,54),"Paste invite",false,true,22)
 		button("clear",Rect2(361,517,127,54),"Clear",false,true,22)
+		button("keypad",Rect2(505,517,228,54),"Keypad",false,true,22)
 		paragraph("Join a room on this server. Desktop guests can paste the full browser invitation in Join Room." if app.browser else "Use a LAN or reachable host address for direct play. Browser invitations include the full link.",105,636,586,22,SILVER)
 	else:
 		heading("Table size",103,269)
@@ -379,3 +380,35 @@ func key_setup() -> void:
 		var help="Use one key. Esc cancels." if app.binding_tip=="" else app.binding_tip
 		text(help,447,486,706,23,HOT if app.binding_tip!="" else SILVER,BODY,M)
 		button("cancel",Rect2(628,552,345,61),"Cancel",false,true,25)
+
+func invite_entry() -> void:
+	var pad=app.keypad
+	var hidden=app.prefs.hide_key
+	draw_rect(ALL,Color("03101eea"))
+	lift(Rect2(245,52,1110,792),NAVY,24,STROKE)
+	banner("PRIVATE ROOM",290,103,206,COOL)
+	text("ROOM KEY" if pad.browser else "ENTER INVITATION",288,166,745,55,WHITE,BIG)
+	button("cancel",Rect2(1112,93,183,52),"Cancel",false,true,22)
+	panel(Rect2(297,219,1004,71),BLACK,13,2,GOLD if pad.ready() else STROKE)
+	text(pad.preview(hidden),317,254,967,32,SILVER if pad.draft.is_empty() else WHITE,BOLD,M)
+	text(pad.hint(),297,326,1004,24,COOL if pad.ready() else SILVER,BOLD,M)
+	for k in pad.DIGITS.length():
+		var ch=pad.DIGITS[k]
+		var x=297+151*(k%4)
+		var y=373+86*(k/4)
+		button("key_"+ch,Rect2(x,y,132,66),ch,false,true,32)
+	var r=912
+	if not pad.browser:
+		for j in 3:
+			var ch=[".",":","#"][j]
+			button("key_"+ch,Rect2(r+j*134,373,121,66),ch,ch=="#",true,31,COOL)
+		var scheme="Direct LAN" if pad.scheme()=="" else pad.scheme().trim_suffix("://").to_upper()
+		button("key_scheme",Rect2(r,459,389,66),"Type    /    "+scheme,false,true,22,COOL,true)
+	else:
+		icon("join",Vector2(r+191,444),43,COOL)
+		text("0–9   /   A–F",r,506,389,22,COOL,BOLD,M)
+	button("key_delete",Rect2(r,545,220,66),"X   Delete",false,true,22)
+	button("key_clear",Rect2(r+238,545,151,66),"Clear",false,true,22)
+	button("use_invite",Rect2(r,631,389,66),"Use invite    /    Start",true,pad.ready(),24,GOLD,true)
+	var tip="On-screen button presses are visible. Use Paste invite while streaming." if hidden else "Select a character to enter it. Cancel keeps your previous invitation."
+	text(tip,297,770,1004,22,GOLD if hidden else SILVER,BODY,M)

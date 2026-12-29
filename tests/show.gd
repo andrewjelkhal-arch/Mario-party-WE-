@@ -71,6 +71,13 @@ func setup(mode: String):
 		app.activate("bindings")
 		if mode=="bind":app.activate("map05")
 		return
+	if mode in ["keypad","keyhidden","keyweb"]:
+		app.goto("join","paste")
+		app.activate("keypad")
+		app.keypad.browser=mode=="keyweb"
+		app.keypad.draft="A1F7" if mode=="keyweb" else "192.168.0.23#A1F7903C"
+		app.prefs.hide_key=mode=="keyhidden"
+		return
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)
 		return

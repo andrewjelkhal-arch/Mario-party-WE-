@@ -294,7 +294,7 @@ func join(code: String, locals: int) -> bool:
 	if locals<1 or locals>C.MAX_LOCAL:
 		return _fail("Choose one to four local seats.")
 	var parts=code.strip_edges().split("#")
-	if parts.size()!=2 or parts[1].length()!=8:
+	if parts.size()!=2 or parts[1].length()!=8 or not parts[1].is_valid_hex_number(false):
 		return _fail("Paste the host address and the eight-character room key.")
 	if parts[0].begins_with("https://") or parts[0].begins_with("http://"):
 		return web(parts[0],parts[1],locals)
@@ -302,7 +302,7 @@ func join(code: String, locals: int) -> bool:
 	pin=parts[1].to_upper()
 	address=host[0].strip_edges()
 	port=C.NET_PORT if host.size()==1 else int(host[1])
-	if address.is_empty() or host.size()>2 or port<1 or port>65535:
+	if address.is_empty() or address.contains(" ") or host.size()>2 or (host.size()==2 and not host[1].is_valid_int()) or port<1 or port>65535:
 		return _fail("Check the address and port.")
 	mode="client"
 	seat_count=locals

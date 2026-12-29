@@ -210,10 +210,8 @@ func start() -> void:
 		e.pressed=true
 		app._input(e)
 	expect(app.join_code=="127.0.0.1:26142#ABCDE123","join field")
-	mouse("clear")
-	expect(app.join_code.is_empty(),"clear invite")
-	tap(KEY_ESCAPE)
 	await draw()
+	await keypad()
 	tap(KEY_SPACE)
 	await draw()
 	expect(app.page=="setup","open local with Space")
@@ -808,3 +806,63 @@ func walkthrough() -> void:
 	mouse("exit")
 	await draw()
 	expect(app.page=="home" and app.locals==2,"restore original seat setup")
+
+func choose_on_pad(target: String) -> void:
+	for step in app.ui.cards.size():
+		if app.ui.focus==target:
+			stick(0,JOY_BUTTON_A)
+			return
+		stick(0,JOY_BUTTON_RIGHT_SHOULDER)
+	expect(false,"missing controller action")
+
+func keypad() -> void:
+	var previous=app.join_code
+	choose_on_pad("keypad")
+	await draw()
+	validate_menu()
+	choose_on_pad("key_clear")
+	stick(0,JOY_BUTTON_B)
+	await draw()
+	expect(app.join_code==previous and app.modal=="","cancel keeps original entry")
+	# Enter on the highlighted Clear action must not initiate a connection.
+	for k in app.ui.cards.size():
+		if app.ui.focus=="clear":break
+		stick(0,JOY_BUTTON_LEFT_SHOULDER)
+	tap(KEY_ENTER)
+	expect(app.page=="join" and app.join_code.is_empty(),"clear keyboard focus")
+	await draw()
+	var host=preload("res://network/room.gd").new()
+	var port=39000+OS.get_process_id()%14000
+	for offset in 8:
+		if host.open(4,1,false,C.QUICK,-1,true,port+offset):break
+	expect(host.connected,"create private test room")
+	if not host.connected:
+		app._close()
+		await draw()
+		return
+	choose_on_pad("keypad")
+	await draw()
+	choose_on_pad("key_3")
+	stick(0,JOY_BUTTON_X)
+	expect(app.keypad.draft.is_empty(),"controller delete")
+	stick(0,JOY_BUTTON_START)
+	expect(app.modal=="keypad","partial key cannot be used")
+	var invite="127.0.0.1:"+str(host.port)+"#"+host.pin
+	for ch in invite:choose_on_pad("key_"+ch)
+	await draw()
+	validate_menu()
+	expect(app.keypad.ready() and app.keypad.draft==invite,"controller assembles a direct address")
+	expect(not app.keypad.preview(true).contains(host.pin),"hidden in private preview")
+	stick(0,JOY_BUTTON_START)
+	await draw()
+	expect(app.ui.focus=="connect" and app.page=="join" and app.join_code==invite,"check seats before joining")
+	stick(0,JOY_BUTTON_A)
+	for step in 180:
+		host.tick(C.TICK)
+		app._physics_process(C.TICK)
+		if app.page=="lobby":break
+		OS.delay_usec(700)
+	expect(app.room.connected and app.page=="lobby" and app.room.seats==[1],"controller-only loopback")
+	app._close()
+	host.stop()
+	await draw()

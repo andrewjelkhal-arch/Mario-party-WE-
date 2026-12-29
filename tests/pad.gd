@@ -16,6 +16,24 @@ func press(code: int,value: bool=true) -> InputEventKey:
 	return e
 
 func _initialize() -> void:
+	var pad=preload("res://ui/keypad.gd").new()
+	pad.open("",true)
+	for ch in "012ABCDF789#E":pad.edit(ch)
+	check(pad.ready() and pad.key()=="012ABCDF","web keys capped at eight")
+	pad.edit("delete")
+	check(not pad.ready() and not pad.preview(true).contains("ABC"),"correct a hidden key")
+	pad.open("",false)
+	for ch in "192.168.12.4#ABCD1234":pad.edit(ch)
+	check(pad.ready() and pad.key()=="ABCD1234","key follows a private host address")
+	pad.edit("scheme")
+	check(pad.draft.begins_with("http://") and pad.ready(),"support a private browser room")
+	pad.edit("scheme")
+	check(pad.draft.begins_with("https://") and pad.ready(),"TLS invitation")
+	pad.edit("scheme")
+	check(pad.draft=="192.168.12.4#ABCD1234","back to direct")
+	for bad in ["1.2.3.500#A0123456","host:0#A0123456","host:82111#A0123456","host:#A0123456","host#ABC","host:52xyz#A0123456","host#1234567P"]:
+		pad.open(bad,false)
+		check(not pad.ready(),"incomplete or invalid draft")
 	var p=Pad.new()
 	check(p.title(-2,true)=="WASD" and p.title(-1,true)=="Arrows","familiar defaults")
 	for k in [KEY_ESCAPE,KEY_TAB,KEY_1,KEY_F8,KEY_F11,KEY_BRACKETLEFT,KEY_BACKSPACE,KEY_KP_ENTER,KEY_ENTER]:

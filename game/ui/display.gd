@@ -45,6 +45,7 @@ func _draw() -> void:
 		match app.modal:
 			"settings":settings()
 			"bindings":key_setup()
+			"keypad":invite_entry()
 			"controls":input_setup()
 			"lineup":lineup_menu()
 			"guide":guide()
