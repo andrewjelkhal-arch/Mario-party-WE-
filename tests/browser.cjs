@@ -23,6 +23,10 @@ async function open(browser,url,label) {
   const stats={sent:0,received:0,closed:false,heavy:0,links:0}
   page.on('console',m=>{if(m.type()==='error')errors.push(label+' '+m.text().slice(0,360))})
   page.on('pageerror',e=>errors.push(e.message))
+  page.on('dialog',async popup=>{
+    errors.push('Unexpected unmasked browser dialog')
+    await popup.dismiss()
+  })
   page.on('request',req=>{
     if(req.url().match(/^https?:/)&&!req.url().startsWith(base))errors.push('Unexpected origin')
     if(req.url().includes('#'))errors.push('Key sent with request')
@@ -69,12 +73,20 @@ async function resumeTab(h, label, board=false) {
   await sleep(1800)
   await h.shot(label+'-resumed')
   assert.equal(h.page.url(),base)
+  const second=await h.page.evaluate(()=>performance.getEntriesByType('resource')
+    .filter(r=>r.name.endsWith('/index.pck')||r.name.endsWith('/index.wasm'))
+    .map(r=>[r.transferSize,r.decodedBodySize]))
+  // Chromium's ephemeral sessions decline large cache entries. The host
+  // uses a clean regular profile. Both still have to recover their seats.
+  if(board)assert.ok(second.length>=2 && second.every(([bytes,size])=>bytes<4096 && size>1000000),
+    'revalidate game and engine instead of downloading again '+JSON.stringify(second))
+  console.log((board?'Regular':'Private')+' reload / '+label+' / '+second.reduce((sum,pair)=>sum+pair[0],0)+' transfer bytes')
   assert.ok(await hasSeat(),'seat remembered after reload')
   assert.equal(h.stats.closed,false)
 }
-async function party(browser) {
-  const h=await open(browser,base,'organizer')
-  await h.click(130,265) // host
+async function party(browser,host) {
+  const h=await open(host,base,'organizer')
+  await h.click(151,250) // host
   await h.click(585,375) // open
   await until(()=>h.stats.received>=4,'create browser lobby')
   await sleep(2150)
@@ -84,6 +96,28 @@ async function party(browser) {
   assert.ok(link.startsWith(base+'#') && /#[A-F0-9]{8}$/.test(link),'valid private link')
   const g=await open(browser,link,'guest')
   assert.ok(g.page.url()===base,'remove key from address bar')
+  assert.equal(await g.page.evaluate(()=>window.Party.takeKey()),'','discard incoming link after opening')
+  await g.click(113,272) // Paste invite
+  const field=g.page.locator('#private-key')
+  await field.waitFor({state:'visible',timeout:5000})
+  assert.equal(await field.getAttribute('type'),'password')
+  await field.fill('12341234')
+  await g.shot('masked')
+  await g.page.keyboard.press('Escape')
+  await field.waitFor({state:'hidden',timeout:4000})
+  assert.equal(await field.inputValue(),'')
+  await sleep(700)
+  assert.equal(g.stats.links,0,'opening or cancelling does not join')
+  await g.click(212,272) // Clear the invite on the game screen
+  // Synthetic shortcut only. Never access the system clipboard during tests.
+  await g.page.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'v',ctrlKey:true})))
+  await field.waitFor({state:'visible',timeout:5000})
+  await field.fill(link)
+  await g.page.keyboard.press('Enter')
+  await field.waitFor({state:'hidden',timeout:4000})
+  assert.equal(await field.inputValue(),'')
+  await sleep(1450)
+  assert.equal(g.stats.links,0,'let the guest check seats first')
   await g.click(580,375)
   await until(()=>g.stats.received>=3 && h.stats.received>=5,'two participants joined')
   await sleep(2000)
@@ -163,12 +197,14 @@ async function guided(browser) {
 }
 async function practice(browser,i) {
   const h=await open(browser,base,'contest '+i)
-  await h.click(123,349) // Practice
+  await h.click(151,324) // Practice
   await h.click(140+249*i,266)
-  await h.click(205,379) // Private online
+  await h.click(286,377) // Private online
+  await h.shot('practice-'+i)
   await h.click(578,376)
   await until(()=>h.stats.received>=4,'create practice lobby '+i)
   await sleep(1900)
+  await h.shot('course-'+i)
   await h.click(600,395)
   await until(()=>h.stats.heavy>0,'brief '+i)
   await sleep(10600)
@@ -185,10 +221,15 @@ async function practice(browser,i) {
   console.log('PASS browser / '+['Hostile Takeover','Gem Rush','Two-Seater'][i]+' live input')
 }
 ;(async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN,args:[
-    '--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
+  const opts={executablePath:process.env.CHROMIUM_BIN,args:[
+    '--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']}
+  const browser=await chromium.launch(opts)
   try {
-    if(!process.env.PRACTICE_ONLY && !process.argv.includes('--lesson'))await party(browser)
+    if(!process.env.PRACTICE_ONLY && !process.argv.includes('--lesson')){
+      // Playwright allocates and removes this empty, isolated user data directory.
+      const host=await chromium.launchPersistentContext('',{...opts,viewport:{width:800,height:450}})
+      try {await party(browser,host)} finally {await host.close()}
+    }
     if(process.argv.includes('--lesson') || process.argv.includes('--full'))await guided(browser)
     if(process.argv.includes('--full'))for(let i=0;i<3;i++)await practice(browser,i)
     assert.deepEqual(errors,[])

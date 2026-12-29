@@ -2,6 +2,7 @@
 // Private playtest launcher. One origin serves the Web export and upgrades
 // /room to a local, headless Godot authority. No proxying to remote hosts.
 import {spawn} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {existsSync, readFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {connect, createServer as createTCP, isIPv4} from 'node:net'
@@ -68,7 +69,10 @@ for(const name of names) {
   }
   const raw=readFileSync(path)
   const zipped=/\.(wasm|js|html|pck)$/.test(name)?gzipSync(raw,{level:4}):null
-  pages.set('/'+name,{raw,zipped,type:types[extname(name)]})
+  // One weak validator for equivalent representations. A new build changes
+  // only its affected files, including between launches on the same port.
+  const tag='"'+createHash('sha256').update(raw).digest('base64url')+'"'
+  pages.set('/'+name,{raw,zipped,tag,type:types[extname(name)]})
 }
 const windows=process.platform==='win32'
 const desktop=process.platform==='darwin'?'Mac/Capitalist Party.app/Contents/MacOS/Capitalist Party':
@@ -94,11 +98,22 @@ const http=createServer({headersTimeout:12000,requestTimeout:15000},(req,res)=>{
   const path=req.url.split('?')[0]
   const page=pages.get(path==='/'?'/index.html':path)
   if(!page)return res.writeHead(404).end()
-  const compress=page.zipped && /\bgzip\b/.test(req.headers['accept-encoding']||'')
+  // Recheck with the host on every launch, including same-tab recovery.
+  // A returning player should not have to fetch the engine again.
+  const cache={'Cache-Control':'private, no-cache','Vary':'Accept-Encoding','ETag':'W/'+page.tag}
+  const matches=(req.headers['if-none-match']||'').split(',').some(t=>{
+    const value=t.trim()
+    return value==='*'||value.replace(/^W\//,'')===page.tag
+  })
+  if(matches)return res.writeHead(304,cache).end()
+  const compress=page.zipped && (req.headers['accept-encoding']||'').split(',').some(pref=>{
+    const [coding,quality='q=1']=pref.trim().toLowerCase().split(/\s*;\s*/)
+    return coding==='gzip' && Number(quality.replace(/^q\s*=/,''))>0
+  })
   const content=compress?page.zipped:page.raw
   const headers={
-    'Content-Type':page.type,'Content-Length':content.length,'Vary':'Accept-Encoding',
-    'Cache-Control':'private, no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+    ...cache,'Content-Type':page.type,'Content-Length':content.length,
+    'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'X-Frame-Options':'DENY','Permissions-Policy':'camera=(), microphone=(), geolocation=()'
   }
   if(compress) headers['Content-Encoding']='gzip'
