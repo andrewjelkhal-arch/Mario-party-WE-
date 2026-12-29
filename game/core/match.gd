@@ -533,7 +533,7 @@ func _resolve() -> void:
 	else:
 		_log(" & ".join(names)+(" win " if names.size()>1 else " wins ")+C.TITLES[contest.game])
 	var short=s.seats.size()>=C.LARGE_TABLE and s.played>C.FULL_RESULTS_COUNT
-	_stage("result",C.REPEAT_RESULTS_SECONDS if short else C.RESULTS_SECONDS)
+	_stage("result",C.PRACTICE_RESULTS_SECONDS if s.practice>=0 else C.REPEAT_RESULTS_SECONDS if short else C.RESULTS_SECONDS)
 
 func _after_game() -> void:
 	if s.practice>=0 or (s.contest.finale and s.round==s.rounds):

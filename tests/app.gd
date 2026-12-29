@@ -406,6 +406,12 @@ func start() -> void:
 		mouse("launch")
 		await draw()
 		expect(app.room.state.get("practice")==k,"practice id "+str(k))
+		if k==0 and app.room.seats.size()==1:
+			expect(not app.room.start_practice(),"launch cannot accidentally dismiss briefing")
+			app._physics_process(C.PRACTICE_SKIP_AFTER+0.02)
+			await draw()
+			mouse("practice_ready")
+			expect(app.room.state.phase=="countdown","solo can start early")
 		await run_match()
 		expect(app.room.state.get("winner",-1)>=0,"practice winner")
 		expect(not app.session.closed and app.session.book.is_empty(),"no practice reports")

@@ -83,7 +83,10 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("twist",false):
 		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
 	if not app.movie_mode:
-		text("F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
+		if app.room.practice_skip():
+			button("practice_ready",Rect2(946,33,343,52),"Start    /    "+input_name(app.room.seats.front(),Pad.A),true,true,22)
+		else:
+			text("F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
 	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]

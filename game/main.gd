@@ -881,6 +881,8 @@ func activate(id: String) -> void:
 			online=false
 			if room.launch_lesson():
 				goto("match")
+		"practice_ready":
+			if room.start_practice(): _sync()
 		"lesson_ready":
 			if room.state.get("lesson",false) and room.choose(0,room.state.epoch,"ready"):
 				_sync()
@@ -1183,6 +1185,8 @@ func _input(e: InputEvent) -> void:
 		var s=room.state
 		if s.phase=="brief" and s.get("lesson",false) and action==Pad.A:
 			activate("lesson_ready")
+		elif s.phase=="brief" and action==Pad.A and room.practice_skip():
+			activate("practice_ready")
 		elif s.phase=="live" and action in [Pad.L,Pad.R]:
 			_call_side(i,action)
 		elif s.phase in ["market","bet","sale"]:

@@ -98,6 +98,8 @@ const LONG_NOTICE = 3.5
 const BRIEF_SECONDS = 5.0
 const COUNTDOWN = 3.0
 const RESULTS_SECONDS = 6.5
+const PRACTICE_RESULTS_SECONDS = 1.75
+const PRACTICE_SKIP_AFTER = 0.45
 # Bot decision intervals (60 Hz ticks) and skill bands. These affect CPU
 # choices only. A human's stats never depend on placement or the score.
 const DIFFICULTY = ["Casual","Regular","Expert"]

@@ -845,6 +845,15 @@ func rematch(choice: String="lobby") -> bool:
 	_lobby_changed()
 	return true
 
+func practice_skip() -> bool:
+	return mode=="couch" and seats.size()==1 and state.get("practice",-1)>=0 and state.get("phase")=="brief" and state.duration-state.timer>=C.PRACTICE_SKIP_AFTER
+
+func start_practice() -> bool:
+	if not practice_skip():return false
+	game._stage("countdown",C.COUNTDOWN)
+	_full_state()
+	return true
+
 func launch_lesson() -> bool:
 	if not open(4,1,false,C.ROUNDS,-1,false):
 		return false

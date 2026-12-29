@@ -19,6 +19,15 @@ func _initialize() -> void:
 			for paired in [false,true]:
 				adjust_room(local,size,paired)
 	reserved()
+	for count in [1,2]:
+		var room=Room.new()
+		room.open(4,count,false,4,2)
+		room.launch(5029)
+		check(not room.start_practice(),"cannot skip practice on launch key")
+		room.tick(C.PRACTICE_SKIP_AFTER+C.TICK)
+		check(room.start_practice()==(count==1),"only a single-device solo player can skip practice")
+		check(not room.start_practice(),"never skip another player's instructions or bypass the countdown")
+		room.stop()
 	print("Lobby checks ",pass_count," passed • ",failures," failures")
 	if not failures:print("PASS options")
 	quit(1 if failures else 0)
