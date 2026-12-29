@@ -26,6 +26,7 @@ func _initialize() -> void:
 		for locals in [1,2,4]:
 			roundtrip(duo,locals)
 	credit()
+	missing_inputs()
 	sealed_offers()
 	call_deferred("through_menu")
 
@@ -125,6 +126,26 @@ func roundtrip(duo: bool,locals: int) -> void:
 	check(store.observe(live,inputs) and not store.slots.has("auto"),"finished match retired")
 	live.stop()
 	anchor.stop()
+
+func missing_inputs() -> void:
+	var store=Saves.new()
+	store.setup(folder)
+	var room=Room.new()
+	room.open(6,4,false,8,-1)
+	room.launch(920)
+	check(room.assign_couch([5,2,0,4]),"fixture with non-sequential devices")
+	check(store.save("manual",room,[5,-2,9,-1]),"preserve two keyboards and two pads")
+	room.stop()
+	check(store.restore("manual",room,[-2,-1])==[-2,-1],"retain available keyboards")
+	check(room.seats==[2,4] and store.covered==[5,0],"only missing pads become bots")
+	room.stop()
+	check(store.restore("manual",room,[-2,-1,3])==[3,-2,-1],"spare controller assigned")
+	check(room.seats==[5,2,4] and store.covered==[0] and store.replaced==[5],"replacement reported")
+	room.stop()
+	check(store.restore("manual",room,[-2,-1,5,9])==[5,-2,9,-1],"hardware restored")
+	check(room.seats==[5,2,0,4] and store.replaced.is_empty() and store.covered.is_empty(),"all seats available")
+	room.stop()
+	store.erase("manual")
 
 func credit() -> void:
 	var room=Room.new()

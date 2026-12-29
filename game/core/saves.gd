@@ -21,6 +21,8 @@ var last_epoch=-1
 var last_timer=0.0
 var last_tickets=-1
 var suppressed=false
+var replaced=[]
+var covered=[]
 
 func setup(path: String="user://") -> void:
 	folder=path
@@ -162,17 +164,29 @@ func observe(room,devices: Array,force: bool=false) -> bool:
 	return save("auto",room,devices)
 
 func restore(id: String,room,available: Array) -> Array:
+	covered.clear()
+	replaced.clear()
 	if room.mode!="off" or available.is_empty():return []
 	var data=read(id)
 	if data.is_empty():return []
 	var s=data.state
-	var people=data.locals.slice(0,mini(available.size(),data.locals.size()))
+	# Reserve working inputs before assigning spares. If P1's pad has
+	# gone missing, P2 and P3 should still own their original keyboards.
+	var people=[]
 	var devices=[]
-	for i in people.size():
+	var free=available.filter(func(n):return n not in data.devices)
+	for i in data.locals.size():
+		var seat=data.locals[i]
 		var original=data.devices[i]
-		var free=available.filter(func(n):return n not in devices and n not in data.devices)
-		if free.is_empty():free=available.filter(func(n):return n not in devices)
-		devices.append(original if original in available and original not in devices else free.front())
+		if original in available:
+			devices.append(original)
+		elif not free.is_empty():
+			devices.append(free.pop_front())
+			replaced.append(seat)
+		else:
+			covered.append(seat)
+			continue
+		people.append(seat)
 	if not room.open(s.seats.size(),people.size(),s.duo,s.rounds,-1,false,C.NET_PORT,s.skill):return []
 	if not room.assign_couch(people):
 		room.stop()

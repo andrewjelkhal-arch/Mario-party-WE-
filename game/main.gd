@@ -588,7 +588,14 @@ func load_local(id: String) -> void:
 	restore_pending=true
 	goto("match")
 	show_menu("pause","resume")
-	toast("Match restored. Check Controls before resuming.")
+	if not saves.covered.is_empty() or not saves.replaced.is_empty():
+		var note=[]
+		for seat in saves.replaced:note.append("P%d now uses %s"%[seat+1,device_name(device(seat),true)])
+		for seat in saves.covered:note.append("Bot covering P%d"%(seat+1))
+		show_menu("controls","lineup")
+		toast("   •   ".join(note))
+	else:
+		toast("Match restored. Check Controls before resuming.")
 
 func can_speed_up() -> bool:
 	var s=room.state
