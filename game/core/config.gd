@@ -71,7 +71,7 @@ const TICK = 1.0 / 60.0
 const INPUT_EXPIRY = 0.35
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 1
+const PROTOCOL = 2
 
 const CAST = ["Hampton", "Vix", "Cash", "Pip", "Chomp", "Penny", "Rocco", "Gus"]
 const ROLES = ["Chief of Beef", "Risk & Reward", "Tax Evasion", "Growth Hacker",

@@ -8,6 +8,8 @@
     "start": "./tools/godot.sh --path game",
     "typecheck": "./tools/verify.sh types",
     "test": "./tools/verify.sh test",
+    "test:network": "./tools/verify.sh network",
+    "test:graphics": "./tools/verify.sh graphics",
     "check": "./tools/verify.sh all"
   }
 }

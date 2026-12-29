@@ -3,6 +3,7 @@ extends RefCounted
 ## A peer can bring several couch seats. Invites are private, direct UDP.
 const C=preload("res://core/config.gd")
 const Match=preload("res://core/match.gd")
+const Wire=preload("res://network/wire.gd")
 const HELLO_TIMEOUT = 8.0
 const RECONNECT_WINDOW = 40.0
 const MAX_UP = 1536
@@ -178,26 +179,34 @@ func _dial() -> bool:
 	_bind(ENetMultiplayerPeer.new())
 	return peer.create_client(address,port,3)==OK
 
-func _send(id: int, message: Array, realtime: bool=false) -> void:
+func _encode(message: Array) -> PackedByteArray:
+	var data=var_to_bytes(message)
+	if mode!="host":
+		return data
+	var packet=PackedByteArray()
+	packet.resize(4)
+	packet.encode_u32(0,data.size())
+	packet.append_array(data.compress(FileAccess.COMPRESSION_ZSTD))
+	return packet
+
+func _transmit(id: int,data: PackedByteArray,realtime: bool) -> void:
 	if not peer or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
 		return
 	peer.set_target_peer(id)
 	peer.transfer_channel=1 if realtime else 0
 	peer.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if realtime else MultiplayerPeer.TRANSFER_MODE_RELIABLE
-	var data = var_to_bytes(message)
-	if mode=="host":
-		var compressed = data.compress(FileAccess.COMPRESSION_ZSTD)
-		var packet = PackedByteArray()
-		packet.resize(4)
-		packet.encode_u32(0,data.size())
-		packet.append_array(compressed)
-		data=packet
 	if peer.put_packet(data)==OK:
 		sent_bytes+=data.size()
 
+func _send(id: int, message: Array, realtime: bool=false) -> void:
+	_transmit(id,_encode(message),realtime)
+
 func _broadcast(message: Array, realtime: bool=false) -> void:
+	if owners.is_empty():
+		return
+	var data=_encode(message)
 	for id in owners:
-		_send(id,message,realtime)
+		_transmit(id,data,realtime)
 
 func _on_peer(id: int) -> void:
 	if mode=="host":
@@ -316,7 +325,7 @@ func _host_packet(id: int,p: Array) -> void:
 			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
 				_face(p[1],p[2])
 		"choice":
-			if game and p.size()==7 and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
+			if game and p.size()==7 and p[1] is int and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
 				if game.decide(p[2],p[3],p[4],p[5],p[6]):
 					_full_state()
 		"keys":
@@ -369,11 +378,13 @@ func _client_packet(p: Array) -> void:
 			state=p[3]
 			serial+=1
 		"frame":
-			if connected and not state.is_empty() and p.size()==6 and p[1]==game_number and p[2]==state.epoch and p[3]>last_frame:
+			if connected and not state.is_empty() and p.size()==6 and p[1]==game_number and p[2]==state.epoch and p[3] is int and p[3]>maxi(last_frame,last_snapshot):
+				if not p[4] is float or not p[5] is Array:
+					return
+				if state.phase=="live" and not Wire.unpack(state.arena,p[5]):
+					return
 				last_frame=p[3]
 				state.timer=p[4]
-				if not p[5].is_empty():
-					state.arena=p[5]
 
 func _read_packets() -> void:
 	peer.poll()
@@ -556,9 +567,9 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		_full_state()
 	elif mode=="host" and not owners.is_empty() and outgoing>=PACE:
 		if state.phase=="live":
-			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,state.arena],true)
+			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,Wire.pack(state.arena)],true)
 		elif ticks%15==0:
-			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,{}],true)
+			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,[]],true)
 		outgoing=0.0
 
 func snapshot_count() -> int:

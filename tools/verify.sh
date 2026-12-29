@@ -28,10 +28,27 @@ case "${1:-all}" in
         check_godot --script ../tests/network.gd
         cat "$out"
         grep -q '^PASS network' "$out"
+        check_godot --script ../tests/wire.gd --quit-after 60
+        cat "$out"
+        grep -q '^PASS wire' "$out"
         check_godot --script ../tests/app.gd
         cat "$out"
         grep -q '^PASS app' "$out"
         ;;
+    network)
+        check_godot --script ../tests/soak.gd --quit-after 60
+        cat "$out"
+        grep -q '^PASS soak' "$out"
+        check_godot --script ../tests/soak.gd --quit-after 60 -- eight solo
+        cat "$out"
+        grep -q '^PASS soak' "$out"
+        ;;
+    graphics)
+        ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 > "$out" 2>&1
+        cat "$out"
+        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        grep -q '^PASS app' "$out"
+        ;;
     all) "$0" types; "$0" test ;;
-    *) echo "Usage: $0 [import|types|test|all]"; exit 1 ;;
+    *) echo "Usage: $0 [import|types|test|network|graphics|all]"; exit 1 ;;
 esac
