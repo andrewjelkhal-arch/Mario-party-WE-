@@ -193,8 +193,15 @@ static func _markets(s: Dictionary) -> bool:
 		for i in market.picks:
 			if not _index(i,count) or not _index(market.picks[i],2,-1):return false
 		if s.phase=="notice" and market.dice.size()!=C.PROP_DICE:return false
+		var total=0
 		for die in market.dice:
 			if not _index(die,C.DIE+1,1):return false
+			total+=die
+		if s.phase=="notice":
+			if market.high!=(total>=C.PROP_LINE):return false
+			for i in count:
+				if (i in market.won)!=(market.picks.get(i,-1)==int(market.high)):return false
+		elif market.high:return false
 	var contracts=s.overflow.duplicate()
 	if s.phase in ["owner","rent"] or not s.contract.is_empty():contracts.append(s.contract)
 	for deal in contracts:

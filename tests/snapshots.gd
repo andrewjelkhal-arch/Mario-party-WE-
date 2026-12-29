@@ -206,7 +206,10 @@ func _initialize() -> void:
 	corrupt("sale",[func(s):s.sale.bids[0]=180,func(s):s.sale.bidders=[],func(s):s.sale.lot=0])
 	corrupt("hammer",[func(s):s.sale.bids.clear(),func(s):s.sale.price+=1])
 	corrupt("market",[func(s):s.market.dice=[6],func(s):s.market.picks[45]=1])
-	corrupt("notice market",[func(s):s.market.dice.pop_back()])
+	corrupt("notice market",[func(s):s.market.dice.pop_back(),
+		func(s):s.market.high=not s.market.high,
+		func(s):s.market.picks[0]=int(not s.market.high) if 0 in s.market.won else int(s.market.high),
+		func(s):s.market.won=[] if not s.market.won.is_empty() else [0]])
 	corrupt("bet",[func(s):s.contest.sides.clear(),func(s):s.bets.append({"seat":0,"private":false,"amount":10})])
 	corrupt("owner",[func(s):s.contract.owner=-1,func(s):s.contract.game=3])
 	corrupt("desk",[func(s):s.desk.until=NAN,func(s):s.desk.picks[-1]=1])
