@@ -170,10 +170,9 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var p=Vector3(f.p.x,0.072,f.p.y)
 		var out=f.out>0
 		var deploying=f.rescue>0
-		var stroke=a.t
+		var airborne=1.35-f.out if out else 0.0
 		if out:
-			var d=1.35-f.out
-			p.y+=2.91*d-11.86*d*d
+			p.y+=3.4*airborne-11.86*airborne*airborne
 		if deploying:
 			p.y+=2.36*sin((f.rescue/1.14)*PI)
 		var snap=not n.init or (n.prev_out and not out)
@@ -184,15 +183,29 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var target=atan2(f.face.x,f.face.y)
 		var figure=n.character
 		figure.rotation.y=target if snap else lerp_angle(figure.rotation.y,target,1-exp(-26*dt))
-		figure.rotation.x=-0.15-f.stun*2.3
-		figure.rotation.z=(1.35-f.out)*10.45 if out else 0.0
-		var hit=clampf((Arena.SWING-f.cd-Arena.WINDUP+0.085)/0.34,0.0,1.0)
-		figure.pose(t,minf(f.v.length()/7,1),sin(hit*PI),minf(f.guard*10,1),0.86 if deploying else 0.0)
+		# Rotate about the torso instead of the feet. A glancing hit rolls
+		# the victim over the side the impulse came from.
+		var spin=-1.0 if f.face.cross(f.v)<0.0 else 1.0
+		figure.rotation.x=-0.15-f.stun*(0.81 if reduced else 1.84)
+		figure.rotation.z=airborne*spin*(0.71 if reduced else 9.31)
+		if out:
+			var center=Vector3.UP*0.956
+			figure.position=center*0.81-figure.basis*center
+		else:
+			figure.position=Vector3.ZERO
+		var hit=clampf((Arena.SWING-f.cd-Arena.WINDUP+0.060)/0.31,0.0,1.0)
+		var stagger=clampf(f.stun*3.12,0.0,1.0)
+		var grounded=not out and not deploying
+		var step=minf(f.v.length()/7,1)*(1.0-stagger) if grounded else 0.0
+		var swing=sin(hit*PI) if grounded else 0.0
+		figure.pose(t,step,swing,minf(f.guard*10,1),0.86 if deploying else 0.0)
+		var windup=sin(PI*clampf(f.charge/Arena.WINDUP,0,1)) if grounded else 0.0
+		figure.impact_pose(windup,stagger*0.3 if reduced else stagger,0.0 if reduced else airborne,a.t)
 		figure.rescue.visible=deploying
 		n.circle.visible=not out and not deploying
 		n.shadow.visible=n.circle.visible
 		n.shield.visible=f.guard>0 or f.safe>0.48
-		n.swipe.visible=hit>0.105 and hit<0.871
+		n.swipe.visible=grounded and hit>0.105 and hit<0.871
 		n.swipe.rotation.y=target
 		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
 		n.face.rotation.y=target

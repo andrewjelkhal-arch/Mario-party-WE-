@@ -242,3 +242,28 @@ func pose(t: float, pace: float=0.0, swing: float=0.0, guard: float=0.0, cheer: 
 			arms[i].rotation.x-=swing*1.95
 			arms[i].rotation.z+=swing*0.54
 			arms[i].rotation.y=swing*0.80
+
+## Upper-body windup and loose limbs on impact. All pose offsets are
+## evaluated from the live contest state so replay seeks never accumulate
+## a rotation. The briefcase hangs from the hand even during a tumble.
+func impact_pose(windup: float,stagger: float,air: float,t: float) -> void:
+	var lift=clampf(air*7.0,0.0,1.0)
+	var thrown=maxf(stagger,lift)
+	var clock=air*16.0 if air>0 else t*17.0
+	var roll=sin(clock+face_id)
+	body.rotation.x-=windup*0.16+thrown*0.14
+	body.rotation.y+=windup*0.44
+	head.rotation.x+=0.27*thrown*roll
+	head.rotation.z+=0.12*thrown*cos(clock-0.33)
+	for i in 2:
+		var side=2*i-1
+		var shift=clock+i*PI
+		arms[i].rotation.x-=thrown*(0.78+0.89*cos(shift))
+		arms[i].rotation.z+=thrown*side*(0.91+0.42*sin(shift))
+		legs[i].rotation.x+=side*thrown*(0.66*sin(shift*0.73)+0.32)
+		legs[i].rotation.z=side*thrown*(0.29+0.18*cos(shift))
+	arms[0].rotation.x+=windup*0.95
+	arms[0].rotation.z-=windup*0.55
+	arms[1].rotation.x-=windup*0.79
+	case_prop.rotation.x=0.18+windup*0.32+thrown*0.45*sin(clock-1.09)
+	case_prop.rotation.z=thrown*0.26*cos(clock*0.8)
