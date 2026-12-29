@@ -76,6 +76,7 @@ case "${1:-all}" in
         check_godot --script ../tests/app.gd
         cat "$out"
         grep -q '^PASS app' "$out"
+        node tests/recording.mjs
         ;;
     network)
         check_godot --script ../tests/soak.gd --quit-after 60

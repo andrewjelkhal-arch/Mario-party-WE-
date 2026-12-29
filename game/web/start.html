@@ -148,6 +148,105 @@ function codec(){
   if(!window.MediaRecorder || !stage.captureStream || !window.MediaStream)return '';
   return formats.find(type=>MediaRecorder.isTypeSupported(type))||'';
 }
+// The streaming WebM written by our two tested recorders lacks Duration.
+// Finalize only this layout (1 ms ticks, VP8/VP9 plus Opus, SimpleBlocks).
+// Copy the media payload untouched, index each video keyframe and use the
+// final audio timestamp. Other muxers and finalized files pass through.
+async function indexClip(blob){
+  if(blob.type!=='video/webm'||blob.size>64*1024*1024)return blob;
+  try{
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    const view=new DataView(bytes.buffer);
+    const uint=(at,n)=>{
+      if(n>4||!n)throw Error();
+      let v=0;
+      for(let i=0;i<n;i++)v=v*256+view.getUint8(at+i);
+      return v;
+    };
+    let cursor=0;
+    function element(limit=bytes.length){
+      const at=cursor;
+      const idLen=Math.clz32(bytes[cursor])-23;
+      const id=uint(cursor,idLen);
+      cursor+=idLen;
+      const width=Math.clz32(bytes[cursor])-23;
+      if(width>8)throw Error();
+      let n=bytes[cursor++]^(256>>width),unknown=n===(256>>width)-1;
+      for(let k=1;k<width;k++){
+        const b=view.getUint8(cursor++);
+        unknown=unknown&&b===255;
+        n=n*256+b;
+      }
+      const start=cursor;
+      cursor=unknown?start:start+n;
+      if(cursor>limit||unknown&&id!==0x18538067&&id!==0x1f43b675)throw Error();
+      return {id,at,start,end:cursor,n,unknown};
+    }
+    if(element().id!==0x1a45dfa3)return blob;
+    const segment=element();
+    if(segment.id!==0x18538067||!segment.unknown||segment.start-segment.at!==12)return blob;
+    const info=element();
+    if(info.id!==0x1549a966||info.start-info.at!==5||info.n>115)return blob;
+    cursor=info.start;
+    while(cursor<info.end){
+      const e=element(info.end);
+      if(e.id===0x2ad7b1&&uint(e.start,e.n)===1000000)continue;
+      if(e.id!==0x4d80&&e.id!==0x5741)return blob;
+    }
+    const tracks=element();
+    if(tracks.id!==0x1654ae6b)return blob;
+    let picture=0,sound=0;
+    cursor=tracks.start;
+    while(cursor<tracks.end){
+      const entry=element(tracks.end);
+      if(entry.id!==0xae)return blob;
+      cursor=entry.start;
+      let id=0,kind=0;
+      while(cursor<entry.end){
+        const e=element(entry.end);
+        if(e.id===0xd7)id=uint(e.start,e.n);
+        if(e.id===0x83)kind=uint(e.start,e.n);
+      }
+      if(kind===1&&!picture)picture=id;
+      else if(kind===2&&!sound)sound=id;
+      else return blob;
+    }
+    if(!picture||!sound||picture===sound)return blob;
+    let cluster=-1,base=-1,prev=-1,last=-1,end=bytes.length;
+    const keys=[];
+    while(cursor<bytes.length){
+      const e=element();
+      if(e.id===0x1c53bb6b&&e.end===bytes.length){end=e.at;break}
+      if(e.id===0x1f43b675&&e.unknown){cluster=e.at;base=-1;continue}
+      if(cluster<0)return blob;
+      if(e.id===0xe7){base=uint(e.start,e.n);continue}
+      if(e.id!==0xa3||e.n<4||base<0||bytes[e.start]<128)return blob;
+      const track=bytes[e.start]-128;
+      const time=base+view.getInt16(e.start+1);
+      if(track===sound&&time>last){prev=last;last=time}
+      if(track===picture&&(bytes[e.start+3]&128)){
+        if(keys.length>=4096||time<0)return blob;
+        keys.push([time,cluster]);
+      }
+    }
+    if(!keys.length||prev<0||last<=0||last>46000)return blob;
+    const duration=new Uint8Array([0x44,0x89,0x88,0,0,0,0,0,0,0,0]);
+    new DataView(duration.buffer).setFloat64(3,last+Math.min(100,last-prev));
+    const u32=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
+    // Fixed-width offsets keep positions stable when moving Cues ahead of the clusters.
+    const cues=[0x1c,0x53,0xbb,0x6b,...u32(0x10000000+19*keys.length)];
+    const growth=duration.length+cues.length+19*keys.length;
+    for(const [time,clusterAt] of keys){
+      cues.push(0xbb,0x91,0xb3,0x84,...u32(time),0xb7,0x89,0xf7,0x81,picture,
+        0xf1,0x84,...u32(clusterAt+growth-segment.start));
+    }
+    const length=end+growth-segment.start;
+    bytes.set([1,0,0,0,...u32(length)],segment.at+4);
+    bytes[info.start-1]+=duration.length;
+    return new Blob([bytes.subarray(0,info.end),duration,bytes.subarray(info.end,tracks.end),
+      new Uint8Array(cues),blob.slice(tracks.end,end)],{type:blob.type});
+  }catch{return blob}
+}
 function releaseClip(item){
   if(!item)return;
   clearTimeout(item.timeout);
@@ -202,11 +301,13 @@ Object.assign(Party,{
         item.parts.push(e.data);
       };
       item.recorder.onerror=()=>{if(session===item)clearClip('error')};
-      item.recorder.onstop=()=>{
+      item.recorder.onstop=async()=>{
         if(session!==item)return;
         if(!item.finalizing||item.bytes<4096){clearClip('error');return}
         const mime=(item.recorder.mimeType||type).split(';')[0];
-        finished=new Blob(item.parts,{type:mime});
+        const file=await indexClip(new Blob(item.parts,{type:mime}));
+        if(session!==item)return;
+        finished=file;
         session=null;
         releaseClip(item);
         Party.clipStatus='ready';

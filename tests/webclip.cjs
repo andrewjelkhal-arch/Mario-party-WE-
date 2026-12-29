@@ -109,6 +109,25 @@ async function run(){
     await p.keyboard.press('Escape')
     await p.waitForTimeout(850)
     assert.equal(await state(),'idle')
+    const player=await b.newPage()
+    await player.setContent('<input type="file"><video muted></video>')
+    await player.locator('input').setInputFiles(path)
+    await player.evaluate(()=>{
+      const video=document.querySelector('video')
+      video.src=URL.createObjectURL(document.querySelector('input').files[0])
+    })
+    await player.waitForFunction(()=>Number.isFinite(document.querySelector('video').duration),null,{timeout:9500})
+    const duration=await player.evaluate(()=>{
+      const v=document.querySelector('video')
+      v.currentTime=v.duration*0.62
+      return v.duration
+    })
+    assert(duration>2&&duration<46)
+    await player.waitForFunction(()=>{
+      const v=document.querySelector('video')
+      return v.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-v.duration*0.62)<0.3
+    },null,{timeout:11000})
+    console.log('download seek OK, duration',duration,'s')
     assert.deepEqual(failures,[])
     console.log('PASS browser clip / local practice, cancel, save, download and discard',suffix,size,'bytes')
   }finally{await b.close()}
