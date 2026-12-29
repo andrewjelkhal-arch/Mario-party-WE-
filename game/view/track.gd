@@ -19,6 +19,7 @@ var tokens=[]
 var tags={}
 var reduced=false
 var sparks=FX.new()
+var treads=null
 var last_event=-1.0
 var focus=Vector3.ZERO
 var shake=0.0
@@ -63,6 +64,9 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		shots.append(shot)
 	add_child(sparks)
 	sparks.setup(96)
+	if shadows:
+		treads=preload("res://view/treads.gd").new()
+		add_child(treads)
 
 func _environment(root: Node3D) -> void:
 	City.water(self,-1.41)
@@ -219,12 +223,19 @@ func _car(data: Dictionary) -> Dictionary:
 	var jets=S.group(hull,Vector3(-1.0,0.379,0))
 	for side in [-1,1]:
 		S.drum(jets,Vector3(-0.673,0,side*0.339),0.161,0.004,1.58,"48fdfc","neon",8).rotation.z=PI/2
+	var muzzle=S.group(barrel,Vector3(1.07,0.0,0.0))
+	for k in 3:
+		var spark=S.ball(muzzle,Vector3.RIGHT*0.21,Vector3(0.75,0.12,0.09),"fff5b3","neon",8)
+		spark.rotation.z=(k-1)*1.0
+		spark.rotation.x=k*1.07
+	muzzle.visible=false
 	var wave=S.ring(root,Vector3.UP*0.141,1.0,0.033,trim,"neon")
-	return {"root":root,"hull":hull,"gun":gun,"barrel":barrel,"jets":jets,
-		"wave":wave,"init":false,"color":tint,"last":0.0}
+	return {"muzzle":muzzle,"root":root,"hull":hull,"gun":gun,"barrel":barrel,"jets":jets,
+		"wave":wave,"init":false,"color":tint,"last":0.0,"recoil":0.0,"exhaust":0.0}
 
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
+	if treads: treads.fade(dt)
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
 		if not reduced:
@@ -239,18 +250,33 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var f=1.0 if not n.init else 1.0-exp(-36*dt)
 		n.root.position=n.root.position.lerp(target,f)
 		n.hull.rotation.y=lerp_angle(n.hull.rotation.y,turn,f)
-		n.hull.position.y=0.075+absf(sin(t*9.21+i))*0.022
-		n.hull.rotation.x=sin(t*39)*c.crash*0.68 if not reduced else 0.0
+		var lateral=c.f.cross(c.v)
+		if treads and not reduced:
+			treads.mark(n,Vector2(n.root.position.x,n.root.position.z),c.f,lateral)
+		# A sudden turn loads the outside wheels. A stunned chassis hops,
+		# while the gun stays aligned with the player's aim.
+		var hop=0.0 if reduced else 0.21*sin(PI*clampf(c.crash/0.4,0.0,1.0))
+		n.hull.position.y=0.075+hop+(0.0 if reduced else absf(sin(t*9.21+i))*0.022)
+		var lean=clampf(-lateral*0.031,-0.16,0.16)+sin(t*39)*c.crash*0.68
+		n.hull.rotation.x=lerpf(n.hull.rotation.x,lean if not reduced else 0.0,f)
+		n.hull.rotation.z=lerpf(n.hull.rotation.z,0.0 if reduced else 0.037*minf(c.boost*7,1.0)-hop*0.48,f)
+		n.gun.position.y=1.213+hop
 		n.gun.rotation.y=lerp_angle(n.gun.rotation.y,aim,f)
-		n.barrel.position.x=-0.213*maxf(0,1.0-(n.last-c.gcd)*12)
-		if c.gcd>n.last:
-			n.last=c.gcd
+		n.recoil=maxf(0.0,n.recoil-dt)
+		if c.gcd>n.last+0.03 and n.init:
+			n.recoil=0.12
+		n.last=c.gcd
+		n.barrel.position.x=-0.179*pow(n.recoil/0.12,2)
+		n.muzzle.visible=n.recoil>0.045 and not reduced
+		n.muzzle.scale=Vector3.ONE*maxf(0.01,n.recoil/0.12)
 		n.wave.visible=c.wave>0
 		n.wave.scale=Vector3.ONE*(3.17-c.wave*4.17)
 		n.jets.visible=c.boost>0
 		n.jets.scale.x=0.93+sin(t*34.5)*0.17
-		if c.boost>0 and not reduced and int(t*60)%4==0:
+		n.exhaust=maxf(0.0,n.exhaust-dt)
+		if c.boost>0 and not reduced and n.exhaust<=0:
 			sparks.burst(n.root.position-v(c.f, -0.3),["65ffff",n.color],1,0.33)
+			n.exhaust=0.061
 		tags[i]=camera.unproject_position(n.root.position+Vector3.UP*1.524+Vector3.FORWARD*0.72)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
 		n.init=true
 	for i in obstacles.size():

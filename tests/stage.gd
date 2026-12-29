@@ -36,9 +36,16 @@ func paint():
 		stage.local=range(n)
 	stage.build(s,true)
 	print("Creation ms ",(Time.get_ticks_usec()-now)/1000)
-	for i in 12:
-		stage.refresh(s,3.31+0.016*i,0.016)
+	var moving=mode>0 and args.size()>3
+	for i in (int(args[3]) if moving else 12):
+		if moving: m.tick(C.TICK,[],{})
+		stage.refresh(s,3.31+C.TICK*i,C.TICK)
 		await process_frame
+	if mode==3 and moving:
+		print("Tire marks used ",stage.treads.active)
+		assert(stage.treads.active>0)
+		for car in stage.cars:
+			assert(car.root.transform.is_finite() and car.hull.transform.is_finite())
 	await RenderingServer.frame_post_draw
 	print("Draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		", primitives ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
