@@ -197,10 +197,10 @@ func guide() -> void:
 		button("learn",Rect2(1035,125,486,60),"Try a guided Rent Duel",true,true,24,GOLD,true)
 	var rows=[
 		[["Buy the block","Buy vacant lots. Add floors at home, or build before a roll on permit rounds %s. Owning a district doubles rent."%", ".join(C.PERMIT_ROUNDS)],
-		["Fight the rent","Pay the owner or challenge them. Beat them and keep your rent. Lose and owe double. Further challenges in the same round use the final game's results."],
+		["Fight the rent","Win a challenge to skip rent. Lose and owe double. A tie costs normal rent. After the first duel, the round finale settles any further challenges."],
 		["Win the city","One final contest ends each round. Finish with the most cash plus property and upgrades, less outstanding debt. Nobody goes bankrupt."]],
 		[["Take the cut","Hire a temp to play for you. Take a percentage of losing bets with a guaranteed minimum of "+str(C.HOST_GUARANTEE)+". Or play rigged with one visible perk."],
-		["Read the room","Back a side or sit out. Your original stake comes back on a win. The rest is split in proportion to winning bets after the host's share. Unmatched bets are refunded."],
+		["Read the room","Winning bets share the losing stakes after the house cut. Unmatched bets and tied wins get refunds. Tied finalists share the prizes for their places."],
 		["Share the damage","Duos share a wallet. Betrayal bets use your personal allowance. A broke player may borrow "+str(C.LOAN)+" and owe "+str(B.debt_due())+". Winnings and income repay the loan."]],
 		[["On the board","Choose with directions and confirm with the primary action. In betting, left and right change your pick. Up and down adjust your stake. The second action passes."],
 		["Action games","Brawl with a shove or counter. Mine with a pickaxe or dynamite. Point your car around the track and boost or pulse. A separate gunner can aim and shoot."],

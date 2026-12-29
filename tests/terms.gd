@@ -18,6 +18,7 @@ func _initialize() -> void:
 	tickets()
 	accounting()
 	tied_tables()
+	dead_heats()
 	if failed==0: print("PASS terms / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -129,3 +130,47 @@ func tied_tables() -> void:
 		m._after_game()
 		check(s.phase=="finish" and s.champions==([0,1,2,3] if pair else [0,2]),"all tied winners celebrated")
 		room.stop()
+
+func dead_heats() -> void:
+	var m=preload("res://core/match.gd").new()
+	for game in 3:
+		for duo in [false,true]:
+			m.start(8,duo,4,9867)
+			var s=m.s
+			var sides=[[0,1],[2,3],[4,5],[6,7]] if duo else [[0],[1],[2],[3],[4],[5],[6],[7]]
+			var a=sides[0][0]
+			var b=sides[1][0]
+			var d=sides[2][0]
+			var start=B.account(s,a).cash
+			s.overflow=[{"guest":b,"owner":a,"amount":77,"bounty":true}]
+			m._prepare(game,sides,true,-1,-1,[d],15,1)
+			check(B.stake(s,sides,a,0,20) and B.stake(s,sides,b,1,30),"opposing positions")
+			m._brief()
+			var arena=s.arena
+			for i in [a,b]:
+				if game==0:arena.actors[i].score=100
+				if game==1:
+					arena.actors[i].z=40.0
+					arena.actors[i].score=39
+					arena.actors[i].hits=i
+				if game==2:arena.cars[arena.actors[i].side].dist=3.875
+			m._resolve()
+			var r=s.settlement
+			var prize=(C.FIRST_PRIZE+C.SECOND_PRIZE)/2
+			check(r.tie and r.stats.rank[2]==3,"tie shares place, third remains third")
+			check(r.prizes=={a:prize,b:prize},"equal prizes and no repeated Duo payments")
+			check(r.pool.voided and r.pool.fee==0 and B.account(s,d).cash==start,"no cut on a dead heat")
+			check(r.deals[0].tie and r.deals[0].amount==77 and r.deals[0].bounty==0,"dead heat pays normal rent")
+			check(B.account(s,a).cash==start+prize+77 and B.account(s,b).cash==start+prize-77,"cash conserved on returned bets")
+		m.start(4,false,4,782)
+		var s=m.s
+		s.contract={"guest":1,"owner":0,"amount":80,"game":game,"lot":2,"cut":10,"bounty":true}
+		m._duel(false)
+		var sides=s.contest.sides
+		B.account(s,2).cash=0
+		check(B.stake(s,sides,2,0,20,true) and B.stake(s,sides,3,1,30),"credit staked")
+		m._brief()
+		m._resolve()
+		check(s.settlement.tie and B.account(s,2).cash==0 and B.account(s,2).debt==0,"dead heat voids borrowed funds")
+		check(B.account(s,0).cash==C.START_CASH+80+C.HOST_GUARANTEE,"temp guarantee still paid")
+		check(s.seats[0].wins==0 and s.seats[0].kos==0,"proxy cannot earn personal awards")

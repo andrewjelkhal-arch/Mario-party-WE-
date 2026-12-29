@@ -240,8 +240,9 @@ func roof(s: Dictionary) -> void:
 		var i=s.contest.sides[idx][0]
 		var y=104+k*57
 		var x=21
-		panel(Rect2(x,y,218,50),NAVY,13,2,pc(i) if k==0 else STROKE)
-		text(str(k+1),x+8,y+23,25,19,GOLD if k==0 else SILVER,BOLD,M)
+		var place=stats.rank[idx]
+		panel(Rect2(x,y,218,50),NAVY,13,2,pc(i) if place==1 else STROKE)
+		text(str(place),x+8,y+23,25,19,GOLD if place==1 else SILVER,BOLD,M)
 		var pair=s.contest.sides[idx]
 		for j in pair.size():
 			var f=pair[j]
@@ -292,7 +293,8 @@ func roof(s: Dictionary) -> void:
 
 func ride(s: Dictionary) -> void:
 	var a=s.arena
-	var order=Arena.standings(a).sides
+	var table=Arena.standings(a)
+	var order=table.sides
 	var local=_locals(s)
 	var duos=a.cars[0].crew.size()>1
 	occupied_tags.clear()
@@ -318,6 +320,7 @@ func ride(s: Dictionary) -> void:
 	var lead=a.cars[order[0]]
 	var km=lead.dist
 	var txt=side_name(s,lead.side) if a.t>0 else "Starting grid"
+	if a.t>0 and table.winners.size()>1: txt="Tied for first"
 	panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1074,43),17,GOLD)
 	text(txt,1107,43,227,21,WHITE,BOLD)
@@ -343,7 +346,7 @@ func ride(s: Dictionary) -> void:
 		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/Ride.ASSIST_DELAY
 		_powers(i,charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
 		var role="DRIVE" if drive else "AIM"
-		var display="%s   /   #%d    •    %.2f laps"%[role,order.find(idx)+1,c.dist]
+		var display="%s   /   #%d    •    %.2f laps"%[role,table.rank[idx],c.dist]
 		var accent=pc(i)
 		if c.stun>0:
 			display="HIT!     /     "+role
@@ -409,7 +412,7 @@ func mine(s: Dictionary) -> void:
 		if split>1:
 			draw_rect(box.grow(-2),BLACK,false,4.0)
 			draw_rect(box.grow(-4),col,false,1.5)
-		var rank=order.order.find(i)+1
+		var rank=order.rank[actor.side]
 		var label="P%d   %s"%[i+1,s.seats[i].name]
 		if i==s.contest.proxy:
 			label+="  /  Temp"
@@ -463,7 +466,8 @@ func mine(s: Dictionary) -> void:
 	var leader=order.order[0]
 	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1057,43),17,GOLD)
-	text(s.seats[leader].name+" leads",1090,43,213,21,WHITE,BOLD)
+	var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
+	text(pace,1090,43,213,21,WHITE,BOLD)
 	var remaining=maxi(0,Dig.ROWS-a.actors[leader].score)
 	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
 	text(distance,1307,43,163,22,GOLD,BOLD,R)
@@ -481,7 +485,7 @@ func _score_text(s: Dictionary,idx: int) -> String:
 					actor=a.actors[i]
 					break
 			return "%.2fs"%actor.finish if actor.finish>0 else str(actor.score)+" rows"
-		_:return "%.2f laps"%a.cars[idx].dist
+		_:return "%.3f laps"%a.cars[idx].dist
 
 func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: bool) -> void:
 	var r=s.settlement
@@ -490,9 +494,10 @@ func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: b
 		var pair=s.contest.sides[idx]
 		var top=y+k*spacing
 		var mid=top+(spacing-6)*0.5
-		var accent=GOLD if k==0 else STROKE
-		panel(Rect2(x,top,w,spacing-6),TILE if k==0 else NAVY,11,2,accent)
-		text(str(k+1),x+8,mid-1,45,24,GOLD if k==0 else SILVER,BOLD,M)
+		var place=r.stats.rank[idx]
+		var accent=GOLD if place==1 else STROKE
+		panel(Rect2(x,top,w,spacing-6),TILE if place==1 else NAVY,11,2,accent)
+		text(str(place),x+8,mid-1,45,24,GOLD if place==1 else SILVER,BOLD,M)
 		for j in pair.size():
 			var i=pair[j]
 			avatar(s.seats[i].face,i,Vector2(x+81+j*44,mid),21)
@@ -510,8 +515,9 @@ func _rent_receipt(s: Dictionary) -> void:
 	var guest=s.seats[d.guest].name
 	var owner=s.seats[d.owner].name
 	var voided=d.saved>0
-	var fully_paid=d.amount>=s.contract.amount*C.CHALLENGE_MULT
-	var note="RENT WAIVED" if voided else "DOUBLE RENT" if fully_paid else "CASH LIMIT"
+	var due=s.contract.amount*(1 if d.tie else C.CHALLENGE_MULT)
+	var fully_paid=d.amount>=due
+	var note="BASE RENT" if d.tie else "RENT WAIVED" if voided else "DOUBLE RENT" if fully_paid else "CASH LIMIT"
 	var value=d.saved if voided else d.amount
 	var mark="VOID" if voided else "PAID" if fully_paid else "SHORT"
 	var stamp=Color("117661") if voided else Color("ad3b2e")
@@ -535,7 +541,7 @@ func _rent_receipt(s: Dictionary) -> void:
 	text(amount(value),260,201,238,65,ink,BIG)
 	var line=guest+" kept the rent" if voided else guest+" paid "+owner
 	if d.bounty>0:line+="    •    Bounty +"+amount(d.bounty)
-	if not fully_paid and not voided:line+="    •    "+amount(value)+" of "+amount(s.contract.amount*C.CHALLENGE_MULT)
+	if not fully_paid and not voided:line+="    •    "+amount(value)+" of "+amount(due)
 	text(line,38,278,690,27,ink,BOLD)
 	var by=owner+" played rigged" if s.contest.rig>=0 else owner+" took the house cut"
 	if s.contest.rig>=0:
@@ -567,13 +573,14 @@ func _ledger(s: Dictionary) -> Array:
 			else:
 				rows.append([name_text+" dodged rent",amount(d.saved),COOL])
 		else:
-			rows.append([name_text+" paid "+s.seats[d.owner].name,amount(d.amount),HOT])
+			rows.append([name_text+" paid "+s.seats[d.owner].name+("   /   Tie" if d.tie else ""),amount(d.amount),HOT])
 	if not r.pool.is_empty():
 		for i in r.pool.hosts:
 			if r.pool.hosts[i]>0:
-				rows.append([s.seats[i].name+" took a cut",plus(r.pool.hosts[i]),GOLD])
+				var held=s.contest.proxy==i and r.pool.fee<C.HOST_GUARANTEE
+				rows.append([s.seats[i].name+("   /   House minimum" if held else " took a cut"),plus(r.pool.hosts[i]),GOLD])
 		if r.pool.voided:
-			rows.append(["Bets refunded",amount(r.pool.total),SILVER])
+			if r.pool.total>0: rows.append(["Bets refunded",amount(r.pool.total),SILVER])
 		else:
 			var shown=[]
 			for i in app.room.seats+r.pool.net.keys():
@@ -592,6 +599,8 @@ func result(s: Dictionary) -> void:
 	var header=side_name(s,r.winner)+" wins!"
 	if s.finalists.size()>1:
 		header=side_name(s,r.winner)+" win!"
+	if r.tie:
+		header="Dead heat!" if not s.contest.finale else "Shared first place!"
 	text(header.to_upper(),64,173,1270,91,GOLD,BIG)
 	clock_arc(Vector2(1409,118),s,47)
 	menu_icon()
@@ -607,6 +616,8 @@ func result(s: Dictionary) -> void:
 	var y=271
 	lift(Rect2(865,y,666,515))
 	var title="Betting pool    "+amount(r.pool.total)
+	if r.pool.total==0: title="No bets placed"
+	elif r.tie: title="Dead heat    /    Stakes returned"
 	text(title,898,y+48,577,30,WHITE,BOLD)
 	stroke(Vector2(898,y+86),Vector2(1495,y+86),STROKE)
 	for k in rows.size():

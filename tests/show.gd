@@ -177,6 +177,19 @@ func setup(mode: String):
 				else:
 					for i in range(locals,count):
 						m._pick(i,true)
+			"stalemate","level":
+				if mode=="stalemate":
+					s.turn=2
+					s.seats[2].pos=1
+					m._land()
+					m._challenge()
+					m._duel(false)
+				else:
+					m._finale(1)
+				for i in count: m._pick(i,true)
+				m._brief()
+				m._resolve()
+				s.timer-=1.1
 			"notice":m._civic(8)
 	if mode in ["calls","call_result","mixed"]:
 		var left=0 if mode=="mixed" else count-2

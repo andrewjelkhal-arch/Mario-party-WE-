@@ -82,6 +82,8 @@ func finish(s: Dictionary) -> void:
 	var practice=s.practice>=0
 	var name_text=side_name(s,s.settlement.winner) if practice else team(s,s.winner)
 	var subtitle=C.TITLES[s.practice] if practice else amount(B.worth(s,s.winner))+" net worth"
+	if practice and s.settlement.tie:
+		name_text="Shared win!"
 	if not practice and s.champions.size()>(2 if s.duo else 1):
 		name_text="Shared win!"
 		subtitle=amount(B.worth(s,s.winner))+" net worth each"
@@ -304,6 +306,7 @@ func cinema() -> void:
 		"hit":"Shoved","counter":"Counter!","smash":"Road clear","crash":"Pileup!",
 		"mark":"Your play","finish":"Race for the gem" if clip.game==1 else "Closing seconds"}
 	var headline=info.summary.name+(" win" if " & " in info.summary.name else " wins") if end else response.get(event.what,"Closing seconds")
+	if end and info.summary.get("tie",false): headline="Dead heat!"
 	var lower=767 if saved else 697
 	var sub=info.summary.outcome if end else ""
 	if not end and s.contest.rig>=0:
@@ -398,6 +401,8 @@ func _lesson_end(s: Dictionary) -> void:
 				note+=" You chose the parachute and gave up the house fee."
 		else:
 			note="You beat the rig and skipped rent." if d.saved else "You paid %d in double rent. The bet and the rent settle separately."%d.amount
+		if d.tie:
+			note="Dead heat. The normal rent was due and all bets were refunded."
 	paragraph(note,x+39,304,748,25,SILVER)
 	stroke(Vector2(x+36,414),Vector2(x+791,414),STROKE)
 	var bet=s.settlement.get("pool",{}).get("net",{}).get(0,0)

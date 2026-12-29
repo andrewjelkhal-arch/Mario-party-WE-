@@ -120,7 +120,13 @@ func _select(s: Dictionary) -> void:
 		name+=" & "+s.seats[s.finalists[1]].name
 	elif winner==con.proxy:
 		name+="'s temp"
-	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig}
+	if s.settlement.tie:
+		name="Dead heat"
+		if not con.finale:
+			outcome="Normal rent due. Stakes returned."
+		elif s.practice<0:
+			outcome="Shared first prize. Stakes returned."
+	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig,"tie":s.settlement.tie}
 	var bonus=(6 if not con.finale else 0)+minf(12,stake/28.0)
 	if con.rig>=0 and con.rig!=winner:
 		bonus+=13

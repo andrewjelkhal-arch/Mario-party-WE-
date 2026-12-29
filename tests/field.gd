@@ -102,11 +102,12 @@ func play(game: int,n: int,nonce: int,i: int,style: String,alt: bool,level: int)
 		var done=Arena.step(a,keys,C.TICK)
 		frame+=1
 		if done or frame>3600:break
-	var order=Arena.standings(a).order
+	var stats=Arena.standings(a)
+	var order=stats.order
 	var rank=order.find(i)
 	var opp=order[0] if rank!=0 else order[1]
 	var diff=measure(a,i)-measure(a,opp)
 	if game==0: group_hits=a.actors[i].hits
 	elif game==1: group_hits=a.actors[i].hits
 	else: group_hits=a.cars[i].hits
-	print("PROBE,%s,%d,%d,%d,%d,%s,%d,%.4f,%.4f,%.3f,%d,%d"%[NAMES[game],nonce,int(alt),n,i,style,rank+1,diff,measure(a,i),a.t,group_hits,changes])
+	print("PROBE,%s,%d,%d,%d,%d,%s,%d,%.4f,%.4f,%.3f,%d,%d"%[NAMES[game],nonce,int(alt),n,i,style,stats.rank[a.actors[i].side],diff,measure(a,i),a.t,group_hits,changes])

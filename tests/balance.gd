@@ -14,7 +14,7 @@ func _initialize() -> void:
 	var base=int(args[2]) if args.size()>2 else 11190
 	sample=base>50000
 	rng.seed=base
-	print("DUEL,game,seed,attacker,owner,standard_win,rigged_win,standard_seconds,rigged_seconds,standard_margin,rigged_margin,extra_used")
+	print("DUEL,game,seed,attacker,owner,standard_win,rigged_win,standard_seconds,rigged_seconds,standard_margin,rigged_margin,extra_used,standard_tie,rigged_tie")
 	for k in 3:
 		if game>=0 and k!=game:continue
 		for step in n:
@@ -44,7 +44,8 @@ func run_pair(g: int,seed_value: int) -> void:
 				used+=1
 			if g==2 and a.t<1.5 and a.cars[1].boost>0:
 				used+=1
-		var victory=int(Arena.standings(a).sides.front()==1)
+		var finish=Arena.standings(a).winners
+		var victory=int(finish==[1])
 		var margin=0.0
 		if g==0:
 			margin=a.actors[owner].score-a.actors[guest].score
@@ -52,7 +53,7 @@ func run_pair(g: int,seed_value: int) -> void:
 			margin=a.actors[owner].z-a.actors[guest].z
 		if g==2:
 			margin=a.cars[1].dist-a.cars[0].dist
-		results.append({"win":victory,"seconds":a.t,"margin":margin,"used":used})
+		results.append({"win":victory,"tie":int(finish.size()>1),"seconds":a.t,"margin":margin,"used":used})
 	var left=results[0]
 	var right=results[1]
-	print("DUEL,%s,%d,%d,%d,%d,%d,%.3f,%.3f,%.4f,%.4f,%d"%[NAMES[g],seed_value,guest,owner,left.win,right.win,left.seconds,right.seconds,left.margin,right.margin,right.used-left.used])
+	print("DUEL,%s,%d,%d,%d,%d,%d,%.3f,%.3f,%.4f,%.4f,%d,%d,%d"%[NAMES[g],seed_value,guest,owner,left.win,right.win,left.seconds,right.seconds,left.margin,right.margin,right.used-left.used,left.tie,right.tie])

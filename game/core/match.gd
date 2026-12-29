@@ -429,8 +429,11 @@ func _brief() -> void:
 	_stage("brief",C.REPEAT_BRIEF_SECONDS if short else C.BRIEF_SECONDS)
 
 func _resolve_deal(deal: Dictionary, winner: int) -> Dictionary:
-	var result = {"guest":deal.guest,"owner":deal.owner,"amount":0,"saved":0,"bounty":0}
-	if winner==deal.owner:
+	var result = {"guest":deal.guest,"owner":deal.owner,"amount":0,"saved":0,"bounty":0,
+		"base":deal.amount,"tie":winner<0,"lot":deal.get("lot",-1)}
+	if winner<0:
+		result.amount=B.pay_rent(s,deal.guest,deal.owner,deal.amount)
+	elif winner==deal.owner:
 		result.amount=B.pay_rent(s,deal.guest,deal.owner,deal.amount*C.CHALLENGE_MULT)
 	else:
 		s.seats[deal.guest].dodged += deal.amount
@@ -444,23 +447,34 @@ func _resolve() -> void:
 	var contest=s.contest
 	var stats=Arena.standings(s.arena)
 	var win=stats.sides[0]
-	var result={"stats":stats,"winner":win,"prizes":{},"deals":[],"pool":{}}
+	var tie=stats.winners.size()>1
+	var result={"stats":stats,"winner":win,"tie":tie,"prizes":{},"deals":[],"pool":{}}
 	s.played+=1
-	s.finalists=contest.sides[win]
+	s.finalists=[]
+	for idx in stats.winners:
+		s.finalists.append_array(contest.sides[idx])
 	for i in s.finalists:
-		s.seats[i].wins+=1
+		if i!=contest.proxy:
+			s.seats[i].wins+=1
 	if contest.game==0:
 		for i in contest.roster:
-			s.seats[i].kos+=s.arena.actors[i].kos
+			if i!=contest.proxy:
+				s.seats[i].kos+=s.arena.actors[i].kos
 	if s.practice<0:
 		var floor_fee=C.HOST_GUARANTEE if contest.proxy>=0 else 0
-		result.pool=B.settle(s,win,contest.hosts,contest.cut,floor_fee)
+		result.pool=B.settle(s,-1 if tie else win,contest.hosts,contest.cut,floor_fee)
 		if contest.finale:
-			for place in mini(2,stats.sides.size()):
-				var award=C.FIRST_PRIZE if place==0 else C.SECOND_PRIZE
-				if place>0 and stats.sides.size()==2:
-					continue
-				var side = contest.sides[stats.sides[place]]
+			# Split the prizes for all occupied ranks evenly. The city
+			# issues only whole chips. Nobody gets a privileged remainder.
+			for idx in stats.sides:
+				var place=stats.rank[idx]
+				var shared=stats.counts[place]
+				var award=C.FIRST_PRIZE if place==1 else 0
+				if stats.sides.size()>2 and place<=2 and place+shared>2:
+					award+=C.SECOND_PRIZE
+				award=award/shared
+				if award<=0: continue
+				var side=contest.sides[idx]
 				for i in side:
 					if s.duo and i!=side[0]:
 						continue
@@ -470,12 +484,19 @@ func _resolve() -> void:
 			for d in s.overflow:
 				var guest=B.side_of(contest.sides,d.guest)
 				var owner=B.side_of(contest.sides,d.owner)
-				result.deals.append(_resolve_deal(d,d.guest if stats.sides.find(guest)<stats.sides.find(owner) else d.owner))
+				var ahead=d.guest if stats.rank[guest]<stats.rank[owner] else d.owner
+				result.deals.append(_resolve_deal(d,-1 if stats.rank[guest]==stats.rank[owner] else ahead))
 			B.close_round(s)
 		else:
-			result.deals.append(_resolve_deal(s.contract,s.finalists[0]))
+			result.deals.append(_resolve_deal(s.contract,-1 if tie else s.finalists[0]))
 	s.settlement=result
-	_log("%s wins %s" % [s.seats[s.finalists[0]].name,C.TITLES[contest.game]])
+	var names=[]
+	for i in s.finalists:
+		names.append(s.seats[i].name+("'s temp" if i==contest.proxy else ""))
+	if tie:
+		_log("Dead heat in "+C.TITLES[contest.game]+" • stakes returned")
+	else:
+		_log(" & ".join(names)+(" win " if names.size()>1 else " wins ")+C.TITLES[contest.game])
 	_stage("result",C.RESULTS_SECONDS)
 
 func _after_game() -> void:

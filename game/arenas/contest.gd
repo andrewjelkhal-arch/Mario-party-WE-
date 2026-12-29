@@ -26,12 +26,29 @@ static func standings(arena: Dictionary) -> Dictionary:
 		if actor.side not in sides:
 			sides.append(actor.side)
 		points[actor.side] = points.get(actor.side,0)+actor.score
-	# Paired brawlers win on their combined points. Miners share the first
-	# breakthrough, and racing crews share a car. Ties use individual order.
-	if arena.game == 0:
-		var first = sides.duplicate()
-		sides.sort_custom(func(a,b):
-			if points[a]==points[b]:
-				return first.find(a)<first.find(b)
-			return points[a]>points[b])
-	return {"order":order,"sides":sides,"points":points}
+	# Ordering the rows is separate from assigning a finish. Equal results
+	# never turn an incidental array index into a deciding vote on money.
+	# Duos score as one crew. A miner's best crossing represents their pair.
+	var marks={}
+	for i in order:
+		var a=arena.actors[i]
+		if a.side in marks: continue
+		match arena.game:
+			0: marks[a.side]=points[a.side]
+			1: marks[a.side]=roundi(a.z*1000)*100+a.score
+			2: marks[a.side]=roundi(arena.cars[a.side].dist*1000)
+	sides.sort_custom(func(a,b):
+		if marks[a]==marks[b]: return a<b
+		return marks[a]>marks[b])
+	var rank={}
+	var counts={}
+	var winners=[]
+	for k in sides.size():
+		var idx=sides[k]
+		var pos=k+1
+		if k>0 and marks[idx]==marks[sides[k-1]]:
+			pos=rank[sides[k-1]]
+		rank[idx]=pos
+		counts[pos]=counts.get(pos,0)+1
+		if pos==1: winners.append(idx)
+	return {"order":order,"sides":sides,"points":points,"rank":rank,"counts":counts,"winners":winners}

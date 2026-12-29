@@ -151,6 +151,7 @@ func cue(s: Dictionary) -> void:
 				say(SPORT[s.contest.game],13.0,225.0)
 		"result":
 			if not s.contest.finale and s.practice<0:
+				if s.settlement.get("tie",false): return
 				if s.settlement.deals[0].saved>0:
 					cycle(["rentfree","escaped"],4.5)
 				else:
