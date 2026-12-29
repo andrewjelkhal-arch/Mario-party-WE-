@@ -174,15 +174,11 @@ func restore(id: String,room,available: Array) -> Array:
 		if free.is_empty():free=available.filter(func(n):return n not in devices)
 		devices.append(original if original in available and original not in devices else free.front())
 	if not room.open(s.seats.size(),people.size(),s.duo,s.rounds,-1,false,C.NET_PORT,s.skill):return []
-	room.seats=people
+	if not room.assign_couch(people):
+		room.stop()
+		return []
 	for i in s.seats.size():
-		var slot=people.find(i)
-		var player=room.lobby.players[i]
-		player.slot=slot
-		player.group=1 if slot>=0 else 0
-		player.stamp=player.group
-		player.online=slot>=0
-		player.face=s.seats[i].face
+		room.lobby.players[i].face=s.seats[i].face
 	room.game_number+=1
 	room.game=Match.new()
 	room.game.s=s

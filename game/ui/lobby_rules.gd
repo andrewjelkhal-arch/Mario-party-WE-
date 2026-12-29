@@ -42,3 +42,42 @@ func room_rules() -> void:
 	text(note,236,763,511,21,SILVER,BOLD)
 	button("resume",Rect2(782,730,218,65),"Cancel")
 	button("apply_rules",Rect2(1020,730,339,65),"Apply rules",true,valid,25,GOLD,true)
+
+func lineup_menu() -> void:
+	draw_rect(ALL,Color("021327d5"))
+	lift(Rect2(189,68,1222,760),NAVY,25,STROKE,10)
+	text("PLAYERS & BOTS",240,147,745,68,WHITE,BIG)
+	var preview=app.lineup
+	var devices=app.available_devices()
+	var lobby=app.room.lobby
+	var count=preview.players.size()
+	var limit=mini(lobby.count,app.device_limit())
+	text("%d / %d local players"%[count,limit],996,143,359,24,COOL,BOLD,R)
+	text("Select a seat to take over from a bot or give it back. Keep at least one local player.",242,219,1108,23,SILVER)
+	for i in lobby.count:
+		var x=241+563*(i%2)
+		var y=263+96*(i/2)
+		var row=lobby.players[i]
+		var slot=preview.players.find(i)
+		var human=slot>=0
+		var rect=Rect2(x,y,548,82)
+		var enabled=preview.can_toggle(i,devices)
+		var hot=hit("take"+str(i),rect,enabled)
+		var col=pc(i)
+		panel(rect,TOP if hot or human else TILE,15,3 if hot else 2,GOLD if hot else col if human else STROKE)
+		avatar(row.face,i,Vector2(x+52,y+41),30)
+		text("P%d"%(1+i),x+98,y+42,49,22,col,BOLD)
+		text(C.CAST[row.face],x+150,y+41,167,27,WHITE if enabled or human else SILVER,BOLD)
+		var title="Bot"
+		if human:
+			var device=preview.devices[slot]
+			title=app.device_name(device,true) if device in devices else "Disconnected"
+		text(title,x+304,y+42,175,22,COOL if human else SILVER,BOLD,R)
+		if enabled: text("−" if human else "+",x+484,y+42,58,32,GOLD,BOLD,M)
+	var fits=preview.valid(devices)
+	var help="Existing cash, property and bets stay with each seat."
+	if not fits: help="Remove the disconnected controller or go back and change its input."
+	elif count>=limit and count<lobby.count:help="Free an input or connect a pad to add a player."
+	paragraph(help,243,711,548,22,SILVER if fits else HOT)
+	button("resume",Rect2(825,699,214,67),"Cancel")
+	button("apply_lineup",Rect2(1055,699,295,67),"Apply players",true,fits,24,GOLD,true)

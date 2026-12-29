@@ -869,7 +869,9 @@ func input_setup() -> void:
 	var y=(900-high)/2
 	lift(Rect2(204,y,1192,high),NAVY,25,STROKE)
 	banner("ON THIS SCREEN",258,y+59,217,COOL)
-	text("CONTROLS",256,y+130,670,68,WHITE,BIG)
+	text("CONTROLS",256,y+132,260,62,WHITE,BIG)
+	if app.room.couch_handoffs():
+		button("lineup",Rect2(542,y+54,264,60),"Players & bots",false,true,23)
 	button("bindings",Rect2(831,y+54,251,60),"Keys & pads",false,true,23)
 	button("resume",Rect2(1102,y+54,230,60),"Done",true,true,25,GOLD,true)
 	text("Use the arrows to switch inputs. Choosing an input in use swaps two players.",259,y+202,1084,25,SILVER)

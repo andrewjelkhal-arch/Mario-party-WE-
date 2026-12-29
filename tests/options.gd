@@ -19,6 +19,7 @@ func _initialize() -> void:
 			for paired in [false,true]:
 				adjust_room(local,size,paired)
 	reserved()
+	handoff()
 	for count in [1,2]:
 		var room=Room.new()
 		room.open(4,count,false,4,2)
@@ -84,4 +85,33 @@ func reserved() -> void:
 	check(r.lobby.players[2].face==7 and not r.lobby.players[2].online and r.lobby.players[2].slot==0,"pending seat moved intact")
 	check(r.table.blocked.has(2) and r.table.reports.has(2),"safety follows moved guest")
 	check(not r.apply_options(r.lobby_version-1,latest),"refuse edits to stale arrangements")
+	r.stop()
+
+func handoff() -> void:
+	var r=Room.new()
+	r.open(4,2,false,C.ROUNDS,-1)
+	for arrangement in [[],[0,0],[0,-1],[1,4],[0,null],[1,2.0]]:
+		check(not r.assign_couch(arrangement) and r.seats==[0,1],"reject invalid controller handoff")
+	check(r.assign_couch([0,2,1,3]) and r.participants().size()==4,"four locals in lobby")
+	check(r.assign_couch([0,1]) and r.lobby.players[1].slot==1,"undo before match")
+	r.launch(120149)
+	r.game._finale(0)
+	var s=r.state
+	var orders=preload("res://ui/orders.gd").new()
+	orders.reset(s,r.seats)
+	orders.amounts[0]=60
+	check(orders.act(r,1,4) and orders.chosen(s,1),"lock P2 bet")
+	var raw=var_to_bytes(s)
+	check(r.assign_couch([0,2]) and r.game.seated==[0,2],"handoff P2 to P3")
+	orders.reassign(s,r.seats)
+	check(orders.chosen(s,1) and 1 not in orders.picks and 2 in orders.picks,"locked orders stay locked and new drafts follow control")
+	check(orders.amounts[0]==60 and var_to_bytes(s)==raw,"retain P1 draft without touching the match")
+	r.mode="host"
+	check(not r.assign_couch([1]),"no online handoffs")
+	r.mode="couch"
+	s.phase="finish"
+	check(not r.assign_couch([1]),"keep final results")
+	r.stop()
+	r.launch_lesson()
+	check(not r.assign_couch([1]),"tutorial roles never change")
 	r.stop()

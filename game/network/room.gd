@@ -741,6 +741,28 @@ static func _for_device(info: Dictionary,who: int) -> Array:
 	indices.sort_custom(func(a,b):return info.players[a].slot<info.players[b].slot)
 	return indices
 
+func couch_handoffs() -> bool:
+	return mode=="couch" and not lobby.is_empty() and state.get("phase")!="finish" and not state.get("lesson",false)
+
+func assign_couch(people: Array) -> bool:
+	if not couch_handoffs() or people.is_empty() or people.size()>C.MAX_LOCAL:return false
+	for i in people:
+		if not i is int or i<0 or i>=lobby.count or people.count(i)!=1:return false
+	if seats==people:return true
+	for i in lobby.count:
+		var slot=people.find(i)
+		var player=lobby.players[i]
+		if player.online!=(slot>=0):table.forget(i)
+		player.group=1 if slot>=0 else 0
+		player.slot=slot
+		player.online=slot>=0
+		player.stamp=player.group
+	seats=people.duplicate()
+	seat_count=seats.size()
+	if game:game.seated=seats.duplicate()
+	_lobby_changed()
+	return true
+
 func _reset_ready() -> void:
 	if mode=="couch":return
 	lobby.layout+=1

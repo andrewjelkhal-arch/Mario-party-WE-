@@ -79,8 +79,9 @@ func setup(mode: String):
 			app.activate("rule_arena2")
 			app.activate("rule_alternate")
 		return
-	if mode=="controls":
+	if mode in ["controls","lineup"]:
 		app.activate("controls")
+		if mode=="lineup":app.activate("lineup")
 		return
 	if mode=="seating":
 		app.activate("arrange")

@@ -38,6 +38,16 @@ func reset(s: Dictionary, locals: Array) -> void:
 		amounts[i]=C.PROP_COST if side_market else C.STAKES[1]
 		refresh(s,i,true)
 
+func reassign(s: Dictionary,locals: Array) -> void:
+	# Preserve unsubmitted tickets and credit review only for players
+	# staying in their current seats. The match owns any locked orders.
+	var draft=[picks,amounts,pending,passing,review,approved,terms]
+	var previous=draft.duplicate(true)
+	reset(s,locals)
+	for j in draft.size():
+		for seat in locals:
+			if previous[j].has(seat):draft[j][seat]=previous[j][seat]
+
 func chosen(s: Dictionary,i: int) -> bool:
 	return s.market.picks.has(i) if side_market else not B.bet_of(s,i).is_empty()
 

@@ -33,6 +33,7 @@ var binding_origin=""
 var listen_key=""
 var binding_tip=""
 var orders=Orders.new()
+var lineup=preload("res://ui/lineup.gd").new()
 var inspection=preload("res://ui/inspection.gd").new()
 var audio=Mix.new()
 var ui=UI.new()
@@ -233,6 +234,14 @@ func _joy_changed(id: int,connected: bool) -> void:
 		toast(pad.title(id,true)+" connected")
 	elif id in devices:
 		pad.release()
+		if page in ["lobby","match","waiting"] and room.mode in ["client","host"]:
+			for free in available_devices():
+				if free not in devices:
+					var slot=devices.find(id)
+					devices[slot]=free
+					var name_text="P%d"%(1+room.seats[slot]) if slot<room.seats.size() else "Seat %d"%(1+slot)
+					toast("%s disconnected. %s now uses %s."%[pad.title(id,true),name_text,pad.title(free,true)])
+					return
 		if page=="match" and modal=="" and room.mode=="couch" and room.state.get("phase")!="finish":
 			show_menu("pause")
 			show_menu("controls","device%d+"%devices.find(id))
@@ -265,6 +274,25 @@ func _update_seats() -> void:
 	for d in available:
 		if devices.size()<locals and d not in devices:
 			devices.append(d)
+
+func _apply_lineup() -> void:
+	if modal!="lineup" or not room.couch_handoffs() or not lineup.valid(available_devices()):return
+	var change=room.seats!=lineup.players
+	if not room.assign_couch(lineup.players):return
+	devices=lineup.devices.duplicate()
+	locals=devices.size()
+	pad.release()
+	if change and not room.state.is_empty():
+		first=true
+		project_index=0
+		reaction_from=-1
+		orders.reassign(room.state,room.seats)
+		session.handoff(room)
+		if scene==3:_world(scene,true)
+		elif scene==4:stage.local=room.seats
+		_checkpoint(true)
+	_sync()
+	back()
 
 func _switch_device(index: int,step: int) -> void:
 	if index<0 or index>=devices.size():
@@ -434,8 +462,8 @@ func _discard_city() -> void:
 		parked.free()
 		parked=null
 
-func _world(target: int) -> void:
-	if scene==target:
+func _world(target: int,rebuild: bool=false) -> void:
+	if scene==target and not rebuild:
 		return
 	if target<=0 or parked_low!=prefs.low:
 		_discard_city()
@@ -694,6 +722,10 @@ func back() -> void:
 		else:
 			show_menu("","read_"+target.trim_prefix("delete_"))
 		return
+	if modal=="lineup":
+		modal="controls"
+		_focus("lineup")
+		return
 	if modal=="controls":
 		var next=origin
 		origin=""
@@ -782,6 +814,17 @@ func activate(id: String) -> void:
 	if id.is_empty():
 		return
 	var step=1 if id.ends_with("+") else -1
+	if id=="lineup" and modal=="controls" and room.couch_handoffs():
+		lineup.edit(room.seats,devices)
+		show_menu("lineup","apply_lineup" if lineup.valid(available_devices()) else "resume")
+		return
+	if modal=="lineup":
+		if id=="apply_lineup":_apply_lineup()
+		elif id.begins_with("take"):
+			lineup.toggle(int(id.trim_prefix("take")),available_devices())
+			audio.play("tap")
+		elif id=="resume":back()
+		return
 	if id=="bindings" and (modal in ["settings","controls"] or (modal=="" and page in ["settings","setup","join"])):
 		binding_origin=modal
 		editing.load_map(pad.save_map())

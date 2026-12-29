@@ -360,7 +360,7 @@ func start() -> void:
 		return
 	expect(app.room.state.played>=5,"finales and duel")
 	expect(app.room.state.winner==B.standing(app.room.state).front().seat,"top wallet wins")
-	for name_text in ["buy","bet","brief","countdown","live","result","finish","owner"]:
+	for name_text in ["buy","bet","brief","countdown","live","result","finish","owner","handoff"]:
 		expect(visited.has(name_text),"visited "+name_text)
 	validate_menu()
 	expect(app.reel.collection.size()>=3,"one highlight for each sport")
@@ -520,6 +520,30 @@ func run_match() -> void:
 				break
 			if s.phase=="live":
 				expect((s.practice>=0 and app.parked==null) or (s.practice<0 and app.parked and not app.parked.is_inside_tree()),"run only the contest world")
+				if s.contest.game==1 and s.contest.finale and s.practice<0 and not visited.has("handoff"):
+					visited.handoff=true
+					var raw=var_to_bytes(s)
+					tap(KEY_ESCAPE)
+					await draw()
+					mouse("controls")
+					await draw()
+					for team in [[0],[0,1]]:
+						mouse("lineup")
+						await draw()
+						validate_menu()
+						mouse("take1")
+						await draw()
+						expect(app.room.seats!=team,"no changes on preview")
+						mouse("apply_lineup")
+						await draw()
+						expect(app.modal=="controls" and app.room.seats==team,"pass P2 to/from a bot during live play")
+						expect(app.stage.feeds.size()==team.size(),"rebuild split-screen on handoff")
+					tap(KEY_ESCAPE)
+					await draw()
+					tap(KEY_ESCAPE)
+					await draw()
+					expect(app.modal=="" and var_to_bytes(s)==raw,"handing off never changes the race")
+					expect(app.session.book.get("lineup_changes",0)==2,"count both handoffs in playtest")
 				if s.contest.game==1 and not modes.has(1):
 					check_swing(app.stage.feeds.values()[0])
 				modes[s.contest.game]=true

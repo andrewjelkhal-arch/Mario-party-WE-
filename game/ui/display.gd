@@ -45,6 +45,7 @@ func _draw() -> void:
 			"settings":settings()
 			"bindings":key_setup()
 			"controls":input_setup()
+			"lineup":lineup_menu()
 			"guide":guide()
 			"details":details(app.room.state)
 			"players":players()

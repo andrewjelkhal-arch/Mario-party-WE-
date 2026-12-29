@@ -67,6 +67,14 @@ func _begin(room,test: bool) -> void:
 		"games":[0,0,0],"round_times":[],"phase_times":{},
 		"closing_worth":[],"first_duel_round":0,"first_duel_s":0}
 
+func handoff(room) -> void:
+	if closed or book.is_empty() or room.game_number!=id:return
+	book.lineup_changes=book.get("lineup_changes",0)+1
+	observed=room.participants()
+	for seat in gap.size():
+		if seat not in observed:gap[seat]=-1.0
+		elif gap[seat]<0:gap[seat]=active
+
 func observe(room,test: bool=false) -> void:
 	var s=room.state
 	if not room.authority() or s.is_empty() or s.practice>=0 or s.get("lesson",false):
