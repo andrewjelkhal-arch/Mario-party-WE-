@@ -41,6 +41,7 @@ func _draw() -> void:
 	if app.modal!="":
 		match app.modal:
 			"settings":settings()
+			"controls":input_setup()
 			"guide":guide()
 			"details":details(app.room.state)
 			"players":players()
@@ -154,14 +155,15 @@ func pause_menu() -> void:
 	var intro="Game paused" if offline else "Room menu"
 	text(intro.to_upper(),511,180,578,70,WHITE,BIG,M)
 	text("Local game" if offline else "The match continues while this menu is open.",531,245,538,22,COOL if offline else HOT,BOLD,M)
-	var list=[["resume","Resume"],["details","Standings"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
+	var list=[["resume","Resume"],["details","Standings"],["controls","Controls"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
 	if app.room.state.practice>=0:
 		list.remove_at(1)
 	if not offline:
 		list.insert(1,["players","Players"])
 	for k in list.size():
 		var row=list[k]
-		button(row[0],Rect2(546,296+(79 if list.size()>5 else 89)*k,508,63),row[1],k==0)
+		var step=68 if list.size()>6 else 79 if list.size()>5 else 89
+		button(row[0],Rect2(546,296+step*k,508,58 if list.size()>6 else 63),row[1],k==0)
 
 func confirm() -> void:
 	draw_rect(ALL,Color("021021ce"))

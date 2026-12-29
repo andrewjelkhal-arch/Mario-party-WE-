@@ -51,6 +51,7 @@ func lobby() -> void:
 	var online=room.mode!="couch"
 	var head="Choose your cast"
 	vault_title(head,"PRIVATE ROOM" if online else "LOCAL LOBBY")
+	button("controls",Rect2(313,32,176,48),"Controls",false,true,21)
 	cast_title(C.CAST[actor],C.ROLES[actor],false,pc(i))
 	for sign_dir in [-1,1]:
 		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
@@ -118,6 +119,8 @@ func lobby() -> void:
 		text("Waiting for the host to start…",right+20,794,800,26,WHITE,BOLD,M)
 	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
 	if room.endpoint!="": note="Private link   /   Share the invitation with people you trust"
+	if not use_mouse:
+		note="Left / right   Change executive    •    Up / down   Select menu action"
 	text(note,right+2,864,824,19,SILVER,BODY,M)
 
 func waiting() -> void:
@@ -732,3 +735,41 @@ func seating() -> void:
 				chevron(Vector2(x+432,mid),1,WHITE if hot else GOLD,9)
 	var foot="One wallet per row. Put couch players on separate rows to compete." if l.duo else "Rows set the starting order. The opening seat rotates every round."
 	text(foot,243,778,1115,23,SILVER,BODY,M)
+
+func input_setup() -> void:
+	draw_rect(ALL,Color("030f22eb"))
+	var local=app.room.seats
+	var high=381+102*local.size()
+	var y=(900-high)/2
+	lift(Rect2(204,y,1192,high),NAVY,25,STROKE)
+	banner("ON THIS SCREEN",258,y+59,217,COOL)
+	text("CONTROLS",256,y+130,670,68,WHITE,BIG)
+	button("resume",Rect2(1102,y+54,230,60),"Done",true,true,25,GOLD,true)
+	text("Use the arrows to switch inputs. Choosing an input in use swaps two players.",259,y+202,1084,25,SILVER)
+	var available=app.available_devices()
+	var missing=false
+	for slot in local.size():
+		var i=local[slot]
+		var p=app.room.lobby.players[i]
+		var dev=app.device(i)
+		var mid=y+301+slot*102
+		var found=dev in available
+		missing=missing or not found
+		panel(Rect2(255,mid-45,1080,90),TILE,13,2,STROKE if found else HOT)
+		avatar(p.face,i,Vector2(309,mid),33)
+		text("P%d"%(i+1),372,mid,61,24,pc(i),BOLD)
+		text(C.CAST[p.face],441,mid,161,29,WHITE,BOLD)
+		knob("device%d-"%slot,634,mid,-1,true,54)
+		knob("device%d+"%slot,1286,mid,1,true,54)
+		var detail="Keyboard 1" if dev==-2 else "Keyboard 2" if dev==-1 else app.device_name(dev)
+		if not found:
+			detail=app.device_name(dev,true)+" disconnected"
+		text(detail,693,mid-15,526,24,WHITE if found else HOT,BOLD,M)
+		var actions=app.device_name(dev) if dev<0 else "Left stick   /   South (A)   /   East (B)"
+		text(actions if found else "Reconnect or select a free input",693,mid+16,526,21,COOL if found else SILVER,BODY,M)
+	var note="Two people can share the keyboard. Connect a controller for each extra player."
+	if missing:
+		note="A disconnected seat stays yours. Assign a free input here or reconnect the controller."
+	text(note,256,y+high-66,1088,22,GOLD if missing else SILVER,BODY)
+	if app.page=="match" and app.room.mode!="couch":
+		text("The match continues while you change controls.",256,y+high-31,1088,19,HOT,BOLD)

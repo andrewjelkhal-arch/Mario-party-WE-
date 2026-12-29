@@ -203,11 +203,15 @@ func _joy_changed(id: int,connected: bool) -> void:
 	if connected:
 		toast(Pad.title(id,true)+" connected")
 	elif id in devices:
-		if page=="match" and modal=="" and room.mode=="couch":
+		pad.clear()
+		if page=="match" and modal=="" and room.mode=="couch" and room.state.get("phase")!="finish":
 			show_menu("pause")
-		toast(Pad.title(id,true)+" disconnected. Reconnect that pad to continue.")
+			show_menu("controls","device%d+"%devices.find(id))
+		elif page=="lobby" and modal=="":
+			show_menu("controls","device%d+"%devices.find(id))
 		if page not in ["lobby","match","waiting"]:
 			_update_seats()
+		toast(Pad.title(id,true)+" disconnected. Reconnect or choose another input under Controls.")
 
 func device_name(which: int,short_name: bool=false) -> String:
 	return Pad.title(which,short_name)
@@ -234,13 +238,26 @@ func _update_seats() -> void:
 			devices.append(d)
 
 func _switch_device(index: int,step: int) -> void:
+	if index<0 or index>=devices.size():
+		return
 	var all=available_devices()
 	var old=devices[index]
+	if old not in all:
+		# Prefer any unused replacement. Never strand another local seat
+		# just because a replacement pad was assigned a different ID.
+		var free=all.filter(func(d):return d not in devices)
+		if free.is_empty():
+			toast("Connect a controller to replace the missing input.")
+			return
+		devices[index]=free.front() if step>0 else free.back()
+		pad.clear()
+		return
 	var target=all[posmod(all.find(old)+step,all.size())]
 	var prev=devices.find(target)
 	if prev>=0:
 		devices[prev]=old
 	devices[index]=target
+	pad.clear()
 
 func toast(txt: String) -> void:
 	message=txt
@@ -282,7 +299,7 @@ func goto(next: String,focus: String="") -> void:
 	_sync()
 
 func show_menu(which: String,focus: String="") -> void:
-	if which in ["guide","settings","leave","quit","details","players"] and which!=modal:
+	if which in ["guide","settings","leave","quit","details","players","controls"] and which!=modal:
 		origin=modal
 	modal=which
 	if room.mode=="couch":
@@ -545,6 +562,11 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="controls":
+		var next=origin
+		origin=""
+		show_menu(next,"controls")
+		return
 	if modal=="seating":
 		selected_player=-1
 		show_menu("","arrange")
@@ -767,6 +789,9 @@ func activate(id: String) -> void:
 				reaction_from=room.seats.front()
 		"from":
 			reaction_from=room.seats[(room.seats.find(reaction_from)+1)%room.seats.size()]
+		"controls":
+			if page in ["lobby","match"] and not room.seats.is_empty():
+				show_menu("controls","device0+")
 		"details":show_menu("details")
 		"trend":
 			if room.state.is_empty() or room.state.accounts[0].history.size()<2:return
@@ -953,8 +978,19 @@ func _input(e: InputEvent) -> void:
 			elif SECONDARY.has(s.phase):
 				_respond(SECONDARY[s.phase])
 		return
-	if page=="lobby" and modal=="" and i>=0 and action in [Pad.L,Pad.R]:
-		_swap_cast(i,1 if action==Pad.R else -1)
+	if page=="lobby" and modal=="" and action<Pad.A:
+		ui.use_mouse=false
+		if action in [Pad.L,Pad.R]:
+			if i>=0: _swap_cast(i,1 if action==Pad.R else -1)
+		else:
+			# Keep personal cast changes on left/right. Vertical movement
+			# must reach the host tools even when no mouse is available.
+			var choices=["launch","arrange","controls","players","copy","back"].filter(
+				func(id):return ui.cards.any(func(card):return card.id==id))
+			if not choices.is_empty():
+				var from=choices.find(ui.focus)
+				var dest=0 if from<0 else posmod(from+(1 if action==Pad.D else -1),choices.size())
+				ui.focus=choices[dest]
 		audio.play("tap")
 		return
 	if action<Pad.A:
