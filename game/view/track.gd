@@ -100,10 +100,14 @@ func _environment(root: Node3D) -> void:
 		var bed=S.group(root,p)
 		bed.rotation.y=yaw(Road.tangent(t))
 		S.box(bed,Vector3.ZERO,Vector3(2.742,1.01,2.524),"263a51",0.114)
+		# Keep foliage and floodlights behind the outer guardrail in both
+		# the overhead and the lower, traveling replay camera.
+		var near_edge=Road.normal(t).y>0.05
 		if k%4==1:
-			_flood(bed,Vector3(0,0.6,0.5))
+			_flood(bed,Vector3(0,0.6,0.95 if near_edge else 0.5),0.78 if near_edge else 1.0)
 		elif k%2==0:
-			_palm(bed,Vector3(0,0.533,0.62),1.01+k%3*0.16)
+			var scale_tree=0.64+k%3*0.054 if near_edge else 1.01+k%3*0.16
+			_palm(bed,Vector3(0,0.533,0.97 if near_edge else 0.62),scale_tree)
 	for x in [-1,1]:
 		for y in [-1,1]:
 			var corner=S.group(root,Vector3(15.7*x,-0.55,8.381*y))
@@ -125,7 +129,7 @@ func _environment(root: Node3D) -> void:
 			var building=City.tower(root,Vector3((4.13+k*1.529)*side,0.05,z),[5,3,2][k],
 				["308c95","635b8a","d37555"][k],k+2,1.14)
 			building.rotation.y=-side*0.106
-			_palm(root,Vector3((3.56+k*1.877)*side,0.06,1.531),0.767)
+			_palm(root,Vector3((3.56+k*1.877)*side,0.06,1.022 if k==2 else 1.531),0.49 if k==2 else 0.767)
 		for k in [-1,1]:
 			S.box(root,Vector3(side*4.86,0.094,k*1.854),Vector3(4.98,0.06,0.064),"ff9645",0,"lit")
 	S.box(root,Vector3(0,0.174,0),Vector3(6.338,0.485,3.768),"0b192c",0.198)
@@ -149,8 +153,9 @@ func _palm(root: Node3D,p: Vector3,sc: float) -> void:
 		S.ball(branch,Vector3(0.521,0.06,0),Vector3(1.289,0.17,0.46),["19846c","45b478","3c8959"][i%3],"satin",8)
 		S.ball(branch,Vector3(1.121,-0.177,0),Vector3(0.511,0.158,0.351),"1e735e","satin",8).rotation.z=-0.91
 
-func _flood(root: Node3D,p: Vector3) -> void:
+func _flood(root: Node3D,p: Vector3,sc: float) -> void:
 	var mast=S.group(root,p)
+	mast.scale.y=sc
 	S.drum(mast,Vector3.UP*1.349,0.097,0.066,2.69,S.INK)
 	S.box(mast,Vector3.UP*2.756,Vector3(1.776,0.607,0.303),"1d2432",0.082)
 	for n in 4:

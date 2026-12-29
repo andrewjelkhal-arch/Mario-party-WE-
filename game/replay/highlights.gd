@@ -6,6 +6,7 @@ const Wire=preload("res://network/wire.gd")
 const MARKS=5
 const LENGTH=5.9
 const RATE=30.0
+const CAR_OFFSET=Vector3(1.9,15.1,15.85)
 const MAX_GAP=0.25
 const Director=preload("res://replay/director.gd")
 var director=Director.new()
@@ -319,4 +320,4 @@ func direct(stage,dt: float) -> void:
 		stage.camera.fov=35.0+2.0*sin(angle*PI)
 	else:
 		stage.camera.size=12.43
-		stage.camera.look_at_from_position(cam_target+Vector3(1.9,15.1,15.85),cam_target)
+		stage.camera.look_at_from_position(cam_target+CAR_OFFSET,cam_target)

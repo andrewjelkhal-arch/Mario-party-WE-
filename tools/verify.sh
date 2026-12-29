@@ -98,6 +98,9 @@ case "${1:-all}" in
         check_godot --script ../tests/tracking.gd
         cat "$out"
         grep -q '^PASS tracking' "$out"
+        check_godot --script ../tests/sightlines.gd
+        cat "$out"
+        grep -q '^PASS sightlines' "$out"
         ;;
     graphics)
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 readability > "$out" 2>&1
