@@ -122,6 +122,10 @@ case "${1:-all}" in
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
         grep -q '^PASS parts' "$out"
+        ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/travel.gd > "$out" 2>&1
+        cat "$out"
+        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        grep -q '^PASS travel' "$out"
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 readability > "$out" 2>&1
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi

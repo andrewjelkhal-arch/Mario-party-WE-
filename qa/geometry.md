@@ -78,3 +78,15 @@ The [sightline test](../tests/sightlines.gd) uses 384 angles, 13 lanes and five 
 The old scene used 167,992 triangles in 176 visible mesh groups in the fixed probe. The new version with an extended skyline and vault floor uses 128,808 in 166 groups. Building façades share a box mesh with one set of custom parameters per tower. The rooftop keeps a single solid top. Its new concentric marks and edge lights use the shrinking surface coordinates. The light rims on shields distinguish a counter from protection on return while keeping faces clear.
 
 An initial pass through 360 airship positions found 214 potential building intersections per lighting setup. With a flight corridor in the two closest rows and a vertical allowance for pitch, the [parts check](../tests/parts.gd) found zero for both. This uses conservative bounding boxes. The signs, camera framing and reduced-motion cutoff were checked separately.
+
+### Through the mine
+
+The old camera repeated the entire excavation set every two rows. Arches could move and crystals could disappear instantly. Each of the ten new sections advances on a continuous track, wraps behind the eye and reappears beyond the fog. Profiles at both ends join their neighbors. The lights fade out before wrapping. The ten opaque meshes and their source geometry are shared across couch cameras.
+
+The [travel check](../tests/travel.gd) holds the foremost row and clock fixed while moving 0.74 mm across 15 boundaries at 864 × 486. It counts pixels whose mean absolute RGB change reaches 16 out of 255. At `2b6f252`, 18.11–21.20% changed across the 11 even boundaries compared with 0.026–0.030% at odd rows. After joining the supports, pipes and arch the range was 0.039–0.094% across all rows on the same Mac. The test flags any crossing over 1% or a mean change of more than one channel value across the frame.
+
+The [parts check](../tests/parts.gd) verifies the rock profiles, section bounds, advances and wraps. Flying particles now use a single mesh group per camera with only the active instances submitted. The geometry tool counts that active subset. In the same six-second probe the rooftop fell to 144 mesh groups and the racetrack to 116 with no change in triangle counts. In Gem Rush the original 82,800 triangles and 71 mesh groups fell to 50,044 and 51 with the new tunnel, before ore changes.
+
+```sh
+./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/travel.gd
+```

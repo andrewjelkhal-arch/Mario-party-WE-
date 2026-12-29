@@ -6,11 +6,10 @@ const MeshPart=preload("res://view/rigid_mesh.gd")
 const L=preload("res://view/light.gd")
 const Mine=preload("res://arenas/mine.gd")
 const Particles=preload("res://view/particles.gd")
-const GROUND=["48394c","503d56","372e46","583e53"]
+const Gallery=preload("res://view/gallery.gd")
 const WALLS=["3b3156","443264","37365f","40365a","443761"]
 const TEXTURES=["786a78","945943","d4924f","477388","4782a1","865086","934674","e7a629"]
-const GEMS=["91fbf2","3defdc","50acc3","b07eef"]
-const PLANK="925336"
+const CRYSTALS=[Color("44caf3"),Color("34c1ff"),Color("ff7031"),Color("3cffbf")]
 const BAND="425063"
 const DEPTH=Mine.STRIDE
 const SPAN=Mine.WIDTH
@@ -39,7 +38,6 @@ var hazard: Node3D
 var dust=Particles.new()
 var sparkles=MultiMesh.new()
 var fleck_sizes=[]
-var lamps=[]
 var rng=RandomNumberGenerator.new()
 var last_hit=-1.0
 var last_rock=-1
@@ -77,8 +75,9 @@ func setup(aspect: float,quarter: bool=false) -> void:
 	if quarter:camera.rotation.x+=0.054
 	camera.keep_aspect=Camera3D.KEEP_WIDTH
 	camera.fov=111.0 if aspect>2.0 else (92.8 if aspect<1.1 else 91.0)
-	terrain=S.group(self)
-	_carve()
+	terrain=Gallery.new()
+	add_child(terrain)
+	terrain.build()
 	_badge()
 	for j in 4:
 		for k in 3:
@@ -145,7 +144,7 @@ func setup(aspect: float,quarter: bool=false) -> void:
 	add_child(cloud)
 	for k in sparkles.instance_count:fleck_sizes.append(Basis.from_scale(Vector3.ONE*rng.randf_range(0.016,0.063)))
 
-func _strata(z: float) -> void:
+func _strata(z: float,t: float) -> void:
 	var layer=0 if z<20 else (1 if z<33 else 2)
 	var f=smoothstep([8.0,22.0,34.0][layer],[14.0,28.0,38.0][layer],z)
 	env.fog_light_color=MIST[layer].lerp(MIST[layer+1],f)
@@ -153,7 +152,7 @@ func _strata(z: float) -> void:
 	key_light.light_color=KEY[layer].lerp(KEY[layer+1],f)
 	rim_light.light_color=env.fog_light_color.lightened(0.23)
 	var glow=LAMPS[layer].lerp(LAMPS[layer+1],f)
-	for lamp in lamps:lamp.light_color=glow
+	terrain.travel(z,0.0 if reduced else t,glow,CRYSTALS[layer].lerp(CRYSTALS[layer+1],f))
 
 func _cut_gem() -> void:
 	# Offset the smaller top ring half a face from the girdle. Solid colors
@@ -192,60 +191,6 @@ func _point(parent: Node3D,pos: Vector3,radius: float,color: String,power: float
 	n.light_energy=power
 	parent.add_child(n)
 	return n
-
-func _carve() -> void:
-	for row in range(-2,9):
-		var z=-row*DEPTH
-		var group=S.group(terrain,Vector3(0,0,z))
-		S.box(group,Vector3(0,-0.29,0),Vector3(13.08,0.458,DEPTH+0.065),GROUND[posmod(row,4)])
-		for j in [-1,0,1]:
-			for k in 3:
-				S.box(group,Vector3(j*SPAN,-0.004,1.27-k*1.225),Vector3(1.72,0.125,0.363),
-					"734535" if k%2 else "6c4639",0.021)
-			for side in [-1,1]:
-				S.box(group,Vector3(j*SPAN+side*0.6,0.054,0),Vector3(0.098,0.123,DEPTH+0.025),BAND,0.0,"gold")
-		for j in range(-3,4):
-			var x=j*1.716
-			var p=Vector3(x,6.61-0.106*x*x,0)
-			var top=S.box(group,p,Vector3(2.85,1.817,DEPTH*1.32),WALLS[rng.randi_range(0,4)],0.17)
-			top.rotation.z=-j*0.247+rng.randf_range(-0.23,0.21)
-			top.rotation.y=rng.randf_range(-0.17,0.17)
-		for dir in [-1,1]:
-			S.box(group,Vector3(4.93*dir,2.5,0),Vector3(0.463,5.0,DEPTH+0.21),"27253b")
-			for j in 4:
-				var p=Vector3((5.278+rng.randf_range(-0.016,0.30))*dir,j*1.33+0.447,rng.randf_range(-0.2,0.2))
-				var rock=S.drum(group,p,1.396,0.963,2.643,WALLS[rng.randi_range(0,4)],"satin",6)
-				rock.scale.z*=1.80
-				rock.rotation=Vector3(rng.randf_range(-0.35,0.29),rng.randf_range(-0.45,0.45),rng.randf_range(-0.38,0.39))
-			for j in 5:
-				var pos=Vector3(dir*rng.randf_range(3.81,4.294),rng.randf_range(0.027,0.284),rng.randf_range(-1.65,1.65))
-				var size=rng.randf_range(0.38,0.98)
-				S.drum(group,pos,size*0.611,size*0.467,size,WALLS[j],"satin",7).rotation.z=rng.randf_range(-1.0,1.0)
-			if (row*dir+dir)%3==1 or posmod(row,3)==0:
-				for j in 5:
-					var gem=S.group(group,Vector3(3.87*dir+rng.randf_range(-0.29,0.27),0.14,-0.755+j*0.287))
-					gem.scale=Vector3.ONE*rng.randf_range(0.424,0.947)
-					gem.rotation=Vector3(rng.randf_range(-0.32,0.37),0,dir*rng.randf_range(0,0.49))
-					S.drum(gem,Vector3.UP*0.71,0.223,0.214,1.42,GEMS[j%4],"lit",5)
-					S.drum(gem,Vector3.UP*1.61,0.214,0.001,0.39,"97fff9","lit",5)
-			if row%2==0:
-				var x=dir*4.133
-				S.box(group,Vector3(x,2.4,0),Vector3(0.407,5.034,0.407),PLANK,0.049)
-				for y in [0.501,3.33,4.31]:
-					S.box(group,Vector3(x,y,0),Vector3(0.455,0.243,0.464),BAND,0.042,"gold")
-				S.box(group,Vector3(x-dir*0.678,4.08,0),Vector3(0.337,2.369,0.343),PLANK,0.045).rotation.z=dir*0.80
-				var light=S.group(group,Vector3(x-dir*0.346,3.37,0.3))
-				S.drum(light,Vector3.ZERO,0.159,0.142,0.433,"ffba55","neon",12)
-				for y in [-1,1]:
-					S.drum(light,Vector3.UP*y*0.26,0.204,0.218,0.122,"3f2a39","gold",12)
-				if row<5:
-					lamps.append(_point(light,Vector3(-dir*0.3,0,0),3.947,"ff9737",3.21))
-			else:
-				S.bar(group,Vector3(4.3*dir,4.299,DEPTH*0.5),Vector3(3.215*dir,3.489,-DEPTH*0.5),0.076,"161426")
-		if row%2==0:
-			S.box(group,Vector3(0,4.85,0),Vector3(9.4,0.38,0.467),PLANK,0.045)
-			S.box(group,Vector3(0,4.862,0.259),Vector3(9.39,0.076,0.028),"57382f")
-	S.batch(terrain)
 
 func _vein(front: bool) -> Dictionary:
 	var base=S.group(self)
@@ -303,8 +248,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 		damp_x=a.x
 	damp_z=lerpf(damp_z,a.z,1-exp(-27*dt))
 	damp_x=lerpf(damp_x,a.x,1-exp(-31*dt))
-	terrain.position.z=fposmod(damp_z,2.0)*DEPTH
-	_strata(damp_z)
+	_strata(damp_z,t)
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
 	medallion.visible=false
 	for door in doors: door.root.visible=false
@@ -349,8 +293,6 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				medallion.position=wall.base.position+Vector3(0.785 if k==0 else -0.785,1.542,0.824)
 			if blink and not reduced:
 				wall.base.position.x+=sin(t*87)*0.061
-	for k in lamps.size():
-		lamps[k].light_energy=2.921+sin(t*8.71+k)*0.19
 	token.visible=damp_z>Mine.depth(s)-5
 	if token.visible:
 		var glint=0.0 if reduced else sin(t*5)*0.115

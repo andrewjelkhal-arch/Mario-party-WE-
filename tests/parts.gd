@@ -20,6 +20,7 @@ func check(ok: bool,message: String) -> void:
 func _initialize() -> void:
 	budget()
 	particles()
+	sections()
 	geometry()
 	crowds()
 	districts()
@@ -51,7 +52,12 @@ func _initialize() -> void:
 				break
 		check(valid,"triangle indices stay inside "+key)
 		check(n>0 and data[Mesh.ARRAY_COLOR].size()==n and data[Mesh.ARRAY_TEX_UV].size()==n,"one material per vertex")
-		check(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.length()<(24 if key=="BullionBay" else 9 if key=="airship" else 5),"rigid part bounds "+key)
+		var span=mesh.get_aabb().size
+		if key.begins_with("gallery_"):
+			# 12 m of ballast, two full rows of pipe between the posts.
+			var length=preload("res://view/gallery.gd").LENGTH
+			check(span.is_finite() and is_equal_approx(span.x,12.0) and span.y<7.05 and span.z<=length*2+0.01,"gallery clearance "+key)
+		else:check(span.is_finite() and span.length()<(24 if key=="BullionBay" else 9 if key=="airship" else 5),"rigid part bounds "+key)
 		var normalized=true
 		for normal in data[Mesh.ARRAY_NORMAL]:
 			if not normal.is_finite() or absf(1.0-normal.length())>0.005:
@@ -416,3 +422,25 @@ func particles() -> void:
 	for v in [a,b]:
 		check(v.cloud.visible_instance_count==0,"all chips cleared on seek or expiry")
 		v.free()
+
+func sections() -> void:
+	var Section=preload("res://view/gallery.gd")
+	var tunnel=Section.new()
+	tunnel.build()
+	var start=tunnel._contour(0)
+	var last=tunnel._contour(Section.N*Section.BANDS)
+	check(start==last,"wrap to the first profile without an open seam")
+	for i in Section.N*Section.BANDS:
+		var wall=tunnel._contour(i)
+		for p in wall:
+			check(absf(p.x)>4.466 or p.y>5.046,"clear supports below the rock arch")
+	var last_z=[]
+	for k in range(81):
+		tunnel.travel(k*0.5,k,Color.RED,Color.BLUE)
+		for slot in Section.N:
+			var pos=tunnel.sections[slot].position.z
+			if k==0:last_z.append(pos)
+			elif pos<last_z[slot]:check(last_z[slot]>5.5 and pos< -25,"sections wrap outside the visible volume")
+			else:check(is_equal_approx(pos-last_z[slot],Section.LENGTH*0.5),"track stays fixed to the route")
+			last_z[slot]=pos
+	tunnel.free()

@@ -58,7 +58,10 @@ func run():
 		for n in stage.find_children("*","MeshInstance3D",true,false):
 			if n.is_visible_in_tree():tally(n.mesh,false,1)
 		for n in stage.find_children("*","MultiMeshInstance3D",true,false):
-			if n.is_visible_in_tree():tally(n.multimesh.mesh,true,n.multimesh.instance_count)
+			if n.is_visible_in_tree():
+				var used=n.multimesh.visible_instance_count
+				if used==0:continue
+				tally(n.multimesh.mesh,true,used if used>0 else n.multimesh.instance_count)
 		var keys=count.keys()
 		keys.sort_custom(func(a,b):return count[a][0]>count[b][0])
 		print(SCENES[k]," • triangles ",total," • groups ",drawn," • instances ",cum)
