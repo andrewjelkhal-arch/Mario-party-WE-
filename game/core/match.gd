@@ -8,9 +8,10 @@ const Arena = preload("res://arenas/contest.gd")
 var s: Dictionary
 var rng = RandomNumberGenerator.new()
 var deck = []
-var bag = []
-var recent_game = -1
+var finales = []
 var last_finale = -1
+var oldest_finale = -1
+var duel_counts={}
 var cont = ""
 var decisive_at = {}
 var previous_deck = -1
@@ -22,10 +23,11 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	assert(practice>=-1 and practice<C.TITLES.size())
 	rng.seed = seed_value
 	deck.clear()
-	bag.clear()
+	finales.clear()
+	duel_counts.clear()
 	orientations.clear()
 	venues.clear()
-	recent_game = -1
+	oldest_finale = -1
 	last_finale = -1
 	previous_deck = -1
 	s = B.book(count,duo,cast)
@@ -254,22 +256,32 @@ func _pay() -> void:
 	_news("Rent collected","%s hands %d to %s." % [s.seats[deal.guest].name,paid,s.seats[deal.owner].name])
 
 func _choose_game(finale: bool) -> int:
-	if bag.is_empty():
-		bag = range(C.TITLES.size())
-		_shuffle(bag)
-	var options = bag.filter(func(g): return g!=recent_game and (not finale or g!=last_finale))
-	if options.is_empty():
-		options = bag.filter(func(g): return g!=recent_game)
-	if options.is_empty():
-		var candidates = range(C.TITLES.size()).filter(func(g): return g!=recent_game and (not finale or g!=last_finale))
-		var replacement = candidates[rng.randi_range(0,candidates.size()-1)]
-		bag.append(replacement)
-		options = [replacement]
-	var choice = options.front()
-	bag.erase(choice)
-	recent_game = choice
+	# Reserve a complete set for the people who never enter a duel. A duel
+	# uses neither its preceding nor its following all-player game.
+	if finales.is_empty():
+		finales=range(C.TITLES.size())
+		_shuffle(finales)
+		if last_finale<0 and not finale:
+			# Give the first draw to the duel that opened this match.
+			finales.push_back(finales.pop_front())
+		elif finales.front()==last_finale:
+			finales.push_back(finales.pop_front())
+		if finales.back()==oldest_finale:
+			# The oldest game in the previous set must come back before
+			# the very end of this one, even if no one challenges the rent.
+			finales.insert(1,finales.pop_back())
+		oldest_finale=finales.front()
 	if finale:
-		last_finale = choice
+		last_finale=finales.pop_front()
+		return last_finale
+	var choice=finales.back() if last_finale<0 else -1
+	for game in C.TITLES.size():
+		if game==last_finale or game==finales.front():
+			continue
+		if choice<0 or duel_counts.get(game,0)<duel_counts.get(choice,0):
+			choice=game
+	assert(choice>=0)
+	duel_counts[choice]=duel_counts.get(choice,0)+1
 	return choice
 
 func _challenge() -> void:
