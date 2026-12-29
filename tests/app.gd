@@ -333,6 +333,8 @@ func start() -> void:
 
 func run_match() -> void:
 	last_epoch=-1
+	var city=0
+	var returned=false
 	var elapsed=0.0
 	while not app.room.state.is_empty() and elapsed<1350.0:
 		var s=app.room.state
@@ -341,9 +343,17 @@ func run_match() -> void:
 			await draw()
 			validate_menu()
 			visited[s.phase]=true
+			if app.scene==1:
+				if city==0: city=app.stage.get_instance_id()
+				if app.room.state.played>0:
+					returned=true
+					expect(city==app.stage.get_instance_id() and app.stage.camera.current,"same city and active camera")
 			if s.phase=="finish":
+				expect(app.parked==null,"finish releases the city")
+				expect(s.practice>=0 or returned,"restored the city at least once")
 				break
 			if s.phase=="live":
+				expect((s.practice>=0 and app.parked==null) or (s.practice<0 and app.parked and not app.parked.is_inside_tree()),"run only the contest world")
 				modes[s.contest.game]=true
 				expect(app.stage!=null and app.scene==s.contest.game+2,"correct 3D scene")
 				key(KEY_SPACE)

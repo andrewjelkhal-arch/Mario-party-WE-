@@ -52,6 +52,11 @@ var message=""
 var message_time=0.0
 var t=0.0
 var stage=null
+var stage_low=false
+# Hide the city during a contest. Detaching also removes its camera, lights
+# and environment. The cache never crosses a match or a graphics change.
+var parked=null
+var parked_low=false
 var scene=-1
 var shown_game=-1
 var shown_epoch=-1
@@ -182,6 +187,7 @@ func shutdown(code: int=0) -> void:
 	get_tree().quit(code)
 
 func _exit_tree() -> void:
+	_discard_city()
 	if hub:
 		hub.close()
 		hub=null
@@ -245,6 +251,7 @@ func _focus(key: String) -> void:
 	ui.queue_redraw()
 
 func goto(next: String,focus: String="") -> void:
+	_discard_city()
 	predictor.reset()
 	inspection.reset()
 	if modal=="reel": _world(-1)
@@ -357,16 +364,38 @@ func _poll_room() -> void:
 	elif page in ["waiting","match"] and not room.lobby.is_empty() and room.state.is_empty():
 		goto("lobby")
 
+func _discard_city() -> void:
+	if parked!=null:
+		parked.free()
+		parked=null
+
 func _world(target: int) -> void:
 	if scene==target:
 		return
+	if target<=0 or parked_low!=prefs.low:
+		_discard_city()
 	if stage!=null:
-		stage.free()
+		if scene==1 and target>=2 and page=="match" and modal!="reel" and prefs.low==stage_low:
+			_discard_city()
+			remove_child(stage)
+			parked=stage
+			parked_low=stage_low
+		else:
+			stage.free()
 		stage=null
 	scene=target
 	if scene<0:
 		return
+	stage_low=prefs.low
 	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if prefs.low else Viewport.MSAA_2X
+	if scene==1 and parked!=null:
+		stage=parked
+		parked=null
+		add_child(stage)
+		stage.camera.current=true
+		stage.reduced=prefs.motion
+		stage.refresh(room.state,t,0.0)
+		return
 	stage=SCENES[scene].new()
 	add_child(stage)
 	stage.reduced=prefs.motion
