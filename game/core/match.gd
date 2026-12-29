@@ -7,6 +7,9 @@ const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
 const Auction=preload("res://core/auction.gd")
 var seated=[]
+# A local preference. Never part of the guest protocol or a live simulation.
+var extra_time=false
+var extended=false
 var sealed={}
 var s: Dictionary
 var rng = RandomNumberGenerator.new()
@@ -32,7 +35,8 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	partners.clear()
 	orientations.clear()
 	venues.clear()
-	seated=[]
+	seated=openers.duplicate()
+	extended=false
 	sealed={}
 	oldest_finale = -1
 	last_finale = -1
@@ -58,6 +62,15 @@ func _shuffle(a: Array) -> void:
 		a[j] = tmp
 
 func _stage(phase: String, duration: float, actor: int = -1) -> void:
+	extended=false
+	if extra_time and not seated.is_empty():
+		if phase in ["roll","buy","upgrade","rent","owner"]:
+			extended=actor in seated
+		elif phase=="sale":
+			extended=s.sale.bidders.any(func(i):return i in seated)
+		elif phase in ["bet","market","brief"]:
+			extended=true
+	if extended:duration*=C.LOCAL_WINDOW_SCALE
 	s.phase = phase
 	s.timer = duration
 	s.duration = duration

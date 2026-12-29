@@ -15,7 +15,8 @@ const PRIMARY={"roll":"roll","buy":"buy","upgrade":"upgrade","rent":"challenge",
 const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
-	"auto_roll":false,"reactions":true,"fast_cpu":false}
+	"auto_roll":false,"reactions":true,"fast_cpu":false,"contrast":false,"large":false,
+	"extra_time":false,"dig_toggle":false}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
 var saves=preload("res://core/saves.gd").new()
@@ -126,6 +127,7 @@ func _ready() -> void:
 			saves.setup()
 		if browser: prefs.fullscreen=false
 		_window()
+	room.extra_time=prefs.extra_time
 	Input.joy_connection_changed.connect(_joy_changed)
 	add_child(audio)
 	audio.settings(prefs)
@@ -653,8 +655,10 @@ func _physics_process(dt: float) -> void:
 		return
 	var moves={}
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
+		var toggle=prefs.dig_toggle and room.state.contest.game==1
+		if not room.connected:pad.digging.clear()
 		for i in room.seats:
-			moves[i]=pad.sample(device(i))
+			moves[i]=pad.move(device(i),toggle)
 	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll" and not room.state.get("lesson",false):
 		var s=room.state
 		if s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
@@ -781,6 +785,11 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if modal=="access":
+		modal="" if page=="settings" else "settings"
+		_focus("access")
+		pad.release()
+		return
 	if modal=="keypad":
 		keypad.close()
 		show_menu("","keypad")
@@ -889,6 +898,8 @@ func _setting(key: String) -> void:
 			_window()
 		elif name_key=="low":
 			_graphics()
+		elif name_key=="extra_time":
+			room.extra_time=prefs.extra_time
 	audio.settings(prefs)
 	_save()
 
@@ -935,6 +946,9 @@ func activate(id: String) -> void:
 			lineup.toggle(int(id.trim_prefix("take")),available_devices())
 			audio.play("tap")
 		elif id=="resume":back()
+		return
+	if id=="access" and (modal=="settings" or (page=="settings" and modal=="")):
+		show_menu("access","set_contrast")
 		return
 	if id=="bindings" and (modal in ["settings","controls"] or (modal=="" and page in ["settings","setup","join"])):
 		binding_origin=modal
@@ -1480,6 +1494,9 @@ func _input(e: InputEvent) -> void:
 			activate("lesson_ready")
 		elif s.phase=="brief" and action==Pad.A and room.practice_skip():
 			activate("practice_ready")
+		elif s.phase=="live" and action==Pad.A and prefs.dig_toggle and s.contest.game==1:
+			if room.connected and i!=s.contest.proxy and i in s.contest.roster:
+				pad.digging[dev]=not pad.digging.get(dev,false)
 		elif s.phase=="live" and action in [Pad.L,Pad.R]:
 			_call_side(i,action)
 		elif s.phase in ["market","bet","sale"]:

@@ -26,6 +26,7 @@ var vibration=0
 var latch={}
 var sticky={}
 var held={}
+var digging={}
 
 func reset() -> void:
 	bindings=[KEYS.duplicate(),ARROWS.duplicate()]
@@ -145,6 +146,12 @@ func _pulse(device: int, action: int) -> Array:
 func clear() -> void:
 	# A held stick is one menu choice until it returns to neutral.
 	sticky.clear()
+	digging.clear()
+
+func move(device: int,toggle: bool) -> Dictionary:
+	var input=sample(device)
+	if toggle:input.a=digging.get(device,false)
+	return input
 
 func release() -> void:
 	clear()

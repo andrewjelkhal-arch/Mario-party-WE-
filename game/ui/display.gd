@@ -4,6 +4,8 @@ func _draw() -> void:
 	if not app:
 		return
 	cards.clear()
+	contrast=app.prefs.contrast
+	large=app.prefs.large
 	if app.modal=="reel":
 		buttons_alive=true
 		cinema()
@@ -45,6 +47,7 @@ func _draw() -> void:
 		match app.modal:
 			"settings":settings()
 			"bindings":key_setup()
+			"access":accessibility()
 			"keypad":invite_entry()
 			"controls":input_setup()
 			"lineup":lineup_menu()

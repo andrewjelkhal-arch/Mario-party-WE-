@@ -16,6 +16,7 @@ func _initialize() -> void:
 	test_payday()
 	test_permits()
 	test_tempo()
+	test_clocks()
 	test_twists()
 	test_markets()
 	test_games()
@@ -340,6 +341,48 @@ func test_permits() -> void:
 	s.lots[1].level=C.MAX_LEVEL
 	m._turn()
 	verify(s.projects==[3,2] and not m.decide(0,s.epoch,"build",1),"a full tower can't grow again")
+
+func test_clocks() -> void:
+	var r=preload("res://network/room.gd").new()
+	var report=preload("res://core/report.gd").new()
+	r.extra_time=true
+	verify(r.open(8,2,false,12,-1),"accessible table")
+	r.launch(951)
+	var m=r.game
+	var s=r.state
+	var window=C.LOCAL_WINDOW_SCALE
+	verify(s.actor in r.seats and s.timer==C.ROLL_SECONDS*window,"long first decision")
+	report.observe(r,true)
+	verify(report.book.extra_time,"long decisions reported")
+	for phase in ["roll","buy","upgrade","owner","rent","market","sale","bet","brief","live","notice","move","countdown","result"]:
+		for who in [0,4]:
+			s.sale={"bidders":[who]}
+			m._stage(phase,6.0,who)
+			var longer=phase in ["market","bet","brief"] or (who==0 and phase in ["roll","buy","upgrade","owner","rent","sale"])
+			verify(s.timer==s.duration and s.timer==(6.0*window if longer else 6.0),"only timed human choices and briefings "+phase)
+	m._stage("roll",6.0,0)
+	r.extra_time=false
+	verify(s.timer==6.0*window,"changing a preference keeps the current clock")
+	m._stage("roll",6.0,0)
+	verify(s.timer==6.0,"next decision uses new setting")
+	r.stop()
+	for game in 3:
+		r.extra_time=true
+		r.open(4,1,false,12,game)
+		r.launch(754)
+		verify(r.state.phase=="brief" and r.state.duration==C.BRIEF_SECONDS*window,"more reading time")
+		r.game.tick(C.BRIEF_SECONDS*window,r.seats,{})
+		verify(r.state.duration==C.COUNTDOWN,"normal countdown")
+		r.game.tick(C.COUNTDOWN,r.seats,{})
+		verify(r.state.duration==C.DURATION[game],"normal play duration")
+		r.stop()
+	r.open(4,1,false,12,-1)
+	r.mode="host"
+	r.launch(128)
+	verify(not r.game.extra_time and r.state.timer==C.ROLL_SECONDS,"host ignores local preference")
+	r.extra_time=true
+	verify(not r.game.extra_time,"no change online")
+	r.stop()
 
 func test_tempo() -> void:
 	var m=Match.new()

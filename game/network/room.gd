@@ -31,6 +31,11 @@ var lobby: Dictionary = {}
 var seats: Array = []
 var state: Dictionary = {}
 var game = null
+var extra_time=false:
+	set(enabled):
+		extra_time=enabled
+		if mode=="couch" and game and not state.get("lesson",false):
+			game.extra_time=enabled
 var status = ""
 var error = ""
 var invite = ""
@@ -937,6 +942,7 @@ func launch(seed_value: int = -1) -> void:
 	game_number+=1
 	table.clear()
 	game=Match.new()
+	game.extra_time=mode=="couch" and extra_time
 	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,lobby.twist,lobby.skill,lobby.special,participants())
 	state=game.s
 	last_epoch=-1

@@ -42,7 +42,7 @@ func _scheme(s: Dictionary,i: int) -> Array:
 	if s.contest.game==0:
 		return ["Move","Shove","Counter"]
 	elif s.contest.game==1:
-		return ["Lane","Dig","Blast"]
+		return ["Lane","Toggle dig" if app.prefs.dig_toggle else "Hold to dig","Blast"]
 	var c=s.arena.cars[s.arena.actors[i].side]
 	return ["Drive","Turbo","Pulse"] if c.driver==i else ["Aim","Fire","Pulse"]
 
@@ -135,6 +135,8 @@ func brief(s: Dictionary) -> void:
 		else:
 			var who="You get" if playing_rig else s.seats[rig].name+" gets"
 			tip+="    /    "+who+" "+C.PERKS[game].to_lower()+"."
+	if game==1 and app.prefs.dig_toggle:
+		tip=tip.replace("Hold to dig.","Tap once to dig, again to stop.")
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
 
 func countdown(s: Dictionary) -> void:
@@ -472,8 +474,8 @@ func mine(s: Dictionary) -> void:
 			label+="  /  Temp"
 		panel(Rect2(x,top,371,61),NAVY,13,2,col)
 		avatar(s.seats[i].face,i,Vector2(x+39,top+30),22)
-		var record="#%d    /    %d of %d"%[rank,actor.score,Dig.depth(a)]
-		if a.get("special",false):record="#%d    /    %d gold"%[rank,actor.gold]
+		var record="#%d  /  %d of %d"%[rank,actor.score,Dig.depth(a)]
+		if a.get("special",false):record="#%d  /  %d gold"%[rank,actor.gold]
 		var joint=a.get("special",false) and s.duo
 		if joint:
 			label="P%d   %d gold"%[i+1,actor.gold]
@@ -525,7 +527,9 @@ func mine(s: Dictionary) -> void:
 			keycap(lane,left+10,footer+26,65,30)
 			text("Lane",left+83,footer+25,45,18,WHITE,BOLD)
 			keycap(input_name(i,Pad.A),mid-70,footer+26,61,30)
-			text("Dig",mid-1,footer+25,42,18,WHITE,BOLD)
+			var toggled=app.prefs.dig_toggle
+			var digging=toggled and app.pad.digging.get(app.device(i),false)
+			text(("Stop" if digging else "Start") if toggled else "Dig",mid-2,footer+25,60,18,COOL if digging else WHITE,BOLD)
 			keycap(input_name(i,Pad.B),left+span-148,footer+26,47,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)

@@ -26,6 +26,9 @@ const L=0
 const M=1
 const R=2
 var app
+var contrast=false
+var large=false
+var measure=Callable()
 var cards=[]
 var hover=""
 var focus=""
@@ -46,14 +49,27 @@ func attach(owner_node) -> void:
 		face_art.append(load("res://assets/faces/%d.png"%i))
 
 func text(txt: String, x: float, y: float, w: float, size_px: int=26, col: Color=WHITE, font: Font=BODY, align: int=L, outline: int=0, border: Color=BLACK, minimum: int=11) -> void:
-	var h=size_px
+	var h=mini(27,size_px+4) if large and size_px<27 else size_px
+	if contrast and col.a>0.8:
+		if col==SILVER or col==WHITE:col=Color.WHITE
+		elif col==BLACK or col==DARK:col=Color.BLACK
+		elif col.get_luminance()>0.23:col=col.lightened(0.18)
+		if outline>0:outline+=2
 	var measured=font.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,h).x
 	if measured>w:
+		# Glyph hinting rounds each character independently at the new size.
+		# A single linear estimate can still cut off the last letter.
 		h=maxi(minimum,floori(h*w/measured))
-	var baseline=Vector2(roundf(x),roundf(y+(font.get_ascent(h)-font.get_descent(h))*0.5))
+		measured=font.get_string_size(txt,L,-1,h).x
+		while measured>w and h>minimum:
+			h-=1
+			measured=font.get_string_size(txt,L,-1,h).x
+	if measure.is_valid():measure.call(txt,h,measured,w)
+	var at=x+(w-measured)*align*0.5
+	var baseline=Vector2(roundf(at),roundf(y+(font.get_ascent(h)-font.get_descent(h))*0.5))
 	if outline>0:
-		draw_string_outline(font,baseline,txt,align,w,h,outline,border)
-	draw_string(font,baseline,txt,align,w,h,col)
+		draw_string_outline(font,baseline,txt,L,-1,h,outline,border)
+	draw_string(font,baseline,txt,L,-1,h,col)
 
 func paragraph(txt: String,x: float,y: float,w: float,size_px: int=23,col: Color=WHITE,font: Font=BODY, align: int=L, line_spacing: float=1.26) -> float:
 	if txt.contains("\n"):
@@ -90,6 +106,10 @@ static func pc(i: int) -> Color:
 func panel(box: Rect2, col: Color=TILE, radius: int=16, border: int=0, line: Color=STROKE) -> void:
 	if box.size.x<=0.0 or box.size.y<=0.0:
 		return
+	if contrast:
+		if col in [DARK,NAVY,TILE,BLACK]:col=Color("010711")
+		elif col.a>0.78 and col.get_luminance()<0.064:col=Color("040f1a")
+		if border>0 and line==STROKE:line=Color("91b7ce")
 	var key=str(col.to_rgba32())+"_"+str(radius)+"_"+str(border)+"_"+str(line.to_rgba32())
 	if not cache.has(key):
 		if cache.size()>360:
@@ -211,7 +231,11 @@ func button(id: String,box: Rect2,label: String,primary: bool=false,enabled: boo
 		box.position.y-=2
 	var radius=mini(15,roundi(box.size.y/4))
 	panel(Rect2(box.position+Vector2(0,5),box.size),shade,radius)
-	panel(box,bg,radius,3 if hot else 2,edge)
+	if hot and contrast:
+		bg=GOLD
+		fg=BLACK
+		edge=Color.WHITE
+	panel(box,bg,radius,4 if hot and contrast else 3 if hot else 2,edge)
 	text(label,box.position.x+9,box.get_center().y,box.size.x-(47 if arrow else 18),fs,fg,BOLD,M)
 	if arrow:
 		chevron(Vector2(box.end.x-29,box.get_center().y),1,fg,9,4)

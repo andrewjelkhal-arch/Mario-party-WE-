@@ -189,6 +189,7 @@ func restore(id: String,room,available: Array) -> Array:
 		room.lobby.players[i].face=s.seats[i].face
 	room.game_number+=1
 	room.game=Match.new()
+	room.game.extra_time=room.extra_time
 	room.game.s=s
 	room.game.rng.seed=data.seed
 	room.game.rng.state=data.rng

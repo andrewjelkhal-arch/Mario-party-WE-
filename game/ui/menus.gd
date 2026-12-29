@@ -142,7 +142,10 @@ func options() -> void:
 				var n=[4,8,12,15][k]
 				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
 			var pace="Fast turns from round %d"%C.FAST_ROLL_FROM_ROUND if app.count>=C.LARGE_TABLE else "Highest net worth wins"
-			text(C.planning_time(app.count,app.rounds)+"    /    "+pace,106,758,625,21,SILVER)
+			var estimate=C.planning_time(app.count,app.rounds)+"    /    "+pace
+			if not app.online and app.prefs.extra_time:
+				estimate="2× decision time    /    Allow longer for this match"
+			text(estimate,106,758,625,21,SILVER)
 	heading("On this screen",854,269)
 	button("bindings",Rect2(1267,236,218,49),"Keys & pads",false,true,21)
 	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())
@@ -187,8 +190,29 @@ func arcade() -> void:
 	text("Choose a game, then pick a course in the lobby under Rules.",66,841,924,24,WHITE,BODY)
 	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)
 
+func accessibility() -> void:
+	bg("Accessibility","PREFERENCES")
+	lift(Rect2(63,202,1469,597))
+	var rows=[
+		["contrast","High contrast","Darker panels, brighter text and clearer button outlines."],
+		["large","Larger small print","Enlarge small labels wherever space allows."],
+		["dig_toggle","Tap to dig","In Gem Rush, press once to dig continuously. Press again to stop."],
+		["extra_time","Longer local decisions","Double the time for new board choices, bets and briefings in local games."]
+	]
+	for k in rows.size():
+		var row=rows[k]
+		var y=251+k*143
+		if k>0:stroke(Vector2(104,y-41),Vector2(1490,y-41),STROKE)
+		text(row[1],112,y,866,33,WHITE,BOLD)
+		text(row[2],112,y+50,907,24,SILVER)
+		var enabled=app.prefs[row[0]]
+		var label=("2× time" if enabled else "Standard") if k==3 else ("On" if enabled else "Off")
+		button("set_"+row[0],Rect2(1062,y-11,420,71),label,false,true,28)
+	text("You can also change reduced motion and captions in Settings, or remap your controls under Keys & pads.",70,842,1456,23,SILVER)
+
 func settings() -> void:
 	bg("Settings","PREFERENCES")
+	button("access",Rect2(779,48,269,52),"Accessibility",false,true,22)
 	button("bindings",Rect2(1079,48,253,52),"Keys & pads",false,true,22)
 	lift(Rect2(63,202,1470,598))
 	for k in 10:

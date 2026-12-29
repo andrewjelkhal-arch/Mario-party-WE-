@@ -67,7 +67,7 @@ func _begin(room,test: bool) -> void:
 		"version":ProjectSettings.get_setting("application/config/version"),
 		"day":Time.get_date_string_from_system(),"seats":s.seats.size(),
 		"bot_skill":C.DIFFICULTY[s.skill],"human_seats":observed.size(),"rounds":s.rounds,"duo":s.duo,"online":room.mode=="host",
-		"human_min":observed.size(),"seat_interruptions":0,"lineup_changes":0,"fast_bots":false,
+		"human_min":observed.size(),"seat_interruptions":0,"lineup_changes":0,"fast_bots":false,"extra_time":false,
 		"auctions":0,"sold":0,"specials":[0,0,0],"shared_wins":0,
 		"cut":0,"rig":0,"duels":0,"queued":0,"matched":0,
 		"calls":0,"correct":0,"orders":0,"betrayals":0,"rent_saved":0,"rent_paid":0,"fees":0,
@@ -120,6 +120,7 @@ func observe(room,test: bool=false) -> void:
 	elapsed=maxf(0,now()-start)
 	active=maxf(0,elapsed-paused-(now()-opened_at if opened_at>=0 else 0.0))
 	attendance(room)
+	if room.mode=="couch" and room.game and room.game.extended:book.extra_time=true
 	# Calls open during the same live epoch. Don't record extra time
 	# against the round or add the same settlement a second time.
 	var window=s.desk.get("phase","") if s.phase=="live" else ""

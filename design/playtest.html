@@ -104,7 +104,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color
  <div class="row hero">
   <div><div class="eyebrow">Bullion Bay &nbsp; / &nbsp; First playtest</div>
    <h1>Would they play again?</h1>
-   <p>Log the first match of five groups of two or more people. Let them ask for a rematch first. For the time check, play 12 rounds with eight people throughout.</p>
+   <p>Log the first match of five groups of two or more people. Let them ask for a rematch first. For the time check, play 12 rounds on standard clocks with eight people throughout.</p>
   </div>
   <div class="actions"><label class="file">Import reports<input type="file" id="import" accept=".json,application/json" multiple></label><button id="manual">Add by hand</button></div>
  </div>
@@ -159,6 +159,7 @@ function parse(raw){
   }
   if(report.sold>report.auctions||report.human_min>report.human_seats||report.human_min>report.human_finish)return null
   if(typeof raw.fast_bots==='boolean')report.fast_bots=raw.fast_bots
+  if(typeof raw.extra_time==='boolean')report.extra_time=raw.extra_time
   if(typeof raw.bot_skill==='string')report.bot_skill=clampText(raw.bot_skill).slice(0,24)
   if(Array.isArray(raw.specials)&&raw.specials.length===3&&raw.specials.every(int))report.specials=raw.specials
   if(Array.isArray(raw.games)&&raw.games.length===3&&raw.games.every(int))report.games=raw.games
@@ -181,7 +182,7 @@ function persist(){
 }
 const complete=e=>Boolean(e.again&&e.moment&&(e.moment==='no'||e.story.trim()))
 const isGroup=r=>r.human_seats>=2&&(r.human_finish??r.human_seats)>=2
-const timing=r=>r.human_seats===8&&r.rounds===12&&(r.manual||(r.human_min===8&&r.human_finish===8&&!r.seat_interruptions&&!r.lineup_changes&&!r.fast_bots))
+const timing=r=>r.human_seats===8&&r.rounds===12&&(r.manual||(r.human_min===8&&r.human_finish===8&&!r.seat_interruptions&&!r.lineup_changes&&!r.fast_bots&&!r.extra_time))
 const groups=()=>data.filter(e=>isGroup(e.report)).slice(0,5)
 function stats(){
  const observed=groups(), ready=observed.filter(complete)
@@ -202,7 +203,7 @@ function stats(){
  const fail=final&&(yes.length<3||clips.length<5||longest>2700)
  const line=good?['Target met','Review the five observations with the founder before expanding the game.']:
  fail?['Needs a revision','Check the rough spots below. Make one focused change, then retest the core loop.']:
- final?['Time check pending','Record 12 rounds with all eight people present throughout. Enter older matches by hand if attendance is missing.']:
+ final?['Time check pending','Record 12 rounds on standard clocks with all eight people present throughout. Enter older matches by hand if attendance is missing.']:
  ['In progress',observed.length===0?'Start with a completed board match. Practice sessions and test fixtures do not count.':'Fill in both observations and describe each memorable play. The scorecard uses your first five group sessions. Solo runs stay separate.']
  id('status').innerHTML='<strong>'+line[0]+'</strong><span>'+line[1]+'</span>'
  id('manual').textContent=observed.length===5?'Add time check':'Add by hand'
@@ -213,11 +214,12 @@ function rowHTML(e,index){
  const r=e.report, fixed=!r.manual, notes=groups().includes(e)
  const counted=timing(r)
  const role=notes?'Group '+(groups().indexOf(e)+1)+' of 5':!isGroup(r)?'Solo or incomplete group':counted?'Time check':'Extra session'
- const timingCopy=counted?'Counts toward the 45-minute limit.':r.human_seats!==8?'Time check needs eight people.':r.rounds!==12?'Time check needs 12 rounds.':r.human_min===undefined?'Attendance is missing from this report.':'Eight uninterrupted seats are required for the time check.'
+ const timingCopy=counted?'Counts toward the 45-minute limit.':r.human_seats!==8?'Time check needs eight people.':r.rounds!==12?'Time check needs 12 rounds.':r.extra_time||r.fast_bots?'Time check needs standard clocks.':r.human_min===undefined?'Attendance is missing from this report.':'Eight uninterrupted seats are required for the time check.'
  const context=[role,timingCopy]
  if(fixed&&r.human_min!==undefined)context.push('Players at start, minimum and finish · '+[r.human_seats,r.human_min,r.human_finish??'—'].join(' / '))
  if(r.lineup_changes)context.push('Seat changes · '+r.lineup_changes)
  if(r.seat_interruptions)context.push('Seat interruptions · '+r.seat_interruptions)
+ if(r.extra_time)context.push('Longer local decisions')
  if(r.bot_skill&&r.human_seats<r.seats)context.push(escapeText(r.bot_skill)+' bots'+(r.fast_bots?' · 2× board turns':''))
  if(r.auctions)context.push('Lots sold at auction · '+(r.sold??0)+' / '+r.auctions)
  if(r.specials)context.push('New objectives · '+r.specials.reduce((a,b)=>a+b,0))

@@ -62,6 +62,7 @@ func lobby() -> void:
 	var n=l.count
 	var tag=C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
+	if not online and app.prefs.extra_time:how_many+="   /   2× reading time"
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
 	if online:
 		button("players",Rect2(1175,34,184,48),"Players",false,true,21)
@@ -202,7 +203,7 @@ func board_header(s: Dictionary) -> void:
 	elif s.phase not in ["bet","market"]:
 		var box=Rect2(start,29,71+s.seats.size()*gap,51)
 		panel(box,NAVY,15,1,STROKE)
-		text("TURN",start+13,54,52,16,SILVER,BOLD)
+		text("TURN",start+11,54,45,16,SILVER,BOLD)
 		for j in s.seats.size():
 			var i=s.round_order[j]
 			var pos=Vector2(start+83+j*gap,54)

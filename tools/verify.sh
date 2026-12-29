@@ -99,7 +99,7 @@ case "${1:-all}" in
         grep -q '^PASS tracking' "$out"
         ;;
     graphics)
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 > "$out" 2>&1
+        ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 readability > "$out" 2>&1
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
         grep -q '^PASS app' "$out"

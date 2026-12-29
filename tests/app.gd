@@ -15,6 +15,15 @@ var plays=0
 var present=0
 var captures=""
 var tick_div=120
+var labels=0
+var too_wide={}
+var too_small={}
+
+func measure(label: String,size_px: int,width: float,box: float) -> void:
+	labels+=1
+	if width>box:
+		too_wide[label]=[size_px,width,box]
+	if size_px<15 and label!="$":too_small[label]=[size_px,width,box]
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -152,6 +161,7 @@ func start() -> void:
 	spectator_controls()
 	app=Game.instantiate()
 	app.test_mode=true
+	app.ui.measure=measure
 	root.add_child(app)
 	app.set_physics_process(false)
 	await draw()
@@ -217,6 +227,24 @@ func start() -> void:
 	mouse("music-")
 	await draw()
 	expect(app.prefs.music==56,"volume")
+	mouse("access")
+	await draw()
+	validate_menu()
+	for pref in ["contrast","large","extra_time","dig_toggle"]:
+		mouse("set_"+pref)
+		await draw()
+		expect(app.prefs[pref],"enable "+pref)
+	expect(app.room.extra_time and app.ui.large and app.ui.contrast,"accessibility updates immediately")
+	mouse("back")
+	await draw()
+	expect(app.page=="settings" and app.modal=="" and app.ui.focus=="access","keyboard focus after accessibility")
+	mouse("access")
+	await draw()
+	for pref in ["contrast","large","extra_time","dig_toggle"]:
+		mouse("set_"+pref)
+		await draw()
+	tap(KEY_ESCAPE)
+	await draw()
 	mouse("voice-")
 	await draw()
 	expect(app.prefs.voice==60,"announcer level")
@@ -227,6 +255,14 @@ func start() -> void:
 	await draw()
 	expect(app.prefs.motion,"reduced motion")
 	mouse("set_motion")
+	if "readability" in OS.get_cmdline_user_args():
+		mouse("access")
+		await draw()
+		mouse("set_contrast")
+		mouse("set_large")
+		await draw()
+		tap(KEY_ESCAPE)
+		await draw()
 	tap(KEY_ESCAPE)
 	await draw()
 	mouse("join")
@@ -591,6 +627,7 @@ func start() -> void:
 		await draw()
 		expect(app.page=="home","exit practice")
 	expect(modes.size()==3,"all games and views loaded")
+	expect(visited.has("tap_miner"),"tap-to-dig scenario ran")
 	await finish()
 
 func check_swing(feed) -> void:
@@ -693,11 +730,29 @@ func run_match() -> void:
 					mouse("settings")
 					await draw()
 					await check_quality()
+					mouse("access")
+					await draw()
+					validate_menu()
+					tap(KEY_ESCAPE)
+					await draw()
+					expect(app.modal=="settings","pause settings stay open after accessibility")
 					tap(KEY_ESCAPE)
 					await draw()
 					tap(KEY_ESCAPE)
 					await draw()
 					expect(app.modal=="","leave settings during a live game")
+				if s.contest.game==1 and s.practice==1 and not s.contest.twist:
+					app.prefs.dig_toggle=true
+					tap(KEY_SPACE)
+					for n in 8:expect(app.pad.move(-2,true).a,"tap sustains mining")
+					tap(KEY_SPACE)
+					expect(not app.pad.move(-2,true).a,"next tap stops immediately")
+					tap(KEY_SPACE)
+					tap(KEY_ESCAPE)
+					expect(not app.pad.move(-2,true).a,"pause interrupts mining")
+					tap(KEY_ESCAPE)
+					app.prefs.dig_toggle=false
+					visited.tap_miner=true
 				modes[s.contest.game]=true
 				expect(app.stage!=null and app.scene==s.contest.game+2,"correct 3D scene")
 				key(KEY_SPACE)
@@ -773,9 +828,13 @@ func run_match() -> void:
 	plays+=1
 
 func finish() -> void:
+	expect(labels>20000 and too_wide.is_empty(),"labels fit their allocated widths")
 	await app.prepare_exit()
 	app.queue_free()
 	await process_frame
+	print("Label counts ",labels," • overflow ",too_wide.size()," • under 15px ",too_small.size())
+	if not too_wide.is_empty():print("Wide ",too_wide)
+	if not too_small.is_empty():print("Small ",too_small)
 	print("Navigation ",checked_layouts.size()," layouts / ",total_buttons," controls")
 	print("UI checks ",passed," passed, ",failed," failed, ",frames," input steps • ",present," rendered states")
 	if not failed:

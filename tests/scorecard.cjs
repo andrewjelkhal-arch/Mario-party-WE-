@@ -39,22 +39,23 @@ const full=i=>({...fixture(i),human_seats:8,human_min:8,human_finish:8,rounds:12
 await page.setInputFiles('#import',[{...fixture(8),human_seats:1},{...fixture(9),human_seats:8},
  {...full(10),human_min:7,seat_interruptions:1},{...full(11),human_min:6,human_finish:6},
  {...full(12),human_min:undefined},{...full(13),lineup_changes:1},{...full(14),rounds:3},
- {...full(15),human_min:9}].map(file))
-await page.waitForFunction(()=>document.querySelectorAll('.entry').length===11)
+ {...full(15),human_min:9},{...full(16),extra_time:true}].map(file))
+await page.waitForFunction(()=>document.querySelectorAll('.entry').length===12)
 assert((await stat()).includes('Time check pending'),await stat())
 await page.setInputFiles('#import',[file({...full(6),auctions:2,sold:1,specials:[2,2,2],seat_interruptions:0})])
-await page.waitForFunction(()=>document.querySelectorAll('.entry').length===12)
+await page.waitForFunction(()=>document.querySelectorAll('.entry').length===13)
 assert((await stat()).includes('Target met'),await stat())
 const [download]=await Promise.all([page.waitForEvent("download"),page.click("#save")])
 const data=JSON.parse(fs.readFileSync(await download.path()))
-assert.equal(data.data.length,12)
+assert.equal(data.data.length,13)
+assert.equal(data.data.at(-2).report.extra_time,true)
 assert.equal(data.data.at(-1).report.sold,1)
 assert.equal(data.data.at(-1).report.human_min,8)
 await page.reload()
 assert((await stat()).includes('Target met'))
 assert.equal(await page.locator("img").count(),0)
 await page.setInputFiles('#import',[file({...full(7),wall_s:2701})])
-await page.waitForFunction(()=>document.querySelectorAll('.entry').length===13)
+await page.waitForFunction(()=>document.querySelectorAll('.entry').length===14)
 assert((await stat()).includes('Needs a revision'))
 for(const width of [1280,880,391,320]){
  await page.setViewportSize({width,height:844})

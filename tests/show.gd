@@ -25,6 +25,8 @@ func setup(mode: String):
 	app.practice=-1
 	app.online=false
 	app.message_time=0.0
+	for key in ["contrast","large","dig_toggle","extra_time"]:app.prefs[key]=mode.begins_with("easy")
+	mode=mode.trim_prefix("easy")
 	var cast=[]
 	if mode.begins_with("pair"):
 		cast=[int(mode[4]),int(mode[5])]
@@ -45,6 +47,10 @@ func setup(mode: String):
 	if mode=="archive":
 		app.last_clips=[{},{},{}]
 		app.ui.focus="previous_match"
+		return
+	if mode=="access":
+		app.goto("settings")
+		app.activate("access")
 		return
 	if mode=="home":
 		return
