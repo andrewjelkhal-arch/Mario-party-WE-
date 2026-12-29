@@ -127,11 +127,16 @@ func _roll() -> void:
 	s.die = rng.randi_range(1,C.DIE)
 	s.from = s.seats[s.turn].pos
 	s.passed = s.from+s.die>=C.SPACES
+	_stage("move",C.MOVE_START+C.MOVE_STEP*s.die,s.turn)
+
+func _arrive() -> void:
+	# The initial snapshot contains the route for animation. Change wallet,
+	# log and position together when all clients have seen the roll.
 	s.seats[s.turn].pos=(s.from+s.die)%C.SPACES
 	if s.passed:
 		B.credit(s,s.turn,C.PAYDAY)
 		_log("%s passed Payday  +%d" % [s.seats[s.turn].name,C.PAYDAY])
-	_stage("move",C.MOVE_START+C.MOVE_STEP*s.die,s.turn)
+	_land()
 
 # Keep the opening round and the defining landlord choice at full length.
 # Budget for up to ninety-six moves in a standard table of eight.
@@ -669,7 +674,7 @@ func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 				_pick(s.actor,bot)
 		"move":
 			if s.timer<=0:
-				_land()
+				_arrive()
 		"notice":
 			if s.timer<=0:
 				if cont=="owner":

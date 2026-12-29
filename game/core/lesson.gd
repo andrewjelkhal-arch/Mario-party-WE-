@@ -14,7 +14,6 @@ func _roll() -> void:
 	s.die=LOT
 	s.from=0
 	s.passed=false
-	s.seats[s.turn].pos=LOT
 	_stage("move",C.MOVE_START+C.MOVE_STEP*LOT,s.turn)
 
 func decide(i: int,epoch: int,cmd: String,option: int=0,value: int=0) -> bool:

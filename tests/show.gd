@@ -181,6 +181,13 @@ func setup(mode: String):
 				m._land()
 				if mode=="owner":
 					m._challenge()
+			"dense":
+				for i in count:
+					for j in range(i*4+1,i*4+4):
+						s.lots[j].owner=i
+						s.lots[j].level=C.MAX_LEVEL
+				s.seats[0].pos=17
+				s.round=12
 			"news":m._event()
 			"move":
 				m._roll()

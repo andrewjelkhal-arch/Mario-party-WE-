@@ -33,7 +33,7 @@ var dice=Dice.new()
 var active_ring: Node3D
 var buses=[]
 var boats=[]
-var crowns=[]
+var civic_icons={}
 var coin: Node3D
 var focus_node: Node3D
 var age=0.0
@@ -194,7 +194,6 @@ func _fountain(root: Node3D) -> void:
 func _tile(root: Node3D,j: int) -> void:
 	var node=S.group(root,points[j])
 	node.rotation.y=axis(j)
-	var space=C.space(j)
 	var tone = C.DISTRICTS[j/4][1]
 	var civil=j%4==0
 	if civil:
@@ -207,38 +206,31 @@ func _tile(root: Node3D,j: int) -> void:
 	S.box(node,Vector3(0,0.451,0),Vector3(w-0.153,0.129,2.265),Color(tone).lightened(0.35) if not civil else tone,0.063)
 	S.box(node,Vector3(0,0.531,0.016),Vector3(w-0.184,0.062,0.075),Color(tone).darkened(0.14))
 	if not civil:
-		var orient=1.0 if j<10 or j>22 else -1.0
+		# Orient the back half of each site toward the same horizon so even
+		# a corner has room for its price plate and a visiting pawn.
+		var facing=atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z)
 		var building_base=S.group(self,points[j])
-		building_base.rotation.y=axis(j)
-		var building=City.tower(building_base,Vector3(0,0.538,-0.52*orient),1,tone,j%4,0.81)
-		S.box(node,Vector3(0,0.559,0.583*orient),Vector3(w-0.28,0.075,0.903),"18374d",0.034)
-		var label=S.text3(node,str(space.cost),Vector3(0,0.604,0.62*orient),0.425,"fff1c3")
-		label.rotation=Vector3(-PI/2,0,0)
-		label.rotate_y(-axis(j)+0.237)
-		# Actual ownership adds one visible tier and a colored marker. Keep
-		# mutable nodes outside the static batch.
+		building_base.rotation.y=facing
+		var building=City.tower(building_base,Vector3(0,0.538,-0.403),1,tone,j%4,0.97)
 		var deed=S.group(self,points[j])
-		deed.rotation.y=axis(j)
-		var strip=S.box(deed,Vector3(0,0.62,0.583*orient),Vector3(w-0.26,0.083,0.918),tone,0.041,"lit")
-		var crown=S.group(deed,Vector3(0,0.59,-0.526*orient))
+		deed.rotation.y=facing
+		var crown=S.group(deed,Vector3(0,0.59,-0.393))
 		for k in C.MAX_LEVEL+1:
 			S.box(crown,Vector3(0,k*0.487+0.197,0),Vector3(1.001,0.406,0.859),"18405a",0.023,"glass")
 			S.box(crown,Vector3(0,k*0.487+0.427,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
 			for col in [-1,0,1]:
 				S.box(crown,Vector3(col*0.29,k*0.487+0.201,0),Vector3(0.086,0.247,0.87),"ffda8a",0,"lit")
 		S.batch(crown)
-		var terrace=S.group(deed,Vector3(0,0.59+(C.MAX_LEVEL+1)*0.487,-0.526*orient))
+		var terrace=S.group(deed,Vector3(0,0.59+(C.MAX_LEVEL+1)*0.487,-0.393))
 		S.drum(terrace,Vector3.UP*0.08,0.31,0.24,0.184,"ffe385","gold",8)
 		S.drum(terrace,Vector3.UP*0.28,0.126,0.045,0.273,"ffb037","lit",8)
 		S.batch(building)
-		var chip=S.text3(deed,"P1",Vector3(0,0.668,0.626*orient),0.431,S.EBONY)
-		chip.rotation=Vector3(-PI/2,0,0)
-		chip.rotate_y(-axis(j)+0.237)
-		blocks[j]={"base":deed,"strip":strip,"crown":crown,"terrace":terrace,"label":chip,"cost":label,
+		blocks[j]={"base":deed,"crown":crown,"terrace":terrace,
 			"owner":-2,"level":0,"pop":0.0,"building":building}
 	else:
-		var symbol=S.group(node,Vector3(0,0.653,-0.258))
-		symbol.rotation.y=-axis(j)
+		# Keep symbols clear of static batching. A crowd can stand here.
+		var symbol=S.group(self,points[j]+Vector3(-0.063,0.653,-0.258))
+		civic_icons[j]=symbol
 		if j%8==0:
 			match j:
 				0: City.coin(symbol,Vector3.UP*0.363,1.188,true)
@@ -265,19 +257,26 @@ func _markers() -> void:
 	S.ring(active_ring,Vector3.UP*0.023,0.94,0.018,"fff7db","lit")
 
 func _set_deeds(s: Dictionary,dt: float) -> void:
+	var visitors={}
+	for i in s.seats.size():
+		if s.phase=="move" and i==s.turn:
+			# Never reveal the roll by hiding the destination too soon.
+			var progress=_steps(s)
+			visitors[(s.from+floori(progress))%C.SPACES]=true
+			if progress>floorf(progress):visitors[(s.from+ceili(progress))%C.SPACES]=true
+		else:
+			visitors[s.seats[i].pos]=true
+	for j in civic_icons:civic_icons[j].visible=j not in visitors
 	for j in blocks:
 		var d=blocks[j]
 		var lot=s.lots[j]
+		d.base.visible=lot.owner>=0 and (j not in visitors or (s.phase=="notice" and s.notice_key=="deed" and s.seats[s.turn].pos==j))
+		d.building.visible=lot.owner<0 and j not in visitors
 		if d.owner!=lot.owner or d.level!=lot.level:
 			d.pop=0.0 if d.owner==-2 or reduced else 1.0
 			d.owner=lot.owner
 			d.level=lot.level
-			d.base.visible=lot.owner>=0
-			d.building.visible=lot.owner<0
-			d.cost.visible=lot.owner<0
 			if lot.owner>=0:
-				d.strip.material_override=S.paint(C.INK[lot.owner],"lit")
-				d.label.text="P"+str(lot.owner+1)
 				# S.batch keeps instances in each storey's construction order.
 				for mesh in d.crown.get_children():
 					if mesh is MultiMeshInstance3D:
@@ -290,6 +289,9 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 			d.terrace.position.y=0.59+(C.MAX_LEVEL+1)*0.487*d.crown.scale.y
 			d.base.position.y=0.095*d.pop
 
+func _steps(s: Dictionary) -> float:
+	return clampf((s.duration-s.timer-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
+
 func _place(s: Dictionary, i: int) -> Vector3:
 	var seat=s.seats[i]
 	var index=seat.pos
@@ -297,7 +299,7 @@ func _place(s: Dictionary, i: int) -> Vector3:
 	var hop=0.0
 	var jump=s.phase=="move" and s.turn==i
 	if jump:
-		var num=clampf((s.duration-s.timer-C.MOVE_START+0.18)/C.MOVE_STEP,0.0,s.die)
+		var num=_steps(s)
 		var step=floori(num)
 		var offset=num-step
 		var prev=(s.from+step)%C.SPACES
@@ -307,18 +309,20 @@ func _place(s: Dictionary, i: int) -> Vector3:
 		index=prev
 	var occupants=[]
 	for j in s.seats.size():
-		if s.seats[j].pos==index:
+		var tile=s.seats[j].pos
+		if s.phase=="move" and j==s.turn:tile=(s.from+roundi(_steps(s)))%C.SPACES
+		if tile==index:
 			occupants.append(j)
-	var local=Vector3(0,0.714,0.46)
-	if occupants.size()>1 and not jump:
+	var local=Vector3(0,0.544,-0.187)
+	if s.phase=="notice" and s.notice_key=="deed" and index==s.seats[s.turn].pos and occupants.size()==1:
+		local.x=-0.77
+	if occupants.size()>1 and (not jump or _steps(s)<=0 or _steps(s)>=s.die):
 		var place=occupants.find(i)
 		var line=mini(4,occupants.size())
-		local.x=(place%line-(line-1)*0.5)*(0.54 if line>3 else 0.711)
-		local.z=0.283 if place<4 else 1.051
+		local.x=(place%line-(line-1)*0.5)*(0.54 if line>3 else 0.783)
+		local.z=-0.491 if place<4 else 0.336
 		local.y+=0.036*(place%2)
-	if index>=10 and index<=22 and index%4!=0:
-		local.z*=-1.0
-	return target+local.rotated(Vector3.UP,axis(index))+Vector3.UP*hop
+	return target+local.rotated(Vector3.UP,atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z))+Vector3.UP*hop
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
@@ -352,11 +356,12 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	for i in players.size():
 		var p=players[i]
 		var num=0
-		for rival in s.seats:
-			if rival.pos==s.seats[i].pos:
-				num+=1
+		var turn_tile=(s.from+roundi(_steps(s)))%C.SPACES if s.phase=="move" else s.seats[s.turn].pos
+		var here=turn_tile if i==s.turn else s.seats[i].pos
+		for j in s.seats.size():
+			if (turn_tile if j==s.turn else s.seats[j].pos)==here:num+=1
 		var current=selected==i
-		var moving=current and s.phase=="move" and s.duration-s.timer>C.MOVE_START-0.12
+		var moving=current and s.phase=="move" and _steps(s)>0 and _steps(s)<s.die
 		var size=0.687 if current else 0.505
 		if num>2 and not moving:
 			size=0.548 if current else 0.317
@@ -365,6 +370,7 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		p.base.rotation.y=0.12*cos(0.8*t+float(i))
 		p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
 		if current:
+			marker.visible=moving
 			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(t*4.58))
 			active_ring.position=p.base.position+Vector3.UP*0.046
 			active_ring.scale=Vector3.ONE*(size*1.59)

@@ -13,6 +13,7 @@ func verify(ok: bool, why: String) -> void:
 
 func _initialize() -> void:
 	test_economy()
+	test_payday()
 	test_permits()
 	test_tempo()
 	test_twists()
@@ -431,3 +432,30 @@ func test_twists() -> void:
 	moves[0].b=true
 	Arena.step(dig,moves,C.TICK)
 	verify(miner.rock<0 and miner.blasts==Arena.Mine.START_BLASTS-1,"explosive shortcut")
+
+func test_payday() -> void:
+	var seen={}
+	for seed_value in range(1,128):
+		var m=preload("res://core/match.gd").new()
+		m.start(8,false,C.ROUNDS,seed_value)
+		var s=m.s
+		# Pick a seed, then replay the first throw from an origin where
+		# each die face would land on the Payday space exactly.
+		m._roll()
+		var die=s.die
+		if seen.has(die):continue
+		seen[die]=true
+		m.start(8,false,C.ROUNDS,seed_value)
+		s=m.s
+		s.seats[0].pos=C.SPACES-die
+		var before=B.account(s,0).cash
+		m._roll()
+		verify(s.passed and s.die==die and s.seats[0].pos==s.from,"roll does not move the board prematurely")
+		m.tick(s.duration-0.01,[0],{})
+		verify(s.phase=="move" and B.account(s,0).cash==before,"no early animation spoiler")
+		m.tick(0.02,[0],{})
+		verify(s.seats[0].pos==0 and B.account(s,0).cash==before+C.PAYDAY,"land and credit together")
+		m.tick(0.02,[0],{})
+		verify(B.account(s,0).cash==before+C.PAYDAY,"never double-credit a landing")
+		if seen.size()==C.DIE:break
+	verify(seen.size()==C.DIE,"every face tested")

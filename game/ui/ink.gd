@@ -144,6 +144,13 @@ func die(pos: Vector2,n: int,d: float,col: Color=WHITE,ink: Color=BLACK,angle: f
 	draw_set_transform(pos,angle)
 	panel(Rect2(-d/2,-d*0.433,d,d),col.darkened(0.33),roundi(d*0.21))
 	panel(Rect2(-d/2,-d/2,d,d),col,roundi(d*0.21))
+	if n==0:
+		var size_px=roundi(d*0.89)
+		var label="?"
+		var extent=BIG.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px)
+		draw_string(BIG,Vector2(-extent.x*0.5,(BIG.get_ascent(size_px)-BIG.get_descent(size_px))*0.5),label,L,-1,size_px,ink)
+		draw_set_transform(Vector2.ZERO)
+		return
 	for row in 3:
 		for j in 3:
 			var k=row*3+j

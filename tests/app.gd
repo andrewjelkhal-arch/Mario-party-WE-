@@ -282,6 +282,8 @@ func start() -> void:
 	for k in C.SPACES:
 		var center=app.stage.projected(app.stage.points[k]+Vector3.UP*0.62)
 		expect(lens.pick(app.stage,center)==k,"project lot "+str(k))
+		if k%4:
+			expect(lens.pick(app.stage,center+Vector2(0,16))==k,"price tag points to its own lot "+str(k))
 	tap(KEY_BRACKETRIGHT)
 	await draw()
 	expect(lens.pinned==1,"browse the next lot")
