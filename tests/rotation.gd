@@ -136,6 +136,7 @@ func turns() -> void:
 					assert(seats==range(count) and s.turn==s.round_order[0])
 					assert(s.turn not in openings)
 					openings.append(s.turn)
+					if count==8 and not duo and s.round==3:assert(s.turn==s.priority[4])
 					if s.round%2==0:
 						prior.reverse()
 						assert(prior==s.round_order)

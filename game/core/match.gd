@@ -106,10 +106,14 @@ func _round() -> void:
 	s.overflow = []
 	s.number = 0
 	# Reverse each adjacent pair of rounds. Across that pair everyone
-	# has the same average turn. Move the opener by one place each round.
+	# has the same average turn. Give the middle two seats in a full
+	# free-for-all priority before the quick match ends.
 	var direction=1 if s.round%2==1 else -1
+	var first=1-s.round
+	if not s.duo and s.seats.size()==C.FULL_OPENERS.size():
+		first=C.FULL_OPENERS[(s.round-1)%C.FULL_OPENERS.size()]
 	for j in s.seats.size():
-		s.round_order.append(s.priority[posmod(1-s.round+direction*j,s.seats.size())])
+		s.round_order.append(s.priority[posmod(first+direction*j,s.seats.size())])
 	_turn()
 
 func _turn() -> void:
