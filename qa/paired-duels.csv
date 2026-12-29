@@ -1,4 +1,4 @@
-game,pairs,standard_wins,rigged_wins,loss_to_win,win_to_loss,standard_seconds,rigged_seconds
-roof,600,299,414,169,54,39.017,39.017
-mine,600,304,379,83,8,35.751,34.758
-ride,600,274,386,133,21,42.017,42.017
+game,pairs,standard_wins,rigged_wins,loss_to_win,win_to_loss,standard_seconds,rigged_seconds,standard_ties,rigged_ties
+roof,1500,742,990,417,175,30.0,30.0,19,25
+mine,1500,738,1014,283,20,31.011,30.036,22,17
+ride,1500,732,924,349,156,30.0,30.0,0,2

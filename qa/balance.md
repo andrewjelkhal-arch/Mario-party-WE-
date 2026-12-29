@@ -1,25 +1,25 @@
 # Rent Duel calibration
 
-The house can sit out and collect a guaranteed fee, or give it up and play with a visible perk. The point of this test was to see if the perk could change a close result. No player sentiment is inferred.
+The landlord can hire a temp and collect a fee, or enter the arena with a visible perk. The question is whether the perk changes enough outcomes to make the choice interesting while leaving room for a comeback. Bot matches measure the mechanics. Ask real challengers whether the choice felt fair.
 
-## Method
+## Paired trials
 
-Each pair runs the same guest, owner, AI styles, geometry and random seed twice at 60 physics ticks per second. One run uses regulation play. The other gives the owner a perk. A first pass through 168 pairs per contest showed that two more explosives in the mine never changed the winner. Some fast cars overwrote their free boost at the start, and a single rescue often gave a brawler no lasting advantage. The first skill formula also correlated miners' behavior with lineup order.
+For each game, 1,500 independent seeds set the same two seats, bot styles, hazards and starting layout twice. Only the owner perk changes. These [9,000 contests](paired-duels.csv) ran at 60 Hz using the shorter duel layouts and Regular difficulty. Ties have their own columns in the data. They return all stakes and cost ordinary rent. The two rightmost counts below exclude any pair that had a tie.
 
-We revised the perks, made bot behavior independent of starting order and calibrated on 420 more pairs per contest. The results below use [fresh seeds](paired-duels.csv) after the adjustments. Each row covers 600 pairs or 1,200 contests.
-
-| Game | Standard owner wins | Rigged owner wins | Perk | Changed from loss to win | Changed from win to loss |
+| Game | Owner wins, ordinary | Owner wins, rigged | Perk | Loss to win | Win to loss |
 |---|---:|---:|---|---:|---:|
-| Hostile Takeover | 49.8% | 69.0% | First fall becomes a parachute and a landing shockwave. A counter blocks it. | 169 | 54 |
-| Gem Rush | 50.7% | 63.2% | A two-row head start in a 39-row mine | 83 | 8 |
-| Two-Seater | 45.7% | 64.3% | Upgraded engine, 4% faster | 133 | 21 |
+| Hostile Takeover | 742 (49.5%) | 990 (66.0%) | First fall becomes a parachute and landing shockwave. Counter on landing to absorb it. | 417 | 175 |
+| Gem Rush | 738 (49.2%) | 1,014 (67.6%) | Two extra rows in a 31-row mine | 283 | 20 |
+| Two-Seater | 732 (48.8%) | 924 (61.6%) | Engine is 2% faster | 349 | 156 |
 
-A save or earlier arrival can change the next hit or hazard, so a boost can also turn some wins into losses. Ordinary duels averaged 39.0, 35.8 and 42.0 seconds respectively. The decision depends on the potential rent, pool size, other players' skills and an owner's confidence. A difference of 15 percentage points is worth about 21 chips in expected additional double rent on a 70-chip lot, close to the 22-chip minimum fee. This simple comparison ignores insolvency, the bounty, wagers and the counterparty's wealth.
+Ordinary duels averaged 30.0, 31.0 and 30.0 seconds. The rigged mine averaged 30.0 seconds. A previous 4% engine boost was too strong in the shorter races. In an earlier set of 1,000 rooftop pairs with seed 42976187 the owner won 707 rigged duels. After adding a landing warning and teaching some Regular bots when to counter, that count fell to 678. The table above uses fresh seeds.
 
-## Repeat from the repository root
+The timing of one shove, turn or landing can make a perk turn a win into a loss. For a 70-chip rent, a 15-point increase in the probability of a win is worth about 21 more chips of expected double rent. The guaranteed cut is 22 chips. A guest with little cash, a large betting pool, leader bounty, wagers and differences in player skill can change this comparison.
+
+## Repeat
 
 ```sh
-./tools/godot.sh --headless --path game --script ../tests/balance.gd -- 600 -1 9594019 | python3 tools/summarize.py
+./tools/godot.sh --headless --path game --script ../tests/balance.gd -- 1500 -1 816203741 | python3 tools/summarize.py
 ```
 
-Run this comparison again when changing a contest. The highest priorities with real people are understanding why a landlord picked a side, checking whether the disadvantage felt recoverable and seeing whether the other players wanted to keep betting.
+Each trial uses two bots. Selfish play, input latency and learning curves need observation in real matches. Ask what tipped the decision, whether the challenger understood the perk and whether the other players wanted to keep betting.
