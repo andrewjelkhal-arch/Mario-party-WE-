@@ -10,6 +10,8 @@ const MAX_UP = 1536
 const MAX_DOWN = 65536
 const PACE = 1.0/C.NET_HZ
 
+const Table=preload("res://network/table.gd")
+var table=Table.new()
 var peer: ENetMultiplayerPeer
 var mode = "off" # off / couch / host / client
 var lobby: Dictionary = {}
@@ -68,6 +70,7 @@ func stop() -> void:
 			peer.host.flush()
 	_dispose_peer()
 	mode="off"
+	table=Table.new()
 	lobby={}
 	seats=[]
 	game=null
@@ -126,12 +129,11 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 	port=listen_port
 	group=1
 	if online:
-		pin=Crypto.new().generate_random_bytes(4).hex_encode().to_upper()
 		_bind(ENetMultiplayerPeer.new())
 		if peer.create_server(port,C.MAX_PLAYERS+3,3)!=OK:
 			return _fail("Could not open UDP port %d. Close any other host." % port)
 		address=lan_address()
-		invite=address+":"+str(port)+"#"+pin
+		_rotate_key()
 	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"ready":false}
 	for i in count:
 		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals})
@@ -194,6 +196,11 @@ func _encode(message: Array) -> PackedByteArray:
 func _transmit(id: int,data: PackedByteArray,realtime: bool) -> void:
 	if not peer or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
 		return
+	# Disconnects can tear down ENet channels one poll before the high-level
+	# peer changes status. Never enqueue a final input on a closed channel.
+	var link=peer.get_peer(id)
+	if not link or link.get_state()!=ENetPacketPeer.STATE_CONNECTED:
+		return
 	peer.set_target_peer(id)
 	peer.transfer_channel=1 if realtime else 0
 	peer.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if realtime else MultiplayerPeer.TRANSFER_MODE_RELIABLE
@@ -235,8 +242,10 @@ func _on_lost(id: int) -> void:
 		connected=false
 
 func _release(who: int) -> void:
-	for seat in lobby.players:
+	for i in lobby.count:
+		var seat=lobby.players[i]
 		if seat.group==who:
+			table.forget(i)
 			seat.group=0
 			seat.online=false
 	for key in credentials.keys():
@@ -260,7 +269,9 @@ func _admit(id: int,p: Array) -> void:
 	if p[1]!=C.PROTOCOL:
 		_reject(id,"Both players need the same game version.")
 		return
-	if p[2]!=pin:
+	# Other admitted guests retain their private random rejoin
+	# credentials if the host rotates the invitation.
+	if p[4]=="" and p[2]!=pin:
 		_reject(id,"Incorrect room key.")
 		return
 	var requested: int=p[3]
@@ -326,6 +337,12 @@ func _host_packet(id: int,p: Array) -> void:
 		"face":
 			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
 				_face(p[1],p[2])
+		"cheer":
+			if p.size()==4 and p[1]==game_number and p[2] is int and p[3] is int and _owns(id,p[2]):
+				_publish(p[2],p[3])
+		"flag":
+			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
+				table.flag(lobby.players,p[1],p[2])
 		"choice":
 			if game and p.size()==7 and p[1] is int and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
 				if game.decide(p[2],p[3],p[4],p[5],p[6]):
@@ -359,8 +376,15 @@ func _client_packet(p: Array) -> void:
 			_fail(str(p[1]).left(120))
 		"closed":
 			_fail("The host closed the room.")
+		"cheer":
+			if connected and not lobby.is_empty() and p.size()==4 and p[1]==game_number and p[2] is int and p[3] is int and p[2]>=0 and p[2]<lobby.count:
+				table.accept(p[2],p[3],ticks)
 		"lobby":
 			if connected and p.size()==3 and p[1] is Dictionary and p[2] is int:
+				if not lobby.is_empty() and p[1].players.size()==lobby.players.size():
+					for i in lobby.count:
+						if p[1].players[i].group!=lobby.players[i].group:
+							table.forget(i)
 				lobby=p[1]
 				lobby_version=p[2]
 				serial+=1
@@ -373,6 +397,8 @@ func _client_packet(p: Array) -> void:
 				return
 			if p[1]<game_number or p[2]<last_snapshot:
 				return
+			if game_number!=p[1]:
+				table.clear()
 			game_number=p[1]
 			last_snapshot=p[2]
 			if not state.is_empty() and state.epoch==p[3].epoch and p[2]<last_frame:
@@ -503,6 +529,7 @@ func launch(seed_value: int = -1) -> void:
 	if seed_value==-1:
 		seed_value=randi()
 	game_number+=1
+	table.clear()
 	game=Match.new()
 	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice)
 	state=game.s
@@ -587,3 +614,48 @@ func snapshot_count() -> int:
 	if state.phase=="market":
 		return state.market.picks.size()
 	return state.bets.size()
+
+func _rotate_key() -> void:
+	pin=Crypto.new().generate_random_bytes(4).hex_encode().to_upper()
+	invite=address+":"+str(port)+"#"+pin
+
+func _publish(i: int,code: int) -> bool:
+	if state.is_empty() or not lobby.players[i].online or not table.accept(i,code,ticks):
+		return false
+	if mode=="host":
+		_broadcast(["cheer",game_number,i,code])
+	return true
+
+func react(i: int,code: int) -> bool:
+	if not connected or state.is_empty() or i not in seats or not table.allowed(i,code,ticks):
+		return false
+	if authority():
+		return _publish(i,code)
+	if table.accept(i,code,ticks):
+		_send(1,["cheer",game_number,i,code])
+		return true
+	return false
+
+func report(i: int) -> bool:
+	if mode!="client" or not connected or i<0 or i>=lobby.count or i in seats:
+		return false
+	if lobby.players[i].group<=1 or table.sent.has(i):
+		return false
+	_send(1,["flag",seats[0],i])
+	table.sent[i]=true
+	return true
+
+func remove_guest(i: int,expected_group: int) -> bool:
+	if mode!="host" or i<0 or i>=lobby.count:
+		return false
+	var who=lobby.players[i].group
+	if who<=1 or who!=expected_group:
+		return false
+	# Replace the entire connection, including any split-screen seats.
+	_rotate_key()
+	for id in owners.keys():
+		if owners[id]==who:
+			_on_lost(id)
+			_reject(id,"The host removed this connection.")
+	_release(who)
+	return true

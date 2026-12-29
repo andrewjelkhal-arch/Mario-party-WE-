@@ -109,7 +109,21 @@ func setup(mode: String):
 				m._after_game()
 	if args.size()>6: s.round=int(args[6])
 	app.goto("match")
-	if mode=="inspect":
+	if mode=="react":
+		app.activate("cheer")
+	elif mode=="cheers":
+		app._cheer(0,2)
+		app._cheer(1,3)
+		app.room.ticks=20
+	elif mode=="players":
+		# No sockets or personal data in presentation test scenes.
+		for j in range(locals,count):
+			app.room.lobby.players[j].group=2+(j-locals)/2
+			app.room.lobby.players[j].online=true
+		app.room.mode="host"
+		app.room.table.reports[4]=[2]
+		app.show_menu("players")
+	elif mode=="inspect":
 		app.inspection.pinned=15
 	elif mode=="transfer":
 		app.t=2.92

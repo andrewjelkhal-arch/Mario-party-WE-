@@ -58,7 +58,9 @@ func lobby() -> void:
 	var n=l.count
 	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
-	text(how_many,right+7,61,632,26,WHITE,BOLD)
+	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
+	if online:
+		button("players",Rect2(1175,34,184,48),"Players",false,true,21)
 	button("back",Rect2(1382,34,147,48),"Leave",false,true,21)
 	if online:
 		var show=room.mode=="host"
@@ -238,7 +240,7 @@ func board(s: Dictionary) -> void:
 			else:
 				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
-				text("ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
+				text("AUTO ROLL" if app.prefs.auto_roll and s.turn in app.room.seats else "ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
 				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
 				_pick(s,"roll","Roll die",x,y+428,w,true)
 			else:

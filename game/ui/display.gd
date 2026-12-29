@@ -1,4 +1,4 @@
-extends "res://ui/contest.gd"
+extends "res://ui/social.gd"
 
 func _draw() -> void:
 	if not app:
@@ -29,6 +29,7 @@ func _draw() -> void:
 					"brief","countdown","live","result":contest(s)
 					"finish":finish(s)
 					_:board(s)
+				if buttons_alive: reactions(s)
 	buttons_alive=true
 	if disconnected and app.modal=="":
 		draw_rect(ALL,SHADE)
@@ -40,6 +41,8 @@ func _draw() -> void:
 			"settings":settings()
 			"guide":guide()
 			"details":details(app.room.state)
+			"players":players()
+			"remove":remove_confirm()
 			"pause":pause_menu()
 			"quit","leave":confirm()
 	if app.message_time>0.0 and not app.message.is_empty():
@@ -133,9 +136,11 @@ func pause_menu() -> void:
 	var list=[["resume","Resume"],["details","Standings"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
 	if app.room.state.practice>=0:
 		list.remove_at(1)
+	if not offline:
+		list.insert(1,["players","Players"])
 	for k in list.size():
 		var row=list[k]
-		button(row[0],Rect2(546,296+89*k,508,63),row[1],k==0)
+		button(row[0],Rect2(546,296+(79 if list.size()>5 else 89)*k,508,63),row[1],k==0)
 
 func confirm() -> void:
 	draw_rect(ALL,Color("021021ce"))

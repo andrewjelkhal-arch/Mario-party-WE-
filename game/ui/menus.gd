@@ -164,12 +164,12 @@ func arcade() -> void:
 
 func settings() -> void:
 	bg("Settings","PREFERENCES")
-	lift(Rect2(63,218,1470,571))
-	for k in 6:
+	lift(Rect2(63,202,1470,598))
+	for k in 8:
 		var x=106+(k%2)*738
-		var y=279+(k/2)*150
-		var key=["music","fx","motion","low","hide_key","fullscreen"][k]
-		heading(["Music","Sound effects","Reduced motion","Graphics","Streamer mode","Display"][k],x,y)
+		var y=242+(k/2)*129
+		var key=["music","fx","motion","low","hide_key","fullscreen","auto_roll","reactions"][k]
+		heading(["Music","Sound effects","Reduced motion","Graphics","Streamer mode","Display","Auto roll on this device","Player reactions"][k],x,y)
 		if k<2:
 			_stepper(key,x,y+57,602,str(app.prefs[key])+"%",app.prefs[key]>0,app.prefs[key]<100)
 			valuebar(Rect2(x,y+101,602,8),app.prefs[key]*0.01,COOL)
@@ -180,8 +180,8 @@ func settings() -> void:
 			elif key=="fullscreen":
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
 			button("set_"+key,Rect2(x,y+32,604,57),value,false,true,24)
-	text("Streamer mode hides invitations on screen. Graphics changes take effect at the next scene.",108,739,1376,21,SILVER)
-	text("Music, controls and display preferences are saved on this device.",69,844,1400,22,SILVER)
+	text("Auto roll throws the die after one second. You still choose every purchase, rent challenge and bet.",108,757,1376,21,SILVER)
+	text("Streamer mode hides room invitations. Graphics settings take effect at the next scene.",69,844,1400,22,SILVER)
 
 func guide() -> void:
 	bg("How to play","FIELD GUIDE")

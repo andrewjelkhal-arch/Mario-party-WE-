@@ -12,7 +12,8 @@ const SCENES=[preload("res://view/vault.gd"),preload("res://view/board.gd"),
 const PRIMARY={"roll":"roll","buy":"buy","upgrade":"upgrade","rent":"challenge","owner":"cut"}
 const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
-var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fullscreen":false}
+var prefs={"music":61,"fx":80,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
+	"auto_roll":false,"reactions":true}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
 var reel=preload("res://replay/highlights.gd").new()
@@ -46,6 +47,12 @@ var stage=null
 var scene=-1
 var shown_game=-1
 var shown_epoch=-1
+var automatic_sent=false
+var reaction_tray=false
+var reaction_from=-1
+var subject=0
+var confirming_group=0
+var confirming_version=-1
 var test_mode=false
 
 func _ready() -> void:
@@ -207,6 +214,7 @@ func goto(next: String,focus: String="") -> void:
 	if modal=="reel": _world(-1)
 	reel.reset()
 	page=next
+	reaction_tray=false
 	modal=""
 	origin=""
 	_focus(focus)
@@ -228,9 +236,23 @@ func goto(next: String,focus: String="") -> void:
 	_sync()
 
 func show_menu(which: String,focus: String="") -> void:
-	if which in ["guide","settings","leave","quit","details"] and which!=modal:
+	if which in ["guide","settings","leave","quit","details","players"] and which!=modal:
 		origin=modal
 	modal=which
+	reaction_tray=false
+	if which=="players":
+		subject=0
+		for i in room.lobby.count:
+			if room.table.reports.has(i):
+				subject=i
+				break
+			if i not in room.seats and room.lobby.players[i].group!=0:
+				subject=i
+		focus="player"+str(subject)
+	if which=="remove":
+		focus="resume"
+		confirming_group=room.lobby.players[subject].group
+		confirming_version=room.lobby_version
 	if which=="guide":
 		guide_page=0
 	if which=="details":
@@ -268,6 +290,9 @@ func _poll_room() -> void:
 		return
 	if room.mode=="off":
 		return
+	if room.table.notice!="":
+		toast(room.table.notice)
+		room.table.notice=""
 	if page in ["lobby","waiting"] and not room.state.is_empty() and not room.lobby.is_empty():
 		goto("match")
 	elif page in ["waiting","match"] and not room.lobby.is_empty() and room.state.is_empty():
@@ -313,6 +338,8 @@ func _sync() -> void:
 		return
 	shown_game=room.game_number
 	shown_epoch=s.epoch
+	automatic_sent=false
+	reaction_tray=false
 	pad.clear()
 	audio.cue(s)
 	first=true
@@ -339,6 +366,10 @@ func _physics_process(dt: float) -> void:
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
 		for i in room.seats:
 			moves[i]=pad.sample(device(i))
+	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll":
+		var s=room.state
+		if s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
+			automatic_sent=room.choose(s.actor,s.epoch,"roll")
 	room.tick(dt,moves)
 	_poll_room()
 	_sync()
@@ -410,6 +441,13 @@ func _paste() -> void:
 		toast("No invitation on the clipboard.")
 
 func back() -> void:
+	if reaction_tray:
+		reaction_tray=false
+		return
+	if modal=="remove":
+		modal="players"
+		_focus("player"+str(subject))
+		return
 	if modal=="reel":
 		_close_reel()
 		return
@@ -462,6 +500,12 @@ func activate(id: String) -> void:
 	if id.is_empty():
 		return
 	var step=1 if id.ends_with("+") else -1
+	if id.begins_with("react") and reaction_tray:
+		_cheer(reaction_from,int(id.right(1)))
+		return
+	if id.begins_with("player") and id!="players" and modal=="players":
+		subject=int(id.trim_prefix("player"))
+		return
 	if id.begins_with("act_"):
 		_respond(id.trim_prefix("act_"))
 		return
@@ -535,6 +579,24 @@ func activate(id: String) -> void:
 			else:
 				show_menu("leave")
 		"return_title":_close()
+		"players":show_menu("players")
+		"mute":room.table.mute(subject)
+		"block":room.table.block(room.lobby.players,subject)
+		"report":room.report(subject)
+		"remove":show_menu("remove")
+		"remove_now":
+			if modal!="remove": return
+			back()
+			if confirming_version==room.lobby_version and room.remove_guest(subject,confirming_group):
+				toast("Device removed. The private invite has changed.")
+			else:
+				toast("The roster changed. Check the current seats.")
+		"cheer":
+			reaction_tray=not reaction_tray
+			if reaction_from not in room.seats:
+				reaction_from=room.seats.front()
+		"from":
+			reaction_from=room.seats[(room.seats.find(reaction_from)+1)%room.seats.size()]
 		"details":show_menu("details")
 		"pause":show_menu("pause")
 		"back","cancel","resume":back()
@@ -580,6 +642,14 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
 		inspection.cycle(room.state,1 if e.keycode==KEY_BRACKETRIGHT else -1)
 		return true
+	if page=="match" and modal=="" and prefs.reactions and not e.echo:
+		for k in 2:
+			var code=room.table.KEYS[k].find(e.keycode)
+			if code>=0:
+				var idx=devices.find(-2+k)
+				if idx<0 and k==0: idx=0
+				if idx>=0 and idx<room.seats.size(): _cheer(room.seats[idx],code)
+				return true
 	if e.keycode==KEY_F8 and page=="match" and modal=="" and room.state.get("phase")=="live" and not e.echo:
 		if reel.mark():
 			toast("Bookmarked for the highlight reel.")
@@ -634,6 +704,13 @@ func _input(e: InputEvent) -> void:
 			back()
 		return
 	if e is InputEventKey and _key_input(e):
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X and modal=="" and page=="match":
+		var idx=devices.find(e.device)
+		if idx>=0 and idx<room.seats.size():
+			var dir=pad.sample(e.device).dir
+			var code=0 if dir.length()<0.4 or dir.y< -0.5 else 1 if dir.x>0.5 else 2 if dir.y>0.5 else 3
+			_cheer(room.seats[idx],code)
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_Y and modal=="" and room.state.get("phase")=="live":
 		if reel.mark():
@@ -745,3 +822,11 @@ func _project(delta: float) -> void:
 	if ui.use_mouse and not movie_mode:
 		ui.hover=ui.point_id(get_viewport().get_mouse_position())
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW)
+
+func _cheer(i: int,code: int) -> void:
+	if not prefs.reactions or not (inspection.in_board or room.state.get("phase")=="live"):
+		return
+	if room.react(i,code):
+		reaction_from=i
+		reaction_tray=false
+		audio.play("tap",0.44,1.26)

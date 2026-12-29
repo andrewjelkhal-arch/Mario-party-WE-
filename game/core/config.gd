@@ -50,6 +50,9 @@ const EVENT_TEAM = 65
 const EVENT_CHARITY = 35
 
 const ROLL_SECONDS = 6.0
+const AUTO_ROLL_SECONDS = 1.0
+const MIN_MARKET_WINDOW = 1.6
+const BOT_TIME_VARIATION = 0.55
 const DECISION_SECONDS = 10.0
 const BET_SECONDS = 10.0
 const SIDE_SECONDS = 7.0
@@ -72,7 +75,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 2
+const PROTOCOL = 3
 
 const CAST = ["Hampton", "Vix", "Cash", "Pip", "Chomp", "Penny", "Rocco", "Gus"]
 const ROLES = ["Chief of Beef", "Risk & Reward", "Tax Evasion", "Growth Hacker",

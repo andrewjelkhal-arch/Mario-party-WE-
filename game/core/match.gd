@@ -49,7 +49,7 @@ func _stage(phase: String, duration: float, actor: int = -1) -> void:
 	s.epoch += 1
 	decisive_at.clear()
 	for i in s.seats.size():
-		decisive_at[i] = C.BOT_TIME + rng.randf_range(0.0,0.55)
+		decisive_at[i] = C.BOT_TIME + rng.randf_range(0.0,C.BOT_TIME_VARIATION)
 
 func _log(entry: String) -> void:
 	s.log.push_front(entry)
@@ -508,7 +508,7 @@ func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 				if s.timer<=0 or (bot and age>=decisive_at[i]):
 					_pick(i,bot)
 			var answered=s.bets.size() if wager else s.market.picks.size()
-			if s.timer<=0 or (answered>=s.seats.size() and age>1.6):
+			if s.timer<=0 or (answered>=s.seats.size() and age>C.MIN_MARKET_WINDOW):
 				if wager:
 					_brief()
 				else:
