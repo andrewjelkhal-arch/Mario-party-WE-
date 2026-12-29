@@ -104,7 +104,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color
  <div class="row hero">
   <div><div class="eyebrow">Bullion Bay &nbsp; / &nbsp; First playtest</div>
    <h1>Would they play again?</h1>
-   <p>Log five sessions with real players. Let the group speak first. Record what they asked for before bringing up a rematch.</p>
+   <p>Log the first match of five groups of two or more people. Let them ask for a rematch first. For the time check, play 12 rounds with eight people throughout.</p>
   </div>
   <div class="actions"><label class="file">Import reports<input type="file" id="import" accept=".json,application/json" multiple></label><button id="manual">Add by hand</button></div>
  </div>
@@ -141,7 +141,8 @@ let data=[]
 function parse(raw){
  if(!raw||raw.schema!==schema||raw.automated!==false||!/^[0-9a-f]{16}$/.test(raw.code))return null
  if(!/^\d{4}-\d\d-\d\d$/.test(raw.day)||!int(raw.wall_s)||!raw.wall_s||!int(raw.seats)||raw.seats<2||raw.seats>8)return null
- if(!int(raw.human_seats)||raw.human_seats<1||raw.human_seats>raw.seats||!int(raw.rounds)||raw.rounds>15||raw.rounds<1)return null
+ if(!int(raw.human_seats)||raw.human_seats<1||raw.human_seats>raw.seats||![4,8,12,15].includes(raw.rounds))return null
+ if(raw.duo===true&&![4,6,8].includes(raw.seats))return null
  const report={schema,code:raw.code,day:raw.day,automated:false,human_seats:raw.human_seats,seats:raw.seats,
   rounds:raw.rounds,duo:raw.duo===true,wall_s:raw.wall_s,online:raw.online===true,version:clampText(raw.version).slice(0,36),manual:raw.manual===true}
  if(!report.manual){
@@ -151,6 +152,16 @@ function parse(raw){
   }
   if(report.cut+report.rig!==report.duels||!Array.isArray(raw.round_times)||raw.round_times.length!==report.rounds||!raw.round_times.every(nonnegative))return null
   report.round_times=raw.round_times
+  for(const key of ['human_min','human_finish','seat_interruptions','lineup_changes','auctions','sold','shared_wins']){
+   if(raw[key]===undefined)continue
+   if(!int(raw[key])||(['human_min','human_finish'].includes(key)&&raw[key]>raw.seats))return null
+   report[key]=raw[key]
+  }
+  if(report.sold>report.auctions||report.human_min>report.human_seats||report.human_min>report.human_finish)return null
+  if(typeof raw.fast_bots==='boolean')report.fast_bots=raw.fast_bots
+  if(typeof raw.bot_skill==='string')report.bot_skill=clampText(raw.bot_skill).slice(0,24)
+  if(Array.isArray(raw.specials)&&raw.specials.length===3&&raw.specials.every(int))report.specials=raw.specials
+  if(Array.isArray(raw.games)&&raw.games.length===3&&raw.games.every(int))report.games=raw.games
  }
  let row={report}
  for(let k of noteKeys)row[k]=''
@@ -169,10 +180,13 @@ function persist(){
  catch{notify('Local storage is unavailable. Export the log before closing this page.')}
 }
 const complete=e=>Boolean(e.again&&e.moment&&(e.moment==='no'||e.story.trim()))
+const isGroup=r=>r.human_seats>=2&&(r.human_finish??r.human_seats)>=2
+const timing=r=>r.human_seats===8&&r.rounds===12&&(r.manual||(r.human_min===8&&r.human_finish===8&&!r.seat_interruptions&&!r.lineup_changes&&!r.fast_bots))
+const groups=()=>data.filter(e=>isGroup(e.report)).slice(0,5)
 function stats(){
- const observed=data.slice(0,5), ready=observed.filter(complete)
+ const observed=groups(), ready=observed.filter(complete)
  const yes=ready.filter(e=>e.again==='yes'), clips=ready.filter(e=>e.moment==='yes')
- const times=data.filter(e=>e.report.human_seats===8).map(e=>e.report.wall_s)
+ const times=data.filter(e=>timing(e.report)).map(e=>e.report.wall_s)
  const longest=times.length?Math.max(...times):null
  const final=ready.length===5
  const good=final&&yes.length>=3&&clips.length===5&&longest!==null&&longest<=2700
@@ -184,19 +198,30 @@ function stats(){
  id('metrics').innerHTML=metric('Completed notes',ready.length+' / 5','Real group sessions',final?'ready':'',bar())+
   metric('Asked for more',yes.length+' / 5','At least 3 unprompted',yes.length>=3?'ready':final?'miss':'',bar('again'))+
   metric('Memorable plays',clips.length+' / 5','One in every session',clips.length===5?'ready':final?'miss':'',bar('moment'))+
-  metric('Slowest full table',longest!==null?secs(longest):'—','8 people · 45 min limit',longest===null?'':longest>2700?'miss':'ready')
+  metric('Slowest full table',longest!==null?secs(longest):'—','8 people · 12 rounds · 45 min',longest===null?'':longest>2700?'miss':'ready')
  const fail=final&&(yes.length<3||clips.length<5||longest>2700)
  const line=good?['Target met','Review the five observations with the founder before expanding the game.']:
  fail?['Needs a revision','Check the rough spots below. Make one focused change, then retest the core loop.']:
- final?['Time check pending','Test with eight people at once to verify the match length.']:
- ['In progress',observed.length===0?'Start with a completed board match. Practice sessions and test fixtures do not count.':'Fill in both observations and describe each memorable play. The scorecard uses your first five sessions.']
+ final?['Time check pending','Record 12 rounds with all eight people present throughout. Enter older matches by hand if attendance is missing.']:
+ ['In progress',observed.length===0?'Start with a completed board match. Practice sessions and test fixtures do not count.':'Fill in both observations and describe each memorable play. The scorecard uses your first five group sessions. Solo runs stay separate.']
  id('status').innerHTML='<strong>'+line[0]+'</strong><span>'+line[1]+'</span>'
- id('manual').textContent=data.length>=5?'Add full-table time':'Add by hand'
+ id('manual').textContent=observed.length===5?'Add time check':'Add by hand'
  id('manual').disabled=data.length>=50
  id('save').disabled=!data.length
 }
 function rowHTML(e,index){
- const r=e.report, fixed=!r.manual, notes=index<5
+ const r=e.report, fixed=!r.manual, notes=groups().includes(e)
+ const counted=timing(r)
+ const role=notes?'Group '+(groups().indexOf(e)+1)+' of 5':!isGroup(r)?'Solo or incomplete group':counted?'Time check':'Extra session'
+ const timingCopy=counted?'Counts toward the 45-minute limit.':r.human_seats!==8?'Time check needs eight people.':r.rounds!==12?'Time check needs 12 rounds.':r.human_min===undefined?'Attendance is missing from this report.':'Eight uninterrupted seats are required for the time check.'
+ const context=[role,timingCopy]
+ if(fixed&&r.human_min!==undefined)context.push('Players at start, minimum and finish · '+[r.human_seats,r.human_min,r.human_finish??'—'].join(' / '))
+ if(r.lineup_changes)context.push('Seat changes · '+r.lineup_changes)
+ if(r.seat_interruptions)context.push('Seat interruptions · '+r.seat_interruptions)
+ if(r.bot_skill&&r.human_seats<r.seats)context.push(escapeText(r.bot_skill)+' bots'+(r.fast_bots?' · 2× board turns':''))
+ if(r.auctions)context.push('Lots sold at auction · '+(r.sold??0)+' / '+r.auctions)
+ if(r.specials)context.push('New objectives · '+r.specials.reduce((a,b)=>a+b,0))
+ if(r.shared_wins)context.push('Tied contests · '+r.shared_wins)
  const buttonText=complete(e)?'Notes saved':'Needs notes'
  const tag=r.human_seats+(r.human_seats===1?' person':' people')+(r.seats>r.human_seats?' + '+(r.seats-r.human_seats)+' bots':'')
  const chart=fixed?'<div class="mini">'+
@@ -211,10 +236,10 @@ function rowHTML(e,index){
  return '<details class="entry" data-i="'+index+'"><summary><div class="num">'+String(index+1).padStart(2,'0')+'</div>'+
   '<div><b>'+tag+'</b><p>'+escapeText(r.day)+' &nbsp;·&nbsp; '+(r.duo?'Duos':'Free for all')+' &nbsp;·&nbsp; '+r.rounds+' rounds</p></div>'+
   '<div class="extra"><small>'+(r.online?'Online':'Local')+'</small><p>'+(fixed?'Playtest '+escapeText(r.version):'Handwritten log')+'</p></div>'+
-  '<div class="clock"><small>Elapsed</small><br><b class="'+(r.human_seats===8&&r.wall_s>2700?'miss':'')+'">'+secs(r.wall_s)+'</b></div>'+
-  '<small class="extra label">'+(notes?buttonText:'Timing only')+'</small><b class="arrow" aria-hidden="true">›</b></summary>'+
-  '<div class="report">'+chart+(notes?'<div class="form">'+choice('again','Asked for another game without prompting?')+choice('moment','Was there a moment worth sharing?')+
-   area('story','What happened?','Round, reaction and the play that caused it')+area('issue','What got in the way?','A wait, confusing control or unclear payout')+'</div>':'<p>Extra full-table check. This time counts toward the 45-minute limit.</p>')+
+  '<div class="clock"><small>Elapsed</small><br><b class="'+(counted&&r.wall_s>2700?'miss':'')+'">'+secs(r.wall_s)+'</b></div>'+
+  '<small class="extra label">'+(notes?buttonText:counted?'Timing only':'Reference')+'</small><b class="arrow" aria-hidden="true">›</b></summary>'+
+  '<div class="report"><p class="hint">'+context.join(' &nbsp; / &nbsp; ')+'</p>'+chart+(notes?'<div class="form">'+choice('again','Asked for another game without prompting?')+choice('moment','Was there a moment worth sharing?')+
+   area('story','What happened?','Round, reaction and the play that caused it')+area('issue','What got in the way?','A wait, confusing control or unclear payout')+'</div>':'<p>Kept for reference outside the five group observations.</p>')+
   '<div class="row"><button class="ghost danger" data-remove>Remove entry</button><button data-done>Done</button></div></div></details>'
 }
 function draw(open=-1){
@@ -225,7 +250,6 @@ function draw(open=-1){
 function insert(item){
  if(!item)return 'invalid'
  if(data.some(e=>e.report.code===item.report.code))return 'duplicate'
- if(data.length>=5&&item.report.human_seats!==8)return 'full'
  if(data.length>=50)return 'full'
  data.push(item)
  return 'ok'
@@ -259,7 +283,7 @@ async function importFiles(files){
    for(const item of items)results[insert(item)]++
   }catch{results.invalid++}
  }
- notify([results.ok+' imported',results.duplicate?results.duplicate+' duplicates skipped':'',results.invalid?results.invalid+' invalid or automated reports skipped':'',results.full?'After five sessions, only full eight-person time checks can be added.':''].filter(Boolean).join('   ·   '))
+ notify([results.ok+' imported',results.duplicate?results.duplicate+' duplicates skipped':'',results.invalid?results.invalid+' invalid or automated reports skipped':'',results.full?'The log holds up to 50 entries. Export a copy before clearing space.':''].filter(Boolean).join('   ·   '))
  persist()
  draw(results.ok?first:-1)
 }
@@ -283,15 +307,15 @@ id('save').onclick=()=>{
 id('print').onclick=()=>{document.querySelectorAll('.entry').forEach(d=>d.open=true);window.print()}
 id('manual').onclick=()=>{
  if(id('add')){id('add').remove();return}
- const times=data.length>=5
+ const times=groups().length===5
  const panel=document.createElement('div')
  panel.className='entry'
  panel.id='add'
  panel.innerHTML='<form class="report"><div class="form">'+
-  '<label><span>People playing</span><input name="humans" type="number" min="'+(times?8:1)+'" max="8" value="'+(times?8:4)+'" required></label>'+
+  '<label><span>People playing throughout</span><input name="humans" type="number" min="'+(times?8:1)+'" max="8" value="'+(times?8:4)+'" required></label>'+
   '<label><span>Bot seats</span><input name="bots" type="number" min="0" max="7" value="0" required></label>'+
   '<label><span>Time to results · mm:ss</span><input name="elapsed" placeholder="37:42" pattern="[0-9]{1,3}:[0-5][0-9]" required></label>'+
-  '<label><span>Rounds</span><select name="rounds"><option>4</option><option>8</option><option selected>12</option><option>15</option></select></label>'+
+  '<label><span>Rounds</span><select name="rounds">'+(times?'<option>12</option>':'<option>4</option><option>8</option><option selected>12</option><option>15</option>')+'</select></label>'+
   '<label><span>Mode</span><select name="duo"><option value="0">Free for all</option><option value="1">Duos</option></select></label>'+
   '<label><span>Room</span><select name="online"><option value="0">Couch</option><option value="1">Online</option></select></label></div>'+
   '<div class="row"><button type="button" id="cancel">Cancel</button><small id="problem" class="miss" role="alert"></small><button class="primary">Add session</button></div></form>'
@@ -310,7 +334,7 @@ id('manual').onclick=()=>{
   if(added!=='ok'){id('problem').textContent='Check the numbers.';return}
   persist()
   draw(data.length-1)
-  notify('Added a session. Record observations below.')
+  notify(times?'Added the full-table time.':+v.humans>=2?'Added a group session. Record observations below.':'Saved as a solo run. It stays outside the five group sessions.')
  }
 }
 try{
