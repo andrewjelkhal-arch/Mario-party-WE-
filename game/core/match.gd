@@ -37,7 +37,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
-		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
+		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
 		venues[practice]=int(alternate)
 		_finale(practice)
@@ -165,9 +165,23 @@ func _civic(index: int) -> void:
 			s.market={"picks":{},"dice":[],"high":false,"won":[]}
 			_stage("market",C.SIDE_SECONDS)
 		24:
-			var i = B.standing(s).back().seat
+			var i = _targets().back()
 			B.credit(s,i,C.BAILOUT)
 			_news("Too small to fail","%s gets a %d bailout for impeccable losses." % [s.seats[i].name,C.BAILOUT])
+
+# Draw fairly among tied wallets, without disturbing the on-screen order.
+# Never give both ends of the same transfer to one wallet.
+func _targets() -> Array:
+	var rows=B.standing(s)
+	var rich=[]
+	var poor=[]
+	for entry in rows:
+		if entry.rank==1: rich.append(entry.seat)
+		if entry.worth==rows.back().worth: poor.append(entry.seat)
+	_shuffle(rich)
+	poor.erase(rich.front())
+	_shuffle(poor)
+	return [rich.front(),poor.front()]
 
 func _event() -> void:
 	if deck.is_empty():
@@ -182,8 +196,9 @@ func _event() -> void:
 	var name = s.seats[i].name
 	var body = ""
 	var places = B.standing(s)
-	var top = places.front().seat
-	var last = places.back().seat
+	var targets=_targets() if event in [0,4,5] else []
+	var top=targets[0] if targets else -1
+	var last=targets[1] if targets else -1
 	match event:
 		0:
 			var amount = B.debit(s,top,B.account(s,top).cash*C.EVENT_CRASH_PCT/100)
@@ -253,7 +268,7 @@ func _market_result() -> void:
 func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 	s.contract = {"owner":owner,"lot":lot,"amount":amount,"guest":s.turn,
 		"featured":not s.spotlight,"sponsored":sponsored,"cut":B.cut(s,lot),
-		"bounty":B.same(s,B.standing(s)[0].seat,owner)}
+		"bounty":B.same(s,B.sole_leader(s),owner)}
 
 func _pay() -> void:
 	var deal = s.contract
@@ -465,7 +480,8 @@ func _resolve() -> void:
 
 func _after_game() -> void:
 	if s.practice>=0 or (s.contest.finale and s.round==s.rounds):
-		s.winner = s.finalists.front() if s.practice>=0 else B.standing(s).front().seat
+		s.champions=s.finalists.duplicate() if s.practice>=0 else B.champions(s)
+		s.winner=s.champions.front()
 		_stage("finish",0)
 		return
 	if s.contest.finale:

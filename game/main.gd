@@ -46,6 +46,8 @@ var arrange_version=-1
 var latest_device=-2
 var before_lesson={}
 var sheet=0
+var medal_page=-1
+var finish_time=0.0
 var history_view=false
 var history_round=0
 var history_single=false
@@ -458,10 +460,11 @@ func _sync() -> void:
 	project_index=0
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
+		medal_page=-1
+		finish_time=t
 		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.manages() else "exit")
 		_world(0)
-		var winners=s.finalists if s.practice>=0 else [s.winner,s.winner+1] if s.duo else [s.winner]
-		stage.show_cast(winners.map(func(i):return s.seats[i].face),true)
+		stage.show_cast(s.champions.map(func(i):return s.seats[i].face),true)
 	elif s.phase in ["brief","countdown","live","result"]:
 		_world(2+s.contest.game)
 	else:
@@ -757,6 +760,9 @@ func activate(id: String) -> void:
 		"open_stats":
 			if session.path!="" and OS.shell_open(session.path.get_base_dir())!=OK:
 				toast(session.path.get_base_dir())
+		"medals":
+			if medal_page<0: medal_page=0 if prefs.motion else floori((t-finish_time)/5.5)
+			medal_page+=1
 		"moments":_watch(0)
 		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
 		"replay_cut":_watch(reel.selected)

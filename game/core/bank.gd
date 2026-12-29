@@ -55,7 +55,23 @@ static func standing(s: Dictionary) -> Array:
 		var i = holder(s,t)
 		rows.append({"seat":i, "worth":worth(s,i)})
 	rows.sort_custom(func(a,b): return a.worth > b.worth or (a.worth == b.worth and a.seat < b.seat))
+	for j in rows.size():
+		rows[j].rank=rows[j-1].rank if j and rows[j].worth==rows[j-1].worth else j+1
 	return rows
+
+## A stable row order makes the standings legible. It must never turn the
+## first seat at a tied table into a target or an automatic match winner.
+static func sole_leader(s: Dictionary) -> int:
+	var rows=standing(s)
+	return rows.front().seat if rows[1].rank!=1 else -1
+
+static func champions(s: Dictionary) -> Array:
+	var seats=[]
+	for entry in standing(s):
+		if entry.rank!=1: break
+		seats.append(entry.seat)
+		if s.duo: seats.append(entry.seat+1)
+	return seats
 
 static func portfolio(s: Dictionary, seat: int) -> Array:
 	var indices = []

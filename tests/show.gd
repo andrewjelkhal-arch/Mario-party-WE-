@@ -113,6 +113,14 @@ func setup(mode: String):
 					B.upgrade(s,i,i*4+1,true)
 			s.round=5
 		match mode:
+			"tie","draw":
+				s.round=s.rounds
+				s.contest={"finale":true}
+				for who in s.accounts.size():
+					var i=B.holder(s,who)
+					s.accounts[who].cash+=3600-B.worth(s,i)
+					if mode=="draw" and who>1: s.accounts[who].cash-=400+who
+				m._after_game()
 			"permit","built":
 				s.round=C.PERMIT_ROUNDS[0]
 				B.buy(s,0,3)

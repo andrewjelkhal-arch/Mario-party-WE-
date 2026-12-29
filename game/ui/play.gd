@@ -182,7 +182,7 @@ func board_scores(s: Dictionary) -> void:
 	var n=s.seats.size()
 	var width=minf(278,1546.0/n)
 	var start=(1600.0-width*n)*0.5
-	var top=B.standing(s)[0].seat
+	var top=B.sole_leader(s)
 	fade(Rect2(0,770,1600,130),Color("02162900"),Color("021429cb"),true)
 	for i in n:
 		var x=start+i*width
@@ -319,7 +319,7 @@ func board(s: Dictionary) -> void:
 				var due=mini(d.amount,B.account(s,d.guest).cash)
 				_pick(s,"pay",("Pay rent   " if due==d.amount else "Pay last   ")+amount(due),x,y+449,w,false)
 			else:
-				text(("VS "+guest+"    •    RENT "+amount(d.amount)+"    ×2   "+cost).to_upper(),a,by,bw,19,HOT,BOLD)
+				text((guest+"    •    RENT "+amount(d.amount)+"   ×2 = "+cost).to_upper(),a,by,bw,19,HOT,BOLD)
 				text(C.TITLES[d.game].to_upper(),a,by+45,bw,44,WHITE,BIG)
 				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+97,bw,21,SILVER)
 				paragraph("Rig   /   "+C.PERKS[d.game],a,by+164,bw,21,COOL)
@@ -406,7 +406,11 @@ func wagering(s: Dictionary) -> void:
 	text("%d / %d decided"%[audience,s.seats.size()],965,236,537,21,SILVER,BOLD,R)
 	if side:
 		for k in 3:
-			die(Vector2(1042+k*97,111),[4,6,1][k],67,WHITE,BLACK,(k-1)*0.115)
+			draw_set_transform(Vector2(1042+k*97,111),(k-1)*0.115)
+			panel(Rect2(-33,-30,66,66),Color("bda98a"),13)
+			panel(Rect2(-33,-33,66,66),WHITE,13)
+			text("?",-30,-2,60,50,BLACK,BIG,M)
+			draw_set_transform(Vector2.ZERO)
 	else:
 		text("BETTING POOL",967,73,340,19,COOL,BOLD)
 		coin(Vector2(994,132),25)

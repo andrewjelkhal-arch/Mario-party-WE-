@@ -73,5 +73,6 @@ func _after_game() -> void:
 	_complete()
 
 func _complete() -> void:
+	s.champions=[0]
 	s.winner=0
 	_stage("finish",0)

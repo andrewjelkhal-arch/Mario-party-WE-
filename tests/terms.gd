@@ -17,6 +17,7 @@ func check(ok: bool,what: String) -> void:
 func _initialize() -> void:
 	tickets()
 	accounting()
+	tied_tables()
 	if failed==0: print("PASS terms / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -99,3 +100,32 @@ func accounting() -> void:
 		check(after==before+maxi(0,floor_fee-res.fee),"conservation including credit and fee top-ups")
 		for i in quotes:
 			check(quotes[i].profit==res.net[i] and quotes[i].voided==res.voided,"settled quote")
+
+func tied_tables() -> void:
+	for pair in [true,false]:
+		var room=Room.new()
+		room.open(8,1,pair,4,-1)
+		room.launch(73631)
+		var m=room.game
+		var s=room.state
+		check(B.sole_leader(s)<0,"no leader at kickoff")
+		s.turn=2
+		m._contract(0,-1,65,true)
+		check(not s.contract.bounty,"no free bounty at kickoff")
+		var sampled={}
+		for run in 160:
+			var pick=m._targets()
+			check(not B.same(s,pick[0],pick[1]),"two distinct wallets for a tie")
+			sampled[pick[0]]=true
+		check(sampled.size()==s.accounts.size(),"event can pick any of the tied wallets")
+		B.credit(s,0,1)
+		m._contract(1 if pair else 0,-1,65,true)
+		check(s.contract.bounty,"bounty includes both members of leading team")
+		B.credit(s,2,1)
+		var rows=B.standing(s)
+		check(rows[0].rank==1 and rows[1].rank==1 and rows[2].rank==3,"competition rank")
+		s.round=s.rounds
+		s.contest={"finale":true}
+		m._after_game()
+		check(s.phase=="finish" and s.champions==([0,1,2,3] if pair else [0,2]),"all tied winners celebrated")
+		room.stop()

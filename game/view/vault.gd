@@ -7,6 +7,7 @@ const C=preload("res://core/config.gd")
 const X=-2.47
 var reduced=false
 var figures=[]
+var riser: Node3D
 var displaying=[]
 var carousel: Node3D
 var dial: Node3D
@@ -52,6 +53,12 @@ func build(_s: Dictionary, shadows: bool=true) -> void:
 	S.shade(vault,Vector3(X,0.01,0.31),1.75,0.85,0.50)
 	S.batch(vault)
 	carousel=S.group(self,Vector3(X,0.0,0.32))
+	riser=S.group(carousel,Vector3(0,1.322,-0.48))
+	S.box(riser,Vector3.ZERO,Vector3(3.51,0.14,0.86),"103147",0.05)
+	S.box(riser,Vector3.UP*0.085,Vector3(3.55,0.043,0.89),"ffbd3c",0.017,"gold")
+	for dx in [-1.34,1.34]:
+		S.box(riser,Vector3(dx,-0.69,-0.27),Vector3(0.15,1.35,0.18),"b98135",0.02,"gold")
+	riser.visible=false
 	for k in 52:
 		var col=["ffb638","ffe17d","ff6959","4cdec7","eff5fa"][k%5]
 		var confetti=S.box(self,Vector3.ZERO,Vector3(0.082,0.138,0.01),col,0,"lit")
@@ -62,6 +69,7 @@ func show_cast(ids: Array,cheer: bool) -> void:
 	if displaying==ids and celebration==cheer:
 		return
 	displaying=ids.duplicate()
+	riser.visible=ids.size()>4
 	celebration=cheer
 	age=0.0
 	for figure in figures:
@@ -71,7 +79,15 @@ func show_cast(ids: Array,cheer: bool) -> void:
 		var figure=Actor.new()
 		carousel.add_child(figure)
 		figure.build(ids[k],true)
-		if ids.size()>1:
+		if ids.size()>2:
+			var columns=ceili(ids.size()/2.0) if ids.size()>4 else ids.size()
+			var back=k>=columns
+			var n=ids.size()-columns if back else columns
+			var size=minf(0.57,1.74/columns)
+			var left=(k%columns-(n-1)*0.5)*size*1.82
+			figure.scale=Vector3.ONE*size
+			figure.position=Vector3(left,1.43 if back else (0.03 if ids.size()>4 else 0.34),-0.48 if back else 0.44)
+		elif ids.size()>1:
 			figure.scale=Vector3.ONE*0.79
 			figure.position=Vector3((k-0.5)*1.294,0.18,0.04 if k==0 else -0.22)
 		figures.append(figure)
@@ -79,11 +95,11 @@ func show_cast(ids: Array,cheer: bool) -> void:
 func refresh(_s: Dictionary,t: float,dt: float) -> void:
 	age+=dt
 	var wave=0.0 if reduced else sin(t*0.83)
-	carousel.rotation.y=0.13+0.309*wave-(0.0 if reduced else 1.08*exp(-age*11))
+	carousel.rotation.y=0.06*wave if figures.size()>2 else 0.13+0.309*wave-(0.0 if reduced else 1.08*exp(-age*11))
 	dial.rotation.z=0.0 if reduced else 0.2*sin(t*0.217)
 	for k in figures.size():
 		var figure=figures[k]
-		figure.rotation.y=0.16-k*0.47
+		figure.rotation.y=-figure.position.x*0.21 if figures.size()>2 else 0.16-k*0.47
 		var cheer=0.0 if reduced else (0.77 if celebration else 0.54*exp(-age*1.815))
 		figure.pose(t+0.31*k,0.0,0.0,0.0,cheer)
 	for k in loot.size():

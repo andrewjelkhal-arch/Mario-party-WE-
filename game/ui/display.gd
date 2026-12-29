@@ -60,25 +60,19 @@ func awards(s: Dictionary) -> Array:
 		["correct","Sharpest call"],
 		["kos","Most knockouts"],["rent","Rent collected"],["wins","Most wins"]]
 	var medals=[]
+	prize_names.append(["lots","Property baron"])
 	for pair in prize_names:
-		var best=-1
+		var people=[]
 		var top=0
 		for i in s.seats.size():
-			var n=s.seats[i][pair[0]]
+			var n=B.portfolio(s,i).size() if pair[0]=="lots" else s.seats[i][pair[0]]
 			if n>top:
 				top=n
-				best=i
-		if best>=0:
-			medals.append([pair[1],best,amount(top)])
-	var deals=0
-	var owner=0
-	for i in s.seats.size():
-		var n=B.portfolio(s,i).size()
-		if n>deals:
-			deals=n
-			owner=i
-	if deals>0:
-		medals.append(["Property baron",owner,str(deals)])
+				people.clear()
+			if n>0 and n==top:
+				people.append(i)
+		if not people.is_empty():
+			medals.append([pair[1],people,amount(top)])
 	return medals
 
 func finish(s: Dictionary) -> void:
@@ -88,6 +82,9 @@ func finish(s: Dictionary) -> void:
 	var practice=s.practice>=0
 	var name_text=side_name(s,s.settlement.winner) if practice else team(s,s.winner)
 	var subtitle=C.TITLES[s.practice] if practice else amount(B.worth(s,s.winner))+" net worth"
+	if not practice and s.champions.size()>(2 if s.duo else 1):
+		name_text="Shared win!"
+		subtitle=amount(B.worth(s,s.winner))+" net worth each"
 	vault_title("Closing bell" if not practice else "Winner","FINAL RESULT" if not practice else "PRACTICE")
 	cast_title(name_text,subtitle,true)
 	var x=695
@@ -106,30 +103,42 @@ func finish(s: Dictionary) -> void:
 			var i=ranking[k].seat
 			var y=110+h*k
 			var center=y+(h-6)*0.5
-			panel(Rect2(x,y,w,h-6),TOP if k==0 else NAVY,12,2,GOLD if k==0 else STROKE)
-			text(str(k+1),x+12,center,45,23,GOLD if k==0 else SILVER,BOLD,M)
+			var first=ranking[k].rank==1
+			panel(Rect2(x,y,w,h-6),TOP if first else NAVY,12,2,GOLD if first else STROKE)
+			text(str(ranking[k].rank),x+12,center,45,23,GOLD if first else SILVER,BOLD,M)
 			avatar(s.seats[i].face,i,Vector2(x+91,center),22)
 			if s.duo:
 				avatar(s.seats[i+1].face,i+1,Vector2(x+137,center),22)
 			var left=177 if s.duo else 141
 			text(team(s,i),x+left,center-2,316,24,WHITE,BOLD)
 			var number=B.portfolio(s,i).size()
-			text(str(number)+" lots",x+507,center-1,120,20,SILVER,BODY)
-			text(amount(ranking[k].worth),x+650,center-2,167,27,GOLD if k==0 else WHITE,BOLD,R)
+			text("1 lot" if number==1 else str(number)+" lots",x+507,center-1,120,20,SILVER,BODY)
+			text(amount(ranking[k].worth),x+650,center-2,167,27,GOLD if first else WHITE,BOLD,R)
 		var medals=awards(s)
-		# Rotate pages to show every earned award, including spectator calls.
-		var pages=ceili(medals.size()/3.0)
-		var offset=(floori(t/4.7)%maxi(1,pages))*3
-		if app.prefs.motion: offset=0
+		# Manual paging also exposes every award when motion is reduced.
+		var pages=maxi(1,ceili(medals.size()/3.0))
+		var which=app.medal_page if app.medal_page>=0 else (0 if app.prefs.motion else floori((t-app.finish_time)/5.5))
+		var offset=posmod(which,pages)*3
+		if pages>1:
+			button("medals",Rect2(1263,840,270,44),"Awards    %d / %d"%[1+offset/3,pages],false,true,19,GOLD,true)
 		for k in mini(3,medals.size()-offset):
 			var item=medals[k+offset]
 			var left=x+k*285
-			var i=item[1]
-			lift(Rect2(left,596,271,121),NAVY,15,pc(i),4)
-			text(item[0].to_upper(),left+18,625,241,18,pc(i),BOLD)
-			avatar(s.seats[i].face,i,Vector2(left+45,674),24)
-			text(s.seats[i].name,left+88,655,162,20,WHITE,BOLD)
-			text(item[2],left+88,686,155,24,GOLD,BOLD)
+			var people=item[1]
+			var i=people.front()
+			var color=GOLD if people.size()>1 else pc(i)
+			lift(Rect2(left,596,271,121),NAVY,15,color,4)
+			text(item[0].to_upper(),left+18,625,241,18,color,BOLD)
+			if people.size()==1:
+				avatar(s.seats[i].face,i,Vector2(left+45,674),24)
+				text(s.seats[i].name,left+88,655,162,20,WHITE,BOLD)
+				text(item[2],left+88,686,155,24,GOLD,BOLD)
+			else:
+				var step=minf(39,129.0/(people.size()-1))
+				for j in people.size():
+					var who=people[j]
+					avatar(s.seats[who].face,who,Vector2(left+36+step*j,674),mini(21,roundi(step*0.47)))
+				text(item[2],left+172,674,83,22,GOLD,BOLD,R)
 	if not app.reel.collection.is_empty():
 		var count=app.reel.collection.size()
 		var suffix=" clip" if count==1 else " clips"
@@ -146,7 +155,7 @@ func finish(s: Dictionary) -> void:
 	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
 	button("exit",Rect2(x+531,762,311,71),label)
 	if not practice:
-		text("Cash + real estate + upgrades − debt",x+5,865,811,19,SILVER,BODY,M)
+		text("Cash + real estate + upgrades − debt",x+5,865,544,19,SILVER,BODY,M)
 
 func pause_menu() -> void:
 	draw_rect(ALL,Color("041229b9"))
@@ -207,7 +216,7 @@ func details(s: Dictionary) -> void:
 		var chosen=B.same(s,app.sheet,i)
 		var hot=hit("sheet"+str(i),box)
 		panel(box,TOP if hot or chosen else TILE,13,2,GOLD if chosen else STROKE)
-		text(str(k+1),left+11,y+33,45,23,SILVER,BOLD,M)
+		text(str(entry.rank),left+11,y+33,45,23,SILVER,BOLD,M)
 		avatar(s.seats[i].face,i,Vector2(left+87,y+34),26)
 		text(team(s,i),left+134,y+33,234,23,WHITE,BOLD)
 		for j in 3:
@@ -217,7 +226,7 @@ func details(s: Dictionary) -> void:
 	var properties=B.portfolio(s,i)
 	lift(Rect2(929,165,599,645))
 	text(title.to_upper(),963,218,525,44,pc(i),BIG)
-	text("Portfolio   /   "+str(properties.size())+" properties",963,271,515,24,WHITE,BOLD)
+	text("Portfolio   /   "+("1 property" if properties.size()==1 else str(properties.size())+" properties"),963,271,515,24,WHITE,BOLD)
 	if properties.is_empty():
 		paragraph("No deeds yet. Buy a vacant lot to earn rent when a rival lands on it.",963,367,521,23,SILVER)
 	else:
