@@ -16,6 +16,7 @@ func check(ok: bool,what: String) -> void:
 
 func _initialize() -> void:
 	tickets()
+	profit_award()
 	remote_tickets()
 	accounting()
 	tied_tables()
@@ -318,3 +319,18 @@ func remote_tickets() -> void:
 	check(not receipt.sending and guest.submissions.is_empty(),"rejoining clears local uncertainty")
 	guest.stop()
 	host.stop()
+
+func profit_award() -> void:
+	# A ten-chip winning ticket on the loan costs more in interest than
+	# the bonus in a small pool. It must not win Biggest Bet Profit.
+	for rival in [10,20,30,100]:
+		var s=B.book(4,false)
+		B.account(s,0).cash=0
+		s.contest={"hosts":[2],"sides":[[0],[1]],"cut":10}
+		B.open_market(s)
+		B.stake(s,s.contest.sides,0,0,10,true)
+		B.stake(s,s.contest.sides,1,1,rival)
+		var preview=B.quote(s,0,0,10)
+		B.settle(s,0,[2],10,C.HOST_GUARANTEE)
+		check(B.worth(s,0)==preview.after_interest,"loan net matches the final bill")
+		check(s.seats[0].big_win==maxi(0,preview.after_interest),"profit award must subtract interest, rival "+str(rival))

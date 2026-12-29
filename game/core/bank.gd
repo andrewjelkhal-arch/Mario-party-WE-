@@ -471,7 +471,8 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 				account(s,seat).cash += b.amount
 			if profit > 0:
 				credit(s,seat,profit)
-				s.seats[seat].big_win = maxi(s.seats[seat].big_win,profit)
+				var interest=debt_due()-C.LOAN if b.loan else 0
+				s.seats[seat].big_win = maxi(s.seats[seat].big_win,profit-interest)
 	# Reverse unused credit only after both partners have received refunds.
 	if voided:
 		for b in s.bets:
