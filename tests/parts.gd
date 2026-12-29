@@ -104,6 +104,12 @@ func dice_faces() -> void:
 func road_safety() -> void:
 	var Track=preload("res://view/track.gd")
 	var Road=Track.Road
+	for lane in [-0.873,0.873]:
+		var line=Track.dashes(lane)
+		for k in line.size():
+			var gap=line[k][0].distance_to(line[k-1][0])
+			check(gap>1.049 and gap<1.142,"equal road markings on straights and turns")
+			check(line[k][1].is_normalized(),"markings face with traffic")
 	for k in 360:
 		var t=TAU*k/360
 		var edge=Road.point(t,-Road.HALF_ROAD)

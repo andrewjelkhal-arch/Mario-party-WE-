@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform float circuit = 0.0;
 uniform float harbour : hint_range(0,1) = 0.0;
 uniform float dusk : hint_range(0,1) = 0.1;
 uniform float night : hint_range(0,1) = 0.0;
@@ -37,8 +38,14 @@ void fragment() {
 	// Two fading lines of surf on the rounded quay. A darker strip grounds it.
 	vec2 d=abs(p)-vec2(10.76,6.06);
 	float edge=length(max(d,vec2(0.0)))+min(max(d.x,d.y),0.0)-5.58;
+	// Oval breakwater of the motor circuit. The surf stays behind the rails.
+	if(circuit>0.5){
+		vec2 e=vec2(17.21,11.54);
+		vec2 arc=p/e;
+		edge=length(arc)*(length(arc)-1.0)/max(length(arc/e),0.001);
+	}
 	float scan=edge+sin(p.x*1.51+p.y*2.35-clock)*0.069+swell*0.4;
-	float light=harbour*(1.0-smoothstep(0.25,2.9,scan));
+	float light=max(harbour,circuit)*(1.0-smoothstep(0.25,2.9,scan));
 	float curl=1.0-smoothstep(0.031,0.107,abs(scan-0.38-sin(clock+p.x*0.83)*0.089));
 	float echo=1.0-smoothstep(0.041,0.109,abs(scan-1.09+sin(p.y*0.58-clock)*0.15));
 	sea*=1.0-0.49*light*(1.0-smoothstep(0.07,0.59,scan));

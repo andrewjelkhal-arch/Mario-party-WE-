@@ -11,6 +11,7 @@ const C=preload("res://core/config.gd")
 const FX=preload("res://view/particles.gd")
 const W=Road.HALF_ROAD
 const CAM=Vector3(0,32.0,16.4)
+static var frond: ArrayMesh
 var world: WorldEnvironment
 var water: ShaderMaterial
 var express=false
@@ -26,6 +27,7 @@ var reduced=false
 var sparks=FX.new()
 var treads=null
 var last_event=-1.0
+var audience=preload("res://view/grandstand.gd").new()
 var focus=Vector3.ZERO
 var shake=0.0
 var rng=RandomNumberGenerator.new()
@@ -66,6 +68,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		for k in 3:
 			for sign_dir in [-1,1]:
 				S.box(pad,Vector3((k-1)*0.567,0.04,0.345*sign_dir),Vector3(0.185,0.044,0.981),"6affa4",0,"neon").rotation.y=-sign_dir*0.548
+		MeshPart.join(pad,"turbo-pad")
 		pads.append(pad)
 	for item in s.arena.props:
 		var object=Roadblock.new()
@@ -78,6 +81,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		var shot=S.group(self)
 		S.ball(shot,Vector3.ZERO,Vector3(0.414,0.314,0.314),"ffef82","neon",12)
 		S.ball(shot,Vector3(-0.37,0,0),Vector3(0.648,0.209,0.209),"ff982d","lit",8)
+		MeshPart.join(shot,"speedway-tracer")
 		shot.visible=false
 		shots.append(shot)
 	add_child(sparks)
@@ -96,14 +100,16 @@ func quality(high: bool) -> void:
 func _environment(root: Node3D) -> void:
 	var sea=City.water(self,-1.41)
 	water=sea.material_override
+	water.set_shader_parameter("circuit",1.0)
 	if express:water.set_shader_parameter("dusk",0.93)
+	_breakwater(root)
 	for k in 44:
 		var t=TAU*k/44
 		var p=v(Road.point(t,W+1.12))
 		p.y=-0.8
 		var bed=S.group(root,p)
 		bed.rotation.y=yaw(Road.tangent(t))
-		S.box(bed,Vector3.ZERO,Vector3(2.742,1.01,2.524),"263a51",0.114)
+		S.box(bed,Vector3(0,0.517,1.131),Vector3(0.851,0.077,0.064),"ffa147" if express else "82e4e0",0.0,"lit")
 		# Keep foliage and floodlights behind the outer guardrail in both
 		# the overhead and the lower, traveling replay camera.
 		var near_edge=Road.normal(t).y>0.05
@@ -112,18 +118,7 @@ func _environment(root: Node3D) -> void:
 		elif k%2==0:
 			var scale_tree=0.64+k%3*0.054 if near_edge else 1.01+k%3*0.16
 			_palm(bed,Vector3(0,0.533,0.97 if near_edge else 0.62),scale_tree)
-	for x in [-1,1]:
-		for y in [-1,1]:
-			var corner=S.group(root,Vector3(15.7*x,-0.55,8.381*y))
-			corner.rotation.y=x*y*0.318
-			S.box(corner,Vector3.ZERO,Vector3(7.86,1.428,4.735),"19283c",0.29)
-			for k in 5:
-				var stack=S.group(corner,Vector3((k-2)*1.33,0.84,0.41*y))
-				var tint=["b54149","256296","d88935","197f82","494875"][k]
-				S.box(stack,Vector3.ZERO,Vector3(1.235,1.20,3.782),tint,0.037)
-				for n in 10:
-					S.box(stack,Vector3(0,0.613,-1.64+0.367*n),Vector3(1.13,0.051,0.079),Color(tint).lightened(0.147))
-			S.box(corner,Vector3(0,1.23,-1.967*y),Vector3(6.965,0.059,0.082),"f77548",0,"neon")
+	audience.stands(root,express)
 	# Keep the infield inside the inner barrier. Its painted edge
 	# follows the same ellipse that stops a gunner's shot.
 	var island=S.group(root)
@@ -148,7 +143,47 @@ func _environment(root: Node3D) -> void:
 		for side in [-1,1]:
 			S.box(root,Vector3((k-3)*0.807,0.526,side*1.377),Vector3(0.392,0.032,0.083),"ea5250",0.0,"lit")
 
+func _breakwater(root: Node3D) -> void:
+	var edge=W+2.426
+	_ribbon(root,W+0.38,edge,-0.284,"27354e")
+	_ribbon(root,edge-0.099,edge,-0.278,"546579")
+	var skin=SurfaceTool.new()
+	skin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 172:
+		var a=TAU*k/172
+		var b=TAU*(k+1)/172
+		var start=v(Road.point(a,edge),-0.277)
+		var end=v(Road.point(b,edge),-0.277)
+		var drop=Vector3.DOWN*1.41
+		for p in [start,start+drop,end,end,start+drop,end+drop]:
+			skin.set_normal(v(Road.normal((a+b)*0.5)))
+			skin.add_vertex(p)
+	var wall=S.item(root,skin.commit(),Vector3.ZERO,"152140")
+	wall.material_override=wall.material_override.duplicate()
+	wall.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+
+static func _make_frond() -> ArrayMesh:
+	# Fold a single leaf along a curved rib. Fine slits at the tips
+	# catch the sunset. The underside never faces either camera.
+	var mesh=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spine=[Vector3(-0.06,0.038,0),Vector3(0.254,0.171,0.017),Vector3(0.602,0.223,0.048),
+		Vector3(0.902,0.129,0.082),Vector3(1.178,-0.06,0.133),Vector3(1.326,-0.399,0.172)]
+	var widths=[0.066,0.223,0.27,0.244,0.132,0.007]
+	for side in [-1,1]:
+		for j in range(1,spine.size()):
+			var a=spine[j-1]
+			var b=spine[j]
+			var c=b+Vector3(0.072*widths[j],-0.52*widths[j],side*widths[j])
+			var d=a+Vector3(0.249*widths[j-1],-0.49*widths[j-1],side*widths[j-1])
+			var normal=(b-a).cross(d-a).normalized()*(-side)
+			for vertex in ([a,b,c,a,c,d] if side==1 else [a,c,b,a,d,c]):
+				mesh.set_normal(normal)
+				mesh.add_vertex(vertex)
+	return mesh.commit()
+
 func _palm(root: Node3D,p: Vector3,sc: float) -> void:
+	if not frond:frond=_make_frond()
 	var tree=S.group(root,p)
 	tree.scale=Vector3.ONE*sc
 	var top=Vector3(0.28,2.248,0.12)
@@ -157,8 +192,7 @@ func _palm(root: Node3D,p: Vector3,sc: float) -> void:
 		var branch=S.group(tree,top)
 		branch.rotation.y=TAU*i/7
 		branch.rotation.z=0.24*sin(18.2*i)
-		S.ball(branch,Vector3(0.521,0.06,0),Vector3(1.289,0.17,0.46),["19846c","45b478","3c8959"][i%3],"satin",8)
-		S.ball(branch,Vector3(1.121,-0.177,0),Vector3(0.511,0.158,0.351),"1e735e","satin",8).rotation.z=-0.91
+		S.item(branch,frond,Vector3.ZERO,["15634c","4b9d51","267e49"][i%3])
 
 func _flood(root: Node3D,p: Vector3,sc: float) -> void:
 	var mast=S.group(root,p)
@@ -174,26 +208,55 @@ func _flood(root: Node3D,p: Vector3,sc: float) -> void:
 	bulb.omni_range=5.93
 	mast.add_child(bulb)
 
-func _ribbon(root: Node3D, low: float, high: float, y: float, col: String) -> void:
+func _ribbon(root: Node3D,low: float,high: float,y: float,col: String,paved: bool=false) -> void:
 	var mesh=SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 140:
-		var x0=i*TAU/140
-		var x1=(i+1)*TAU/140
-		var a=v(Road.point(x0,low),y)
-		var b=v(Road.point(x0,high),y)
-		var c=v(Road.point(x1,high),y)
-		var d=v(Road.point(x1,low),y)
-		for p in [a,c,b,a,d,c]:
+	const SAMPLES=176
+	for i in SAMPLES:
+		var left=float(i)/SAMPLES
+		var right=float(i+1)/SAMPLES
+		var a=v(Road.point(left*TAU,low),y)
+		var b=v(Road.point(left*TAU,high),y)
+		var c=v(Road.point(right*TAU,high),y)
+		var d=v(Road.point(right*TAU,low),y)
+		var verts=[a,c,b,a,d,c]
+		for k in 6:
+			if paved:mesh.set_uv(Vector2(right if k in [1,4,5] else left,-1 if k in [0,3,4] else 1))
 			mesh.set_normal(Vector3.UP)
-			mesh.add_vertex(p)
+			mesh.add_vertex(verts[k])
 	var n=S.item(root,mesh.commit(),Vector3.ZERO,col)
-	n.material_override=n.material_override.duplicate()
-	n.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+	if paved:
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://view/asphalt.gdshader")
+		mat.set_shader_parameter("paint",Color(col))
+		mat.set_shader_parameter("lamps",Color("882627") if express else Color("05657b"))
+		n.material_override=mat
+	else:
+		n.material_override=n.material_override.duplicate()
+		n.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+
+# Work in metres, since equal steps in ellipse angle bunch up in the bends.
+static func dashes(lane: float) -> Array:
+	var points=PackedVector2Array([Road.point(0,lane)])
+	var meters=PackedFloat32Array([0.0])
+	const SAMPLES=320
+	for i in SAMPLES:
+		var next=Road.point(TAU*(i+1)/SAMPLES,lane)
+		meters.append(meters[i]+points[i].distance_to(next))
+		points.append(next)
+	var count=roundi(meters[SAMPLES]/1.093)
+	var result=[]
+	var k=0
+	for j in count:
+		var dist=(j+0.5)*meters[SAMPLES]/count
+		while k+1<SAMPLES and meters[k+1]<dist:k+=1
+		var weight=inverse_lerp(meters[k],meters[k+1],dist)
+		result.append([points[k].lerp(points[k+1],weight),points[k].direction_to(points[k+1])])
+	return result
 
 func _road(root: Node3D) -> void:
 	_ribbon(root,-W-0.75,W+0.75,-0.12,"172039")
-	_ribbon(root,-W,W,0.0,"2d274a" if express else "354158")
+	_ribbon(root,-W,W,0.0,"2c213e" if express else "2d3947",true)
 	for dir in [-1,1]:
 		_ribbon(root,(W-0.091)*dir,(W-0.024)*dir,0.026,"f6d49f")
 		for k in 112:
@@ -203,9 +266,8 @@ func _road(root: Node3D) -> void:
 			S.box(root,v((a+b)*0.5,0.102),Vector3(a.distance_to(b)+0.024,0.27,0.354),col,0.0).rotation.y=yaw(b-a)
 			if k%7==0:
 				S.ball(root,v(a,0.271),Vector3(0.157,0.123,0.157),"ffdc91","neon",8)
-			if k%2==0:
-				var angle=k*TAU/112
-				S.box(root,v(Road.point(angle,dir*0.873),0.024),Vector3(0.523,0.025,0.073),"babcae").rotation.y=yaw(Road.tangent(angle))
+		for mark in dashes(dir*0.873):
+			S.box(root,v(mark[0],0.014),Vector3(0.514,0.015,0.072),"959eac" if express else "9daca8").rotation.y=yaw(mark[1])
 	for x in 3:
 		for y in 16:
 			S.box(root,v(Road.point(0,(y-7.5)*0.321),0.035)+Vector3.RIGHT*x*0.326,
@@ -292,6 +354,7 @@ func anchor(i: int) -> Vector2:
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
 	water.set_shader_parameter("tide_scale",0.0 if reduced else 1.0)
+	audience.cheer(a,reduced)
 	sparks.visible=not reduced
 	if treads: treads.fade(dt)
 	if not a.event.is_empty() and a.event.t!=last_event:
