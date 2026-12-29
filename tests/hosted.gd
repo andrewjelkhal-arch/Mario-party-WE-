@@ -148,7 +148,7 @@ func _initialize() -> void:
 	step(22)
 	check(friend.state.die==boss.state.die and boss.state.phase=="move","roll replicates")
 	var room=hub._lookup(boss.pin,"")
-	room.game._prepare(0,[[0],[2]],false,-1,-1,[],0,0)
+	room.game._prepare(0,[[0],[2]],false,2,-1,[],0,0)
 	room.game.s.contract={"guest":0,"owner":2,"amount":80,"bounty":false}
 	room._full_state()
 	step(15)
@@ -202,7 +202,7 @@ func _initialize() -> void:
 	step(60)
 	check(not friend.connected and friend.error.contains("incorrect"),"expired room key")
 	B.settle(room.state,0,[],0)
-	room.game._prepare(1,[[0],[6]],true,-1,-1,[],0,0)
+	room.game._prepare(1,room.game._groups(1),true,-1,-1,[],0,0)
 	room.game._brief()
 	room.game._stage("live",C.DURATION[1])
 	room._full_state()

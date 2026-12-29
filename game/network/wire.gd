@@ -68,28 +68,86 @@ static func pack(a: Dictionary) -> Array:
 				out.append(shot.life)
 	return [out,a.event]
 
+const Roof=preload("res://arenas/rooftop.gd")
+const Mine=preload("res://arenas/mine.gd")
+const Ride=preload("res://arenas/ride.gd")
+const TYPES=[["wave","hit","counter","rescue","fall","brace","vault"],
+	["dig","blast","collapse"],["crash","smash"]]
+
+static func _whole(word: float, low: int, high: int) -> bool:
+	return word>=low and word<=high and word==floorf(word)
+
+static func _optional_actor(a: Dictionary, i) -> bool:
+	return i is int and (i==-1 or a.actors.has(i))
+
+static func valid_event(a: Dictionary,event: Dictionary,stamp: float) -> bool:
+	if event.is_empty():return true
+	if not event.get("i") is int or not a.actors.has(event.i) or not event.get("type") is String or event.type not in TYPES[a.game]:return false
+	if not event.get("t") is float or not is_finite(event.t) or event.t<0.0 or event.t>stamp+0.0001:return false
+	if a.game!=1 and (not event.get("p") is Vector2 or not event.p.is_finite()):return false
+	match a.game:
+		0:
+			if not _optional_actor(a,event.get("j")) or not _optional_actor(a,event.get("blocked",-1)):return false
+		1:
+			if event.has("j"):return false
+		2:
+			if event.type=="smash":return not event.has("j")
+			if not event.get("j") is int or event.j< -1 or event.j>=a.cars.size():return false
+	return true
+
+# Check every variable-length record and index before touching the rendered
+# world. A damaged frame must not leave the first few actors on a newer step.
+static func valid(a: Dictionary,data: PackedFloat32Array,event: Dictionary) -> bool:
+	if data.size()<2 or data.size()>512 or data[0]<0.0 or data[0]>a.duration+C.TICK:return false
+	for value in data:
+		if not is_finite(value) or absf(value)>100000.0:return false
+	if not valid_event(a,event,data[0]):return false
+	match a.game:
+		0:
+			var stride=2*ROOF_VECTOR.size()+ROOF_SCALAR.size()
+			if data.size()!=4+a.actors.size()*stride:return false
+			if data[1]<Roof.FINAL_RADIUS-0.001 or data[1]>Roof.RADIUS+0.001:return false
+			var hit=2*ROOF_VECTOR.size()+ROOF_SCALAR.find("hit_by")
+			var chute=2*ROOF_VECTOR.size()+ROOF_SCALAR.find("chute")
+			for n in range(4,data.size(),stride):
+				var i=data[n+hit]
+				if i!=floorf(i) or not _optional_actor(a,int(i)) or not _whole(data[n+chute],0,1):return false
+		1:
+			var stride=MINE_SCALAR.size()+5
+			var depth=Mine.depth(a)
+			if data.size()!=2+a.actors.size()*stride or not _whole(data[1],-1,2):return false
+			var rock=2+MINE_SCALAR.find("rock")
+			var blasts=2+MINE_SCALAR.find("blasts")
+			var key=2+MINE_SCALAR.find("was_b")
+			for n in range(2,data.size(),stride):
+				if data[n+2]<0 or data[n+2]>depth+1 or data[n+3]<0 or data[n+3]>2:return false
+				if not _whole(data[n+4],0,2) or not _whole(data[n+rock],-1,depth-1):return false
+				if not _whole(data[n+blasts],0,Mine.RELOAD) or not _whole(data[n+key],0,1):return false
+				for k in 3:
+					if not _whole(data[n+stride-3+k],0,Mine.DOOR):return false
+		2:
+			var stride=2*RACE_VECTOR.size()+RACE_SCALAR.size()
+			var base=2+a.cars.size()*stride+a.props.size()
+			var rest=data.size()-base
+			if rest<0 or rest%SHOT_WORDS!=0 or rest/SHOT_WORDS>SHOT_CAP or not _whole(data[1],0,1):return false
+			var gate=2*RACE_VECTOR.size()+RACE_SCALAR.find("next_gate")
+			var points=2*RACE_VECTOR.size()+RACE_SCALAR.find("stamps")
+			for k in a.cars.size():
+				var n=2+k*stride
+				if not _whole(data[n+gate],0,ceili(a.duration/C.TICK)) or not _whole(data[n+points],0,int(data[n+gate])):return false
+			for n in range(base,data.size(),SHOT_WORDS):
+				if not _whole(data[n+4],0,a.cars.size()-1) or data[n+5]<0 or data[n+5]>Ride.SHOT_LIFE+0.001:return false
+		_:return false
+	return true
+
 static func unpack(a: Dictionary,payload: Array) -> bool:
-	if payload.size()!=2 or not payload[0] is PackedFloat32Array or not payload[1] is Dictionary or a.is_empty():
-		return false
+	if payload.size()!=2 or not payload[0] is PackedFloat32Array or not payload[1] is Dictionary or a.is_empty():return false
 	var data: PackedFloat32Array=payload[0]
 	var event: Dictionary=payload[1]
-	if data.size()<2 or data.size()>512 or not is_finite(data[0]) or data[0]<0.0:
-		return false
-	if not event.is_empty():
-		if not event.has_all(["i","t","type"]) or not a.actors.has(event.i) or not event.t is float or not event.type is String:
-			return false
-		if a.game!=1 and (not event.get("p") is Vector2 or not event.p.is_finite()):
-			return false
-		if a.game==0 and (not event.get("j") is int or (event.j!=-1 and not a.actors.has(event.j))):
-			return false
-	for value in data:
-		if not is_finite(value) or absf(value)>100000.0:
-			return false
+	if not valid(a,data,event):return false
 	var n=2
 	match a.game:
 		0:
-			if data.size()!=4+a.actors.size()*(2*ROOF_VECTOR.size()+ROOF_SCALAR.size()):
-				return false
 			a.radius=data[1]
 			a.gust=Vector2(data[2],data[3])
 			n=4
@@ -97,13 +155,6 @@ static func unpack(a: Dictionary,payload: Array) -> bool:
 				if a.actors.has(i):
 					n=_read(data,n,a.actors[i],ROOF_VECTOR,ROOF_SCALAR)
 		1:
-			var stride=MINE_SCALAR.size()+5
-			if data.size()!=2+a.actors.size()*stride or data[1]<-1 or data[1]>2:
-				return false
-			for k in a.actors.size():
-				var lane=data[2+stride*k+4]
-				if lane<0 or lane>2:
-					return false
 			a.alarm=roundi(data[1])
 			for i in C.MAX_PLAYERS:
 				if a.actors.has(i):
@@ -113,10 +164,6 @@ static func unpack(a: Dictionary,payload: Array) -> bool:
 						miner.hp[lane]=roundi(data[n])
 						n+=1
 		2:
-			var base=2+a.cars.size()*(2*RACE_VECTOR.size()+RACE_SCALAR.size())+a.props.size()
-			var rest=data.size()-base
-			if rest<0 or rest%SHOT_WORDS!=0 or rest/SHOT_WORDS>SHOT_CAP:
-				return false
 			a.swap=bool(data[1])
 			for car in a.cars:
 				n=_read(data,n,car,RACE_VECTOR,RACE_SCALAR)

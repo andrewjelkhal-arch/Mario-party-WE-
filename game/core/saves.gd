@@ -11,7 +11,7 @@ const LIMIT=262144
 const DURING_ARENA=6.0
 const PRIVATE_FIELDS=["sealed","seated","deck","finales","last_finale","oldest_finale","duel_counts",
 	"partners","cont","decisive_at","previous_deck","orientations","venues"]
-const PHASES=["sale","hammer","notice","roll","move","buy","upgrade","rent","market","owner","bet","brief","countdown","live","result"]
+const PHASES=Checkpoint.PHASES
 var folder=""
 var slots={}
 var serials={}
@@ -56,18 +56,8 @@ static func _valid(entry: Dictionary) -> bool:
 	if not entry.get("state") is Dictionary or not entry.get("locals") is Array or not entry.get("devices") is Array: return false
 	if not entry.get("seed") is int or not entry.get("rng") is int or not entry.get("when") is String: return false
 	var s=entry.state
-	if s.get("practice")!=-1 or s.get("phase") not in PHASES or s.get("lesson",false):return false
-	for field in ["seats","accounts","lots","bets","overflow","log","round_order"]:
-		if not s.get(field) is Array:return false
-	for field in ["arena","contest","settlement","contract","desk"]:
-		if not s.get(field) is Dictionary:return false
-	for field in ["round","rounds","skill","turn","epoch","actor","number"]:
-		if not s.get(field) is int:return false
-	if not s.get("timer") is float or not is_finite(s.timer) or not s.get("duo") is bool:return false
+	if s.get("practice")!=-1 or s.get("phase") not in PHASES or s.get("lesson",false) or not Checkpoint.header(s):return false
 	var count=s.seats.size()
-	if not C.allowed(count,s.duo) or not C.rounds_valid(s.rounds) or s.round<1 or s.round>s.rounds:return false
-	if s.skill<0 or s.skill>=C.DIFFICULTY.size() or s.turn<0 or s.turn>=count or s.actor< -1 or s.actor>=count:return false
-	if s.accounts.size()!=(count/2 if s.duo else count) or s.lots.size()!=C.SPACES:return false
 	if entry.locals.size()<1 or entry.locals.size()>mini(C.MAX_LOCAL,count) or entry.devices.size()!=entry.locals.size():return false
 	var seen=[]
 	for i in entry.locals:
@@ -75,13 +65,6 @@ static func _valid(entry: Dictionary) -> bool:
 		seen.append(i)
 	for device in entry.devices:
 		if not device is int or device< -2 or entry.devices.count(device)!=1:return false
-	for i in count:
-		var seat=s.seats[i]
-		if not seat is Dictionary or not seat.get("face") is int or seat.face<0 or seat.face>=C.MAX_PLAYERS:return false
-		if seat.get("team")!=(i/2 if s.duo else i):return false
-	for lot in s.lots:
-		if not lot is Dictionary or not lot.get("owner") is int or lot.owner< -1 or lot.owner>=count:return false
-		if not lot.get("level") is int or lot.level<0 or lot.level>C.MAX_LEVEL:return false
 	if not entry.get("private") is Dictionary: return false
 	var blank=Match.new()
 	for field in PRIVATE_FIELDS:

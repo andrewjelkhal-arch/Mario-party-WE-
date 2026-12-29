@@ -126,7 +126,7 @@ func _initialize() -> void:
 	spin()
 	check(host.state.phase=="move","client action applied")
 	# Force a real market, then remove a peer while its wager is in escrow.
-	host.game._prepare(0,[[0],[1]],false,-1,-1,[],0,0)
+	host.game._prepare(0,[[0],[1]],false,1,-1,[],0,0)
 	host.game.s.contract={"guest":0,"owner":1,"amount":50,"bounty":false}
 	host._full_state()
 	spin()
@@ -145,6 +145,16 @@ func _initialize() -> void:
 	check(B.bet_of(fixture.state,5).get("amount")==60 and fixture.state.timer==4.25,"clock cannot swallow a late bet or rewind")
 	fixture._client_packet(["match",1,1,host.state.duplicate(true)])
 	check(B.bet_of(fixture.state,5).get("amount")==60,"ignore older reliable state")
+	for bad in [NAN,INF,-0.1,newer.duration+1]:
+		fixture._client_packet(["frame",1,newer.epoch,5,bad,[]])
+		check(fixture.last_frame==4 and fixture.state.timer==4.25,"invalid clock cannot claim a frame")
+	for issue in [{"epoch":0},{"epoch":"x"},{"duration":NAN},{"timer":-1.0},{"seats":[]},{"phase":"bad"},{"contest":{}}]:
+		var candidate=newer.duplicate(true)
+		candidate.merge(issue,true)
+		fixture._client_packet(["match",1,8,candidate])
+		check(fixture.last_snapshot==2 and fixture.state==newer,"bad snapshot discarded before replacing escrow")
+	fixture._client_packet(["match",1,9,{}])
+	check(fixture.last_snapshot==2 and fixture.state==newer,"empty snapshot discarded")
 	var before=B.account(host.state,2).cash
 	var key=a.token
 	a.peer.disconnect_peer(1)
@@ -153,7 +163,7 @@ func _initialize() -> void:
 	check(host.lobby.players[2].online and B.account(a.state,2).cash==before,"escrow survives rejoin")
 	check(B.bet_of(a.state,2).get("amount")==30,"bet still locked")
 	B.settle(host.state,1,[],0)
-	host.game._prepare(1,[[2],[3]],true,-1,-1,[],0,0)
+	host.game._prepare(1,host.game._groups(1),true,-1,-1,[],0,0)
 	host.game._brief()
 	host.game._stage("live",C.DURATION[1])
 	host._full_state()

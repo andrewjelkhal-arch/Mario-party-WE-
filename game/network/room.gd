@@ -4,6 +4,7 @@ extends RefCounted
 const C=preload("res://core/config.gd")
 const Match=preload("res://core/match.gd")
 const Wire=preload("res://network/wire.gd")
+const Checkpoint=preload("res://core/checkpoint.gd")
 const Options=preload("res://network/options.gd")
 const HELLO_TIMEOUT = 8.0
 const RECONNECT_WINDOW = 40.0
@@ -610,7 +611,9 @@ func _client_packet(p: Array) -> void:
 		"match":
 			if not connected or p.size()!=4 or not p[1] is int or not p[2] is int or not p[3] is Dictionary:
 				return
-			if p[1]<game_number or p[2]<last_snapshot:
+			if p[1]<game_number or p[2]<last_snapshot or not Checkpoint.snapshot(p[3]):
+				return
+			if p[1]==game_number and not state.is_empty() and p[3].epoch<state.epoch:
 				return
 			var same_stage=game_number==p[1] and not state.is_empty() and state.epoch==p[3].epoch
 			if game_number!=p[1]:
@@ -631,11 +634,11 @@ func _client_packet(p: Array) -> void:
 			state=p[3]
 			serial+=1
 		"crowd":
-			if connected and p.size()==4 and state.get("phase")=="live" and p[1]==game_number and p[2]==state.epoch and p[3] is Dictionary:
+			if connected and p.size()==4 and state.get("phase")=="live" and p[1]==game_number and p[2]==state.epoch and p[3] is Dictionary and Checkpoint.desk(p[3],state.seats.size()):
 				state.desk=p[3]
 		"frame":
 			if connected and not state.is_empty() and p.size() in [6,7] and p[1]==game_number and p[2]==state.epoch and p[3] is int and p[3]>maxi(last_frame,last_snapshot):
-				if not p[4] is float or not p[5] is Array:
+				if not p[4] is float or not is_finite(p[4]) or p[4]<0.0 or p[4]>state.duration or not p[5] is Array:
 					return
 				if state.phase=="live" and not Wire.unpack(state.arena,p[5]):
 					return

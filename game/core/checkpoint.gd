@@ -4,6 +4,7 @@ extends RefCounted
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
 const Arena=preload("res://arenas/contest.gd")
+const Wire=preload("res://network/wire.gd")
 const Auction=preload("res://core/auction.gd")
 
 static func _index(value,limit: int,first: int=0) -> bool:
@@ -29,6 +30,38 @@ static func _members(sides,count: int) -> Array:
 		if not team is Array or team.size()<1 or team.size()>2:return []
 		all.append_array(team)
 	return all if _distinct(all,count) else []
+
+const PHASES=["sale","hammer","notice","roll","move","buy","upgrade","rent","market","owner","bet","brief","countdown","live","result"]
+
+# Shared by saves and room snapshots. Practice has no board turn order,
+# and the terminal phase has a zero clock. Neither is a resumable save.
+static func header(s: Dictionary) -> bool:
+	if s.get("phase") not in PHASES and s.get("phase")!="finish":return false
+	for field in ["seats","accounts","lots","bets","overflow","log","round_order"]:
+		if not s.get(field) is Array:return false
+	for field in ["arena","contest","settlement","contract","desk"]:
+		if not s.get(field) is Dictionary:return false
+	for field in ["practice","round","rounds","skill","turn","epoch","actor","number"]:
+		if not s.get(field) is int:return false
+	if not s.get("timer") is float or not is_finite(s.timer) or not s.get("duo") is bool:return false
+	if not s.get("duration") is float or not is_finite(s.duration) or s.duration<0.0 or s.timer<0.0 or s.timer>s.duration:return false
+	if s.epoch<1 or not _index(s.practice,C.TITLES.size(),-1):return false
+	var count=s.seats.size()
+	if not C.allowed(count,s.duo) or not C.rounds_valid(s.rounds) or s.round<1 or s.round>s.rounds:return false
+	if s.skill<0 or s.skill>=C.DIFFICULTY.size() or s.turn<0 or s.turn>=count or s.actor< -1 or s.actor>=count:return false
+	if s.accounts.size()!=(count/2 if s.duo else count) or s.lots.size()!=C.SPACES:return false
+	for i in count:
+		var seat=s.seats[i]
+		if not seat is Dictionary or not seat.get("face") is int or seat.face<0 or seat.face>=C.MAX_PLAYERS:return false
+		if seat.get("team")!=(i/2 if s.duo else i):return false
+	for lot in s.lots:
+		if not lot is Dictionary or not lot.get("owner") is int or lot.owner< -1 or lot.owner>=count:return false
+		if not lot.get("level") is int or lot.level<0 or lot.level>C.MAX_LEVEL:return false
+	for wallet in s.accounts:
+		if not wallet is Dictionary or not _ints(wallet,["cash","debt"]) or wallet.cash<0 or wallet.debt<0:return false
+	for bet in s.bets:
+		if not bet is Dictionary or not _index(bet.get("seat"),count) or not bet.get("amount") is int or not bet.get("private") is bool:return false
+	return true
 
 static func board(s: Dictionary,hidden: Dictionary) -> bool:
 	var count=s.seats.size()
@@ -167,6 +200,10 @@ static func _shape(base,value) -> bool:
 	elif base is Vector2:return value.is_finite()
 	return true
 
+static func snapshot(s: Dictionary) -> bool:
+	if not header(s):return false
+	return s.phase not in ["bet","brief","countdown","live"] or _contest(s)
+
 static func _contest(s: Dictionary) -> bool:
 	if s.phase not in ["bet","brief","countdown","live","result"]:return true
 	var c=s.contest
@@ -183,9 +220,9 @@ static func _contest(s: Dictionary) -> bool:
 		if actor!=-1 and actor not in roster:return false
 	if not _index(c.district,C.DISTRICTS.size()) or c.skill!=s.skill:return false
 	if not c.finale:
-		if s.contract.is_empty() or roster!=[s.contract.guest,s.contract.owner]:return false
+		if roster!=[s.contract.get("guest"),s.contract.get("owner")]:return false
 		if c.rig!=s.contract.owner and c.proxy!=s.contract.owner:return false
-		if not s.desk.is_empty() and not _desk(s.desk,n):return false
+		if not s.desk.is_empty() and not desk(s.desk,n):return false
 	if s.phase=="bet":return s.arena.is_empty()
 	var a=s.arena
 	var base=Arena.make(c)
@@ -205,6 +242,8 @@ static func _contest(s: Dictionary) -> bool:
 			if car.crew!=base.cars[k].crew or car.side!=k or car.gunner not in car.crew or car.driver not in car.crew:return false
 		for shot in a.shots:
 			if not _shape({"p":Vector2.ZERO,"v":Vector2.ZERO,"side":0,"life":0.0},shot) or not _index(shot.side,a.cars.size()):return false
+	var packed=Wire.pack(a)
+	if not Wire.valid(a,packed[0],packed[1]):return false
 	if s.phase=="result":
 		var settled=s.settlement
 		if not _index(settled.get("winner"),c.sides.size()) or not settled.get("tie") is bool:return false
@@ -216,7 +255,7 @@ static func _contest(s: Dictionary) -> bool:
 			if not _index(deal.get("lot"),C.SPACES,-1) or not _ints(deal,["amount","base","saved","bounty"]):return false
 	return true
 
-static func _desk(d: Dictionary,n: int) -> bool:
+static func desk(d: Dictionary,n: int) -> bool:
 	if not _index(d.get("window"),C.CALL_TIMES.size()) or not d.get("until") is float:return false
 	if not d.get("picks") is Dictionary or d.get("phase") not in ["open","watch","reveal","done"]:return false
 	for i in d.picks:
