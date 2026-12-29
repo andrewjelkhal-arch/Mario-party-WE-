@@ -1,6 +1,7 @@
 extends SceneTree
 ## Render batching regression tests. An out-of-range index may show corrupted
 ## triangles on only some drivers and will not necessarily cause a script error.
+const Budget=preload("res://view/budget.gd")
 const S=preload("res://view/sculpt.gd")
 const Actor=preload("res://view/actor.gd")
 const Rig=Actor.MeshPart
@@ -17,6 +18,7 @@ func check(ok: bool,message: String) -> void:
 		printerr("FAIL ",message)
 
 func _initialize() -> void:
+	budget()
 	geometry()
 	crowds()
 	for variant in [false,true,false]:
@@ -123,3 +125,27 @@ func geometry() -> void:
 				edges[edge]=edges.get(edge,0)+1
 		check(edges.values().all(func(n):return n==2),"no holes in rounded edges")
 	root3d.free()
+
+func budget() -> void:
+	for fps in [5,10,14,18,24,30,60,120]:
+		var meter=Budget.new()
+		var switches=0
+		for k in fps*12:
+			if meter.observe(1.0/fps):switches+=1
+		check(meter.scaled==(fps<22) and switches==int(meter.scaled),"stable tier at %d fps"%fps)
+		meter.reset()
+		check(meter.scaled==(fps<22),"switches survive stage changes")
+	var steady=Budget.new()
+	for k in 10:
+		for j in 11:steady.observe(0.1)
+		steady.observe(4.0)
+	check(not steady.scaled,"no samples across hidden tabs")
+	for k in 5:
+		steady.observe(0.25)
+		for j in 118:steady.observe(1.0/60)
+	check(not steady.scaled,"occasional stalls keep full resolution")
+	check(steady.scale_for(1080)==1.0,"fast rendering stays at native resolution")
+	steady.scaled=true
+	check(steady.scale_for(360)==1.0,"do not shrink small screens or split views")
+	check(steady.scale_for(540)*540.0>=359.9,"360p minimum")
+	check(steady.scale_for(1080)>0.5 and steady.scale_for(1080)<1.0,"only scale the 3D surface")

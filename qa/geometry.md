@@ -25,3 +25,33 @@ Building a city with cold geometry rose from 65 ms to 157 ms during implementati
 Faces, shoes, eyes, jackets, arms and equipment keep separate joints. Each rigid piece now carries its original surface color, metal, gloss and emission through one mesh. The same technique joins building floors, vehicle bodies, barriers and tools. The cave updates six stone colors per wall in a single instance group. Sixty dust motes share one draw per camera. Animated parts, transparent shadows and in-world text remain separate.
 
 The fixed-pose cast capture exposed a shared index array being offset twice. Each adjusted list now starts with a private copy. [Geometry tests](../tests/parts.gd) compare source indices, material data, normals, bounds and joint counts, including substitutes. The [frame profiler](../tests/performance.gd) accepts `cold` after `--` to omit menu preparation.
+
+## Mesh cost and WebGL
+
+The second pass removed unused subdivisions on straight shafts, shared rocks of different heights, used finer bevels only where visible, and replaced transparent contact spheres with one disc at the combined opacity. The [course camera script](../tools/course_art.gd) produced 13 fixed 640 × 360 views before and after. Mean RGB SSIM was 0.9979 and the lowest was 0.9898. Compare the screenshots as well as the numbers. These views omit the HUD.
+
+The browser exports use a single depth and material pass for the overhead cameras. The [Godot depth prepass setting](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-rendering-driver-depth-prepass-enable) trades extra geometry for reduced overdraw. On this game, skipping that pass helped most on the racetrack. A separate experiment removing two directional lights made the rooftop darker without reducing geometry. The three original lights remain.
+
+Only in **Performance** in the browser, a sustained rendering rate below 22 fps now reduces [3D resolution](https://docs.godotengine.org/en/stable/tutorials/3d/resolution_scaling.html). The monitor ignores the first second in each world, considers at least 10 frames over 1.6 seconds and discards interrupted spans. Once active it stays on for that session to avoid oscillation. It leaves small views at native resolution and requests at least 360 pixels of vertical detail on larger ones, never less than 62% of either dimension. The HUD and inputs keep the full viewport. Switching to Quality restores native resolution. The menu, game clock and rules are independent of this decision.
+
+### Browser observations
+
+The [Playwright probe](../tests/webperf.cjs) counts submitted WebGL triangles, not front-facing pixels or GPU time. It samples 10.5 seconds of actual practice play per game at 960 × 540, including UI and animation. Here are single runs using a software graphics backend in Chromium on the same Mac. The initial sample was taken at `2a054e1`. Stages are cumulative. Gameplay can vary between samples.
+
+| Course | Initial triangles | After changes | Initial FPS | Meshes | Skip depth pass | Adaptive 3D | Final p95 frame gap |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Hostile Takeover | 404,936 | 124,900 | 7.38 | 8.06 | 8.20 | 16.68 | 67 ms |
+| Gem Rush | 287,470 | 87,782 | 9.98 | 8.75 | 11.30 | 16.59 | 67 ms |
+| Two-Seater | 232,224 | 89,086 | 12.59 | 13.04 | 16.61 | 25.50 | 50 ms |
+
+In the hardware runs, Chromium with ANGLE Metal and WebKit each presented 630 frames over 10.5 seconds of Hostile Takeover (60 fps). Their 95th percentile frame gaps were 17 and 18 ms respectively. Both kept the original 960 × 540 render target.
+
+The slower 3D viewport settled at 640 × 360 in all three cases. The 960 × 540 output remained intact. The board averaged 19.56 fps during a separate 7.6 second slow-device sample. Software rasterization remains a poor fit for competitive timing. Check that hardware acceleration is working or use a desktop build.
+
+To repeat, start a private loopback host. Use a separate Playwright installation with both browsers installed. Pass `hd` for 1920 × 1080 or `b` to select the city. Set `CAPTURES` to a private directory to retain frames.
+
+```sh
+node tests/webperf.cjs 0 1 2 b
+node tests/webperf.cjs metal 0
+node tests/webperf.cjs webkit 0
+```

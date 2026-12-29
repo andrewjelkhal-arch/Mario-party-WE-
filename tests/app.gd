@@ -755,6 +755,21 @@ func check_quality() -> void:
 				expect(world.rivals.size.x==(576 if low else 864),"wagering portrait resolution")
 		elif scene==4:
 			expect((world.treads==null)==low,"tire marks follow graphics quality")
+		if low:
+			app.budget.scaled=true
+			app._viewport_resized()
+			await draw()
+			if scene==3:
+				for feed in world.feeds.values():
+					var lens=feed.get_viewport()
+					expect(is_equal_approx(lens.scaling_3d_scale,app.budget.scale_for(lens.size.y)),"separate camera scale in the mine")
+			elif scene>0:
+				expect(is_equal_approx(root.scaling_3d_scale,app.budget.scale_for(minf(root.size.y,root.size.x*9.0/16.0))),"adaptive 3D scale")
+		else:
+			expect(not app.budget.scaled and is_equal_approx(root.scaling_3d_scale,1.0),"quality restores native resolution")
+			if scene==3:
+				for feed in world.feeds.values():
+					expect(is_equal_approx(feed.get_viewport().scaling_3d_scale,1.0),"restore every camera")
 		expect(var_to_bytes(app.room.state)==state,"graphics do not change the paused match")
 
 func run_match() -> void:

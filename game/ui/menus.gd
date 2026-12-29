@@ -246,12 +246,14 @@ func settings() -> void:
 		else:
 			var value="On" if app.prefs[key] else "Off"
 			if key=="low":
-				value="Performance" if app.prefs.low else "Quality"
+				value="Performance   /   Adaptive 3D" if app.budget.scaled else "Performance" if app.prefs.low else "Quality"
 			elif key=="fullscreen":
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
 			button("set_"+key,Rect2(x,y+21,604,54),value,false,true,24)
 	text("Auto roll waits one second. It always stops for a building permit, purchase, challenge or bet.",108,757,1376,21,SILVER)
-	text("Streamer mode hides room invitations. Performance mode reduces shadows and detail.",69,844,1400,22,SILVER)
+	var detail="Performance mode reduces shadows and detail."
+	if app.browser:detail="Performance adjusts 3D detail on slow devices. Quality keeps full resolution."
+	text("Streamer mode hides room invitations. "+detail,69,844,1400,22,SILVER)
 
 func guide() -> void:
 	bg("How to play","FIELD GUIDE")

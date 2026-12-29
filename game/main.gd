@@ -100,6 +100,7 @@ var message_time=0.0
 var t=0.0
 var stage=null
 var stage_low=false
+var budget=preload("res://view/budget.gd").new()
 var cast_frame=0
 # Hide the city during a contest. Detaching also removes its camera, lights
 # and environment. The cache never crosses a match or a graphics change.
@@ -138,6 +139,7 @@ func _ready() -> void:
 	test_mode=test_mode or verify or movie_mode
 	if OS.has_feature("web"):
 		browser=JavaScriptBridge.get_interface("Party")
+		get_window().size_changed.connect(_viewport_resized)
 		prefs.low=true
 	if not test_mode:
 		_load_prefs()
@@ -551,7 +553,9 @@ func _world(target: int,rebuild: bool=false) -> void:
 			stage.free()
 		stage=null
 	scene=target
+	budget.reset()
 	if scene<0:
+		if budget.scaled:budget.apply(get_window(),scene,stage)
 		return
 	stage_low=prefs.low
 	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if prefs.low else Viewport.MSAA_2X
@@ -560,6 +564,7 @@ func _world(target: int,rebuild: bool=false) -> void:
 		parked=null
 		add_child(stage)
 		stage.camera.current=true
+		if budget.scaled:budget.apply(get_window(),scene,stage)
 		stage.reduced=prefs.motion
 		stage.refresh(room.state,t,0.0)
 		return
@@ -574,6 +579,7 @@ func _world(target: int,rebuild: bool=false) -> void:
 	if scene==4:
 		stage.local=[] if review else room.seats
 	stage.build(reel.state if review else room.state,not prefs.low)
+	if budget.scaled:budget.apply(get_window(),scene,stage)
 
 func _sync(returning: bool=false) -> void:
 	var s=room.state
@@ -773,6 +779,9 @@ func _process(delta: float) -> void:
 			var card=ui.hover if ui.use_mouse else ui.focus
 			stage.pointing=int(card.trim_prefix("sheet")) if card.begins_with("sheet") and modal=="" and inspection.in_board else -1
 		stage.refresh(current,t,dt)
+		if browser and not test_mode and prefs.low and scene>0 and not budget.scaled:
+			if modal!="" or not get_window().has_focus():budget.reset()
+			elif budget.observe(delta):budget.apply(get_window(),scene,stage)
 	if not room.state.is_empty() and modal=="":
 		audio.game(room.state,room.seats)
 	ui.t=t
@@ -924,7 +933,16 @@ func back() -> void:
 			else:
 				show_menu("pause")
 
+func _viewport_resized() -> void:
+	budget.reset()
+	if budget.scaled and not closing_app:
+		budget.apply(get_window(),scene,stage)
+
 func _graphics() -> void:
+	budget.reset()
+	if budget.scaled:
+		budget.scaled=false
+		budget.apply(get_window(),scene,stage)
 	var lighting=preload("res://view/light.gd")
 	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if prefs.low else Viewport.MSAA_2X
 	if stage!=null:
