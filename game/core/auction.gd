@@ -37,8 +37,11 @@ static func listing(s: Dictionary,lot: int,humans: Array) -> Dictionary:
 	var levels={}
 	# Rotate the first representative, but never let a bot bid on behalf of
 	# a player at the same wallet. Ties favor lower worth then turn order.
+	var circle=s.get("round_order",[])
+	if circle.is_empty():circle=range(s.seats.size())
+	var first=circle.find(s.turn)+1
 	for index in s.seats.size():
-		var seat=(s.turn+index+1)%s.seats.size()
+		var seat=circle[(first+index)%circle.size()]
 		if B.same(s,s.turn,seat) or limit(s,seat,lot)<floor_price: continue
 		if s.duo:
 			var mate=seat^1

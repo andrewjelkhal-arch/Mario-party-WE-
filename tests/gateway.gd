@@ -28,7 +28,8 @@ func _initialize() -> void:
 		one.launch()
 		ok=wait_for(func():return one.state.get("phase")=="roll" and two.state.get("phase")=="roll")
 	if ok:
-		one.choose(0,one.state.epoch,"roll")
+		var driver=one if one.state.actor==0 else two
+		driver.choose(one.state.actor,one.state.epoch,"roll")
 		ok=wait_for(func():return two.state.phase=="move" and one.state.die==two.state.die)
 	if ok:
 		one.stop()

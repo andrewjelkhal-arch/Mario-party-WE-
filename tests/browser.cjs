@@ -106,7 +106,7 @@ async function party(browser) {
   await h.click(590,398)
   await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')
   await sleep(2100)
-  await h.page.keyboard.press('Space')
+  await Promise.all([h.page.keyboard.press('Space'),g.page.keyboard.press('Space')])
   await until(()=>g.stats.heavy>=prev+2,'new turn state on second browser')
   await g.shot('guest-board')
   await resumeTab(h,'organizer-board',true)

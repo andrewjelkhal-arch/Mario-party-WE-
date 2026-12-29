@@ -292,7 +292,7 @@ func start() -> void:
 	expect(lens.pinned==0,"gamepad inspect previous lot")
 	tap(KEY_ESCAPE)
 	expect(lens.pinned==-1 and app.modal=="","clear the pin")
-	tap(KEY_ENTER)
+	tap(KEY_ENTER if app.room.state.actor==0 else KEY_SPACE)
 	expect(app.room.state.phase=="roll","other keyboard cannot roll for me")
 	tap(KEY_TAB)
 	await draw()

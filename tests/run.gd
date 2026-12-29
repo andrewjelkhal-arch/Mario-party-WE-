@@ -170,10 +170,11 @@ func test_matches() -> void:
 	var m=Match.new()
 	m.start(4,false,C.ROUNDS,2708)
 	var e=m.s.epoch
-	verify(not m.decide(1,e,"roll"),"out-of-turn roll")
-	verify(not m.decide(0,e,"buy"),"cannot bypass roll")
-	verify(m.decide(0,e,"roll"),"actor can roll")
-	verify(not m.decide(0,e,"roll"),"stale epoch rejected")
+	var current=m.s.turn
+	verify(not m.decide((current+1)%4,e,"roll"),"out-of-turn roll")
+	verify(not m.decide(current,e,"buy"),"cannot bypass roll")
+	verify(m.decide(current,e,"roll"),"actor can roll")
+	verify(not m.decide(current,e,"roll"),"stale epoch rejected")
 	for count in [2,3,4,5,6,7,8]:
 		var duo=count==4 or count==6
 		var everyone_idle=range(count) if count==2 else []
@@ -300,7 +301,7 @@ func test_press_box() -> void:
 
 func test_permits() -> void:
 	var m=Match.new()
-	m.start(4,true,C.ROUNDS,484)
+	m.start(4,true,C.ROUNDS,484,[],-1,false,C.NORMAL,false,[0])
 	var s=m.s
 	for j in [1,2,3]: verify(B.buy(s,j%2,j),"permits from a joint portfolio")
 	verify(not m.decide(0,s.epoch,"build",1),"cannot spend a permit early")
@@ -318,9 +319,9 @@ func test_permits() -> void:
 	verify(s.phase=="move" and s.built==1 and s.die>0,"one operation to build and roll")
 	verify(B.rent(s,1)==rent and B.account(s,1).cash==money-C.UPGRADE_COST[0] and B.worth(s,0)==net,"permit converts cash to equity and applies set multiplier")
 	verify(not m.decide(0,epoch,"build",1),"cannot charge a second time")
-	s.number=1
+	s.number=s.round_order.find(1)
 	m._turn()
-	verify(s.projects.is_empty(),"one offer per wallet in duos")
+	verify(s.turn==1 and s.projects.is_empty(),"one offer per wallet in duos")
 	s.number=0
 	m._turn()
 	m.tick(C.ROLL_SECONDS+1,[0],{})
@@ -455,15 +456,16 @@ func test_payday() -> void:
 		seen[die]=true
 		m.start(8,false,C.ROUNDS,seed_value)
 		s=m.s
-		s.seats[0].pos=C.SPACES-die
-		var before=B.account(s,0).cash
+		var mover=s.turn
+		s.seats[mover].pos=C.SPACES-die
+		var before=B.account(s,mover).cash
 		m._roll()
-		verify(s.passed and s.die==die and s.seats[0].pos==s.from,"roll does not move the board prematurely")
-		m.tick(s.duration-0.01,[0],{})
-		verify(s.phase=="move" and B.account(s,0).cash==before,"no early animation spoiler")
-		m.tick(0.02,[0],{})
-		verify(s.seats[0].pos==0 and B.account(s,0).cash==before+C.PAYDAY,"land and credit together")
-		m.tick(0.02,[0],{})
-		verify(B.account(s,0).cash==before+C.PAYDAY,"never double-credit a landing")
+		verify(s.passed and s.die==die and s.seats[mover].pos==s.from,"roll does not move the board prematurely")
+		m.tick(s.duration-0.01,[mover],{})
+		verify(s.phase=="move" and B.account(s,mover).cash==before,"no early animation spoiler")
+		m.tick(0.02,[mover],{})
+		verify(s.seats[mover].pos==0 and B.account(s,mover).cash==before+C.PAYDAY,"land and credit together")
+		m.tick(0.02,[mover],{})
+		verify(B.account(s,mover).cash==before+C.PAYDAY,"never double-credit a landing")
 		if seen.size()==C.DIE:break
 	verify(seen.size()==C.DIE,"every face tested")

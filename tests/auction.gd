@@ -62,7 +62,7 @@ func _initialize() -> void:
 				if i!=favorite:verify(B.worth(s,i)==worth[i],"losing wallets untouched")
 			verify(not m.decide(favorite,epoch,"bid",0,price) and not A.settle(s,m.sealed),"no replayed sale")
 			verify(not A.can_list(s,2),"cooldown")
-	m.start(8,false,C.ROUNDS,7123)
+	m.start(8,false,C.ROUNDS,7123,[],-1,false,C.NORMAL,false,[0])
 	m.s.seats[0].pos=2
 	B.account(m.s,0).cash=9
 	m._land()
@@ -73,6 +73,8 @@ func _initialize() -> void:
 	var room=Room.new()
 	room.open(6,3,false,4,-1)
 	room.launch(721)
+	room.state.number=room.state.round_order.find(0)
+	room.game._turn()
 	room.state.seats[0].pos=3
 	room.game._land()
 	room.choose(0,room.state.epoch,"list")

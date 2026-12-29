@@ -4,6 +4,10 @@ extends "res://core/match.gd"
 const LOT=2
 const TRAINING_SEED=99403
 
+# The lesson stages Hampton's roll followed by Vix's.
+func _draw_priority(_openers: Array) -> Array:
+	return range(s.seats.size())
+
 func teach() -> void:
 	start(4,false,C.ROUNDS,TRAINING_SEED,[],-1,false,0)
 	s.lesson=true

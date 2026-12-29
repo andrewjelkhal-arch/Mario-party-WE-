@@ -104,10 +104,13 @@ func _initialize() -> void:
 	check(b.report(2) and not b.report(2) and not b.report(1) and not b.report(5),"one host report per target")
 	spin()
 	check(host.table.reports.has(2) and a.table.reports.is_empty(),"reports are private to the host")
-	a._send(1,["choice",1,0,host.state.epoch,"roll",0,0])
+	var opener=host.state.actor
+	var source=host if opener in host.seats else a if opener in a.seats else b
+	var impersonator=b if source==a else a
+	impersonator._send(1,["choice",1,opener,host.state.epoch,"roll",0,0])
 	spin()
 	check(host.state.phase=="roll","host rejects spoofed seat")
-	check(host.choose(0,host.state.epoch,"roll"),"host acts")
+	check(source.choose(opener,host.state.epoch,"roll"),"selected opener acts")
 	spin()
 	check(a.state.die==host.state.die and b.state.phase=="move","authoritative dice replicated")
 	var guard=0

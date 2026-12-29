@@ -142,7 +142,9 @@ func _initialize() -> void:
 		shutdown()
 		return
 	check(friend.state.round_order==boss.state.round_order and other.state.is_empty(),"independent simulations")
-	check(boss.choose(0,boss.state.epoch,"roll"),"organizer submits input")
+	var opener=boss.state.actor
+	var input=boss if opener in boss.seats else friend if opener in friend.seats else spectator
+	check(input.choose(opener,boss.state.epoch,"roll"),"selected player submits input")
 	step(22)
 	check(friend.state.die==boss.state.die and boss.state.phase=="move","roll replicates")
 	var room=hub._lookup(boss.pin,"")

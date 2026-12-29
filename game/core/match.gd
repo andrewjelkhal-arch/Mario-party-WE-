@@ -22,7 +22,7 @@ var previous_deck = -1
 var orientations=[]
 var venues={}
 
-func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false, skill: int=C.NORMAL, special: bool=false) -> void:
+func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false, skill: int=C.NORMAL, special: bool=false, openers: Array=[]) -> void:
 	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
 	assert(practice>=-1 and practice<C.TITLES.size())
 	rng.seed = seed_value
@@ -42,11 +42,12 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 		"sale":{},"next_sale":1,"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"receipts":[],"contract":{},"market":{},"passed":false,
-		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[],"champions":[]})
+		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"priority":[],"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
 		venues[practice]=int(alternate)+int(special)*2
 		_finale(practice)
 	else:
+		s.priority=_draw_priority(openers)
 		_round()
 
 func _shuffle(a: Array) -> void:
@@ -81,14 +82,34 @@ func _news(title: String, body: String, kind: String = "cash", after: String = "
 	var duration=C.FAST_NOTICE_SECONDS if short else C.NOTICE_SECONDS
 	_stage("notice",C.LONG_NOTICE if long else duration,s.turn)
 
+# Draw the opening player among connected people. There is no waiting
+# through a queue of bots on the first roll. Fill the rest of the ring in
+# random wallet order. Every team acts once before any partner acts.
+func _draw_priority(openers: Array) -> Array:
+	var draw=RandomNumberGenerator.new()
+	draw.seed=rng.seed ^ 0x22c74d31
+	var seats=openers if not openers.is_empty() else range(s.seats.size())
+	var first=seats[draw.randi_range(0,seats.size()-1)]
+	var order=[first]
+	var wallets=range(s.accounts.size())
+	wallets.erase(s.seats[first].team)
+	while not wallets.is_empty():
+		var wallet=wallets.pop_at(draw.randi_range(0,wallets.size()-1))
+		order.append(wallet*2+draw.randi_range(0,1) if s.duo else wallet)
+	if s.duo:
+		for j in s.accounts.size():order.append(order[j]^1)
+	return order
+
 func _round() -> void:
 	s.spotlight = false
 	s.round_order = []
 	s.overflow = []
 	s.number = 0
-	# Rotate opening priority, even when two partners share a wallet.
+	# Reverse each adjacent pair of rounds. Across that pair everyone
+	# has the same average turn. Move the opener by one place each round.
+	var direction=1 if s.round%2==1 else -1
 	for j in s.seats.size():
-		s.round_order.append((j+s.round-1)%s.seats.size())
+		s.round_order.append(s.priority[posmod(1-s.round+direction*j,s.seats.size())])
 	_turn()
 
 func _turn() -> void:
@@ -110,12 +131,16 @@ func _turn() -> void:
 func _advance() -> void:
 	if not s.spotlight and s.duels==0 and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:
 		# The city leases a vacant venue, even if nobody has bought a property.
-		var landlord = s.round_order[0]
-		if B.same(s,s.turn,landlord):
-			landlord = (s.turn+2)%s.seats.size()
+		# The last player to roll has finished. Draw two rival seats
+		# independently of their turn order for the extra contest.
+		var guest=rng.randi_range(0,s.seats.size()-1)
+		var rivals=s.round_order.filter(func(i):return not B.same(s,i,guest))
+		var landlord=rivals[rng.randi_range(0,rivals.size()-1)]
 		_contract(landlord,-1,C.OPENING_RENT,true)
-		_news("Citywide takeover","%s gets a one-night lease. %s must fight for the rent." % [
-			s.seats[landlord].name,s.seats[s.turn].name],"duel","owner",true)
+		s.contract.guest=guest
+		_news("Citywide takeover","City draw! %s gets the lease. %s fights to avoid double rent." % [
+			s.seats[landlord].name,s.seats[guest].name],"duel","owner",true)
+		s.actor=guest
 		return
 	s.number += 1
 	if s.number == s.seats.size():

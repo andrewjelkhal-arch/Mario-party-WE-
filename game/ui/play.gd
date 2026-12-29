@@ -197,7 +197,9 @@ func board_header(s: Dictionary) -> void:
 	var start=453
 	var pace=app.can_speed_up()
 	var gap=40 if pace else 47
-	if s.phase not in ["bet","market"]:
+	if s.contract.get("sponsored",false) and s.phase in ["notice","owner"]:
+		banner("CITY LEASE    /    DRAW",start,54,284,GOLD)
+	elif s.phase not in ["bet","market"]:
 		var box=Rect2(start,29,71+s.seats.size()*gap,51)
 		panel(box,NAVY,15,1,STROKE)
 		text("TURN",start+13,54,52,16,SILVER,BOLD)
@@ -280,7 +282,7 @@ func _plates(s: Dictionary) -> void:
 func _turn_flag(s: Dictionary) -> void:
 	if s.phase=="move" or app.inspection.selected(t)>=0:return
 	var stage=app.stage
-	var seat=s.turn
+	var seat=s.contract.guest if s.contract.get("sponsored",false) else s.turn
 	var index=s.seats[seat].pos
 	var p=stage.projected(stage.points[index]+Vector3.UP*0.62)
 	var target=stage.projected(Vector3.ZERO)
@@ -369,7 +371,11 @@ func board(s: Dictionary) -> void:
 				var fast=s.duration<C.ROLL_SECONDS
 				var automatic=fast or (app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false))
 				text("AUTO ROLL" if automatic else "ROLL FOR PROFIT",a,y+338,bw,42,COOL if fast else WHITE,BIG,M)
-				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
+				var caption="Leaving "+space.name
+				if s.number==0 and not s.get("lesson",false):
+					caption="Turn order reversed" if s.round%2==0 else "New turn order"
+					if s.round==1:caption="You go first" if app.room.participants()==[s.turn] else "First roll drawn at random"
+				text(caption,a,y+384,bw,21,SILVER,BODY,M)
 				_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
 			else:
 				var out="In motion" if spin else "Rolled "+str(s.die)

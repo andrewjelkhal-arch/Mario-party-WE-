@@ -7,6 +7,7 @@ const C=preload("res://core/config.gd")
 
 func _initialize():
 	crews()
+	turns()
 	var repeated_finales=0
 	var seen=[0,0,0]
 	var largest_gap=0
@@ -110,3 +111,45 @@ func crews() -> void:
 		assert(deal.saved>0 or deal.amount>0)
 	for i in m.s.finalists: assert(m.s.settlement.prizes[i]==C.FIRST_PRIZE)
 	print("64 four-player conflicts / ",singles," single-car fallbacks / 8-player settlements")
+
+func turns() -> void:
+	var m=Match.new()
+	var draws=0
+	for count in range(2,9):
+		for duo in [false,true]:
+			if not C.allowed(count,duo):continue
+			var starts={}
+			var tenants={}
+			var owners={}
+			for trial in 96:
+				m.start(count,duo,C.ROUNDS,trial+1950)
+				draws+=1
+				var s=m.s
+				starts[s.turn]=true
+				var openings=[]
+				for k in count:
+					s.round=k+1
+					var prior=s.round_order.duplicate()
+					m._round()
+					var seats=s.round_order.duplicate()
+					seats.sort()
+					assert(seats==range(count) and s.turn==s.round_order[0])
+					assert(s.turn not in openings)
+					openings.append(s.turn)
+					if s.round%2==0:
+						prior.reverse()
+						assert(prior==s.round_order)
+					if duo:
+						for i in count/2:assert((s.round_order[i]^1)==s.round_order[i+count/2])
+				s.round=C.GUARANTEE_ROUND
+				s.number=count-1
+				m._turn()
+				m._advance()
+				assert(s.phase=="notice" and s.contract.sponsored and s.actor==s.contract.guest)
+				assert(s.seats[s.actor].team!=s.seats[s.contract.owner].team)
+				tenants[s.actor]=true
+				owners[s.contract.owner]=true
+				m.start(count,duo,C.ROUNDS,trial,[],-1,false,C.NORMAL,false,[count-1])
+				assert(m.s.actor==count-1)
+			assert(starts.size()==count and tenants.size()==count and owners.size()==count)
+	print("Turn order / ",draws," draws plus solo starts / all seats, reversed pairs, distinct city rivals")
