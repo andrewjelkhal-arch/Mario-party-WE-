@@ -25,8 +25,8 @@ func input_name(i: int,action: int) -> String:
 	return app.pad.label(app.device(i),action)
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
-	fade(Rect2(600,0,331,900),Color("02132700"),Color("021327eb"))
-	draw_rect(Rect2(931,0,669,900),Color("021327eb"))
+	fade(Rect2(530,0,170,900),Color("02132700"),Color("021327f5"))
+	draw_rect(Rect2(700,0,900,900),Color("021327f5"))
 	fade(Rect2(0,0,1600,233),Color("021429ed"),Color("01122700"),true)
 	fade(Rect2(0,584,1600,316),Color("05152c00"),Color("011526ef"),true)
 	banner(sub,55,55,221,accent)
@@ -60,7 +60,7 @@ func lobby() -> void:
 		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
 	var right=688
 	var n=l.count
-	var tag=C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "%d rounds"%l.rounds
+	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
 	if not online and app.prefs.extra_time:how_many+="   /   2× reading time"
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
@@ -84,7 +84,7 @@ func lobby() -> void:
 		if show:
 			button("copy",Rect2(right+625,115,207,46),"Copy invite",false,true,21)
 	else:
-		text("Select a local seat, then use the arrows to swap executives.",right+7,133,827,22,SILVER)
+		text("Use the arrows to change your executive." if room.seats.size()==1 else "Pick your seat, then use the arrows to change executives.",right+7,133,827,22,SILVER)
 	var taller=n<=6
 	var h=83 if taller else 67
 	for j in n:
@@ -114,16 +114,7 @@ func lobby() -> void:
 		else:
 			var kind=C.DIFFICULTY[l.skill]+" bot" if p.group==0 else "Host" if p.group==1 else "Guest"
 			text(kind.to_upper(),right+662,cy,157,18,SILVER,BOLD,M)
-	if n<=4:
-		var top=186+h*n+25
-		var copy="Open seats automatically fill with bots. Friends can join until you start." if online else "Your local players use the controls chosen in setup. Everyone else is a bot."
-		if l.duo:
-			copy="Two teammates share a wallet. Each character still gets their own turn."
-		if l.practice>=0:
-			copy=C.OBJECTIVES[l.practice] if l.special else C.LESSONS[l.practice]
-			if l.twist:copy+=" "+C.TWIST_TIPS[l.practice]
-			if room.manages():copy+=" Choose a different course in Rules."
-		paragraph(copy,right+13,top,746,24,SILVER)
+	if n<=5:_lobby_card(l,i,right,186+h*n+17)
 	var button_text="Play "+C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "Start match"
 	if room.manages():
 		var waiting_on=room.unconfirmed().size()
@@ -142,6 +133,50 @@ func lobby() -> void:
 	if not use_mouse:
 		note="Left / right   Change executive    •    Up / down   Select menu action"
 	text(note,right+2,864,824,19,SILVER,BODY,M)
+
+# Show the selected player's actual bindings before the clock starts.
+func _lobby_card(l: Dictionary,i: int,x: float,y: float) -> void:
+	var game=l.practice
+	var variant=int(l.twist)+2*int(l.special)
+	var tint=[GOLD,COOL,HOT][game] if game>=0 else GOLD
+	var title=C.course(game,l.twist,l.special,C.TITLES[game]) if game>=0 else "Bullion Bay"
+	var note="Buy lots and win rent duels. The highest net worth wins."
+	if l.duo:note="Each pair shares a wallet. Finish with the highest net worth."
+	if game>=0:note=C.OBJECTIVES[game] if l.special else C.LESSONS[game]
+	if l.count==5:
+		text(title.to_upper(),x+5,y+23,330,29,tint,BIG)
+		paragraph(note,x+349,y+18,482,22,WHITE)
+		return
+	var tip=""
+	if game>=0 and l.twist:
+		tip=["Dodge the safe.","Watch for locked gates.","Watch for oncoming vans."][game]
+	var slot=game+variant*3 if game>=0 else 12
+	var expanded=l.count<=3
+	var keys=740
+	var top=y+18 if expanded else y
+	var height=maxf(keys-top-77,193) if expanded else 193
+	var poster=Rect2(x+10,top+10,305,171)
+	poster.position.y=top+(height-poster.size.y)*0.5
+	panel(Rect2(x,top,840,height),NAVY,17,2,STROKE)
+	draw_texture_rect(app.thumbs[slot],poster,false)
+	var left=x+337
+	var cy=top+height*0.5
+	var label="COURSE %d / 4    •    %d SEC"%[variant+1,int(C.DURATION[game])] if game>=0 else "START WITH %s CHIPS"%amount(C.PAIR_CASH if l.duo else C.START_CASH)
+	text(label,left,cy-64,480,18,tint,BOLD)
+	text(title.to_upper(),left,cy-22,480,41,WHITE,BIG)
+	paragraph(note+(" "+tip if tip else ""),left,cy+20,477,21,SILVER,BODY,L,1.22)
+	if expanded:
+		var actions=["Lock bet","Pass bet"]
+		if game==0:actions=["Shove","Counter"]
+		if game==1:actions=["Tap to dig" if app.prefs.dig_toggle else "Hold to dig","Blast"]
+		if game==2:actions=["Turbo / fire" if l.duo else "Turbo","Pulse"]
+		var mid=keys-46
+		banner("P%d"%[i+1],x+8,mid,69,pc(i))
+		text(app.device_name(app.device(i),true),x+94,mid-1,171,24,WHITE,BOLD)
+		for k in 2:
+			var edge=x+272+k*277
+			keycap(input_name(i,Pad.A+k),edge,mid,82,38,tint)
+			text(actions[k],edge+95,mid-1,174,24,WHITE,BOLD)
 
 func start_anyway() -> void:
 	draw_rect(ALL,SHADE)
