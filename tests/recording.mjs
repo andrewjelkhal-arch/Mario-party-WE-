@@ -36,7 +36,13 @@ for(const vid of [1,2]){
   assert.equal(ready.type,'video/webm')
   assert.equal(result.readUInt32BE(origin-4),ready.size-origin)
   assert.equal(result.readDoubleBE(result.indexOf(Buffer.from('448988','hex'))+3),1042)
-  assert.deepEqual(result.subarray(-chunks.length),chunks)
+  const finite=Buffer.from(chunks)
+  const second=finite.lastIndexOf(marker)
+  for(const [a,z] of [[0,second],[second,finite.length]]){
+    finite.fill(0,a+5,a+8)
+    finite.writeUInt32BE(z-a-12,a+8)
+  }
+  assert.deepEqual(result.subarray(-chunks.length),finite)
   const pointers=Buffer.from([0xf1,0x84])
   let pos=-1
   for(const offset of [0,chunks.lastIndexOf(marker)]){

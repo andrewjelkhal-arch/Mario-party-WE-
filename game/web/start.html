@@ -213,11 +213,16 @@ async function indexClip(blob){
     }
     if(!picture||!sound||picture===sound)return blob;
     let cluster=-1,base=-1,prev=-1,last=-1,end=bytes.length;
-    const keys=[];
+    const keys=[],clusters=[];
     while(cursor<bytes.length){
       const e=element();
       if(e.id===0x1c53bb6b&&e.end===bytes.length){end=e.at;break}
-      if(e.id===0x1f43b675&&e.unknown){cluster=e.at;base=-1;continue}
+      if(e.id===0x1f43b675&&e.unknown&&e.start-e.at===12){
+        cluster=e.at;
+        base=-1;
+        clusters.push(cluster);
+        continue;
+      }
       if(cluster<0)return blob;
       if(e.id===0xe7){base=uint(e.start,e.n);continue}
       if(e.id!==0xa3||e.n<4||base<0||bytes[e.start]<128)return blob;
@@ -243,8 +248,13 @@ async function indexClip(blob){
     const length=end+growth-segment.start;
     bytes.set([1,0,0,0,...u32(length)],segment.at+4);
     bytes[info.start-1]+=duration.length;
-    return new Blob([bytes.subarray(0,info.end),duration,bytes.subarray(info.end,tracks.end),
-      new Uint8Array(cues),blob.slice(tracks.end,end)],{type:blob.type});
+    // A finite Segment also needs finite Cluster sizes in strict readers.
+    const parts=[bytes.subarray(0,info.end),duration,bytes.subarray(info.end,tracks.end),new Uint8Array(cues)];
+    for(let i=0;i<clusters.length;i++){
+      const first=clusters[i]+12,after=clusters[i+1]??end;
+      parts.push(new Uint8Array([0x1f,0x43,0xb6,0x75,1,0,0,0,...u32(after-first)]),blob.slice(first,after));
+    }
+    return new Blob(parts,{type:blob.type});
   }catch{return blob}
 }
 function releaseClip(item){
