@@ -32,6 +32,8 @@ environment/defaults/default_clear_color=Color(0.018,0.054,0.085,1)
 
 [physics]
 common/physics_ticks_per_second=60
+; Keep the same 60 Hz rules when a slow browser takes 130–250 ms to paint.
+common/max_physics_steps_per_frame.web=15
 
 [audio]
 driver/enable_input=false

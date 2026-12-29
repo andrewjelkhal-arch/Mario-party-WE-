@@ -33,11 +33,15 @@ dialog button{border:0;border-radius:10px;padding:12px 24px;background:#21435a;c
 dialog #use-key{background:#ffcc48;color:#07172b}
 dialog button:disabled{opacity:.48;cursor:default}
 dialog :focus-visible{outline:3px solid #50eade;outline-offset:3px}
+#clip-status:not([hidden]){position:fixed;left:50%;bottom:2.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 12px 10px 21px;white-space:nowrap;background:#061829f5;border:1px solid #ffca48;border-radius:14px;font-size:15px}
+#clip-status progress{width:clamp(58px,20vw,235px);height:7px}
+#clip-status button{padding:8px 13px;background:#21435a;color:#fff4dc;font:700 14px system-ui;border:none;cursor:pointer;border-radius:7px}
 @media(max-height:460px){img{width:58px}h1{font-size:27px;margin:12px 0 20px}}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Capitalist Party" oncontextmenu="event.preventDefault()"></canvas>
+<div id="clip-status" hidden><span role="status">Saving a replay</span><progress id="clip-progress" max="1" value="0" aria-label="Replay export"></progress><button id="clip-cancel">Cancel</button></div>
 <main id="loading">
 <section>
 <img src="index.icon.png" alt="">
@@ -132,6 +136,120 @@ window.Party = {
     return done;
   }
 };
+// Capture only a clean in-game replay. No microphone, desktop stream,
+// uploads, persistence or permission prompts. Stop all tracks before the
+// engine switches back to controls, a lobby, or another play.
+const clipBadge=document.getElementById('clip-status');
+const clipProgress=document.getElementById('clip-progress');
+const clipCancel=document.getElementById('clip-cancel');
+const formats=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/mp4','video/webm'];
+let session=null,finished=null;
+function codec(){
+  if(!window.MediaRecorder || !stage.captureStream || !window.MediaStream)return '';
+  return formats.find(type=>MediaRecorder.isTypeSupported(type))||'';
+}
+function releaseClip(item){
+  if(!item)return;
+  clearTimeout(item.timeout);
+  if(item.recorder?.state!=='inactive')try{item.recorder?.stop()}catch{}
+  for(const track of item.stream?.getTracks()||[])track.stop();
+  for(const node of item.nodes||[])try{node.disconnect(item.bus)}catch{}
+  for(const track of item.bus?.stream.getTracks()||[])track.stop();
+  clipBadge.hidden=true;
+}
+function clearClip(reason='idle'){
+  const item=session;
+  session=null;
+  releaseClip(item);
+  finished=null;
+  Party.clipStatus=reason;
+}
+function cancelClip(){
+  if(session)clearClip('cancelled');
+  stage.focus();
+}
+clipCancel.addEventListener('click',cancelClip);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&session)clearClip('cancelled')});
+window.addEventListener('pagehide',()=>clearClip());
+Object.assign(Party,{
+  clipStatus:'idle',
+  clipFormat(){return codec().split(';')[0].slice(6).toUpperCase()},
+  clearClip,
+  beginClip(mix){
+    clearClip();
+    const item={parts:[],nodes:[],bytes:0,w:stage.width,h:stage.height};
+    try{
+      const type=codec();
+      if(!type||document.hidden||!mix?.ctx||mix.ctx.state!=='running')return false;
+      // The exporter passes the two game outputs. Connect a temporary second
+      // destination without changing routing, game volume, or system volume.
+      item.bus=mix.ctx.createMediaStreamDestination();
+      for(const node of [mix.sample_driver?.getBus?.(0)?.getOutputNode?.(),mix.driver?.get_node?.()]){
+        if(!node||item.nodes.includes(node))continue;
+        node.connect(item.bus);
+        item.nodes.push(node);
+      }
+      if(!item.nodes.length)throw new Error('No game mix');
+      item.stream=stage.captureStream(30);
+      const track=item.bus.stream.getAudioTracks()[0];
+      if(!track||item.stream.getVideoTracks().length!==1)throw new Error('Missing game output');
+      item.stream.addTrack(track);
+      item.recorder=new MediaRecorder(item.stream,{mimeType:type,videoBitsPerSecond:6000000,audioBitsPerSecond:160000});
+      item.recorder.ondataavailable=e=>{
+        if(session!==item||!e.data?.size)return;
+        item.bytes+=e.data.size;
+        if(item.bytes>64*1024*1024){clearClip('error');return}
+        item.parts.push(e.data);
+      };
+      item.recorder.onerror=()=>{if(session===item)clearClip('error')};
+      item.recorder.onstop=()=>{
+        if(session!==item)return;
+        if(!item.finalizing||item.bytes<4096){clearClip('error');return}
+        const mime=(item.recorder.mimeType||type).split(';')[0];
+        finished=new Blob(item.parts,{type:mime});
+        session=null;
+        releaseClip(item);
+        Party.clipStatus='ready';
+      };
+      item.timeout=setTimeout(()=>{if(session===item)clearClip('error')},45000);
+      session=item;
+      item.recorder.start(500);
+      Party.clipStatus='recording';
+      clipProgress.value=0;
+      clipBadge.hidden=false;
+      return true;
+    }catch{
+      session=null;
+      releaseClip(item);
+      Party.clipStatus='error';
+      return false;
+    }
+  },
+  tickClip(progress){
+    if(session && (session.w!==stage.width||session.h!==stage.height))clearClip('cancelled');
+    if(session)clipProgress.value=progress;
+    return Party.clipStatus;
+  },
+  finishClip(){
+    if(!session||session.finalizing)return;
+    session.finalizing=true;
+    try{session.recorder.stop()}catch{clearClip('error')}
+  },
+  downloadClip(){
+    if(!finished)return false;
+    const link=document.createElement('a');
+    const stamp=new Date().toISOString().slice(0,19).replaceAll(':','-');
+    link.download='Capitalist-Party-'+stamp+(finished.type==='video/mp4'?'.mp4':'.webm');
+    const object=URL.createObjectURL(finished);
+    link.href=object;
+    document.body.append(link);
+    try{link.click();return true}finally{
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(object),30000);
+    }
+  }
+});
+
 function failed(error) {
   bar.remove();
   note.textContent='Could not open the game. Try reloading in a desktop browser with WebGL 2 enabled.';

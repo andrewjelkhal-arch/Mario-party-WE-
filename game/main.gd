@@ -31,6 +31,7 @@ var reel=preload("res://replay/highlights.gd").new()
 # being sent back to the lobby must not take away the chance to export.
 var last_clips=[]
 var movie_mode=false
+var web_clip=preload("res://replay/web.gd").new()
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
@@ -231,6 +232,7 @@ func _notification(what: int) -> void:
 var closing_app=false
 
 func prepare_exit() -> void:
+	web_clip.clear()
 	feedback.stop()
 	closing_app=true
 	set_process_input(false)
@@ -355,6 +357,7 @@ func _focus(key: String) -> void:
 	ui.queue_redraw()
 
 func goto(next: String,focus: String="") -> void:
+	web_clip.clear()
 	_discard_city()
 	predictor.reset()
 	inspection.reset()
@@ -1180,7 +1183,17 @@ func activate(id: String) -> void:
 					return
 				room.launch()
 				if not room.state.is_empty(): goto("match")
+		"web_export":
+			if modal!="reel" or not browser or web_clip.busy:return
+			if web_clip.ready:
+				if browser.downloadClip():toast("Download requested.")
+				return
+			_watch(reel.selected)
+			if not web_clip.arm():toast("This browser cannot record a replay.")
+			else:reel.paused=true
+			return
 		"export_clip":
+			if browser:return
 			var fail=exporter.begin(reel,prefs)
 			if fail!="":
 				toast(fail)
@@ -1223,11 +1236,15 @@ func activate(id: String) -> void:
 				_watch(0)
 		"moments":_watch(0)
 		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
-		"replay_cut":_watch(reel.selected)
+		"replay_cut":_watch(reel.selected,true)
 		"pause_cut":reel.paused=not reel.paused
-		"tempo_cut":reel.tempo=(reel.tempo+1)%reel.SPEED_LABELS.size()
+		"tempo_cut":
+			web_clip.clear()
+			reel.tempo=(reel.tempo+1)%reel.SPEED_LABELS.size()
 		"seek_cut":_seek(reel.clip.moment.moment_at)
-		"lens":reel.wide=not reel.wide
+		"lens":
+			web_clip.clear()
+			reel.wide=not reel.wide
 		"again","switch_course","practice_lobby":
 			var choice="lobby"
 			if room.lobby.practice>=0 and id!="practice_lobby": choice="switch" if id=="switch_course" else "same"
@@ -1448,6 +1465,14 @@ func _capture_binding(e: InputEvent) -> bool:
 	return false
 
 func _input(e: InputEvent) -> void:
+	if web_clip.busy:
+		if (e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and not e.echo) or \
+				(e is InputEventJoypadButton and e.pressed and e.button_index in [pad.button_for(Pad.B),JOY_BUTTON_START]):
+			web_clip.clear()
+			reel.paused=true
+			_focus("web_export")
+			toast("Export cancelled.")
+		return
 	if browser and page=="join" and browser.editing:return
 	if _capture_binding(e):return
 	if modal=="reel":
@@ -1594,11 +1619,13 @@ func _seek(at: float,return_to_play: bool=true) -> void:
 	if return_to_play:ui.focus="replay_cut" if reel.playhead==reel.clip.end else "pause_cut"
 	_project(0.0)
 
-func _watch(index: int) -> void:
+func _watch(index: int,keep_export: bool=false) -> void:
 	if not movie_mode and page!="home" and (page!="match" or room.state.get("phase")!="finish"):
 		return
 	if not reel.play(index):
 		return
+	if not keep_export:web_clip.clear()
+	if browser:web_clip.prepare(browser)
 	modal="reel"
 	message_time=0.0
 	_focus("pause_cut")
@@ -1610,6 +1637,7 @@ func _watch(index: int) -> void:
 	_world(reel.clip.game+2)
 
 func _close_reel() -> void:
+	web_clip.clear()
 	reel.stop()
 	audio.booth.replay=false
 	modal=""
@@ -1623,7 +1651,21 @@ func _close_reel() -> void:
 		_focus("moments")
 
 func _project(delta: float) -> void:
-	var dt=0.0 if reel.paused else minf(delta,0.1)
+	if web_clip.busy:
+		if web_clip.warmup>0:
+			if not web_clip.start():
+				_focus("web_export")
+				toast("Could not start. Activate the tab and try again.")
+			elif web_clip.warmup==0:
+				reel.paused=false
+		else:
+			var progress=clampf((reel.playhead-reel.clip.start)/(reel.clip.end-reel.clip.start),0.0,1.0)
+			var note=web_clip.update(progress)
+			if not note.is_empty():
+				reel.paused=true
+				_focus("web_export")
+				toast(note)
+	var dt=0.0 if reel.paused else minf(delta,0.25 if web_clip.busy else 0.1)
 	var speed=reel.speed()
 	var ended=reel.advance(dt)
 	if movie_mode:
@@ -1633,6 +1675,7 @@ func _project(delta: float) -> void:
 			audio.gain_sfx*=0.89
 	if ended:
 		reel.paused=true
+		if web_clip.busy:web_clip.finish()
 		if ui.focus=="pause_cut":
 			ui.focus="replay_cut"
 		if movie_mode:

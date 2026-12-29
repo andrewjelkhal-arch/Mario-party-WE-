@@ -10,9 +10,9 @@ func _draw() -> void:
 		buttons_alive=true
 		cinema()
 		keep_focus()
-		if app.message_time>0.0:
-			panel(Rect2(354,675,892,64),BLACK,15,2,GOLD)
-			text(app.message,377,706,846,22,WHITE,BOLD,M)
+		if app.message_time>0.0 and not app.web_clip.busy:
+			panel(Rect2(683,90,865,56),BLACK,15,2,GOLD)
+			text(app.message,704,117,823,22,WHITE,BOLD,M)
 		return
 	var disconnected=app.room.mode=="client" and app.page in ["match","lobby"] and not app.room.connected
 	buttons_alive=app.modal=="" and not disconnected
@@ -298,7 +298,7 @@ func cinema() -> void:
 	var info=clip.info
 	var s=drive.state
 	var a=s.arena
-	var saved=app.movie_mode
+	var saved=app.movie_mode or app.web_clip.busy
 	var n=drive.collection.size()
 	var selected=drive.selected
 	var event=clip.moment
@@ -399,7 +399,12 @@ func cinema() -> void:
 	if drive.speed()<1.0 and not stopped and not hot and not end:
 		banner("SLOW MOTION",725,56,196,COOL)
 	if app.browser:
-		text("Save video clips in the desktop edition.",1069,843,479,20,SILVER,BODY,R)
+		var capture=app.web_clip
+		if capture.format_name.is_empty():
+			text("Save video clips in the desktop edition.",1069,843,479,20,SILVER,BODY,R)
+		else:
+			text("Ready" if capture.ready else "Game only",1062,843,168,20,COOL if capture.ready else SILVER,BOLD,M)
+			button("web_export",Rect2(1249,816,306,56),("Download " if capture.ready else "Export ")+capture.format_name,true,true,22,COOL,true)
 		return
 	var writing=app.exporter.pid>=0
 	button("open_clips",Rect2(1069,816,211,56),"Open folder",false,true,21)
