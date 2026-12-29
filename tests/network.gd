@@ -115,6 +115,20 @@ func _initialize() -> void:
 	check(a.state.arena.t>0.5 and b.state.arena.t>0.5,"frames replicate")
 	check(a.state.arena.t<=host.state.arena.t,"client never authors outcome")
 	check(a.received_bytes>0 and host.sent_bytes>0,"packets measured")
+	B.settle(host.state,0,[],0)
+	host.game._prepare(0,[[0],[1]],false,-1,1,[1],10,0)
+	host.game._brief()
+	host.game._stage("live",C.DURATION[0])
+	host._full_state()
+	spin(173)
+	check(a.state.desk.get("phase")=="open" and b.state.desk.get("phase")=="open","press box reaches all peers")
+	a.choose(2,a.state.epoch,"call",0,0)
+	b.choose(6,b.state.epoch,"call",1,0)
+	spin(21)
+	check(a.state.desk.picks.size()==2 and b.state.desk.picks==host.state.desk.picks,"spectator votes replicated")
+	check(not host.choose(0,host.state.epoch,"call",0,0),"duelist cannot pick")
+	spin(48,0.23)
+	check(b.state.desk.phase=="reveal" and host.state.desk==b.state.desk,"press box result agrees")
 	var old=host.pin
 	var remote_group=host.lobby.players[4].group
 	var removed_token=b.token

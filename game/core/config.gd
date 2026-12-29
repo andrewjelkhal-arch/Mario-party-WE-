@@ -75,7 +75,12 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 3
+const PROTOCOL = 4
+
+const CALL_TIMES = [2.5, 18.0]
+const CALL_PICK = 5.0
+const CALL_LENGTH = 6.0
+const CALL_SHOW = 3.1
 
 const CAST = ["Hampton", "Vix", "Cash", "Pip", "Chomp", "Penny", "Rocco", "Gus"]
 const ROLES = ["Chief of Beef", "Risk & Reward", "Tax Evasion", "Growth Hacker",

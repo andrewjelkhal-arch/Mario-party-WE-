@@ -11,7 +11,7 @@ static func book(count: int, duo: bool, cast: Array = []) -> Dictionary:
 		var team = i / 2 if duo else i
 		s.seats.append({"name":C.CAST[face], "face":face, "team":team, "pos":0,
 			"slush": C.BETRAYAL_BUDGET if duo else 0, "dodged":0, "big_win":0,
-			"wins":0, "rent":0, "fees":0, "kos":0})
+			"wins":0, "rent":0, "fees":0, "kos":0,"calls":0,"correct":0})
 		if team >= s.accounts.size():
 			s.accounts.append({"cash":C.PAIR_CASH if duo else C.START_CASH, "debt":0})
 	for i in C.SPACES:

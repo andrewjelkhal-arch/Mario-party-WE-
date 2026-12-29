@@ -346,7 +346,8 @@ func _host_packet(id: int,p: Array) -> void:
 		"choice":
 			if game and p.size()==7 and p[1] is int and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
 				if game.decide(p[2],p[3],p[4],p[5],p[6]):
-					_full_state()
+					if p[4]=="call": _crowd()
+					else: _full_state()
 		"keys":
 			if not game or p.size()!=5 or p[1]!=game_number or p[2]!=state.epoch or state.phase!="live" or not p[3] is int or not p[4] is Array:
 				return
@@ -407,6 +408,9 @@ func _client_packet(p: Array) -> void:
 				acknowledged=-1
 			state=p[3]
 			serial+=1
+		"crowd":
+			if connected and p.size()==4 and state.get("phase")=="live" and p[1]==game_number and p[2]==state.epoch and p[3] is Dictionary:
+				state.desk=p[3]
 		"frame":
 			if connected and not state.is_empty() and p.size() in [6,7] and p[1]==game_number and p[2]==state.epoch and p[3] is int and p[3]>maxi(last_frame,last_snapshot):
 				if not p[4] is float or not p[5] is Array:
@@ -552,7 +556,8 @@ func choose(i: int,epoch: int,command: String,option: int=0,amount: int=0) -> bo
 	if authority():
 		var accepted=game.decide(i,epoch,command,option,amount)
 		if accepted:
-			_full_state()
+			if command=="call": _crowd()
+			else: _full_state()
 		return accepted
 	_send(1,["choice",game_number,i,epoch,command,option,amount])
 	return true
@@ -595,7 +600,10 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		if input_age[i]<=C.INPUT_EXPIRY:
 			all_moves[i]=remote_inputs[i]
 	var before=snapshot_count()
+	var desk=state.desk.get("phase")
 	game.tick(dt,participants(),all_moves)
+	if state.phase=="live" and desk!=state.desk.get("phase"):
+		_crowd()
 	if state.epoch!=last_epoch or before!=snapshot_count():
 		_full_state()
 	elif mode=="host" and not owners.is_empty() and outgoing>=PACE:
@@ -609,6 +617,10 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		elif ticks%15==0:
 			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,[]],true)
 		outgoing=0.0
+
+func _crowd() -> void:
+	if mode=="host":
+		_broadcast(["crowd",game_number,state.epoch,state.desk])
 
 func snapshot_count() -> int:
 	if state.phase=="market":

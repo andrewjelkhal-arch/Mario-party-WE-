@@ -1,6 +1,7 @@
 extends Node
 ## Application shell. The authoritative match has no dependency on rendering.
 const C=preload("res://core/config.gd")
+const Press=preload("res://core/press.gd")
 const B=preload("res://core/bank.gd")
 const Room=preload("res://network/room.gd")
 const Pad=preload("res://controls.gd")
@@ -513,6 +514,11 @@ func activate(id: String) -> void:
 	if id.begins_with("player") and id!="players" and modal=="players":
 		subject=int(id.trim_prefix("player"))
 		return
+	if id.begins_with("call_"):
+		var parts=id.split("_")
+		if parts.size()==4 and room.state.get("phase")=="live" and room.state.desk.get("window")==int(parts[3]):
+			_call_side(int(parts[1]),int(parts[2]))
+		return
 	if id.begins_with("act_"):
 		_respond(id.trim_prefix("act_"))
 		return
@@ -758,7 +764,9 @@ func _input(e: InputEvent) -> void:
 			return
 		ui.use_mouse=false
 		var s=room.state
-		if s.phase in ["market","bet"]:
+		if s.phase=="live" and action in [Pad.L,Pad.R]:
+			_call_side(i,action)
+		elif s.phase in ["market","bet"]:
 			if orders.act(room,i,action):
 				audio.play("select" if action>=Pad.A else "tap")
 		elif i==s.actor and PRIMARY.has(s.phase):
@@ -847,3 +855,8 @@ func _cheer(i: int,code: int) -> void:
 		reaction_from=i
 		reaction_tray=false
 		audio.play("tap",0.44,1.26)
+
+func _call_side(i: int,side: int) -> void:
+	var s=room.state
+	if i in room.seats and Press.eligible(s,i) and room.choose(i,s.epoch,"call",side,s.desk.window):
+		audio.play("select",0.52)

@@ -53,6 +53,7 @@ func _draw() -> void:
 
 func awards(s: Dictionary) -> Array:
 	var prize_names=[["big_win","Biggest bet profit"],["dodged","Most rent dodged"],["fees","Best bookie"],
+		["correct","Sharpest call"],
 		["kos","Most knockouts"],["rent","Rent collected"],["wins","Most wins"]]
 	var medals=[]
 	for pair in prize_names:
@@ -107,8 +108,12 @@ func finish(s: Dictionary) -> void:
 			text(str(number)+" lots",x+507,center-1,120,20,SILVER,BODY)
 			text(amount(ranking[k].worth),x+650,center-2,167,27,GOLD if k==0 else WHITE,BOLD,R)
 		var medals=awards(s)
-		for k in mini(3,medals.size()):
-			var item=medals[k]
+		# Rotate pages to show every earned award, including spectator calls.
+		var pages=ceili(medals.size()/3.0)
+		var offset=(floori(t/4.7)%maxi(1,pages))*3
+		if app.prefs.motion: offset=0
+		for k in mini(3,medals.size()-offset):
+			var item=medals[k+offset]
 			var left=x+k*285
 			var i=item[1]
 			lift(Rect2(left,596,271,121),NAVY,15,pc(i),4)
@@ -328,7 +333,7 @@ func summary() -> void:
 		text(report.clock(b.round_times[j]),x,653-h,span,17,WHITE,BOLD,M)
 	lift(Rect2(938,431,589,300))
 	var entries=[["Took the cut",b.cut],["Played rigged",b.rig],["Rent claims in finales",b.queued],
-		["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Rent dodged",b.rent_saved]]
+		["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Correct spectator calls",str(b.correct)+" / "+str(b.calls)]]
 	for k in entries.size():
 		_pair(entries[k][0],str(entries[k][1]),966,467+k*45,526,GOLD if k<2 else WHITE)
 	paragraph("Longest wait estimates time between chances to act. A gold bar marks the first landlord choice. Saving writes a local JSON file without names or invitations.",65,793,841,21,SILVER)

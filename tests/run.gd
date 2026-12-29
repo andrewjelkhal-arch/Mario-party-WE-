@@ -16,6 +16,7 @@ func _initialize() -> void:
 	test_markets()
 	test_games()
 	test_rig_and_personalities()
+	test_press_box()
 	test_matches()
 	if failed == 0:
 		print("PASS ",passed," checks")
@@ -231,3 +232,38 @@ func test_rig_and_personalities() -> void:
 					var idle={"dir":Vector2.RIGHT,"a":false,"b":false}
 					for _frame in 11:Arena.step(other,{1:idle,5:idle},C.TICK)
 					verify(other.cars[1].v.length()>other.cars[0].v.length(),"upgraded motor accelerates faster")
+
+func test_press_box() -> void:
+	for sport in 3:
+		var m=preload("res://core/match.gd").new()
+		m.start(4,false,4,7787)
+		m._prepare(sport,[[2],[3]],false,-1,3,[3],10,0)
+		m._brief()
+		m._stage("live",m.s.arena.duration)
+		var s=m.s
+		var start=var_to_bytes(s.accounts)
+		verify(not m.decide(0,s.epoch,"call",0,0),"no early guesses")
+		for k in 156:
+			m.tick(C.TICK,[],{})
+		verify(s.desk.get("phase")=="open","crowd prompt opened")
+		verify(not m.decide(2,s.epoch,"call",0,0),"active rival cannot vote")
+		verify(not m.decide(0,s.epoch,"call",2,0),"no invalid side")
+		verify(not m.decide(0,s.epoch,"call",0,1),"no future pick")
+		verify(not m.decide(0,s.epoch-1,"call",0,0),"no stale pick")
+		var snapshot=var_to_bytes(s.arena)
+		var rand_before=m.rng.state
+		verify(m.decide(3,s.epoch,"call",1,0),"owner sitting out can guess")
+		verify(m.decide(0,s.epoch,"call",0,0),"spectator calls")
+		verify(m.decide(1,s.epoch,"call",1,0),"opposite call")
+		verify(not m.decide(1,s.epoch,"call",0,0),"cannot change answer")
+		verify(m.rng.state==rand_before and snapshot==var_to_bytes(s.arena),"spectator input leaves gameplay unchanged")
+		for k in 690:
+			m.tick(C.TICK,[],{})
+		verify(s.desk.phase=="reveal","showing outcome")
+		var score=0 if s.desk.winner<0 else 1
+		verify(s.seats[0].correct+s.seats[1].correct==score,"draws and correct calls")
+		verify(start==var_to_bytes(s.accounts),"no chip effect")
+		for k in 278:
+			m.tick(C.TICK,[],{})
+		verify(not m.decide(1,s.epoch,"call",1,0),"old window remains locked")
+		verify(m.decide(1,s.epoch,"call",0,1),"next window accepts a fresh choice")

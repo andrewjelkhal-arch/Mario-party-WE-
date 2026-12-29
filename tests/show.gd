@@ -99,6 +99,17 @@ func setup(mode: String):
 					for i in range(locals,count):
 						m._pick(i,true)
 			"notice":m._civic(8)
+	if mode in ["calls","call_result","mixed"]:
+		var left=0 if mode=="mixed" else count-2
+		m._prepare(game_id,[[left],[count-1]],false,count-1,-1,[],0,1)
+		m._stage("live",s.arena.duration)
+		for k in (840 if mode=="call_result" else 244):
+			m.tick(C.TICK,[],{})
+			if k==201:
+				for j in locals:
+					if mode=="call_result" or j==1: m.decide(j,s.epoch,"call",j%2,0)
+		app.goto("match")
+		return
 	if mode=="reel":
 		m._stage("live",s.arena.duration)
 		app.goto("match")

@@ -1,4 +1,5 @@
 extends "res://ui/play.gd"
+const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
 const Dig=preload("res://arenas/mine.gd")
 const Roof=preload("res://arenas/rooftop.gd")
@@ -157,6 +158,8 @@ func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false) -
 		draw_colored_polygon(PackedVector2Array([pos+Vector2(-7,-2),pos+Vector2(7,-2),pos+Vector2(0,6)]),col)
 
 func _spectators(s: Dictionary) -> void:
+	if s.phase=="live" and s.desk.get("phase") in ["open","watch","reveal"]:
+		_calls(s)
 	if not _locals(s).is_empty():
 		return
 	var bets=[]
@@ -165,7 +168,7 @@ func _spectators(s: Dictionary) -> void:
 		if not ticket.is_empty() and ticket.amount>0:
 			bets.append("%s   %d on %s"%[s.seats[i].name,ticket.amount,side_name(s,ticket.pick)])
 	var txt="Spectating" if bets.is_empty() else "     •     ".join(bets)
-	var width=minf(1280,BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+80)
+	var width=minf(1127,BOLD.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+80)
 	panel(Rect2(800-width/2,826,width,52),NAVY,13,2,GOLD)
 	text(txt,812-width/2,851,width-24,20,WHITE,BOLD,M)
 
@@ -436,3 +439,54 @@ func result(s: Dictionary) -> void:
 		after="Final standings" if s.round==s.rounds else "Round "+str(s.round+1)
 	text(after,69,836,1412,22,SILVER,BOLD,R)
 	valuebar(Rect2(68,862,1459,7),s.timer/s.duration,COOL)
+
+func _calls(s: Dictionary) -> void:
+	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))
+	if watchers.is_empty():
+		return
+	var d=s.desk
+	var phase=d.phase
+	var n=watchers.size()
+	var width=minf(589.0,1312.0/n)
+	var left=800.0-width*n*0.5
+	var bottom=804 if _locals(s).is_empty() else 739
+	if s.contest.game==1 and not _locals(s).is_empty():
+		bottom=710
+	var percent=clampf((d.until-s.arena.t)/[C.CALL_PICK,C.CALL_LENGTH,C.CALL_SHOW][["open","watch","reveal"].find(phase)],0,1)
+	var topic=["scores more","digs farther","drives farther"][s.contest.game]
+	var question="Who "+topic+" in the next %d s?"%int(C.CALL_LENGTH)
+	var sub="Free call    /    No chips"
+	var title=question+"      •      "+sub
+	if phase=="watch":
+		title="Measuring    /    "+str(maxi(0,ceili(d.until-s.arena.t)))+" seconds left"
+	elif phase=="reveal":
+		title="Even split   /   No points" if d.winner<0 else side_name(s,d.winner)+" takes the call"
+	var label_width=maxf(462.0,BOLD.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+60)
+	panel(Rect2(800-label_width/2,bottom-124,label_width,43),BLACK,12,1,STROKE)
+	text(title,818-label_width/2,bottom-104,label_width-36,20,GOLD,BOLD,M)
+	for k in n:
+		var i=watchers[k]
+		var x=left+k*width
+		var area=Rect2(x+4,bottom-81,width-8,77)
+		panel(area,NAVY,13,2,pc(i))
+		text("P"+str(i+1),x+14,bottom-47,42,18,pc(i),BOLD,M)
+		if phase=="open" and not d.picks.has(i):
+			var bw=(width-81)*0.5
+			for option in 2:
+				var txt=side_name(s,option)
+				if option==1 and s.contest.proxy>=0:
+					txt="Temp"
+				var key=input_name(i,option)
+				button("call_%d_%d_%d"%[i,option,d.window],Rect2(x+59+option*(bw+5),bottom-71,bw,42),key+"   "+txt,false,true,19)
+		else:
+			var pick=d.picks.get(i,-1)
+			var label="Watching"
+			var ink=SILVER
+			if pick>=0:
+				label="Called  •  "+side_name(s,pick)
+				ink=WHITE
+				if phase=="reveal" and d.winner>=0:
+					label="Good call!   +1" if d.winner==pick else "Missed it"
+					ink=COOL if d.winner==pick else HOT
+			text(label,x+59,bottom-48,width-79,22,ink,BOLD,M)
+		valuebar(Rect2(x+20,bottom-17,width-40,5),percent,GOLD if phase=="open" else COOL)

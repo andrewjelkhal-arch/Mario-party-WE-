@@ -63,7 +63,7 @@ func _begin(room,test: bool) -> void:
 		"day":Time.get_date_string_from_system(),"seats":s.seats.size(),
 		"human_seats":observed.size(),"rounds":s.rounds,"duo":s.duo,"online":room.mode=="host",
 		"cut":0,"rig":0,"duels":0,"queued":0,"matched":0,
-		"orders":0,"betrayals":0,"rent_saved":0,"rent_paid":0,"fees":0,
+		"calls":0,"correct":0,"orders":0,"betrayals":0,"rent_saved":0,"rent_paid":0,"fees":0,
 		"games":[0,0,0],"round_times":[],"phase_times":{},
 		"closing_worth":[],"first_duel_round":0,"first_duel_s":0}
 
@@ -124,6 +124,8 @@ func observe(room,test: bool=false) -> void:
 			book.rent_saved+=seat.dodged
 			book.rent_paid+=seat.rent
 			book.fees+=seat.fees
+			book.calls+=seat.calls
+			book.correct+=seat.correct
 
 func _read_result(s: Dictionary) -> void:
 	book.games[s.contest.game]+=1

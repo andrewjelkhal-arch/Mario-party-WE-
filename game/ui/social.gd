@@ -8,7 +8,7 @@ func reactions(s: Dictionary) -> void:
 	if not (on_board or s.phase=="live") or not app.prefs.reactions:
 		return
 	var tray=app.reaction_tray
-	var button_rect=Rect2(1083,27,182,53) if on_board else Rect2(27,727,183,53)
+	var button_rect=Rect2(1083,27,182,53) if on_board else Rect2(27,826,183,53)
 	if on_board or watching:
 		button("cheer",button_rect,"Close" if tray else "React   1–4",false,true,20)
 	if not tray:
@@ -18,7 +18,7 @@ func reactions(s: Dictionary) -> void:
 			var i=active[k]
 			var info=table.bubbles[i]
 			var age=(room.ticks-info.start)*C.TICK
-			var y=123+57*k if on_board else 630+57*k
+			var y=123+57*k if on_board else 390+57*k
 			var x=869 if on_board else 23
 			if watching and k==2:
 				break
@@ -36,7 +36,7 @@ func reactions(s: Dictionary) -> void:
 	if from not in room.seats:
 		from=room.seats.front()
 	var x=755 if on_board else 27
-	var y=102 if on_board else 402
+	var y=102 if on_board else 337
 	lift(Rect2(x,y,410,291),BLACK,19,STROKE,5)
 	avatar(s.seats[from].face,from,Vector2(x+45,y+45),24)
 	text(s.seats[from].name,x+90,y+43,157,23,pc(from),BOLD)

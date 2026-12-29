@@ -3,6 +3,7 @@ extends RefCounted
 ## s is safe to replicate. Random state, deck order and pending inputs stay here.
 const C = preload("res://core/config.gd")
 const B = preload("res://core/bank.gd")
+const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
 var s: Dictionary
 var rng = RandomNumberGenerator.new()
@@ -28,7 +29,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
-		"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
+		"desk":{},"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
 	if practice>=0:
 		_finale(practice)
 	else:
@@ -320,6 +321,7 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	var roster = []
 	for side in sides:
 		roster.append_array(side)
+	s.desk={}
 	s.contest = {"game":game,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
 		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}
 	s.settlement = {}
@@ -398,6 +400,8 @@ func _after_game() -> void:
 func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) -> bool:
 	if i<0 or i>=s.seats.size() or epoch!=s.epoch:
 		return false
+	if cmd=="call":
+		return Press.call_side(s,i,option,value)
 	if s.phase=="bet":
 		if cmd!="bet":
 			return false
@@ -524,7 +528,9 @@ func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 			for seat in humans:
 				if seat!=s.contest.proxy and seat in s.contest.roster:
 					active[seat]=moves.get(seat,{"dir":Vector2.ZERO,"a":false,"b":false})
-			if Arena.step(s.arena,active,dt):
+			var over=Arena.step(s.arena,active,dt)
+			Press.tick(s,over)
+			if over:
 				_resolve()
 		"result":
 			if s.timer<=0:
