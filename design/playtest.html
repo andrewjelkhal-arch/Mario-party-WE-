@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Bullion Bay • Playtest scorecard</title>
+<style>
+:root{--ink:#061c2a;--deep:#031422;--blue:#15354a;--muted:#afc6d0;--line:#315266;--paper:#fff5df;--gold:#ffcc53;--mint:#59e8bf;--hot:#ff8469;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--ink);color:var(--paper);margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+header,main,footer{max-width:1230px;width:92%;margin:auto}
+header,.row,.brand,.actions,.metrics,.deck,.stamp,.mini,.range,.steps,.file{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:15px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:21px 0}
+.brand{font-weight:900;text-transform:uppercase;font-size:18px;letter-spacing:-.04em;gap:10px}
+.brand b{color:var(--gold)}
+.brand svg{width:38px;height:31px}
+.eyebrow,label span,.tiny,h3,small,th{font:700 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.eyebrow{color:var(--mint)}
+.stamp{gap:7px}
+.stamp:before{content:'';display:block;width:8px;height:8px;background:var(--mint);border-radius:50%}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:820;letter-spacing:-.055em;line-height:1.02}
+h1{font-size:clamp(39px,5.6vw,79px);margin:10px 0 12px}
+h2{font-size:clamp(27px,3vw,40px)}
+p{color:var(--muted)}
+.hero{padding:39px 0 31px}
+.hero p{max-width:703px;font-size:17px}
+.actions{gap:12px;flex-wrap:wrap}
+button,.file{display:inline-flex;justify-content:center;align-items:center;gap:8px;background:var(--blue);color:var(--paper);border:1px solid #49728a;border-radius:10px;line-height:1.2;font-family:inherit;font-size:15px;font-weight:700;padding:13px 18px;cursor:pointer;min-height:46px}
+button:hover,.file:hover{background:#23465d;border-color:var(--gold)}
+.primary,.file{background:var(--gold);color:var(--deep);border-color:var(--gold);box-shadow:0 4px #ac6a1b}
+.primary:hover,.file:hover{background:#ffdd81;color:var(--deep)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.file:focus-within,summary:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.metrics{gap:12px;margin:17px 0;align-items:stretch}
+.metric{background:var(--blue);border-radius:15px;padding:20px 20px 21px;flex:1;min-width:0;border:1px solid var(--line)}
+.metric strong{display:block;font-size:clamp(31px,4vw,52px);font-weight:760;letter-spacing:-.06em;line-height:1.14;font-variant-numeric:tabular-nums;margin:8px 0;color:var(--gold)}
+.metric small{letter-spacing:.02em;font-size:11px}
+.metric.ready strong{color:var(--mint)}
+.metric.miss strong,.miss{color:var(--hot)}
+.metric p{font-size:14px}
+.range{gap:5px;margin-top:14px;height:6px}
+.range i{height:100%;background:#325368;border-radius:6px;flex:1}
+.range .lit{background:var(--gold)}
+.range .yes{background:var(--mint)}
+.range .no{background:var(--hot)}
+.status{background:var(--deep);border-left:4px solid var(--gold);padding:15px 20px;border-radius:0 10px 10px 0;margin-bottom:32px}
+.status strong{color:var(--gold);margin-right:16px}
+.status span{color:var(--muted)}
+section.run{border-top:1px solid var(--line);padding:25px 0}
+section.run h2{margin-bottom:4px}
+.ghost{background:transparent}
+.danger{color:var(--hot)}
+.hint{font-size:14px}
+#notice{margin-top:15px;color:var(--mint);font-weight:600}
+#notice:empty{display:none}
+#slots{display:grid;gap:11px;margin-top:21px}
+.entry{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--blue)}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+.entry>summary{display:grid;grid-template-columns:48px minmax(150px,1fr) 170px 112px 130px 30px;gap:14px;align-items:center;padding:17px 21px}
+.entry:hover{border-color:#57809a}
+.entry summary b{font-weight:750;font-size:17px}
+.entry p{font-size:14px}
+.entry summary .num{color:var(--gold);background:var(--deep);font:800 19px/1 var(--mono);padding:12px 7px;text-align:center;border-radius:10px}
+.arrow{font-size:26px;color:var(--gold)}
+.entry[open] .arrow{transform:rotate(90deg)}
+.report{padding:20px 25px 24px;background:#0a2637;border-top:1px solid var(--line)}
+.report>div+.form{margin-top:23px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 23px}
+.form label{display:grid;grid-template-rows:auto 1fr;gap:6px}
+label span{color:#c6d9de}
+input,textarea,select{border:1px solid #4c7185;background:var(--deep);color:var(--paper);border-radius:8px;padding:12px;font:inherit;max-width:100%;width:100%;min-width:0}
+textarea{resize:vertical;min-height:87px}
+::placeholder{color:#91a7ae}
+.wide{grid-column:1/-1}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.report .row{margin-top:20px}
+.mini{gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.mini div{min-width:124px;flex:1}
+.mini strong{display:block;font-size:23px;color:var(--mint)}
+.bars{height:81px;display:flex;align-items:flex-end;gap:6px;margin-top:18px}
+.bars div{min-height:3px;flex:1;background:var(--mint);border-radius:5px 5px 2px 2px;position:relative}
+.bars div:first-child{margin-left:0}
+.bars .first{background:var(--gold)}
+.bars em{position:absolute;bottom:1px;left:0;width:100%;text-align:center;color:var(--ink);font:bold 13px/1.4 var(--mono)}
+.empty{border:1px dashed #4a7a8c;border-radius:16px;padding:29px 24px;background:#0a2637}
+.empty h3{color:var(--gold);margin-bottom:11px}
+.steps{align-items:start;gap:26px;display:grid;grid-template-columns:repeat(3,1fr)}
+.steps b{display:block;margin:4px 0}
+.steps p{font-size:15px}
+footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color:var(--muted)}
+#drop.active{outline:3px dashed var(--mint);outline-offset:10px}
+@media(max-width:900px){.metrics{display:grid;grid-template-columns:repeat(2,1fr)}.entry>summary{grid-template-columns:42px 1fr 95px 18px;gap:8px;padding:13px}.entry summary .extra{display:none}.metric{padding:14px}.steps{grid-template-columns:1fr;gap:14px}.hero{padding:28px 0 16px}.hero .actions{margin-top:8px}}
+@media(max-width:590px){.form{grid-template-columns:minmax(0,1fr)}.metric small{font-size:10px}.metrics{gap:8px}.metric p{font-size:13px}.hero p{font-size:16px}header{gap:10px}.entry>summary{grid-template-columns:39px 1fr 20px}.entry summary .clock{display:none}.entry summary b{font-size:15px}.report{padding:17px}.empty{padding:21px 15px}button,.file{font-size:14px;padding:11px}.brand{font-size:16px}}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}.actions,button,.file{display:none}details,.metric{break-inside:avoid}}
+</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 58 44" aria-hidden="true"><path fill="#ffca45" d="M1 3l16 11L29 0l12 14L57 3l-6 28H7zm7 33h42v7H8z"/></svg><span>Capitalist <b>Party</b></span></div>
+ <small class="stamp">Local playtest log</small>
+</header>
+<main id="drop">
+ <div class="row hero">
+  <div><div class="eyebrow">Bullion Bay &nbsp; / &nbsp; First playtest</div>
+   <h1>Would they play again?</h1>
+   <p>Log five sessions with real players. Let the group speak first. Record what they asked for before bringing up a rematch.</p>
+  </div>
+  <div class="actions"><label class="file">Import reports<input type="file" id="import" accept=".json,application/json" multiple></label><button id="manual">Add by hand</button></div>
+ </div>
+ <div id="notice" aria-live="polite"></div>
+ <div class="metrics" id="metrics"></div>
+ <div class="status" id="status" aria-live="polite"></div>
+ <section class="run">
+  <div class="row"><div><h2>Session notes</h2><p class="hint">Drop local match reports or a saved log here.</p></div>
+   <div class="actions"><button id="save" class="ghost">Export log</button><button id="print" class="ghost">Print</button></div>
+  </div>
+  <div id="slots"></div>
+ </section>
+ <section class="run">
+  <div class="steps">
+   <div><small>01 · During the game</small><b>Watch for a reaction.</b><p>Note the round and the moment that got a laugh, a shout or a groan. F8 or the top face button marks an action for replay.</p></div>
+   <div><small>02 · At the closing bell</small><b>Listen without prompting.</b><p>Wait for the players to decide what to do next. The host can open Match report, choose Save report, then Open folder.</p></div>
+   <div><small>03 · After the session</small><b>Explain the choice.</b><p>Ask when they wanted the cut and when they wanted to rig it. Record one thing they found confusing. Skip names and invitation codes.</p></div>
+  </div>
+ </section>
+</main>
+<footer>Reports stay in this browser. Export a copy before clearing browser data or moving this page. This page makes no network requests.</footer>
+<script>
+'use strict'
+const id=s=>document.getElementById(s)
+const schema='bullion-bay.match.v1', logSchema='bullion-bay.g1.v1', storageKey='capitalist-party-playtests-v1'
+const escapeText=txt=>String(txt??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const secs=x=>Math.floor(x/60)+':'+String(Math.floor(x)%60).padStart(2,'0')
+const nonnegative=x=>Number.isFinite(x)&&x>=0&&x<1000000
+const int=x=>nonnegative(x)&&Number.isInteger(x)
+const clampText=value=>String(value??'').slice(0,1200)
+const today=()=>new Date().toLocaleDateString('sv-SE')
+const noteKeys=['again','moment','story','issue']
+let data=[]
+function parse(raw){
+ if(!raw||raw.schema!==schema||raw.automated!==false||!/^[0-9a-f]{16}$/.test(raw.code))return null
+ if(!/^\d{4}-\d\d-\d\d$/.test(raw.day)||!int(raw.wall_s)||!raw.wall_s||!int(raw.seats)||raw.seats<2||raw.seats>8)return null
+ if(!int(raw.human_seats)||raw.human_seats<1||raw.human_seats>raw.seats||!int(raw.rounds)||raw.rounds>15||raw.rounds<1)return null
+ const report={schema,code:raw.code,day:raw.day,automated:false,human_seats:raw.human_seats,seats:raw.seats,
+  rounds:raw.rounds,duo:raw.duo===true,wall_s:raw.wall_s,online:raw.online===true,version:clampText(raw.version).slice(0,36),manual:raw.manual===true}
+ if(!report.manual){
+  for(let k of ['duels','cut','rig','longest_gap_s','pause_s','first_duel_round','queued','orders','matched']){
+   if(!int(raw[k]))return null
+   report[k]=raw[k]
+  }
+  if(report.cut+report.rig!==report.duels||!Array.isArray(raw.round_times)||raw.round_times.length!==report.rounds||!raw.round_times.every(nonnegative))return null
+  report.round_times=raw.round_times
+ }
+ let row={report}
+ for(let k of noteKeys)row[k]=''
+ return row
+}
+function normalize(row){
+ const item=parse(row?.report)
+ if(!item)return null
+ for(const k of noteKeys)item[k]=clampText(row[k])
+ for(const k of ['again','moment'])if(!['yes','no',''].includes(item[k]))item[k]=''
+ return item
+}
+function notify(message){id('notice').textContent=message}
+function persist(){
+ try{localStorage.setItem(storageKey,JSON.stringify(data))}
+ catch{notify('Local storage is unavailable. Export the log before closing this page.')}
+}
+const complete=e=>Boolean(e.again&&e.moment&&(e.moment==='no'||e.story.trim()))
+function stats(){
+ const observed=data.slice(0,5), ready=observed.filter(complete)
+ const yes=ready.filter(e=>e.again==='yes'), clips=ready.filter(e=>e.moment==='yes')
+ const times=data.filter(e=>e.report.human_seats===8).map(e=>e.report.wall_s)
+ const longest=times.length?Math.max(...times):null
+ const final=ready.length===5
+ const good=final&&yes.length>=3&&clips.length===5&&longest!==null&&longest<=2700
+ const spans=field=>Array.from({length:5},(_,i)=>{let e=observed[i];return '<i class="'+(!e||!complete(e)?'':field?(e[field]??''):'lit')+'"></i>'}).join('')
+ function metric(head,value,body,style,extra=''){
+  return '<div class="metric '+style+'"><small>'+head+'</small><strong>'+value+'</strong><p>'+body+'</p>'+extra+'</div>'
+ }
+ const bar=key=>'<div class="range">'+spans(key)+'</div>'
+ id('metrics').innerHTML=metric('Completed notes',ready.length+' / 5','Real group sessions',final?'ready':'',bar())+
+  metric('Asked for more',yes.length+' / 5','At least 3 unprompted',yes.length>=3?'ready':final?'miss':'',bar('again'))+
+  metric('Memorable plays',clips.length+' / 5','One in every session',clips.length===5?'ready':final?'miss':'',bar('moment'))+
+  metric('Slowest full table',longest!==null?secs(longest):'—','8 people · 45 min limit',longest===null?'':longest>2700?'miss':'ready')
+ const fail=final&&(yes.length<3||clips.length<5||longest>2700)
+ const line=good?['Target met','Review the five observations with the founder before expanding the game.']:
+ fail?['Needs a revision','Check the rough spots below. Make one focused change, then retest the core loop.']:
+ final?['Time check pending','Test with eight people at once to verify the match length.']:
+ ['In progress',observed.length===0?'Start with a completed board match. Practice sessions and test fixtures do not count.':'Fill in both observations and describe each memorable play. The scorecard uses your first five sessions.']
+ id('status').innerHTML='<strong>'+line[0]+'</strong><span>'+line[1]+'</span>'
+ id('manual').textContent=data.length>=5?'Add full-table time':'Add by hand'
+ id('manual').disabled=data.length>=50
+ id('save').disabled=!data.length
+}
+function rowHTML(e,index){
+ const r=e.report, fixed=!r.manual, notes=index<5
+ const buttonText=complete(e)?'Notes saved':'Needs notes'
+ const tag=r.human_seats+(r.human_seats===1?' person':' people')+(r.seats>r.human_seats?' + '+(r.seats-r.human_seats)+' bots':'')
+ const chart=fixed?'<div class="mini">'+
+  [['Longest wait',secs(r.longest_gap_s)],['Paused',secs(r.pause_s)],['Cut / Rig',r.cut+' / '+r.rig],['Deferred rent',r.queued],['Matched pools',r.matched]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+
+  '</div><div class="bars" aria-label="Round lengths">'+r.round_times.map((v,i)=>'<div class="'+(i+1===r.first_duel_round?'first':'')+'" style="height:'+Math.max(20,100*v/Math.max(...r.round_times,1))+'%" title="Round '+(i+1)+' · '+secs(v)+'"><em>'+(i+1)+'</em></div>').join('')+'</div><p class="hint">Each bar shows a round. Gold marks the first landlord choice.</p>':''
+ function choice(k,title){
+  return '<label><span>'+title+'</span><select data-k="'+k+'">'+[['','Choose…'],['yes','Yes'],['no','No']].map(([v,t])=>'<option value="'+v+'" '+(e[k]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+ }
+ function area(k,title,placeholder){
+  return '<label><span>'+title+'</span><textarea data-k="'+k+'" maxlength="1200" placeholder="'+placeholder+'">'+escapeText(e[k])+'</textarea></label>'
+ }
+ return '<details class="entry" data-i="'+index+'"><summary><div class="num">'+String(index+1).padStart(2,'0')+'</div>'+
+  '<div><b>'+tag+'</b><p>'+escapeText(r.day)+' &nbsp;·&nbsp; '+(r.duo?'Duos':'Free for all')+' &nbsp;·&nbsp; '+r.rounds+' rounds</p></div>'+
+  '<div class="extra"><small>'+(r.online?'Online':'Local')+'</small><p>'+(fixed?'Playtest '+escapeText(r.version):'Handwritten log')+'</p></div>'+
+  '<div class="clock"><small>Elapsed</small><br><b class="'+(r.human_seats===8&&r.wall_s>2700?'miss':'')+'">'+secs(r.wall_s)+'</b></div>'+
+  '<small class="extra label">'+(notes?buttonText:'Timing only')+'</small><b class="arrow" aria-hidden="true">›</b></summary>'+
+  '<div class="report">'+chart+(notes?'<div class="form">'+choice('again','Asked for another game without prompting?')+choice('moment','Was there a moment worth sharing?')+
+   area('story','What happened?','Round, reaction and the play that caused it')+area('issue','What got in the way?','A wait, confusing control or unclear payout')+'</div>':'<p>Extra full-table check. This time counts toward the 45-minute limit.</p>')+
+  '<div class="row"><button class="ghost danger" data-remove>Remove entry</button><button data-done>Done</button></div></div></details>'
+}
+function draw(open=-1){
+ id('slots').innerHTML=data.map(rowHTML).join('')||'<div class="empty"><h3>Waiting for the first game</h3><p>Choose Import reports and select a Party JSON file, or add a completed session by hand. Each session needs the observer’s two answers.</p></div>'
+ if(open>=0&&id('slots').children[open])id('slots').children[open].open=true
+ stats()
+}
+function insert(item){
+ if(!item)return 'invalid'
+ if(data.some(e=>e.report.code===item.report.code))return 'duplicate'
+ if(data.length>=5&&item.report.human_seats!==8)return 'full'
+ if(data.length>=50)return 'full'
+ data.push(item)
+ return 'ok'
+}
+id('slots').addEventListener('input',e=>{
+ const key=e.target.dataset.k, node=e.target.closest('.entry')
+ if(!node||!noteKeys.includes(key))return
+ const item=data[+node.dataset.i]
+ item[key]=clampText(e.target.value)
+ node.querySelector('.label').textContent=complete(item)?'Notes saved':'Needs notes'
+ persist()
+ stats()
+})
+id('slots').addEventListener('click',e=>{
+ const node=e.target.closest('.entry')
+ if(!node)return
+ if(e.target.matches('[data-done]')){node.open=false;node.querySelector('summary').focus()}
+ if(e.target.matches('[data-remove]')&&confirm('Remove this entry from this browser log? The original report file stays on your computer.')){
+  data.splice(+node.dataset.i,1)
+  persist()
+  draw()
+ }
+})
+async function importFiles(files){
+ const results={ok:0,invalid:0,duplicate:0,full:0},first=data.length
+ for(const f of Array.from(files).slice(0,50)){
+  try{
+   if(f.size>512000)throw Error('large')
+   const doc=JSON.parse(await f.text())
+   const items=doc.schema===logSchema&&Array.isArray(doc.data)?doc.data.slice(0,50).map(normalize):[parse(doc)]
+   for(const item of items)results[insert(item)]++
+  }catch{results.invalid++}
+ }
+ notify([results.ok+' imported',results.duplicate?results.duplicate+' duplicates skipped':'',results.invalid?results.invalid+' invalid or automated reports skipped':'',results.full?'After five sessions, only full eight-person time checks can be added.':''].filter(Boolean).join('   ·   '))
+ persist()
+ draw(results.ok?first:-1)
+}
+id('import').addEventListener('change',async e=>{
+ await importFiles(e.target.files)
+ e.target.value=''
+})
+for(const kind of ['dragover','dragenter','dragleave','drop'])window.addEventListener(kind,e=>{
+ e.preventDefault()
+ id('drop').classList.toggle('active',kind==='dragover'||kind==='dragenter')
+ if(kind==='drop')importFiles(e.dataTransfer.files)
+})
+id('save').onclick=()=>{
+ const a=document.createElement('a')
+ const url=URL.createObjectURL(new Blob([JSON.stringify({schema:logSchema,data},null,2)],{type:'application/json'}))
+ a.href=url
+ a.download='Playtest-log-'+today()+'.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+id('print').onclick=()=>{document.querySelectorAll('.entry').forEach(d=>d.open=true);window.print()}
+id('manual').onclick=()=>{
+ if(id('add')){id('add').remove();return}
+ const times=data.length>=5
+ const panel=document.createElement('div')
+ panel.className='entry'
+ panel.id='add'
+ panel.innerHTML='<form class="report"><div class="form">'+
+  '<label><span>People playing</span><input name="humans" type="number" min="'+(times?8:1)+'" max="8" value="'+(times?8:4)+'" required></label>'+
+  '<label><span>Bot seats</span><input name="bots" type="number" min="0" max="7" value="0" required></label>'+
+  '<label><span>Time to results · mm:ss</span><input name="elapsed" placeholder="37:42" pattern="[0-9]{1,3}:[0-5][0-9]" required></label>'+
+  '<label><span>Rounds</span><select name="rounds"><option>4</option><option>8</option><option selected>12</option><option>15</option></select></label>'+
+  '<label><span>Mode</span><select name="duo"><option value="0">Free for all</option><option value="1">Duos</option></select></label>'+
+  '<label><span>Room</span><select name="online"><option value="0">Couch</option><option value="1">Online</option></select></label></div>'+
+  '<div class="row"><button type="button" id="cancel">Cancel</button><small id="problem" class="miss" role="alert"></small><button class="primary">Add session</button></div></form>'
+ id('slots').prepend(panel)
+ id('cancel').onclick=()=>panel.remove()
+ panel.querySelector('input').focus()
+ panel.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const v=Object.fromEntries(new FormData(e.target)),total=+v.humans+Number(v.bots)
+  if(total<2||total>8||(+v.duo&&(total<4||total%2))){id('problem').textContent='Use 2–8 seats. Duos needs 4, 6 or 8.';return}
+  const [m,s]=v.elapsed.split(':').map(Number)
+  if(!m&&!s){id('problem').textContent='Enter the actual elapsed time.';return}
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(n=>n.toString(16).padStart(2,'0')).join('')
+  const added=insert(parse({schema,code,manual:true,automated:false,day:today(),human_seats:+v.humans,seats:total,
+     wall_s:60*m+s,duo:!!+v.duo,online:!!+v.online,rounds:+v.rounds}))
+  if(added!=='ok'){id('problem').textContent='Check the numbers.';return}
+  persist()
+  draw(data.length-1)
+  notify('Added a session. Record observations below.')
+ }
+}
+try{
+ const restored=JSON.parse(localStorage.getItem(storageKey)||'[]')
+ if(Array.isArray(restored))for(const e of restored.slice(0,50))insert(normalize(e))
+}catch{notify('Storage is unavailable. Export your notes before closing this page.')}
+draw()
+</script>
+</html>
