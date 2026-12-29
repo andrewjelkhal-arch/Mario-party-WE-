@@ -872,7 +872,7 @@ func _process(delta: float) -> void:
 			if modal!="" or not get_window().has_focus():budget.reset()
 			elif budget.observe(delta):budget.apply(get_window(),scene,stage)
 	if not room.state.is_empty() and modal=="":
-		if not room.waits_for_players():audio.game(room.state,room.seats,room.choice_left(room.state))
+		if not room.waits_for_players():audio.game(room.state,room.still_choosing() if room.state.phase in room.CHOICES else room.seats,room.choice_left(room.state))
 	ui.t=t
 	ui.step=dt
 	ui.queue_redraw()
@@ -1279,7 +1279,7 @@ func activate(id: String) -> void:
 		return
 	if id in ["property-","property+"]:
 		var s=room.state
-		if s.get("phase")=="roll" and s.actor in room.seats and s.projects.size()>1:
+		if s.get("phase")=="roll" and s.actor in room.seats and not room.waiting(s.actor) and s.projects.size()>1:
 			project_index=posmod(project_index+step,s.projects.size())
 			audio.play("tap")
 		return
@@ -1905,7 +1905,7 @@ func _input(e: InputEvent) -> void:
 		elif s.phase in ["market","bet","sale"]:
 			if orders.act(room,i,action):
 				audio.play("select" if action>=Pad.A else "tap")
-		elif i==s.actor and PRIMARY.has(s.phase):
+		elif i==s.actor and PRIMARY.has(s.phase) and not room.waiting(i):
 			if s.phase=="roll" and not s.projects.is_empty():
 				if action in [Pad.L,Pad.R]:
 					activate("property-" if action==Pad.L else "property+")

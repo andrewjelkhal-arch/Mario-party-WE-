@@ -37,6 +37,8 @@ func setup(mode: String):
 		app.pad.bindings[0]=[KEY_PAGEUP,KEY_PAGEDOWN,KEY_A,KEY_D,KEY_HOME,KEY_SPACE]
 		app.pad.bindings[1]=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_INSERT]
 	else:app.pad.reset()
+	var sending=mode.begins_with("sending")
+	mode=mode.trim_prefix("sending")
 	var wanted=-1
 	if mode.begins_with("event"):
 		wanted=int(mode.trim_prefix("event"))
@@ -590,6 +592,10 @@ func setup(mode: String):
 				m._after_game()
 	if args.size()>6: s.round=int(args[6])
 	app.goto("match")
+	if sending:
+		app.room.mode="client"
+		app.room.rtt=230
+		app._respond({"permit":"build","block":"pass","buy":"buy","owner":"rig","upgrade":"upgrade","rent":"challenge","start":"roll"}[mode])
 	if mode=="react":
 		app.activate("cheer")
 	elif mode=="cheers":

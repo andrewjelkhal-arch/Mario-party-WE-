@@ -229,7 +229,7 @@ func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
 		draw_circle(pos,r,BLACK,true,-1,true)
 		icon("crown",pos,r*0.60,GOLD)
 		return
-	var open=app.audio.waiting(s,app.room.seats)
+	var open=app.audio.waiting(s,app.room.still_choosing())
 	var left=app.room.choice_left(s)
 	var accent=COOL if not open else HOT if left<3.05 else GOLD
 	draw_circle(pos,r,BLACK,true,-1,true)
@@ -434,7 +434,8 @@ func board(s: Dictionary) -> void:
 		tag="CARD DRAW" if s.notice_key=="card" else "CITY DESK"
 	elif s.phase=="move":
 		tag="ON THE MOVE"
-	banner(tag,x+24,y-4,166,col)
+	var sent=app.room.waiting(i)
+	banner("SENDING…" if sent else tag,x+24,y-4,166,COOL if sent else col)
 	avatar(seat.face,i,Vector2(x+61,y+64),39)
 	text(seat.name,x+117,y+46,156,28,WHITE,BOLD)
 	var control="P"+str(i+1)
@@ -555,7 +556,7 @@ func board(s: Dictionary) -> void:
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
-	if s.phase in ["roll","rent","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
+	if s.phase in ["roll","rent","owner"] and i in app.room.seats and not sent and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.player_input(i),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
 func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
@@ -585,6 +586,18 @@ func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,pri
 	if not mine:
 		panel(box,TILE,12)
 		text(label,x+29,y+28,w-58,24,SILVER,BOLD,M)
+		return
+	if app.room.waiting(s.actor):
+		var sent=app.room.submissions[s.actor].command
+		var chosen=sent==id or (sent=="list" and id=="pass")
+		panel(box,TILE,12,2,COOL if chosen else STROKE)
+		if chosen:
+			var start=-PI*0.5 if app.prefs.motion else t*5.0
+			var center=Vector2(x+64,y+29)
+			draw_circle(center,13,STROKE,false,4,true)
+			draw_arc(center,13,start,start+PI*1.33,32,COOL,4,true)
+			text(label,x+106,y+28,w-145,24,WHITE,BOLD,M)
+		else:text(label,x+29,y+28,w-58,24,SILVER,BOLD,M)
 		return
 	var focus_now=hit("act_"+id,box)
 	var active=(focus_now if use_mouse else app.first==primary)
@@ -1010,8 +1023,9 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 		for k in count:
 			var px=x+w/2+(k-0.5*(count-1))*pitch
 			draw_circle(Vector2(px,y+229),minf(4.5,pitch*0.36),GOLD if k==app.project_index else STROKE,true,-1,true)
-		knob("property-",x+45,y+201,-1,true,43)
-		knob("property+",x+w-45,y+201,1,true,43)
+		var editing=not app.room.waiting(s.actor)
+		knob("property-",x+45,y+201,-1,editing,43)
+		knob("property+",x+w-45,y+201,1,editing,43)
 	text(label+"   •   "+district[0].to_upper(),margin,y+151,inner,18,Color(district[1]),BOLD)
 	text(space.name.to_upper(),x+69 if switches else margin,y+(191 if switches else 200),w-138 if switches else inner,36 if switches else 45,WHITE,BIG,M if switches else L)
 	var income=str(plan.rent)

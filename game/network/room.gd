@@ -98,6 +98,10 @@ func _clear_submissions() -> void:
 func waiting(i: int) -> bool:
 	return submissions.has(i) and submissions[i].epoch==state.get("epoch")
 
+func still_choosing() -> Array:
+	if submissions.is_empty():return seats
+	return seats.filter(func(i):return not waiting(i))
+
 func _receive_decision(i: int, epoch: int, result: int) -> void:
 	if i not in seats or not submissions.has(i) or submissions[i].epoch!=epoch:return
 	var pending=submissions[i]
