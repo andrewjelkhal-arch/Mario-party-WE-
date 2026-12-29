@@ -10,6 +10,7 @@ const HELLO_TIMEOUT = 8.0
 const RECONNECT_WINDOW = 40.0
 const STALE_LINK = 4.0
 const HEARTBEAT_FRAMES = 90
+const REPAIR_GRACE_FRAMES = 20
 const MAX_UP = 1536
 const MAX_DOWN = 65536
 const PACE = 1.0/C.NET_HZ
@@ -49,7 +50,7 @@ var lobby_version = 0
 var game_number = 0
 var connected = false
 var seat_count = 1
-var last_ping = 0
+var next_repair={}
 var group = 1
 var token = ""
 var rtt = 0
@@ -153,6 +154,7 @@ func stop() -> void:
 	deadlines.clear()
 	input_stream.reset()
 	last_updates.clear()
+	next_repair.clear()
 	_reset_clocks()
 	serial+=1
 
@@ -390,6 +392,7 @@ func _on_lost(id: int) -> void:
 		owners.erase(id)
 		sequence.erase(id)
 		last_updates.erase(id)
+		next_repair.erase(id)
 		for i in lobby.count:
 			if lobby.players[i].group==who:
 				lobby.players[i].online=false
@@ -464,6 +467,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 			owners.erase(previous)
 			sequence.erase(previous)
 			last_updates.erase(previous)
+			next_repair.erase(previous)
 			for i in chosen:
 				input_stream.release(i)
 			_reject(previous,"Your seat resumed on another connection.")
@@ -515,6 +519,39 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 func _owns(id: int, idx: int) -> bool:
 	return idx>=0 and idx<lobby.count and owners.get(id,-1)==lobby.players[idx].group
 
+# A sound clock alone does not prove that the guest received its board.
+# Compare phase and response counts on the existing keepalive. A missed
+# scoreboard has no subsequent phase transition to repair it automatically.
+func _progress() -> int:
+	if state.is_empty():return 0
+	if state.phase!="live" or state.desk.is_empty():return snapshot_count()
+	var d=state.desk
+	var stage=["open","watch","reveal","done"].find(d.phase)
+	return ((d.window+1)*4+stage)*(C.MAX_PLAYERS+1)+d.picks.size()
+
+func _heartbeat() -> Array:
+	var version=lobby_version if not lobby.is_empty() and pending_seats.is_empty() else -1
+	var need_report=manages() and state.get("phase")=="finish" and state.practice<0 and download_book.is_empty()
+	return ["ping",Time.get_ticks_msec(),game_number,version,state.get("epoch",-1),_progress(),need_report]
+
+func _repair(id: int,p: Array) -> void:
+	if p.size()!=7 or not p[6] is bool or ticks<next_repair.get(id,0):return
+	for k in range(2,6):
+		if not p[k] is int:return
+	var stale_match=p[2]!=game_number
+	var restore_roster=stale_match or p[3]!=lobby_version
+	var restore_board=stale_match or p[4]!=state.get("epoch",-1) or p[5]!=_progress()
+	var report=owners.get(id)==1 and host_report and host_report.closed and state.get("phase")=="finish"
+	if not restore_roster and not restore_board and not (report and p[6]):return
+	# A reliable message may just be in transit. Allow its normal round
+	# trip first, then bound refresh cost to one unicast per heartbeat.
+	if ticks-sent_reliable<REPAIR_GRACE_FRAMES:return
+	next_repair[id]=ticks+HEARTBEAT_FRAMES
+	if stale_match or (state.is_empty() and restore_board):_send(id,["reset",game_number])
+	if restore_roster:_send(id,["lobby",lobby,lobby_version])
+	if not state.is_empty() and (restore_roster or restore_board):_send(id,["match",game_number,ticks,state])
+	if report and (restore_board or p[6]):_send(id,["book",game_number,host_report.book])
+
 func _host_packet(id: int,p: Array) -> void:
 	if p[0]=="hello":
 		_admit(id,p)
@@ -524,8 +561,9 @@ func _host_packet(id: int,p: Array) -> void:
 	last_updates[id]=ticks
 	match p[0]:
 		"ping":
-			if p.size()==2 and p[1] is int and deliver.is_valid():
-				_send(id,["pong",p[1]])
+			if p.size()==7 and p[1] is int:
+				if deliver.is_valid():_send(id,["pong",p[1]])
+				_repair(id,p)
 		"ready":
 			if p.size()==4 and p[1]==game_number and p[2]==lobby.layout and p[3] is bool and state.is_empty() and owners[id]>1:
 				var changed=false
@@ -759,7 +797,7 @@ func _keep_alive(dt: float) -> void:
 	var link=peer.get_connection_status()
 	if connected and link==MultiplayerPeer.CONNECTION_CONNECTED:
 		if ticks%HEARTBEAT_FRAMES==0:
-			_send(1,["ping",Time.get_ticks_msec()])
+			_send(1,_heartbeat())
 		if endpoint!="":
 			idle_seconds+=dt
 			if idle_seconds>HELLO_TIMEOUT:
@@ -985,7 +1023,7 @@ func _full_state() -> void:
 	sent_reliable=ticks
 
 func choose(i: int,epoch: int,command: String,option: int=0,amount: int=0) -> bool:
-	if i not in seats or state.is_empty() or not connected:
+	if i not in seats or state.is_empty() or not connected or not pending_seats.is_empty():
 		return false
 	if authority():
 		var accepted=game.decide(i,epoch,command,option,amount)
@@ -1026,7 +1064,7 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 		_keep_alive(dt)
 	elif deliver.is_valid():
 		_keep_alive(dt)
-	if state.is_empty() or not connected:
+	if state.is_empty() or not connected or not pending_seats.is_empty():
 		return
 	outgoing+=dt
 	if mode=="client":

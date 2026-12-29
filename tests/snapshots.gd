@@ -116,6 +116,69 @@ func transitions() -> void:
 	check(guest.lobby.count==8 and guest.seats==[7],"ignore late roster")
 	for client in [small,large,guest]:client.stop()
 
+class Mailbox extends Room:
+	var queue=[]
+	func _send(id: int,message: Array,_realtime: bool=false) -> void:
+		queue.append([id,bytes_to_var(var_to_bytes(message))])
+
+func _flush(host: Mailbox,client: Room,note: String) -> void:
+	for row in host.queue:
+		check(row[0]==91,"only the affected guest receives "+note)
+		client._client_packet(row[1])
+	host.queue.clear()
+
+func refresh() -> void:
+	var host=Mailbox.new()
+	var guest=Room.new()
+	var final:Dictionary=examples.finish
+	var count=final.seats.size()
+	host.open(count,1,final.duo,C.QUICK,-1)
+	host.launch(771)
+	host.mode="host"
+	host.owners={91:1,92:2}
+	host.ticks=100
+	guest.mode="client"
+	guest._client_packet(["welcome",1,[0],"temporary"])
+	# The roster and the opening snapshot never arrived.
+	host._host_packet(91,guest._heartbeat())
+	check(host.queue.size()==3,"missed start includes reset, roster and board")
+	_flush(host,guest,"missed start")
+	check(guest.seats==[0] and guest.state==host.state,"admitted on next heartbeat")
+	host.ticks+=Room.HEARTBEAT_FRAMES
+	host._host_packet(91,guest._heartbeat())
+	check(host.queue.is_empty(),"healthy guest stays quiet")
+	host.game._finale(0)
+	guest._client_packet(["match",host.game_number,host.ticks,host.state.duplicate(true)])
+	host.game.decide(0,host.state.epoch,"bet",0,C.MIN_STAKE)
+	var book=host.state.duplicate(true)
+	host.sent_reliable=host.ticks
+	host._host_packet(91,guest._heartbeat())
+	check(host.queue.is_empty(),"normal packet still in transit")
+	host.ticks+=Room.HEARTBEAT_FRAMES
+	host._host_packet(91,guest._heartbeat())
+	host._host_packet(91,guest._heartbeat())
+	check(host.queue.size()==1,"one missing ticket, one reply even on a duplicate ping")
+	_flush(host,guest,"missed wager")
+	check(guest.state==book and host.state==book,"restore escrow without resubmitting")
+	host.ticks+=Room.HEARTBEAT_FRAMES
+	host.state=final.duplicate(true)
+	host._host_packet(91,guest._heartbeat())
+	_flush(host,guest,"missed finish")
+	check(guest.state==final and host.state==final,"deliver last scoreboard with no following phase")
+	host.ticks+=Room.HEARTBEAT_FRAMES
+	host.state={}
+	host._host_packet(91,guest._heartbeat())
+	_flush(host,guest,"missed lobby")
+	check(guest.state.is_empty() and guest.seats==[0],"missed reset returns to this room")
+	host.ticks+=Room.HEARTBEAT_FRAMES
+	host._host_packet(91,["ping",3,0,0,-1,0,"true"])
+	host._host_packet(92,["ping",3,0,0,"wrong",0,true])
+	host._host_packet(93,["ping",3,0,0,0,0,false])
+	check(host.queue.is_empty(),"only admitted devices with valid progress get a reply")
+	host.mode="couch"
+	host.stop()
+	guest.stop()
+
 func _initialize() -> void:
 	transitions()
 	for size in range(2,9):
@@ -161,5 +224,6 @@ func _initialize() -> void:
 	corrupt("claim",[func(s):s.settlement.deals[0].owner=111,func(s):s.settlement.deals[0].amount+=1])
 	corrupt("finish",[func(s):s.champions.clear(),func(s):s.winner=9,func(s):s.receipts[0].winners.clear()])
 	corrupt("practice finish",[func(s):s.settlement.stats.clear(),func(s):s.contest.game=4])
+	if examples.has("finish"):refresh()
 	if not failures:print("PASS snapshots / ",copies," copies / ",rejected," incomplete updates / ",ok," checks")
 	quit(1 if failures else 0)

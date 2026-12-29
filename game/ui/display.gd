@@ -14,7 +14,7 @@ func _draw() -> void:
 			panel(Rect2(683,90,865,56),BLACK,15,2,GOLD)
 			text(app.message,704,117,823,22,WHITE,BOLD,M)
 		return
-	var disconnected=app.room.mode=="client" and app.page in ["match","lobby"] and not app.room.connected
+	var disconnected=app.room.mode=="client" and app.page in ["match","lobby"] and (not app.room.connected or not app.room.pending_seats.is_empty())
 	buttons_alive=app.modal=="" and not disconnected
 	match app.page:
 		"home":home()
@@ -41,7 +41,7 @@ func _draw() -> void:
 	if disconnected and app.modal=="":
 		draw_rect(ALL,SHADE)
 		lift(Rect2(331,301,938,304))
-		text(app.room.status,352,398,896,31,WHITE,BOLD,M)
+		text("Restoring seats…" if not app.room.pending_seats.is_empty() else app.room.status,352,398,896,31,WHITE,BOLD,M)
 		button("leave",Rect2(613,490,374,60),"Leave room")
 	if app.modal!="":
 		match app.modal:

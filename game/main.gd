@@ -1550,7 +1550,8 @@ func _capture_binding(e: InputEvent) -> bool:
 	return false
 
 func _playing_pointer() -> bool:
-	if page!="match" or modal!="" or not room.connected or room.seats.size()!=1 or surface.mode()==Surface.KEYS:return false
+	if page!="match" or modal!="" or not room.connected or not room.pending_seats.is_empty():return false
+	if room.seats.size()!=1 or surface.mode()==Surface.KEYS:return false
 	var s=room.state
 	if s.get("phase") not in ["live","countdown"]:return false
 	var i=room.seats.front()

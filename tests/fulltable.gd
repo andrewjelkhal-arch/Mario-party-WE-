@@ -31,6 +31,10 @@ var closed={}
 var pairs=false
 var season=12
 var trials=[0,0,0]
+var finale_courses=[[],[],[]]
+var duel_courses=[[],[],[]]
+var objectives=[0,0,0]
+var previous_game=-1
 
 func check(ok: bool,desc: String) -> void:
 	tests+=1
@@ -168,10 +172,18 @@ func compare(s: Dictionary):
 	for g in guests:
 		var sub=g.state
 		check(g.connected and sub.get("epoch")==s.epoch,"same result epoch")
-		for key in ["accounts","lots","seats","settlement","receipts","sale","finalists","winner"]:
+		for key in ["accounts","lots","seats","settlement","receipts","sale","finalists","winner","contest","champions"]:
 			check(s[key]==sub.get(key),"identical "+key)
 	if s.phase=="result":
-		trials[s.contest.game]+=1
+		var game=s.contest.game
+		var course=int(s.contest.twist)+2*int(s.contest.special)
+		var track=finale_courses[game] if s.contest.finale else duel_courses[game]
+		check(game!=previous_game,"no immediate sport repeat")
+		check(course==track.size()%4,"advance courses independently by contest and game")
+		track.append(course)
+		previous_game=game
+		if s.contest.special:objectives[game]+=1
+		trials[game]+=1
 		totals+=1
 		check(s.bets.is_empty() and not s.market_open,"no stake carried to next game")
 	processed[s.epoch]=true
@@ -213,7 +225,12 @@ func play():
 	check(owner.download_book.get("round_times",[]).size()==season,"report round lengths")
 	check(owner.download_book.human_seats==8 and owner.download_book.human_finish==8,"all eight at start and end")
 	check(owner.download_book.human_min==7 and owner.download_book.seat_interruptions==2,"report notices both mid-game disconnects")
-	check(owner.download_book.specials==[2,2,2],"each objective appears alone and with hazards")
+	# Specials in the report include duels. Only the three finale counts
+	# are fixed in advance. Check actual course order as well as totals.
+	for game in 3:
+		check(finale_courses[game].slice(0,4)==[0,1,2,3],"each finale objective alone and with hazards")
+	check(owner.download_book.specials==objectives,"report includes alternate objectives in both formats")
+	print("Observed courses / finales ",finale_courses," / duels ",duel_courses," / special totals ",objectives)
 	for g in guests.slice(1):check(g.download_book.is_empty(),"guest privacy")
 	check(owner.rematch(),"return request")
 	advance(60,true)

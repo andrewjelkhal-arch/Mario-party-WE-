@@ -14,10 +14,18 @@ class MemoryTab:
 	func restoreSeat() -> String:return data
 	func forgetSeat() -> void:data=""
 
+class LateGuest extends Room:
+	var missed=0
+	func _client_packet(p: Array) -> void:
+		if p[0]=="match" and p[3].get("phase")=="finish" and missed==0:
+			missed+=1
+			return
+		super._client_packet(p)
+
 var hub=Hub.new()
 var boss=Room.new()
 var friend=Room.new()
-var spectator=Room.new()
+var spectator=LateGuest.new()
 var other=Room.new()
 var all=[boss,friend,spectator,other]
 var passed=0
@@ -216,7 +224,8 @@ func _initialize() -> void:
 	room.game._resolve()
 	room.game._after_game()
 	room._full_state()
-	step()
+	step(Room.HEARTBEAT_FRAMES*2+12)
+	check(spectator.missed==1 and spectator.state==room.state and boss.state==room.state,"one guest missed the finish and recovered over the actual link")
 	check(boss.download_book.get("human_seats")==8 and spectator.download_book.is_empty(),"only organizer gets the service's private report")
 	var report=preload("res://core/report.gd")
 	var source=room.host_report.book.duplicate(true)
