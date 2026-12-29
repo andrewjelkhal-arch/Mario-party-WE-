@@ -5,6 +5,8 @@ const MIN_PLAYERS = 2
 const MAX_PLAYERS = 8
 const MAX_LOCAL = 4
 const MIN_DUO = 4
+# Get both solo and co-op drives in both layouts over four race finales.
+const SHARED_RACES = [true, false, false, true]
 const ROUNDS = 12
 const QUICK = 4
 const MIN_ROUNDS = 8

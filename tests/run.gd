@@ -341,11 +341,11 @@ func test_tempo() -> void:
 		m._news("Test","Headline","card","advance",true)
 		verify(m.s.duration==C.LONG_NOTICE,"headlines keep their full duration")
 	m.start(8,false,C.ROUNDS,719)
-	for n in [1,2,2,2]:
+	for n in [1,2,3,4,5]:
 		m.s.round=n
 		m._finale(2)
 		m._brief()
-		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if m.venues[2]==4 else C.BRIEF_SECONDS),"switching to shared driving gets a full brief")
+		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if m.venues[2]==5 else C.BRIEF_SECONDS),"switching to shared driving gets a full brief")
 		B.settle(m.s,0,[],0)
 
 func test_twists() -> void:

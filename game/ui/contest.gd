@@ -85,7 +85,9 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("twist",false):
 		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
-	text(C.LESSONS[game],55,226,1355,32,WHITE,BOLD,L,4)
+	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
+	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
+	text(goal,55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
 	if s.get("lesson",false):
 		button("lesson_ready",Rect2(1063,104,472,68),"Start duel    /    "+input_name(0,Pad.A),true,true,24,GOLD,true)

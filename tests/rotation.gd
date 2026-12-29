@@ -6,6 +6,7 @@ const Match=preload("res://core/match.gd")
 const C=preload("res://core/config.gd")
 
 func _initialize():
+	crews()
 	var repeated_finales=0
 	var seen=[0,0,0]
 	var largest_gap=0
@@ -53,3 +54,59 @@ func _initialize():
 	assert(repeated_finales==0 and largest_range==0 and shortest==0)
 	print("PASS rotation")
 	quit()
+
+func crews() -> void:
+	var m=Match.new()
+	var edges=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
+	var singles=0
+	for mask in 64:
+		m.start(4,false,12,mask)
+		for n in edges.size():
+			if mask&(1<<n):
+				m.s.overflow.append({"owner":edges[n][0],"guest":edges[n][1]})
+		var groups=m._groups(2)
+		var can_pair=false
+		for j in 3:
+			if not (mask&(1<<j) or mask&(1<<(5-j))):
+				can_pair=true
+		assert(groups.size()==(2 if can_pair else 4))
+		singles+=int(not can_pair)
+		for pair in groups:
+			for d in m.s.overflow: assert(not (d.owner in pair and d.guest in pair))
+	for count in range(2,9):
+		for duo in [false,true]:
+			if not C.allowed(count,duo):continue
+			m.start(count,duo,C.ROUNDS,count)
+			var prior={}
+			for n in C.SHARED_RACES.size():
+				m.venues[2]=n
+				var sides=m._groups(2)
+				var paired=duo or (count%2==0 and count>=4 and C.SHARED_RACES[n])
+				var covered=[]
+				for group in sides:
+					assert(group.size()==(2 if paired else 1))
+					for seat in group:
+						assert(seat not in covered)
+						covered.append(seat)
+					if duo:
+						assert(group[0]+1==group[1] and group[0]%2==0)
+					elif paired:
+						assert(prior.get(group[0],-1)!=group[1])
+						prior[group[0]]=group[1]
+						prior[group[1]]=group[0]
+				assert(covered.size()==count)
+			m.start(count,duo,C.ROUNDS,count,[],2)
+			assert(m.s.contest.sides.front().size()==(2 if duo else 1))
+	m.start(8,false,C.ROUNDS,6549)
+	m.s.overflow=[{"owner":0,"guest":1,"amount":23,"bounty":false},{"owner":2,"guest":3,"amount":54,"bounty":false}]
+	m._finale(2)
+	assert(m.s.contest.sides.size()==4)
+	for seat in 8: m.decide(seat,m.s.epoch,"bet",0,0)
+	for step in 5100:
+		m.tick(C.TICK,[],{})
+		if m.s.phase=="result":break
+	assert(m.s.phase=="result" and m.s.settlement.deals.size()==2)
+	for deal in m.s.settlement.deals:
+		assert(deal.saved>0 or deal.amount>0)
+	for i in m.s.finalists: assert(m.s.settlement.prizes[i]==C.FIRST_PRIZE)
+	print("64 four-player conflicts / ",singles," single-car fallbacks / 8-player settlements")

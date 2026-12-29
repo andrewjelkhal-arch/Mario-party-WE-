@@ -12,6 +12,7 @@ var finales = []
 var last_finale = -1
 var oldest_finale = -1
 var duel_counts={}
+var partners={}
 var cont = ""
 var decisive_at = {}
 var previous_deck = -1
@@ -25,6 +26,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	deck.clear()
 	finales.clear()
 	duel_counts.clear()
+	partners.clear()
 	orientations.clear()
 	venues.clear()
 	oldest_finale = -1
@@ -321,20 +323,60 @@ func _venue() -> Dictionary:
 			venue={"district":d,"owners":owners,"cut":pct}
 	return venue
 
+# Up to 105 possible pairings. A guest and the owner they're challenging
+# can never be in the same car. Prefer new teammates. If there is no valid
+# grouping, everyone drives alone and the rent still settles by finish order.
+func _pair_cars(roster: Array, avoid_previous: bool) -> Array:
+	var driver=roster.front()
+	for j in range(1,roster.size()):
+		var gunner=roster[j]
+		if avoid_previous and partners.get(driver,-1)==gunner:
+			continue
+		var rival=false
+		for deal in s.overflow:
+			if (deal.owner==driver and deal.guest==gunner) or (deal.guest==driver and deal.owner==gunner):
+				rival=true
+				break
+		if rival:
+			continue
+		if roster.size()==2:
+			return [[driver,gunner]]
+		var rest=roster.slice(1)
+		rest.remove_at(j-1)
+		var crews=_pair_cars(rest,avoid_previous)
+		if not crews.is_empty():
+			crews.push_front([driver,gunner])
+			return crews
+	return []
+
+func _groups(game: int) -> Array:
+	var roster=range(s.seats.size())
+	var sides=[]
+	if s.duo:
+		for i in range(0,roster.size(),2):
+			sides.append([i,i+1])
+		return sides
+	if game==2 and s.practice<0 and roster.size()>=C.MIN_DUO and roster.size()%2==0:
+		var index=venues.get(game,0)%C.SHARED_RACES.size()
+		if C.SHARED_RACES[index]:
+			var draw=roster.duplicate()
+			_shuffle(draw)
+			sides=_pair_cars(draw,true)
+			if sides.is_empty() and not partners.is_empty():
+				sides=_pair_cars(draw,false)
+			if not sides.is_empty():
+				for pair in sides:
+					partners[pair[0]]=pair[1]
+					partners[pair[1]]=pair[0]
+				return sides
+	for i in roster:
+		sides.append([i])
+	return sides
+
 func _finale(practice_game: int = -1) -> void:
 	var game = _choose_game(true) if practice_game<0 else practice_game
 	var venue = _venue()
-	var sides = []
-	var mixed_pairs = not s.duo and game==2 and s.seats.size()>=4 and s.seats.size()%2==0 and s.overflow.is_empty() and s.practice<0 and s.round%2==0
-	var roster = range(s.seats.size())
-	if mixed_pairs:
-		_shuffle(roster)
-	for i in roster.size():
-		if s.duo or mixed_pairs:
-			if i%2==0:
-				sides.append([roster[i],roster[i+1]])
-		else:
-			sides.append([roster[i]])
+	var sides=_groups(game)
 	_prepare(game,sides,true,-1,-1,venue.owners,venue.cut,venue.district)
 
 func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Array,pct: int,district: int) -> void:

@@ -370,6 +370,8 @@ func wagering(s: Dictionary) -> void:
 	banner(tag,66,64,218,HOT if not side and not s.contest.finale else GOLD)
 	if not side and s.contest.get("twist",false):
 		banner(C.TWISTS[s.contest.game].to_upper(),317,64,248,HOT)
+	if not side and s.contest.game==2 and s.contest.sides.front().size()>1 and not s.duo:
+		banner("TEMPORARY TEAMS",595 if s.contest.twist else 317,64,247,COOL)
 	text(title.to_upper(),62,145,781,82,WHITE,BIG)
 	var total=0
 	for bet in s.bets:
