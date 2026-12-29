@@ -42,7 +42,7 @@ func _initialize() -> void:
 	var origin="http://127.0.0.1:"+str(port)
 	check(hub.listen(port)==OK,"listen on loopback")
 	check(boss.web(origin,"",2,[8,true,4,-1,2]),"create")
-	check(other.web(origin,"",1,[3,false,12,2]),"create second")
+	check(other.web(origin,"",1,[3,false,12,2,C.NORMAL,2]),"create second")
 	step(90)
 	if not boss.connected or not other.connected:
 		check(false,"WebSocket connection")
@@ -50,6 +50,7 @@ func _initialize() -> void:
 		return
 	check(boss.manages() and not boss.authority() and boss.seats==[0,1],"organizer has controls, server retains authority")
 	check(other.manages() and boss.invite!=other.invite and hub.rooms.size()==2,"isolated lobbies")
+	check(other.lobby.special and not other.lobby.twist,"open directly on special practice course")
 	check(boss.invite.begins_with(origin+"/#") and boss.pin.length()==8,"private invitation")
 	check(not friend.web(origin,"not-a-key",1),"requires key")
 	check(friend.join(boss.invite,4),"follow link")
@@ -246,7 +247,7 @@ func _initialize() -> void:
 	check(not spectator.connected and hub.rooms.size()==1 and other.connected,"close only the departing host's lobby")
 	other.launch()
 	step()
-	check(other.state.get("phase")=="brief","practice match on remaining service")
+	check(other.state.get("phase")=="brief" and other.state.arena.special,"practice match on remaining service")
 	var last=hub._lookup(other.pin,"")
 	for request in ["same","switch","lobby"]:
 		last.game._stage("finish",0)

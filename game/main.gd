@@ -17,7 +17,21 @@ const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
 	"auto_roll":false,"reactions":true,"fast_cpu":false,"contrast":false,"large":false,
 	"extra_time":false,"dig_toggle":false}
-var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
+var thumbs=[
+	preload("res://assets/previews/0.png"),
+	preload("res://assets/previews/1.png"),
+	preload("res://assets/previews/2.png"),
+	preload("res://assets/previews/3.png"),
+	preload("res://assets/previews/4.png"),
+	preload("res://assets/previews/5.png"),
+	preload("res://assets/previews/6.png"),
+	preload("res://assets/previews/7.png"),
+	preload("res://assets/previews/8.png"),
+	preload("res://assets/previews/9.png"),
+	preload("res://assets/previews/10.png"),
+	preload("res://assets/previews/11.png"),
+	preload("res://assets/previews/12.png")
+]
 var room=Room.new()
 var saves=preload("res://core/saves.gd").new()
 var save_target=""
@@ -59,6 +73,7 @@ var locals=1
 var devices=[-2]
 var online=false
 var practice=-1
+var course_choice=0
 var join_code="":
 	set(value):
 		join_code=value
@@ -459,6 +474,7 @@ func show_menu(which: String,focus: String="") -> void:
 func _join() -> void:
 	var ok=false
 	launching_room=page!="join"
+	var course=course_choice if practice>=0 else 0
 	if browser and online:
 		if not launching_room:
 			var parts=join_code.strip_edges().split("#")
@@ -467,11 +483,11 @@ func _join() -> void:
 				return
 			ok=room.web(browser.origin,parts[-1],locals)
 		else:
-			ok=room.web(browser.origin,"",locals,[count,duo,rounds,practice,skill])
+			ok=room.web(browser.origin,"",locals,[count,duo,rounds,practice,skill,course])
 	elif page=="join":
 		ok=room.join(join_code,locals)
 	else:
-		ok=room.open(count,locals,duo,rounds,practice,online,C.NET_PORT,skill)
+		ok=room.open(count,locals,duo,rounds,practice,online,C.NET_PORT,skill,course)
 	if not ok:
 		toast(room.error)
 		room.error=""
@@ -569,6 +585,7 @@ func _sync(returning: bool=false) -> void:
 				skill=room.lobby.skill
 				rounds=room.lobby.rounds
 				practice=room.lobby.practice
+				course_choice=int(room.lobby.twist)+2*int(room.lobby.special)
 			subject=clampi(subject,0,room.lobby.count-1)
 			if showing not in room.seats:
 				showing=room.seats.front()
@@ -887,7 +904,9 @@ func back() -> void:
 			else: show_menu("quit")
 		"saves":goto("home","continue" if not saves.slots.is_empty() else "local")
 		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
-		"setup":goto("arcade","game"+str(practice)) if practice>=0 else goto("home","host" if online else "local")
+		"setup":
+			if practice>=0:goto("arcade","course%d%d"%[practice,course_choice])
+			else:goto("home","host" if online else "local")
 		"waiting":
 			if tab_seat.loading: _close()
 			else:
@@ -1148,6 +1167,7 @@ func activate(id: String) -> void:
 			guide_page=int(id.right(1))
 			_focus("next")
 		"arcade":goto("arcade","game0")
+		"course-","course+":course_choice=posmod(course_choice+step,4)
 		"practice_local","practice_online":online=id=="practice_online"
 		"skill-","skill+":skill=posmod(skill+step,C.DIFFICULTY.size())
 		"ffa","duo":
@@ -1330,8 +1350,9 @@ func activate(id: String) -> void:
 		"paste":_paste()
 		"type":_focus("type")
 		_:
-			if id.begins_with("game"):
-				practice=int(id.trim_prefix("game"))
+			if page=="arcade" and (id.begins_with("game") or id.begins_with("course")):
+				practice=int(id[-2] if id.begins_with("course") else id[-1])
+				course_choice=int(id[-1]) if id.begins_with("course") else 0
 				online=false
 				if practice==2:
 					duo=true

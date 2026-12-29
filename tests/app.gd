@@ -589,8 +589,31 @@ func start() -> void:
 		mouse("arcade")
 		await draw()
 		validate_menu()
+		for n in 4:
+			var option="course%d%d"%[k,n]
+			app.ui.focus=option
+			app.ui.use_mouse=false
+			await draw()
+			mouse(option)
+			await draw()
+			expect(app.practice==k and app.course_choice==n and app.page=="setup","direct access "+option)
+			mouse("course+")
+			await draw()
+			expect(app.course_choice==(n+1)%4,"step all practice variants")
+			mouse("course-")
+			await draw()
+			if n==3:
+				mouse("connect")
+				await draw()
+				expect(app.room.lobby.twist and app.room.lobby.special,"course carried into the room")
+				tap(KEY_ESCAPE)
+				await draw()
+			tap(KEY_ESCAPE)
+			await draw()
+			expect(app.page=="arcade" and app.ui.focus==option,"return to selected course")
 		mouse("game"+str(k))
 		await draw()
+		expect(app.course_choice==0,"poster starts standard course")
 		validate_menu()
 		mouse("practice_online")
 		await draw()

@@ -187,13 +187,15 @@ func _bind(p: MultiplayerPeer) -> void:
 	peer.peer_connected.connect(_on_peer)
 	peer.peer_disconnected.connect(_on_lost)
 
-func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online: bool=false, listen_port: int=C.NET_PORT, skill: int=C.NORMAL) -> bool:
+func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online: bool=false, listen_port: int=C.NET_PORT, skill: int=C.NORMAL, course: int=0) -> bool:
 	stop()
 	error=""
 	if not C.allowed(count,duo) or not C.rounds_valid(rounds) or locals<1 or locals>mini(count,C.MAX_LOCAL):
 		return _fail("Check room size and pairs.")
 	if practice < -1 or practice >= C.TITLES.size():
 		return _fail("Unknown game.")
+	if course<0 or course>3 or (course!=0 and practice<0):
+		return _fail("Unknown practice course.")
 	if skill<0 or skill>=C.DIFFICULTY.size():
 		return _fail("Unknown bot difficulty.")
 	mode="host" if online else "couch"
@@ -206,7 +208,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		addresses=local_routes(IP.get_local_addresses())
 		address=addresses.front()
 		_rotate_key()
-	lobby={"layout":0,"twist":false,"special":false,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
+	lobby={"layout":0,"twist":course%2==1,"special":course>=2,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
 		lobby.players.append({"face":i,"ready":false,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
@@ -239,7 +241,7 @@ func next_route() -> bool:
 	return true
 
 func open_hosted(options: Array,send: Callable) -> bool:
-	if not open(options[2],options[3],options[4],options[5],options[6],false,C.NET_PORT,options[7]):
+	if not open(options[2],options[3],options[4],options[5],options[6],false,C.NET_PORT,options[7],options[8] if options.size()==9 else 0):
 		return false
 	for i in seats:
 		lobby.players[i].group=0
@@ -283,9 +285,10 @@ func web(origin: String, key: String, locals: int, options: Array=[], secret: St
 			return _fail("Enter the eight-character key from your host.")
 		status="Joining a private party…"
 	else:
-		if options.size() not in [4,5]:
+		if options.size() not in [4,5,6]:
 			return _fail("Check the room settings.")
 		opening=["create",C.PROTOCOL,options[0],locals,options[1],options[2],options[3],options[4] if options.size()>4 else C.NORMAL]
+		if options.size()==6 and options[5]!=0:opening.append(options[5])
 		status="Opening your private room…"
 	mode="client"
 	seat_count=locals

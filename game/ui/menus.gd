@@ -145,8 +145,9 @@ func options() -> void:
 		paragraph(note if app.duo else "Play on your own against the other competitors." if is_practice else "One fortune per executive. Everyone for themselves.",106,545,626,21,SILVER)
 		stroke(Vector2(102,585),Vector2(736,585),STROKE)
 		if is_practice:
-			heading("4 courses   /   Choose in lobby rules",102,628)
-			paragraph(C.LESSONS[app.practice],105,681,609,26,WHITE)
+			var variant=app.course_choice
+			heading("Course   /   %d of 4"%(variant+1),102,618)
+			_stepper("course",102,670,630,C.course(app.practice,variant%2==1,variant>=2))
 			button("practice_local",Rect2(103,728,303,51),"Local",not app.online,true,23,COOL)
 			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,true,23,COOL)
 		else:
@@ -185,22 +186,28 @@ func options() -> void:
 func arcade() -> void:
 	bg("Practice","ARCADE")
 	var names=["Rooftop brawl","First-person mining","Armored getaway"]
+	var actions=["Shove   /   Counter","Dig   /   Blast","Turbo or fire   /   Pulse"]
+	var active=hover if use_mouse else focus
 	for i in 3:
 		var x=64+i*498
-		var area=Rect2(x,225,472,551)
-		var hot=hit("game"+str(i),area)
-		lift(area,TILE if hot else NAVY,19,GOLD if hot else STROKE)
-		if app.thumbs.size()==3:
-			draw_texture_rect(app.thumbs[i],Rect2(x+8,234,456,257),false)
-		else:
-			for j in 3:
-				avatar((i*3+j)%8,(i*3+j)%8,Vector2(x+108+j*129,364+cos(i+j)*19),79)
-		banner(names[i].to_upper(),x+20,500,262,[GOLD,COOL,HOT][i])
-		text(C.TITLES[i].to_upper(),x+25,562,424,57,WHITE,BIG)
-		paragraph(C.LESSONS[i],x+26,619,418,24,SILVER)
-		text("4 courses",x+26,725,320,27,GOLD,BOLD)
-		chevron(Vector2(x+424,724),1,GOLD,9)
-	text("Choose a game, then pick a course in the lobby under Rules.",66,841,924,24,WHITE,BODY)
+		var key="course"+str(i)
+		var variant=int(active[-1]) if active.begins_with(key) else 0
+		var accent=[GOLD,COOL,HOT][i]
+		var highlighted=active=="game"+str(i) or active.begins_with(key)
+		hit("game"+str(i),Rect2(x,211,472,394))
+		lift(Rect2(x,211,472,568),TILE if highlighted else NAVY,19,accent if highlighted else STROKE)
+		draw_texture_rect(app.thumbs[i+variant*3],Rect2(x+8,220,456,256),false)
+		fade(Rect2(x+8,364,456,112),Color("06162700"),Color("061627d5"),true)
+		banner(names[i].to_upper(),x+23,457,256,accent)
+		text(C.TITLES[i].to_upper(),x+23,511,426,51,WHITE,BIG)
+		var tip=C.OBJECTIVES[i] if variant>1 else C.LESSONS[i]
+		if variant%2:tip=C.TWIST_TIPS[i] if variant==1 else ["Hold the gold ring. Dodge the safe.","Dig for stars. Blast through locked gates.","Hit gold gates. Watch for oncoming vans."][i]
+		paragraph(tip,x+24,556,423,22,SILVER)
+		for n in 4:
+			var box=Rect2(x+20+221*(n%2),613+58*(n/2),211,47)
+			button(key+str(n),box,C.course(i,n%2==1,n>=2),highlighted and variant==n,true,20,accent)
+		text(actions[i],x+23,749,425,20,accent,BOLD,M)
+	text("Choose any course to play solo, on the couch or online.",66,841,920,24,WHITE,BODY)
 	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)
 
 func accessibility() -> void:

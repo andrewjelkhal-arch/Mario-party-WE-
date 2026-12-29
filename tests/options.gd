@@ -20,6 +20,7 @@ func _initialize() -> void:
 				adjust_room(local,size,paired)
 	reserved()
 	handoff()
+	course_selection()
 	for count in [1,2]:
 		var room=Room.new()
 		room.open(4,count,false,4,2)
@@ -32,6 +33,19 @@ func _initialize() -> void:
 	print("Lobby checks ",pass_count," passed • ",failures," failures")
 	if not failures:print("PASS options")
 	quit(1 if failures else 0)
+
+func course_selection() -> void:
+	var room=Room.new()
+	for game in 3:
+		for variant in range(-1,5):
+			var valid=variant>=0 and variant<=3
+			check(room.open(4,1,false,4,game,false,C.NET_PORT,C.NORMAL,variant)==valid,"course range")
+			if not valid:continue
+			room.launch(99126)
+			var a=room.state.arena
+			check(a.game==game and a.special==(variant>=2) and a.twist==(variant%2==1),"correct course at launch")
+			room.stop()
+	check(not room.open(4,1,false,4,-1,false,C.NET_PORT,C.NORMAL,1),"no courses in board match settings")
 
 func adjust_room(local: int,size: int,paired: bool) -> void:
 	var r=Room.new()
