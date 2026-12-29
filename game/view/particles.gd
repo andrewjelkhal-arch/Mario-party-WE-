@@ -13,6 +13,12 @@ func setup(count: int) -> void:
 		n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pieces.append({"node":n,"t":-1.0})
 
+func rewind() -> void:
+	cursor=0
+	for p in pieces:
+		p.t=-1.0
+		p.node.visible=false
+
 func burst(pos: Vector3, palette: Array, count: int=14, power: float=1.0, bills: bool=false) -> void:
 	for j in count:
 		var p=pieces[cursor]

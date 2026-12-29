@@ -365,8 +365,22 @@ func cinema() -> void:
 		text(headline.to_upper(),138,lower-14,1324,65,WHITE,BIG,M,7)
 	if saved:
 		return
-	valuebar(Rect2(44,786,1511,6),alpha,GOLD,STROKE)
+	var bar=drive.TIMELINE
+	var hot=hit("seek_cut",bar)
+	var from=bar.position.x
+	var time_x=from+bar.size.x*alpha
+	var highlight_x=from+bar.size.x*(event.moment_at-clip.start)/(clip.end-clip.start)
+	var y=bar.get_center().y
+	valuebar(Rect2(from,y-4,bar.size.x,8),alpha,WHITE if hot else GOLD,STROKE)
+	sparkle(Vector2(clampf(highlight_x,from,bar.end.x),y),12,COOL)
+	draw_circle(Vector2(time_x,y),11,BLACK,true,-1,true)
+	draw_circle(Vector2(time_x,y),8,WHITE if hot else GOLD,true,-1,true)
 	var stopped=drive.paused
+	if stopped or hot:
+		var tip="%.1f / %.1f s"%[drive.playhead-clip.start,clip.end-clip.start]
+		if hot and not drive.dragging:tip="Move to seek   /   Confirm for highlight"
+		panel(Rect2(552,31,488,51),BLACK,14,1,GOLD)
+		text(tip,566,55,460,21,WHITE,BOLD,M)
 	var ended=drive.hold>1.27
 	var label="Replay" if ended else "Resume" if stopped else "Pause"
 	button("replay_cut" if ended else "pause_cut",Rect2(44,816,201,56),label,true,true,22)
@@ -375,8 +389,9 @@ func cinema() -> void:
 	knob("next_cut",476,845,1,n>1,54)
 	if clip.game!=1 and not app.prefs.motion:
 		button("lens",Rect2(544,816,236,56),"Close camera" if drive.wide else "Wide camera",false,true,22)
-	var tempo="Half speed" if drive.speed()<1 and not stopped else "Paused" if stopped else "Normal speed"
-	text(tempo,809,844,232,20,SILVER,BOLD,M)
+	button("tempo_cut",Rect2(807,816,231,56),drive.SPEED_LABELS[drive.tempo],drive.tempo!=0,true,20,COOL)
+	if drive.speed()<1.0 and not stopped and not hot and not end:
+		banner("SLOW MOTION",725,56,196,COOL)
 	if app.browser:
 		text("Save video clips in the desktop edition.",1069,843,479,20,SILVER,BODY,R)
 		return

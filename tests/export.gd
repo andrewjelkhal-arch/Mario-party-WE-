@@ -25,6 +25,10 @@ func start() -> void:
 			failures+=1
 			continue
 		app.room.open(8,2,i>0,12,i,false)
+		if "variants" in args:
+			app.room.lobby.special=true
+			app.room.lobby.twist=true
+			app.reel.tempo=i
 		app.room.launch(7777)
 		app.goto("match")
 		var m=app.room.game
@@ -34,6 +38,7 @@ func start() -> void:
 		app.activate("moments")
 		await process_frame
 		await process_frame
+		app.exporter.last_video=""
 		app.activate("export_clip")
 		var start_ms=Time.get_ticks_msec()
 		while app.exporter.pid>=0 and Time.get_ticks_msec()-start_ms<90000:

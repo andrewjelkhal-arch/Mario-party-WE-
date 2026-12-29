@@ -28,6 +28,10 @@ var row=0
 var cam_target=Vector3.ZERO
 var cam_ready=false
 var wide=false
+var tempo=0
+var dragging=false
+const TIMELINE=Rect2(44,767,1511,42)
+const SPEED_LABELS=["Auto slow-mo","Real time","Half speed"]
 
 func reset() -> void:
 	stop()
@@ -168,6 +172,7 @@ func _trim(choice: Dictionary,bonus: float,manual: bool) -> Dictionary:
 		"moment":choice,"info":current,"data":data,"start":float(data[0][0][0]),"end":float(data[-1][0][0])}
 
 func stop() -> void:
+	dragging=false
 	state={}
 	clip={}
 	selected=-1
@@ -176,6 +181,7 @@ func stop() -> void:
 func play(index: int) -> bool:
 	if collection.is_empty():
 		return false
+	dragging=false
 	selected=posmod(index,collection.size())
 	clip=collection[selected]
 	state=clip.info.duplicate(true)
@@ -187,7 +193,26 @@ func play(index: int) -> bool:
 	return Wire.unpack(state.arena,clip.data[0])
 
 func speed() -> float:
-	return 0.51 if absf(playhead-clip.moment.moment_at)<0.62 else 1.0
+	if tempo==2:return 0.5
+	if tempo==1:return 1.0
+	return 0.5 if absf(playhead-clip.moment.moment_at)<0.62 else 1.0
+
+func seek(at: float) -> bool:
+	if selected<0 or not is_finite(at):return false
+	var dest=clampf(at,clip.start,clip.end)
+	var target=0
+	while target+1<clip.data.size() and clip.data[target+1][0][0]<=dest:
+		target+=1
+	if not Wire.unpack(state.arena,clip.data[target]):return false
+	row=target
+	playhead=dest
+	hold=1.3 if dest>=clip.end else 0.0
+	cam_ready=false
+	paused=true
+	return true
+
+func time_at(x: float) -> float:
+	return lerpf(clip.start,clip.end,clampf((x-TIMELINE.position.x)/TIMELINE.size.x,0,1))
 
 func advance(dt: float) -> bool:
 	if selected<0 or paused:

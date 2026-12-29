@@ -35,7 +35,7 @@ func begin(reel,prefs: Dictionary) -> String:
 	var file=FileAccess.open(cache(name_text),FileAccess.WRITE)
 	if not file:
 		return "Could not create a temporary clip."
-	file.store_var({"clip":reel.clip,"wide":reel.wide,"motion":prefs.motion,"music":prefs.music,"fx":prefs.fx})
+	file.store_var({"clip":reel.clip,"wide":reel.wide,"tempo":reel.tempo,"motion":prefs.motion,"music":prefs.music,"fx":prefs.fx})
 	file.close()
 	var checksum=FileAccess.get_sha256(cache(name_text))
 	var cmd=[]
@@ -73,6 +73,7 @@ func load_pass() -> Dictionary:
 		return {}
 	if data.clip.game not in [0,1,2] or not data.clip.data is Array or data.clip.data.size()<2:
 		return {}
+	if data.get("tempo",0) not in [0,1,2]:return {}
 	name_text=stem
 	return data
 

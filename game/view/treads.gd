@@ -31,6 +31,12 @@ func _init() -> void:
 	age.fill(-1.0)
 	weight.resize(CAPACITY)
 
+func rewind() -> void:
+	active=0
+	cursor=0
+	age.fill(-1.0)
+	multimesh.visible_instance_count=0
+
 func fade(dt: float) -> void:
 	for i in active:
 		if age[i]<=0.0: continue

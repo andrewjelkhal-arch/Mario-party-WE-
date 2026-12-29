@@ -50,6 +50,13 @@ func quality(high: bool) -> void:
 		vp.msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 		vp.get_parent().stretch_shrink=1 if high else 2
 
+func rewind(a: Dictionary) -> void:
+	for i in feeds:
+		var tunnel=feeds[i]
+		tunnel.dust.rewind()
+		tunnel.damp_z=-1.0
+		tunnel.last_hit=a.actors[i].last_hit
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	for i in feeds:
 		feeds[i].reduced=reduced

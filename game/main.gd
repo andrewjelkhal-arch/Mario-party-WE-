@@ -165,6 +165,7 @@ func _ready() -> void:
 		audio.export_time=0.0
 		reel.collection=[data.clip]
 		reel.wide=data.wide
+		reel.tempo=data.get("tempo",0)
 		_watch(0)
 		if reel.selected<0:
 			get_tree().quit(1)
@@ -215,6 +216,7 @@ func _notification(what: int) -> void:
 		else:
 			shutdown()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		reel.dragging=false
 		pad.release()
 		listen_key=""
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
@@ -1159,6 +1161,8 @@ func activate(id: String) -> void:
 		"prev_cut","next_cut":_watch(reel.selected+(1 if id=="next_cut" else -1))
 		"replay_cut":_watch(reel.selected)
 		"pause_cut":reel.paused=not reel.paused
+		"tempo_cut":reel.tempo=(reel.tempo+1)%reel.SPEED_LABELS.size()
+		"seek_cut":_seek(reel.clip.moment.moment_at)
 		"lens":reel.wide=not reel.wide
 		"again","switch_course","practice_lobby":
 			var choice="lobby"
@@ -1297,6 +1301,9 @@ func _key_input(e: InputEventKey) -> bool:
 			return true
 		back()
 		return true
+	if modal=="reel" and e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+		_seek(reel.playhead+(0.25 if e.keycode==KEY_BRACKETRIGHT else -0.25))
+		return true
 	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
 		inspection.cycle(room.state,1 if e.keycode==KEY_BRACKETRIGHT else -1)
 		return true
@@ -1379,6 +1386,19 @@ func _capture_binding(e: InputEvent) -> bool:
 func _input(e: InputEvent) -> void:
 	if browser and page=="join" and browser.editing:return
 	if _capture_binding(e):return
+	if modal=="reel":
+		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+			reel.dragging=e.pressed and reel.TIMELINE.has_point(e.position)
+			if reel.dragging:
+				ui.focus="seek_cut"
+				ui.use_mouse=true
+				_seek(reel.time_at(e.position.x))
+				return
+		if e is InputEventMouseMotion and reel.dragging:
+			reel.dragging=bool(e.button_mask&MOUSE_BUTTON_MASK_LEFT)
+			if reel.dragging:
+				_seek(reel.time_at(e.position.x))
+				return
 	if e is InputEventMouseMotion:
 		if e.relative.length()>0.4:
 			ui.use_mouse=true
@@ -1484,6 +1504,9 @@ func _input(e: InputEvent) -> void:
 				ui.focus=choices[dest]
 		audio.play("tap")
 		return
+	if modal=="reel" and ui.focus=="seek_cut" and action in [Pad.L,Pad.R]:
+		_seek(reel.playhead+(0.25 if action==Pad.R else -0.25),false)
+		return
 	if action<Pad.A:
 		ui.nav(Pad.DIRS[action])
 		audio.play("tap",0.37,1.13)
@@ -1495,6 +1518,14 @@ func _input(e: InputEvent) -> void:
 			ui.focus=ui.cards.front().id
 	elif action==Pad.B:
 		back()
+
+func _seek(at: float,return_to_play: bool=true) -> void:
+	if modal!="reel" or not reel.seek(at):return
+	var a=reel.state.arena
+	audio.rewind(a)
+	stage.rewind(a)
+	if return_to_play:ui.focus="replay_cut" if reel.playhead==reel.clip.end else "pause_cut"
+	_project(0.0)
 
 func _watch(index: int) -> void:
 	if not movie_mode and page!="home" and (page!="match" or room.state.get("phase")!="finish"):

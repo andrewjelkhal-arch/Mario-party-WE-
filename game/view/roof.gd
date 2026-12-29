@@ -172,6 +172,12 @@ func _build_roof(district: int) -> void:
 				Vector3(1.97-j*0.277,0.017,0.198),S.GOLD,0.007).rotation.y=0.154*side
 	S.batch(platform)
 
+func rewind(a: Dictionary) -> void:
+	effects.rewind()
+	shake=0.0
+	last_event=a.event.get("t",-1.0)
+	for n in actors.values():n.init=false
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a = s.arena
 	var scale_arena=a.radius/Arena.RADIUS

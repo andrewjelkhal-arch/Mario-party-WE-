@@ -273,6 +273,17 @@ func _car(data: Dictionary) -> Dictionary:
 	return {"muzzle":muzzle,"root":root,"hull":hull,"gun":gun,"barrel":barrel,"jets":jets,
 		"wave":wave,"shield":guard,"beam":aim,"dots":dashes,"focus":reticle,"init":false,"color":tint,"last":0.0,"recoil":0.0,"exhaust":0.0}
 
+func rewind(a: Dictionary) -> void:
+	sparks.rewind()
+	if treads:treads.rewind()
+	shake=0.0
+	last_event=a.event.get("t",-1.0)
+	for n in cars:
+		n.init=false
+		n.recoil=0.0
+		n.exhaust=0.04
+		n.erase("axle")
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
 	water.set_shader_parameter("tide_scale",0.0 if reduced else 1.0)

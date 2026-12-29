@@ -204,6 +204,16 @@ static func waiting(s: Dictionary,local: Array) -> bool:
 		if s.phase=="sale" and seat in s.sale.bidders and seat not in s.sale.ready:return true
 	return false
 
+func rewind(a: Dictionary) -> void:
+	last_event=a.event.get("t",-1.0)
+	previous.clear()
+	if a.game==1:
+		previous.alarm=a.alarm
+		for i in a.actors:previous[i]=a.actors[i].hits
+	speed=0.0
+	motor=0.0
+	for voice in fx:voice.stop()
+
 func game(s: Dictionary,local: Array) -> void:
 	if s.phase in ["roll","buy","upgrade","rent","owner","bet","market","sale"]:
 		var tick=ceili(s.timer)

@@ -497,6 +497,7 @@ func start() -> void:
 		mouse("pause_cut")
 		await draw()
 		expect(app.reel.paused,"pause replay")
+		await check_seek()
 		mouse("pause_cut")
 		for j in 15:
 			app._project(1.0/30.0)
@@ -921,3 +922,42 @@ func keypad() -> void:
 	app._close()
 	host.stop()
 	await draw()
+
+func check_seek() -> void:
+	var clip=app.reel.clip
+	var mid=(clip.start+clip.end)*0.5
+	mouse("seek_cut")
+	await draw()
+	expect(absf(app.reel.playhead-mid)<0.01 and app.reel.paused and not app.reel.dragging,"point on timeline")
+	tap(KEY_BRACKETLEFT)
+	expect(absf(app.reel.playhead-mid+0.25)<0.01,"keyboard seek")
+	app.ui.focus="seek_cut"
+	stick(0,JOY_BUTTON_DPAD_RIGHT)
+	expect(absf(app.reel.playhead-mid)<0.01,"controller seek")
+	stick(0,JOY_BUTTON_A)
+	expect(absf(app.reel.playhead-clip.moment.moment_at)<0.01,"jump to highlight")
+	app._seek(clip.start)
+	await draw()
+	var a=app.reel.state.arena
+	expect(app.audio.last_event==a.event.get("t",-1.0),"skip old impact audio on seek")
+	match a.game:
+		0:
+			for i in a.actors:
+				var p=app.stage.actors[i].root.position
+				expect(Vector2(p.x,p.z).distance_to(a.actors[i].p)<0.001,"place brawler at selected instant")
+			expect(app.stage.effects.pieces.all(func(fx):return not fx.node.visible),"clear old roof debris")
+		1:
+			for i in app.stage.feeds:
+				var tunnel=app.stage.feeds[i]
+				expect(tunnel.damp_z==a.actors[i].z and tunnel.damp_x==a.actors[i].x,"match tunnel camera to row")
+				expect(app.audio.previous[i]==a.actors[i].hits,"skip past dig sounds")
+				expect(tunnel.dust.pieces.all(func(fx):return not fx.node.visible),"clear old dust")
+		2:
+			for i in a.cars.size():
+				var p=app.stage.cars[i].root.position
+				expect(Vector2(p.x,p.z).distance_to(a.cars[i].p)<0.001,"place driver at selected instant")
+			expect(not app.stage.treads or app.stage.treads.active==0,"clear old tire marks")
+	for k in 3:
+		mouse("tempo_cut")
+		await draw()
+		expect(app.reel.tempo==(k+1)%3,"replay speed selection")

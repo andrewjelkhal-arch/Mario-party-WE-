@@ -55,6 +55,23 @@ func simulate(game: int,variant: int) -> void:
 	expect(finished and reel.hold>1.25,"entire movie advances")
 	expect(var_to_bytes(s)==snapshot,"selection and playback leave the room unchanged")
 	expect(reel.lens_seats().size()==2 or game!=1,"two distinct mining subjects")
+	expect(not reel.seek(NAN),"ignore invalid times")
+	for ratio in [0.3,0.0,0.9,1.0,0.5]:
+		var dest=lerpf(cut.start,cut.end,ratio)
+		expect(reel.seek(dest),"random access")
+		expect(absf(reel.playhead-dest)<0.0001 and reel.paused,"seek and pause at playhead")
+		expect(absf(reel.state.arena.t-dest)<0.05,"correct frame")
+		var now=reel.playhead
+		expect(not reel.advance(0.5) and now==reel.playhead,"no autoplay after seek")
+	for mode in 3:
+		reel.tempo=mode
+		reel.play(index)
+		var duration=0
+		while duration<450:
+			if reel.advance(1.0/30.0):break
+			duration+=1
+		expect(duration<442 and reel.hold>1.25,"speed option fits native export frame cap")
+	reel.tempo=0
 	reel.stop()
 
 func subjects() -> void:
