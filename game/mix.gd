@@ -170,7 +170,7 @@ static func theme(s: Dictionary) -> int:
 	return CITY[clampi(shift,0,CITY.size()-1)]
 
 func cue(s: Dictionary,returning: bool=false,local:Array=[]) -> void:
-	if returning:booth.clear()
+	if returning or s.has("drill"):booth.clear()
 	else:booth.cue(s,local)
 	last_tick=0
 	last_event=-1.0
@@ -178,6 +178,15 @@ func cue(s: Dictionary,returning: bool=false,local:Array=[]) -> void:
 	speed=0.0
 	song(theme(s))
 	if s.is_empty() or returning:return
+	if s.has("drill"):
+		if s.phase=="live":play("start",0.39,1.19)
+		else:
+			match s.drill.state:
+				"pass":play("crystal",0.62,1.34)
+				"miss":play("tap",0.42,0.77)
+				"done":play("victory",0.65)
+				_:play("select")
+		return
 	match s.phase:
 		"move":
 			play("dice",0.81)
@@ -258,7 +267,7 @@ func game(s: Dictionary,local: Array) -> void:
 		return
 	if s.phase!="live":
 		return
-	booth.action(s)
+	if not s.has("drill"):booth.action(s)
 	if s.contest.proxy in local:
 		local=local.duplicate()
 		local.erase(s.contest.proxy)

@@ -200,7 +200,7 @@ func options() -> void:
 func arcade() -> void:
 	bg("Practice","ARCADE")
 	var names=["Rooftop brawl","First-person mining","Armored getaway"]
-	var actions=["Shove   /   Counter","Dig   /   Blast","Turbo or fire   /   Pulse"]
+	var actions=["Learn shoves and counters","Learn digging and blasts","Learn both seats"]
 	var active=hover if use_mouse else focus
 	for i in 3:
 		var x=64+i*498
@@ -220,8 +220,8 @@ func arcade() -> void:
 		for n in 4:
 			var box=Rect2(x+20+221*(n%2),613+58*(n/2),211,47)
 			button(key+str(n),box,C.course(i,n%2==1,n>=2),highlighted and variant==n,true,20,accent)
-		text(actions[i],x+23,749,425,20,accent,BOLD,M)
-	text("Choose any course to play solo, on the couch or online.",66,841,920,24,WHITE,BODY)
+		button("drill"+str(i),Rect2(x+20,727,432,43),actions[i],false,true,20,accent,true)
+	text("Play a course with friends or learn the moves in three solo drills.",66,841,920,24,WHITE,BODY)
 	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)
 
 func accessibility() -> void:

@@ -1,4 +1,4 @@
-extends "res://ui/surface.gd"
+extends "res://ui/coach.gd"
 const Strip=preload("res://ui/duel_strip.gd")
 const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
@@ -20,14 +20,17 @@ func _locals(s: Dictionary) -> Array:
 
 func contest(s: Dictionary) -> void:
 	match s.phase:
-		"brief":brief(s)
+		"brief":
+			if app.room.training():drill_card(s)
+			else:brief(s)
 		"countdown","live":
 			gauges=Vector2.ONE
 			match s.contest.game:
 				0:roof(s)
 				1:mine(s)
 				2:ride(s)
-			if s.phase=="countdown":
+			if app.room.training():coach_strip(s)
+			elif s.phase=="countdown":
 				countdown(s)
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
@@ -166,6 +169,7 @@ func countdown(s: Dictionary) -> void:
 	text(str(v),p.x-118,p.y-7,236,size_px,GOLD,BIG,M,6)
 
 func _clock(s: Dictionary,x: float=740,y: float=18) -> void:
+	if app.room.training():return
 	var left=s.timer if s.phase=="live" else s.arena.duration
 	var color=HOT if left<=5.0 else WHITE
 	panel(Rect2(x,y,120,65),NAVY,16,2,color)
@@ -173,6 +177,7 @@ func _clock(s: Dictionary,x: float=740,y: float=18) -> void:
 	valuebar(Rect2(x+14,y+52,92,5),left/s.arena.duration,color)
 
 func _ident(s: Dictionary,tag: String) -> void:
+	if app.room.training():return
 	if app.message_time>0 and app.modal=="" and not app.message.is_empty():
 		lift(Rect2(18,17,355,63),NAVY,13,GOLD,4)
 		var notice=app.message
@@ -460,16 +465,17 @@ func ride(s: Dictionary) -> void:
 	var express=a.get("special",false)
 	_ident(s,"GATES" if express else "RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
-	var lead=a.cars[order[0]]
-	var km=lead.dist
-	var txt=side_name(s,lead.side) if a.t>0 else "Starting grid"
-	if a.t>0 and table.winners.size()>1: txt="Tied for first"
-	panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
-	icon("crown",Vector2(1074,43),17,GOLD)
-	text(txt,1107,43,227,21,WHITE,BOLD)
-	var course_lead=(_gates(lead.stamps) if express else "%.2f laps"%km) if a.t>0 else "Go right   > "
-	text(course_lead,1324,42,156,22,GOLD,BOLD,R)
-	if duos:_handoff(s,local)
+	if not app.room.training():
+		var lead=a.cars[order[0]]
+		var km=lead.dist
+		var txt=side_name(s,lead.side) if a.t>0 else "Starting grid"
+		if a.t>0 and table.winners.size()>1: txt="Tied for first"
+		panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
+		icon("crown",Vector2(1074,43),17,GOLD)
+		text(txt,1107,43,227,21,WHITE,BOLD)
+		var course_lead=(_gates(lead.stamps) if express else "%.2f laps"%km) if a.t>0 else "Go right   > "
+		text(course_lead,1324,42,156,22,GOLD,BOLD,R)
+		if duos:_handoff(s,local)
 	var shared=local.size()<app.room.seats.size()
 	var span=Strip.controls(local.size(),0).size.x+10 if shared else minf(500.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
@@ -656,25 +662,26 @@ func mine(s: Dictionary) -> void:
 			keycap("B" if app.pointer_mode()==Surface.TOUCH else input_name(i,Pad.B),left+span-164,footer+26,63,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
-	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
-	_clock(s)
-	var front=a.actors[race.first]
-	var to_gem=Dig.depth(a)-front.score
-	if to_gem<=4:
-		var title="P%d   /   "%(race.first+1) if race.first!=s.contest.proxy else "TEMP   /   "
-		title+="GEM DASH!" if to_gem<=0 else ("%d TO THE GEM"%to_gem)
-		banner(title,399,43,312,COOL,BLACK,22)
-	var leader=order.order[0]
-	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
-	icon("crown",Vector2(1057,43),17,GOLD)
-	var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
-	if a.get("special",false) and order.winners.size()==1:
-		pace=(("Team %d"%(order.sides[0]+1)) if s.duo and s.contest.finale else side_name(s,order.sides[0]))+" leads"
-	text(pace,1090,43,213,21,WHITE,BOLD)
-	var remaining=maxi(0,Dig.depth(a)-a.actors[leader].score)
-	var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
-	if a.get("special",false):distance="%d gold"%order.points[order.sides[0]]
-	text(distance,1307,43,163,22,GOLD,BOLD,R)
+	if not app.room.training():
+		_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
+		_clock(s)
+		var front=a.actors[race.first]
+		var to_gem=Dig.depth(a)-front.score
+		if to_gem<=4:
+			var title="P%d   /   "%(race.first+1) if race.first!=s.contest.proxy else "TEMP   /   "
+			title+="GEM DASH!" if to_gem<=0 else ("%d TO THE GEM"%to_gem)
+			banner(title,399,43,312,COOL,BLACK,22)
+		var leader=order.order[0]
+		panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
+		icon("crown",Vector2(1057,43),17,GOLD)
+		var pace="Tied for first" if order.winners.size()>1 else ("Temp" if leader==s.contest.proxy else s.seats[leader].name)+" leads"
+		if a.get("special",false) and order.winners.size()==1:
+			pace=(("Team %d"%(order.sides[0]+1)) if s.duo and s.contest.finale else side_name(s,order.sides[0]))+" leads"
+		text(pace,1090,43,213,21,WHITE,BOLD)
+		var remaining=maxi(0,Dig.depth(a)-a.actors[leader].score)
+		var distance="Final dash!" if remaining==0 else ("1 row left" if remaining==1 else "%d rows left"%remaining)
+		if a.get("special",false):distance="%d gold"%order.points[order.sides[0]]
+		text(distance,1307,43,163,22,GOLD,BOLD,R)
 	_spectators(s)
 
 func _score_text(s: Dictionary,idx: int) -> String:

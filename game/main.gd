@@ -497,6 +497,7 @@ func show_menu(which: String,focus: String="") -> void:
 		rent_items=false
 		history_view=false
 		sheet=room.seats.front()
+	if focus=="" and which=="" and room.training() and room.state.phase=="brief":focus=drill_focus()
 	if focus=="":
 		focus={"pause":"resume","guide":"next","leave":"resume","quit":"resume","details":"resume","settings":"back"}.get(which,"")
 	_focus(focus)
@@ -639,7 +640,7 @@ func _sync(returning: bool=false) -> void:
 		session.book=room.download_book
 		session.closed=true
 	_keep_report()
-	if not reel.current.is_empty() or s.phase in ["live","result"]:
+	if not room.training() and (not reel.current.is_empty() or s.phase in ["live","result"]):
 		reel.record(s,room.game_number,room.seats)
 	if shown_game==room.game_number and shown_epoch==s.epoch:
 		return
@@ -663,12 +664,12 @@ func _sync(returning: bool=false) -> void:
 		_world(0)
 		stage.show_cast(s.champions.map(func(i):return s.seats[i].face),true)
 	elif s.phase in ["brief","countdown","live","result"]:
-		_world(2+s.contest.game)
+		_world(2+s.contest.game,room.training() and s.phase=="live")
 	else:
 		_world(1)
 	inspection.phase(s,t,scene==1 and s.phase not in ["bet","market","sale","hammer"])
 	if modal=="" and s.phase!="finish":
-		_focus("")
+		_focus(drill_focus() if room.training() and s.phase=="brief" else "")
 	if s.phase in ["live","bet","market","sale","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
 		show_menu("")
 
@@ -979,7 +980,9 @@ func back() -> void:
 				room.stop()
 				goto("setup","connect")
 		"match":
-			if room.state.phase=="finish" and room.mode=="couch":
+			if room.training() and room.state.phase=="brief":
+				_drill_exit()
+			elif room.state.phase=="finish" and room.mode=="couch":
 				_close("arcade" if room.lobby.practice>=0 else "home")
 			else:
 				show_menu("pause")
@@ -1036,8 +1039,53 @@ func _respond(which: String) -> void:
 		audio.play("select")
 		_sync()
 
+func drill_focus() -> String:
+	return "drill_play" if room.state.drill.state=="done" else "drill_go"
+
+func _drill_exit() -> void:
+	var course=room.state.practice
+	_close("arcade")
+	_focus("drill"+str(course))
+
+func _train(index: int) -> void:
+	if page!="arcade" or modal!="":return
+	if not room.launch_drill(index):return
+	before_lesson={"devices":devices.duplicate(),"locals":locals}
+	devices=[latest_device if latest_device in Pad.available() else -2]
+	locals=1
+	online=false
+	goto("match","drill_go")
+
+func _exercise(id: String) -> void:
+	if not room.training():return
+	var game_id=room.state.practice
+	match id:
+		"drill_back":_drill_exit()
+		"drill_play":
+			if room.state.drill.state!="done":return
+			if room.open(4 if game_id==2 else 2,1,game_id==2,C.ROUNDS,game_id,false,C.NET_PORT,skill):
+				room.launch()
+				_world(-1)
+				goto("match")
+		"drill_again":
+			if room.launch_drill(game_id):
+				_world(-1)
+				goto("match","drill_go")
+		"drill_go","drill_retry":
+			if room.exercise(id=="drill_retry"):
+				modal=""
+				origin=""
+				surface.clear()
+				_sync()
+
 func activate(id: String) -> void:
 	if id.is_empty():
+		return
+	if id in ["drill0","drill1","drill2"]:
+		_train(int(id[-1]))
+		return
+	if id.begins_with("drill_"):
+		_exercise(id)
 		return
 	if id=="style" and (modal=="controls" or (modal=="" and page in ["setup","join"])):
 		surface.select_mode((surface.mode()+1)%Surface.STYLES.size())
@@ -1484,9 +1532,10 @@ func activate(id: String) -> void:
 	audio.play("select" if id in ["launch","connect","local","host","again","join"] else "tap")
 
 func in_menu() -> bool:
-	return modal!="" or page!="match" or room.state.get("phase")=="finish"
+	return modal!="" or page!="match" or room.state.get("phase")=="finish" or (room.training() and room.state.get("phase")=="brief")
 
 func _mark_play(device_id: int) -> void:
+	if room.training():return
 	var idx=devices.find(device_id)
 	var seat=room.seats[idx] if idx>=0 and idx<room.seats.size() else -1
 	if not room.connected:
@@ -1562,7 +1611,7 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode==KEY_TAB and not e.echo:
 		if modal=="details":
 			back()
-		elif page=="match" and modal=="" and room.state.get("phase")!="finish":
+		elif page=="match" and modal=="" and room.state.get("phase")!="finish" and not room.training():
 			show_menu("details")
 		elif in_menu():
 			ui.cycle(-1 if e.shift_pressed else 1)
@@ -1752,7 +1801,7 @@ func _input(e: InputEvent) -> void:
 	var action=pressed[1]
 	var idx=devices.find(dev)
 	var i=room.seats[idx] if idx>=0 and idx<room.seats.size() else -1
-	if page=="match" and modal=="" and room.state.phase!="finish":
+	if not in_menu():
 		if i<0:
 			return
 		ui.use_mouse=false
@@ -1904,6 +1953,7 @@ func _project(delta: float) -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW)
 
 func _cheer(i: int,code: int) -> void:
+	if room.training():return
 	if not prefs.reactions or not (inspection.in_board or room.state.get("phase")=="live"):
 		return
 	if room.react(i,code):

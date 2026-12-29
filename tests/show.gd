@@ -65,6 +65,32 @@ func setup(mode: String):
 		return
 	if mode=="home":
 		return
+	if mode.begins_with("drill"):
+		app.goto("arcade")
+		app.activate("drill"+str(game_id))
+		var s=app.room.state
+		var d=s.drill
+		var part=int(mode[5]) if mode.length()>5 else 0
+		d.part=part
+		d.earned=part
+		if mode.begins_with("drill"+str(part)):
+			app.activate("drill_go")
+			d.release=false
+			var frame=int(args[7]) if args.size()>7 else 0
+			for t in frame:
+				var dir=Vector2.RIGHT if part==1 and game_id==2 else Vector2.ZERO
+				app.room.tick(C.TICK,{0:{"dir":dir,"a":false,"b":false}})
+			if mode.ends_with("pause"):app.show_menu("pause")
+			if mode.ends_with("clear"):
+				d.earned+=1
+				d.state="done" if d.earned==app.room.game.COUNT else "pass"
+				app.room.game._stage("brief",C.BRIEF_SECONDS)
+			if mode.ends_with("miss"):
+				d.state="miss"
+				d.reason="Try your counter a little later. Wait for the gold arc."
+				app.room.game._stage("brief",C.BRIEF_SECONDS)
+		app._sync()
+		return
 	if mode.begins_with("lesson"):
 		app.activate("learn")
 		var data=app.room.state

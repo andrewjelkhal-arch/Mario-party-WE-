@@ -34,7 +34,7 @@ func _draw() -> void:
 					"brief","countdown","live","result":contest(s)
 					"finish":finish(s)
 					_:board(s)
-				if buttons_alive:
+				if buttons_alive and not app.room.training():
 					reactions(s)
 					_caption(s)
 	buttons_alive=true
@@ -208,7 +208,10 @@ func pause_menu() -> void:
 	var list=[["resume","Resume"],["details","Standings"],["controls","Controls"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
 	if app.room.state.practice>=0:
 		list.remove_at(1)
-	if not offline:
+	if app.room.training():
+		list=[["resume","Resume"],["controls","Controls"],["settings","Settings"],["drill_back","Back to practice"]]
+		if app.room.state.phase=="live":list.insert(1,["drill_retry","Restart drill"])
+	elif not offline:
 		list.insert(1,["players","Players"])
 	elif app.can_save():
 		list.insert(5,["bookmark","Save a copy"])

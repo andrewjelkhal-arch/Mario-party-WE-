@@ -231,5 +231,51 @@ func run() -> void:
 	contact(0,Surface.PAD)
 	contact(1,Surface.KEYS_AT[0])
 	check(f.stick==-1 and not f.pressed(0),"multi-seat keyboard unaffected")
+	for touch in [true,false]:
+		for sport in 3:await drills(sport,touch)
 	app.shutdown(1 if failed else 0)
 	if not failed:print("PASS surface / ",passed," checks")
+
+func drills(sport: int,touch: bool):
+	app._close("arcade")
+	app.surface.select_mode(Surface.TOUCH if touch else Surface.MOUSE)
+	app.prefs.dig_toggle=touch
+	await draw()
+	await tap("drill"+str(sport))
+	if not app.room.training():
+		check(false,"enter training from practice")
+		return
+	var s=app.room.state
+	for part in 3:
+		await tap("drill_go")
+		check(s.phase=="live" and app.pointer_mode()==(Surface.TOUCH if touch else Surface.MOUSE),"mapped pointer")
+		step(3)
+		check(not s.drill.release,"selection released")
+		var target=Vector2(370 if part<2 else 1240,410) if sport==1 else app.stage.anchor(0)+Vector2(314,0)
+		var engage=0
+		if sport==0:engage=71 if part==1 else 24
+		if sport==1:engage=12
+		if sport==2 and part==1:engage=36
+		if not (sport==0 and part==1):
+			if touch:
+				if sport==1:contact(10,target)
+				else:
+					contact(10,Surface.PAD)
+					drag(10,Surface.PAD+Vector2.RIGHT*105)
+			else:mouse(target)
+		step(engage)
+		var action=int(part==1)
+		if touch:
+			contact(11,Surface.KEYS_AT[action])
+			step(8)
+			contact(11,Surface.NONE,false)
+			contact(10,Surface.NONE,false)
+		else:
+			var button_index=MOUSE_BUTTON_RIGHT if action else MOUSE_BUTTON_LEFT
+			mouse(target,button_index)
+			step(67)
+			mouse(target,button_index,false)
+		step(188)
+		await draw()
+		check(s.drill.earned==part+1,"pointer %s %d.%d  %s"%["touch" if touch else "mouse",sport,part,s.drill])
+		if s.drill.earned!=part+1:return

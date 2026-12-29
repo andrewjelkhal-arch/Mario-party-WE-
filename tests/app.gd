@@ -88,7 +88,7 @@ func stick(pad_id: int,button: int) -> void:
 var checked_layouts={}
 var total_buttons=0
 func audit_nav() -> void:
-	if app.modal=="" and (app.page=="lobby" or (app.page=="match" and app.room.state.get("phase")!="finish")):return
+	if app.modal=="" and (app.page=="lobby" or not app.in_menu()):return
 	var ui=app.ui
 	var cards=ui.cards
 	if cards.size()<2:return
@@ -640,6 +640,7 @@ func start() -> void:
 	await draw()
 	expect(app.page=="home" and app.ui.focus=="previous_match" and app.reel.collection.is_empty(),"return to title")
 	await walkthrough()
+	await drills()
 	expect(app.last_clips.size()==count_before,"tutorial never erases the last game")
 	for k in 3:
 		mouse("arcade")
@@ -1179,3 +1180,96 @@ func check_seek() -> void:
 		mouse("tempo_cut")
 		await draw()
 		expect(app.reel.tempo==(k+1)%3,"replay speed selection")
+
+func drills() -> void:
+	var seats=app.devices.duplicate()
+	var number=app.locals
+	var inputs=app.pad.bindings[0]
+	tap(inputs[0])
+	mouse("arcade")
+	await draw()
+	for game in 3:
+		mouse("drill"+str(game))
+		await draw()
+		expect(app.room.training() and app.room.seats==[0] and app.locals==1 and not app.can_save(),"single-player lesson")
+		if not app.room.training():return
+		var s=app.room.state
+		var d=s.drill
+		for part in 3:
+			validate_menu()
+			expect(app.ui.focus=="drill_go" and app.in_menu(),"next lesson focus")
+			if game==0 and part==0:
+				mouse("drill_go")
+				await draw()
+				tap(KEY_ESCAPE)
+				await draw()
+				mouse("drill_retry")
+				await draw()
+				expect(app.modal=="" and app.room.training(),"restart from pause")
+				key(inputs[4])
+				for k in 42:app._physics_process(C.TICK)
+				key(inputs[4],false)
+				expect(d.release and s.arena.t==0,"ignore a menu press held through the transition")
+				for k in 8:app._physics_process(C.TICK)
+				key(inputs[0])
+				for k in 215:app._physics_process(C.TICK)
+				key(inputs[0],false)
+				await draw()
+				expect(d.state=="miss","failed attempt explains what to change")
+			tap(inputs[4])
+			app._physics_process(C.TICK)
+			await draw()
+			expect(s.phase=="live" and d.part==part,"drill responds to menu confirm")
+			tap(KEY_F8)
+			tap(KEY_TAB)
+			expect(app.modal=="" and app.reel.current.is_empty(),"no table or bookmarks during drills")
+			for step in 201:
+				if s.phase!="live":break
+				if game==0:
+					if part==1:
+						if step==74:tap(inputs[5])
+					else:
+						if step==0:key(inputs[1])
+						if step==24:
+							key(inputs[1],false)
+							tap(inputs[4])
+				elif game==1:
+					if step==0:key(inputs[1 if part==2 else 0])
+					if step==11:key(inputs[5 if part==1 else 4])
+				else:
+					if step==0:
+						key(inputs[1])
+						if part!=1:key(inputs[4])
+					if part==1 and step==36:tap(inputs[5])
+				app._physics_process(C.TICK)
+				if step in [14,40,75]:await draw()
+			for code in inputs:key(code,false)
+			await draw()
+			expect(d.state in ["pass","done"] and d.earned==part+1,"playable lesson "+str(game)+"."+str(part)+" / "+str(d))
+			if d.state not in ["pass","done"]:return
+		expect(app.ui.focus=="drill_play","offer the real round")
+		if game==2:
+			tap(inputs[4])
+			await draw()
+			expect(app.page=="match" and not app.room.training() and app.room.state.contest.game==2 and app.room.state.duo,"start the standard team race")
+			for k in 60:app._physics_process(C.TICK)
+			await draw()
+			mouse("practice_ready")
+			await draw()
+			expect(app.room.state.phase=="countdown","play opens regular practice")
+			tap(KEY_ESCAPE)
+			await draw()
+			mouse("leave")
+			await draw()
+			mouse("return_title")
+			await draw()
+			expect(app.page=="home" and app.devices==seats and app.locals==number,"return after practice with original devices")
+			return
+		mouse("drill_again")
+		await draw()
+		expect(app.room.state.drill.earned==0 and app.in_menu(),"replay from the start")
+		mouse("drill_back")
+		await draw()
+		expect(app.page=="arcade" and app.ui.focus=="drill"+str(game) and app.devices==seats and app.locals==number,"practice restores all devices")
+	tap(KEY_ESCAPE)
+	await draw()
