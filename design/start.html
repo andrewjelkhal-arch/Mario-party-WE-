@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data: file:; img-src 'self' data: file:; base-uri 'none'; form-action 'none'">
+<title>Capitalist Party • Start here</title>
+<style>
+@font-face{font-family:Barlow;src:url("../game/assets/fonts/Barlow-SemiBold.ttf")}
+@font-face{font-family:Bill;src:url("../game/assets/fonts/BarlowCondensed-Black.ttf")}
+:root{color-scheme:dark;--night:#061425;--panel:#0c263d;--line:#2c5366;--text:#fff4dc;--gold:#ffca48;--cool:#51e8cb;--light:#bdd4dd}
+*{box-sizing:border-box}
+body{font:18px/1.42 Barlow,system-ui,sans-serif;background:var(--night);color:var(--light);margin:0}
+main,nav,footer{width:min(92%,1190px);margin:auto}
+a{color:var(--cool);text-underline-offset:4px}
+a:hover,summary:hover{color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+nav,footer,nav div{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap}
+nav,footer{justify-content:space-between;padding:20px 0;font-size:16px}
+nav a{text-decoration:none;color:var(--text)}
+nav span{color:var(--cool);letter-spacing:1.5px;font-size:14px}
+header{position:relative;isolation:isolate;border-radius:18px;overflow:hidden;padding:clamp(22px,3vw,40px);background:#042438;box-shadow:inset 0 0 0 1px var(--line)}
+header img{position:absolute;right:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 27%;z-index:-2}
+header:after{position:absolute;inset:0;content:"";z-index:-1;background:linear-gradient(90deg,#041e34 1%,#041e3499 31%,transparent 65%)}
+h1,h2,h3{font:normal clamp(32px,3vw,42px)/1 Bill,Impact,sans-serif;color:var(--text);text-transform:uppercase;margin:0}
+h1{line-height:.81;font-size:clamp(68px,8.5vw,116px);letter-spacing:-1.5px;transform:rotate(-3deg);transform-origin:0 70%;text-shadow:0 4px #cf6424,0 8px #041222;width:fit-content;margin:14px 0 24px}
+h1 span{display:block;color:var(--gold)}
+header p{font-size:clamp(15px,1.7vw,22px);color:var(--text);text-shadow:0 2px 4px #001429;margin:0}
+section{scroll-margin-top:12px;margin-top:32px}
+.deck{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article,details{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+article{padding:22px 24px}
+section h2{margin:0 0 14px 0}
+h3{font-size:30px}
+em{font-style:normal;color:var(--gold);margin-right:8px}
+b{font-weight:normal;color:var(--text)}
+p{margin:10px 0 0}
+strong{color:var(--gold);font-weight:normal}
+kbd,code{font:normal .86em ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text);background:#041528;padding:3px 6px;border-radius:5px}
+kbd{line-height:1.8;white-space:nowrap}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px}
+th,td:first-child{color:var(--text);font-weight:normal}
+th{padding-top:0;color:var(--cool);font-size:16px}
+.controls{display:grid;grid-template-columns:1.15fr 1fr;gap:34px;margin:12px 0 28px;align-items:start}
+.controls p:first-child{margin-top:0}
+.games article{padding:0}
+.games img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
+.games article div{padding:20px 24px 25px}
+details{margin-bottom:10px}
+summary{cursor:pointer;font-size:21px;color:var(--text);padding:14px 22px}
+details p{margin:0 22px 16px;max-width:86ch}
+footer{border-top:1px solid var(--line);margin-top:25px;margin-bottom:24px}
+@media(max-width:940px){.controls{grid-template-columns:1fr;gap:16px}.deck{gap:10px}article,.games article div{padding:16px}body{font-size:17px}h3{font-size:25px}}
+@media(max-width:730px){.deck{grid-template-columns:1fr}body{font-size:16px}nav{gap:10px}nav div{gap:14px}header img{object-position:65% 25%}header:after{background:linear-gradient(90deg,#041e34 3%,#041e34aa 35%,transparent 75%)}header p{max-width:46%}th,td{padding:7px 4px}table,th{font-size:14px}section{margin-top:20px}h1{font-size:clamp(40px,10.2vw,68px)}h2{font-size:30px}summary{font-size:18px}footer{gap:8px}}
+@media print{body{background:white;--panel:white;--text:black;--line:#aaa;--cool:#166;--gold:#653a00;color:#222;font-size:11pt}nav,header img,.games img,header:after{display:none}header{background:white;padding:4px}h1,h1 span{display:inline;transform:none;text-shadow:none;font-size:32pt;line-height:1}header p{text-shadow:none;max-width:100%}section{break-inside:avoid}article{padding:8px}kbd,code{background:white}.deck{grid-template-columns:repeat(3,1fr)}summary{padding:6px}details p{margin:8px}}
+</style>
+</head>
+<body>
+<nav aria-label="Quick links">
+<span>BULLION BAY &nbsp; / &nbsp; PRIVATE PLAYTEST</span>
+<div><a href="#keys">Controls</a><a href="#games">Games</a><a href="#room">Host a party</a><a href="playtest.html">Scorecard ↗</a></div>
+</nav>
+<main>
+<header>
+<img src="../game/assets/opening.png" alt="">
+<h1>Capitalist <span>Party</span></h1>
+<p>Own the block. Rig the game. Take the house cut.</p>
+</header>
+<section aria-label="Get started" class="deck">
+<article><h3><em>01</em> Open the game</h3><p>Unzip the whole folder. Open <b>Capitalist Party</b> beside this guide. Want to learn the stakes? Choose <strong>How to play → Try a guided Rent Duel</strong>.</p></article>
+<article><h3><em>02</em> Fill the table</h3><p>Choose <strong>Play Local</strong>. Try four players, one local seat and four rounds. Pick a character and start. Bots fill empty seats. For a couch rival, add a second local seat.</p></article>
+<article><h3><em>03</em> Pick a fight</h3><p>Buy a lot. If a rival challenges the rent, <strong>take the cut</strong> and send a temp, or <strong>play rigged</strong> with a perk. Win for double rent. Lose and your rival walks free.</p></article>
+</section>
+<section id="keys">
+<h2>Know your two buttons</h2>
+<div class="controls">
+<table aria-label="Controls">
+<thead><tr><th>Input</th><th>Move</th><th>Primary</th><th>Second</th></tr></thead>
+<tbody>
+<tr><td>Keyboard 1</td><td><kbd>WASD</kbd></td><td><kbd>Space</kbd></td><td><kbd>F</kbd></td></tr>
+<tr><td>Keyboard 2</td><td>Arrows</td><td><kbd>Enter</kbd></td><td><kbd>/</kbd></td></tr>
+<tr><td>Controller</td><td>Left stick</td><td>South / A</td><td>East / B</td></tr>
+</tbody></table>
+<div>
+<p><b>At the table</b> &nbsp; Move to a choice and confirm with primary. For a bet, use left or right to choose a side, up or down to size your stake, primary to lock or second to pass.</p>
+<p><b>In the city</b> &nbsp; Use <kbd>[</kbd> <kbd>]</kbd> to inspect lots, <kbd>Tab</kbd> for standings, <kbd>Esc</kbd> for the menu and <kbd>F11</kbd> for fullscreen. Online play keeps going while menus are open.</p>
+</div>
+</div>
+</section>
+<section id="games" class="games">
+<h2>Try a game in Practice</h2>
+<div class="deck">
+<article><img src="../game/assets/previews/0.png" alt="Rooftop arena"><div><h3>Hostile Takeover</h3><p>Shove rivals off the roof. Counter just before the hit to send the attacker flying. Keep fighting after a fall. Highest score wins.</p><p><strong>Primary</strong> &nbsp; Shove &nbsp; · &nbsp; <strong>Second</strong> &nbsp; Counter</p></div></article>
+<article><img src="../game/assets/previews/1.png" alt="Three mining lanes"><div><h3>Gem Rush</h3><p>Race to the gem. Slide left or right to the lowest number and hold to dig. Grab striped crates for dynamite. Avoid red lanes.</p><p><strong>Primary</strong> &nbsp; Dig &nbsp; · &nbsp; <strong>Second</strong> &nbsp; Blast</p></div></article>
+<article><img src="../game/assets/previews/2.png" alt="Armored cars on a speedway"><div><h3>Two-Seater</h3><p>Steer or aim by pointing where you want to go on screen. Paired crews trade jobs halfway. Solo drivers get an automatic gun.</p><p><strong>Primary</strong> &nbsp; Turbo / Fire &nbsp; · &nbsp; <strong>Second</strong> &nbsp; Pulse</p></div></article>
+</div>
+</section>
+<section id="room">
+<h2>Bring friends</h2>
+<details open><summary>One screen or a private room</summary>
+<p><b>Couch.</b> Put up to four people on one device. Two can share the keyboard. Connect controllers for more seats. In <b>Duos</b>, set four, six or eight players. Choose <b>Edit teams</b> and select two seats to swap them. Each row shares a wallet.</p>
+<p><b>Desktop to desktop.</b> Use the same game version on a trusted LAN or a private network where players can reach the host on UDP 26142. Choose <strong>Host Online → Open room → Copy invite</strong>. Friends paste it in <b>Join Room</b>. Wait until everyone appears before starting. Keep the host running.</p>
+<p><b>Browser.</b> The host needs Node.js 22+ and the matching desktop build. On Mac, open <b>Browser playtest.command</b> in the server folder. On any platform, run <code>node server/start.mjs --launch</code> from the game folder. The default is this computer only. Choose a trusted local network to invite others. Read <a href="../server/README.md">browser setup</a> for other systems. No public matchmaking or internet relay is included.</p>
+</details>
+<details><summary>How to turn a profit</summary>
+<p>Net worth counts cash, lots and floors, less debt. Nobody drops out. Add floors at home or before a roll on permit rounds 3, 8 and 13. Complete a three-lot district to double its rent. The final contest of every round settles any further challenges by finish order.</p>
+<p>Bet with play money only. You can back yourself or pass. A spectator can pick either side. Winning bets get their stake back and share the remaining losses in proportion to their stakes. A one-sided pool refunds everyone. If you take the house cut, the city guarantees at least 22 chips. A loan gives you 100 and costs 120 to repay.</p>
+<p>While watching a duel, call which player will make more progress over the next six seconds. Use left or right. Only bragging rights are at stake.</p>
+</details>
+<details><summary>Save the best bit</summary>
+<p>Press <kbd>F8</kbd> or the top face button during a live game to bookmark a moment. Open <b>Highlights</b> at the finish. On desktop, choose <b>Export AVI</b> and wait for it to finish. Save favorites before returning to the lobby. The game renders the action without microphones or desktop capture.</p>
+<p>Turn on <b>Streamer mode</b> in Settings to hide room keys. Keep copied invitations private. Send reactions with <kbd>1–4</kbd> or <kbd>7–0</kbd>. Use <b>Players</b> for mute, block and private reports to the host.</p>
+</details>
+<details><summary>Run a playtest</summary>
+<p>For the full game choose 12 rounds. At eight seats, enable <b>Auto roll</b> on each device to speed up ordinary rolls. It still stops at purchases, challenges, bets and building permits. Settings also offers reduced motion, captions and performance mode.</p>
+<p>At the end, the organizer can save a <b>Match report</b>. Import the JSON file into the <a href="playtest.html">offline scorecard</a> and record what people actually said. Keep any test with bots separate from sessions with eight people.</p>
+</details>
+</section>
+</main>
+<footer><span>Private test build &nbsp; / &nbsp; Fictional chips only &nbsp; / &nbsp; No cash value</span><a href="#keys">Back to controls ↑</a></footer>
+</body>
+</html>
