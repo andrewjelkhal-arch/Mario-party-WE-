@@ -21,6 +21,7 @@ func _initialize() -> void:
 	budget()
 	geometry()
 	crowds()
+	districts()
 	for variant in [false,true,false]:
 		for who in 8:
 			var figure=Actor.new()
@@ -44,10 +45,10 @@ func _initialize() -> void:
 				break
 		check(valid,"triangle indices stay inside "+key)
 		check(n>0 and data[Mesh.ARRAY_COLOR].size()==n and data[Mesh.ARRAY_TEX_UV].size()==n,"one material per vertex")
-		check(mesh.get_aabb().size.length()<5.0,"actor part bounds")
+		check(mesh.get_aabb().size.is_finite() and mesh.get_aabb().size.length()<(24 if key=="BullionBay" else 5),"rigid part bounds "+key)
 		var normalized=true
 		for normal in data[Mesh.ARRAY_NORMAL]:
-			if absf(1.0-normal.length())>0.005:
+			if not normal.is_finite() or absf(1.0-normal.length())>0.005:
 				normalized=false
 				break
 		check(normalized,"unit normals after nonuniform scale")
@@ -161,3 +162,55 @@ func budget() -> void:
 	check(steady.scale_for(360)==1.0,"do not shrink small screens or split views")
 	check(steady.scale_for(540)*540.0>=359.9,"360p minimum")
 	check(steady.scale_for(1080)>0.5 and steady.scale_for(1080)<1.0,"only scale the 3D surface")
+
+func districts() -> void:
+	var board=Board.new()
+	var s=B.book(8,false)
+	for i in C.SPACES:board.points.append(Board.path(i))
+	s.merge({"turn":0,"phase":"notice","notice_key":"deed"})
+	var unique={}
+	for d in C.DISTRICTS.size():
+		var j=d*4+1
+		board._tile(board,j)
+		var h=0.0
+		for level in range(-1,C.MAX_LEVEL+1):
+			var mesh=Board.Districts.penthouse(d,level)
+			check(mesh==Board.Districts.penthouse(d,level) and not unique.has(mesh),"reuse one mesh per district and height")
+			unique[mesh]=true
+			var span=mesh.get_aabb()
+			check(span.size.x<1.32 and span.size.z<1.18 and span.size.y<=3.04 and span.size.y>h,"small footprint and rising silhouette %d %d %s"%[d,level,span])
+			h=span.size.y
+			s.seats[0].pos=j
+			s.lots[j].owner=-1 if level<0 else 0
+			s.lots[j].level=maxi(0,level)
+			for count in range(1,C.MAX_PLAYERS+1):
+				for who in C.MAX_PLAYERS:s.seats[who].pos=j if who<count else 0
+				board._set_deeds(s,C.TICK)
+				var part=board.blocks[j].building
+				check(part.mesh==mesh and part.visible==(level>=0 and count==1),"keep an occupied deed clear")
+				if part.visible:
+					var left=board._place(s,0,[0])
+					var distance=(part.position-left).rotated(Vector3.UP,-board.facing).x
+					check(distance>span.size.x*part.scale.x*0.5+0.56,"leave room for the buyer")
+			for seat in s.seats:seat.pos=0
+			board._set_deeds(s,C.TICK)
+			var b=board.blocks[j].building
+			check(b.visible and b.mesh==mesh and b.scale.x==1.0,"restore the site after visitors leave")
+	for repeat in 2:
+		var city=Board.Landmarks.new()
+		var dots=[]
+		city.build(dots)
+		var keys=Rig.cache.size()
+		var times=[city.rotor,city.mast,city.sail,city.lantern,city.rocker,city.drill,city.lens,city.spokes]
+		var rest=times.map(func(r):return r.transform)
+		for i in 23:
+			city.animate(9.46*i)
+			for n in times:check(n.transform.is_finite() and n.basis.is_conformal(),"rigid assembly")
+			check(city.drill.position.distance_to(city.SLICK+city.SHAFT)<1.24,"pump connection")
+		for i in times.size():check(times[i].transform!=rest[i],"machinery responds to time")
+		city.animate(0.0)
+		for i in times.size():check(times[i].transform==rest[i],"reduced motion returns to the same frame %d"%i)
+		check(city.cars.instance_count==city.SEATS and city.cars.mesh==Rig.cache.gondola,"wheel shares cabins")
+		check(Rig.cache.size()==keys and dots.size()==6,"bounded animation and light count")
+		city.free()
+	board.free()

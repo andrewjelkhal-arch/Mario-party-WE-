@@ -25,6 +25,9 @@ var daylight=-1.0
 var gas_lights: ShaderMaterial
 var warm_glass: StandardMaterial3D
 var windows: Node3D
+const Landmarks=preload("res://view/landmarks.gd")
+var landmarks:Landmarks
+var facing:float=atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z)
 var night_spots=[]
 var accents=[]
 var points=[]
@@ -83,6 +86,9 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	windows=S.group(self)
 	warm_glass=S.paint("ffd584","lit").duplicate()
 	_build_city()
+	landmarks=Landmarks.new()
+	add_child(landmarks)
+	landmarks.build(night_spots)
 	_late_shift()
 	_markers()
 	for i in s.seats.size():
@@ -149,27 +155,15 @@ func _build_city() -> void:
 		for depth in [-1,1]:
 			S.box(backdrop,Vector3(dir*4.57,0.145,depth*3.152),Vector3(4.69,0.20,4.471),"f1d39e",0.09)
 			S.box(backdrop,Vector3(dir*4.57,0.257,depth*3.152),Vector3(4.56,0.052,4.30),"87bb68")
-			var group=S.group(backdrop,Vector3(dir*4.65,0.28,depth*3.16))
-			group.rotation.y=PI*(1-dir)/2
-			if depth<0:
-				City.tower(group,Vector3(-0.94,0,0),8,City.MASONRY[4 if dir>0 else 1],2,1.34)
-				City.tower(group,Vector3(0.95,0,-0.64),11 if dir<0 else 6,"e9ba78",0,1.33)
-				City.tower(group,Vector3(0.92,0,0.995),4,City.MASONRY[5],3,1.06)
-			elif dir<0:
-				City.tower(group,Vector3(-0.9,0,0),5,City.MASONRY[3],0,1.40)
-				City.tower(group,Vector3(0.973,0,0.586),3,"d65a4f",3,1.32)
-				City.tower(group,Vector3(1.053,0,-0.941),2,City.MASONRY[5],2)
-			else:
-				_fountain(group)
 			for k in 4:
-				City.tree(group,Vector3(-1.72+1.132*k,0.025,1.719),rng.randf_range(0.64,1.15),k)
+				var tree=Vector3(dir*4.57+1.86*(1 if k%2 else -1),0.276,depth*3.152+1.67*(1 if k>1 else -1))
+				City.tree(backdrop,tree,rng.randf_range(0.661,1.11),k)
 	for i in 2:
 		var side=i*2-1
+		var tower=City.tower(backdrop,Vector3(side*8.363,0.19,0),3,City.MASONRY[5-i*3],2,1.007)
+		tower.rotation.y=-side*0.046
 		for k in 5:
-			var node=City.tower(backdrop,Vector3(side*(8.09+0.37*sin(k*2.0)),0.133,(k-2)*1.82),
-				[5,10,7,4,3][k],City.MASONRY[(i*3+k)%7],k%4,1.26)
-			node.rotation.y=-side*0.184
-			City.tree(backdrop,Vector3(side*9.64,0.13,(k-2)*1.8+0.34),1.25,k+2+i)
+			City.tree(backdrop,Vector3(side*9.816,0.13,(k-2)*1.8+0.34),1.132,k+2+i)
 		for z in [-2.82,2.82]:
 			S.box(backdrop,Vector3(17.24*side,-0.639,z),Vector3(2.21,0.256,1.84),"294350")
 			for n in 8:
@@ -192,18 +186,6 @@ func _build_city() -> void:
 	_offices(backdrop)
 	S.batch(backdrop)
 
-func _fountain(root: Node3D) -> void:
-	S.drum(root,Vector3.UP*0.11,1.42,1.42,0.206,"f4d59d")
-	S.drum(root,Vector3.UP*0.228,1.29,1.29,0.064,"45cfda","glass")
-	S.ring(root,Vector3.UP*0.242,1.348,0.096,"fff2cb")
-	S.drum(root,Vector3.UP*0.64,0.286,0.149,0.907,"f9cb83")
-	S.drum(root,Vector3.UP*0.988,0.26,0.791,0.405,"f9cb83")
-	S.drum(root,Vector3.UP*1.2,0.742,0.73,0.062,"75dbee","glass")
-	S.ball(root,Vector3.UP*1.662,Vector3(0.51,0.94,0.51),"81e8ef","glass")
-	for i in 8:
-		var a=Vector3.BACK.rotated(Vector3.UP,i*PI/4)
-		S.bar(root,a*0.692+Vector3.UP*1.211,a*0.993+Vector3.UP*0.225,0.048,"83e4ec","glass")
-
 func _tile(root: Node3D,j: int) -> void:
 	var node=S.group(root,points[j])
 	node.rotation.y=axis(j)
@@ -221,12 +203,10 @@ func _tile(root: Node3D,j: int) -> void:
 	if not civil:
 		# Orient the back half of each site toward the same horizon so even
 		# a corner has room for its price plate and a visiting pawn.
-		var facing=atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z)
 		var building=MeshInstance3D.new()
 		building.mesh=Districts.penthouse(j/4,-1)
 		building.material_override=MeshPart.material
 		building.rotation.y=facing
-		building.position=points[j]+Vector3(0,0.54,-0.38).rotated(Vector3.UP,facing)
 		add_child(building)
 		blocks[j]={"owner":-2,"level":0,"pop":0.0,"building":building}
 	else:
@@ -264,15 +244,16 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 		if s.phase=="move" and i==s.turn:
 			# Never reveal the roll by hiding the destination too soon.
 			var progress=_steps(s)
-			visitors[(s.from+floori(progress))%C.SPACES]=true
-			if progress>floorf(progress):visitors[(s.from+ceili(progress))%C.SPACES]=true
+			visitors[(s.from+floori(progress))%C.SPACES]=1
+			if progress>floorf(progress):visitors[(s.from+ceili(progress))%C.SPACES]=1
 		else:
-			visitors[s.seats[i].pos]=true
+			var stop=s.seats[i].pos
+			visitors[stop]=visitors.get(stop,0)+1
 	for j in civic_icons:civic_icons[j].visible=j not in visitors
 	for j in blocks:
 		var d=blocks[j]
 		var lot=s.lots[j]
-		var show_deed=lot.owner>=0 and s.phase=="notice" and s.notice_key=="deed" and s.seats[s.turn].pos==j
+		var show_deed=visitors.get(j,0)==1 and lot.owner>=0 and s.phase=="notice" and s.notice_key=="deed" and s.seats[s.turn].pos==j
 		d.building.visible=j not in visitors or show_deed
 		if d.owner!=lot.owner or d.level!=lot.level:
 			d.pop=0.0 if d.owner==-2 or reduced else 1.0
@@ -280,8 +261,12 @@ func _set_deeds(s: Dictionary,dt: float) -> void:
 			d.level=lot.level
 			d.building.mesh=Districts.penthouse(j/4,lot.level if lot.owner>=0 else -1)
 		d.pop=0.0 if reduced else maxf(0.0,d.pop-1.44*dt)
-		d.building.scale.y=1.0+0.25*sin(d.pop*PI*2.7)*d.pop
-		d.building.position.y=0.54+0.095*d.pop
+		# A lone visitor stands beside the new building. Two or more figures
+		# keep the entire platform and read the deed on the ownership plate.
+		d.building.scale=Vector3.ONE*(0.81 if show_deed else 1.0)
+		d.building.scale.y*=1.0+0.25*sin(d.pop*PI*2.7)*d.pop
+		var offset=Vector3(0.531 if show_deed else 0.0,0.54+0.095*d.pop,-0.38)
+		d.building.position=points[j]+offset.rotated(Vector3.UP,facing)
 
 func _steps(s: Dictionary) -> float:
 	return clampf((C.motion_age(s)-C.MOVE_START+0.08)/C.MOVE_STEP,0.0,s.die)
@@ -324,14 +309,14 @@ func _place(s: Dictionary, i: int, group: Array) -> Vector3:
 		hop=sin(offset*PI)*0.86 if not reduced else 0.0
 	var local=Vector3(0,0.544,-0.187)
 	if s.phase=="notice" and s.notice_key=="deed" and index==s.seats[s.turn].pos and group.size()==1:
-		local.x=-0.77
+		local.x=-0.558
 	if group.size()==2:
 		local.x=-0.52 if i==group[0] else 0.52
 		local.z=-0.352
 	elif group.size()>2:
 		local.y+=0.119*(group.size()-1-group.find(i))
 		local.z=0.04
-	return target+local.rotated(Vector3.UP,atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z))+Vector3.UP*hop
+	return target+local.rotated(Vector3.UP,facing)+Vector3.UP*hop
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
@@ -348,6 +333,7 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)
 	var ambient=0.0 if reduced else t
+	landmarks.animate(ambient)
 	for j in buses.size():
 		var k=fmod(j*5.3+ambient*0.985,32.0)
 		var n=floori(k)
@@ -371,7 +357,8 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		var moving=s.phase=="move" and i==s.turn and steps>0 and steps<s.die
 		var here=(s.from+roundi(steps))%C.SPACES if s.phase=="move" and i==s.turn else s.seats[i].pos
 		var group=[] if moving else occupants[here]
-		var size=0.712 if current else 0.564
+		var celebrating=current and s.phase=="notice" and s.notice_key=="deed"
+		var size=0.712 if current and not celebrating else 0.564
 		var stacked=group.size()>2
 		if group.size()==2:size=0.565 if current else 0.487
 		if stacked:size=0.61
@@ -379,7 +366,7 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		p.base.scale=Vector3.ONE*size
 		p.figure.visible=not stacked or group[0]==i
 		p.base.rotation.y=0.12*cos(0.8*ambient+float(i))
-		if p.figure.visible:p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
+		if p.figure.visible:p.figure.pose(ambient,1.0 if moving and not reduced else 0.0,0,0,0.74 if celebrating else 0)
 		if current:
 			marker.visible=moving
 			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(ambient*4.58))

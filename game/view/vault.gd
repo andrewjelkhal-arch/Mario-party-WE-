@@ -101,7 +101,7 @@ func refresh(_s: Dictionary,t: float,dt: float) -> void:
 		var figure=figures[k]
 		figure.rotation.y=-figure.position.x*0.21 if figures.size()>2 else 0.16-k*0.47
 		var cheer=0.0 if reduced else (0.77 if celebration else 0.54*exp(-age*1.815))
-		figure.pose(t+0.31*k,0.0,0.0,0.0,cheer)
+		figure.pose((0.0 if reduced else t)+0.31*k,0.0,0.0,0.0,cheer)
 	for k in loot.size():
 		var row=loot[k]
 		var p=row[0]
