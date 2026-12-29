@@ -93,16 +93,19 @@ func options() -> void:
 		heading("Direct invitation",105,268,GOLD)
 		paragraph("Type the eight-character room key or paste the invitation link." if app.browser else "Paste the host’s full address and room key or a private browser link.",105,328,608,26,WHITE)
 		var box=Rect2(104,422,630,72)
-		var hot=hit("type",box)
+		var toggle=not app.prefs.hide_key and not app.join_code.is_empty()
+		var hot=hit("type",Rect2(104,422,463,72) if toggle else box)
 		panel(box,BLACK,12,2,GOLD if hot else STROKE)
 		var txt=app.join_code
-		if app.prefs.hide_key and not txt.is_empty():
-			txt="Private invitation"
+		if toggle:
+			button("show_invite",Rect2(574,431,149,54),"Show" if app.join_masked else "Hide",false,true,22)
+		if (app.prefs.hide_key or app.join_masked) and not txt.is_empty():
+			txt="Private invitation" if txt.contains("#") else "%d characters hidden"%txt.length()
 		if txt.is_empty():
 			txt="Room key" if app.browser else "Address:port#key"
 		if int(t*2)%2==0:
 			txt+="|"
-		text(txt,125,457,575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)
+		text(txt,125,457,426 if toggle else 575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)
 		button("paste",Rect2(106,517,237,54),"Paste invite",false,true,22)
 		button("clear",Rect2(361,517,127,54),"Clear",false,true,22)
 		button("keypad",Rect2(505,517,228,54),"Keypad",false,true,22)

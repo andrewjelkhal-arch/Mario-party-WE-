@@ -817,6 +817,12 @@ func choose_on_pad(target: String) -> void:
 
 func keypad() -> void:
 	var previous=app.join_code
+	app.back()
+	await draw()
+	expect(app.page=="home" and app.join_code.is_empty(),"discard the invite on leaving Join")
+	mouse("join")
+	await draw()
+	app.join_code=previous
 	choose_on_pad("keypad")
 	await draw()
 	validate_menu()
@@ -824,6 +830,16 @@ func keypad() -> void:
 	stick(0,JOY_BUTTON_B)
 	await draw()
 	expect(app.join_code==previous and app.modal=="","cancel keeps original entry")
+	choose_on_pad("show_invite")
+	await draw()
+	expect(app.join_masked,"hide the entered invite")
+	app.prefs.hide_key=true
+	await draw()
+	expect(not app.ui.cards.any(func(card):return card.id=="show_invite"),"streamer mode removes reveal action")
+	app.activate("show_invite")
+	expect(app.join_masked,"cannot reveal in streamer mode")
+	app.prefs.hide_key=false
+	await draw()
 	# Enter on the highlighted Clear action must not initiate a connection.
 	for k in app.ui.cards.size():
 		if app.ui.focus=="clear":break
@@ -855,7 +871,7 @@ func keypad() -> void:
 	expect(not app.keypad.preview(true).contains(host.pin),"hidden in private preview")
 	stick(0,JOY_BUTTON_START)
 	await draw()
-	expect(app.ui.focus=="connect" and app.page=="join" and app.join_code==invite,"check seats before joining")
+	expect(app.join_masked and app.ui.focus=="connect" and app.page=="join" and app.join_code==invite,"check seats before joining")
 	stick(0,JOY_BUTTON_A)
 	for step in 180:
 		host.tick(C.TICK)
@@ -863,6 +879,7 @@ func keypad() -> void:
 		if app.page=="lobby":break
 		OS.delay_usec(700)
 	expect(app.room.connected and app.page=="lobby" and app.room.seats==[1],"controller-only loopback")
+	expect(app.join_code.is_empty() and app.keypad.draft.is_empty(),"no old link in the guest lobby")
 	app._close()
 	host.stop()
 	await draw()

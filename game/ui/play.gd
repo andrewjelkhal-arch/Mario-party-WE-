@@ -958,13 +958,13 @@ func seating() -> void:
 			if j in room.seats:
 				input=app.device_name(app.device(j),true)
 			elif p.group>0:
-				input="Guest %d   /   Controller %d"%[p.group-1,p.slot+1] if p.online else "Rejoining…"
+				input="Guest %d   /   Player %d"%[p.group-1,p.slot+1] if p.online else "Rejoining…"
 			text(input,x+113,mid+19,297,20,COOL if j in room.seats else SILVER,BODY)
 			if active:
 				icon("crown",Vector2(x+429,mid),17,GOLD)
 			elif src>=0:
 				chevron(Vector2(x+432,mid),1,WHITE if hot else GOLD,9)
-	var foot="One wallet per row. Put couch players on separate rows to compete." if l.duo else "Rows set the starting order. The opening seat rotates every round."
+	var foot="One wallet per row. Put couch players on separate rows to compete." if l.duo else "Move seats freely. A human opens the match. Turn order changes each round." if l.practice<0 else "Move players to choose starting positions."
 	text(foot,243,778,1115,23,SILVER,BODY,M)
 
 func input_setup() -> void:

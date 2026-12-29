@@ -6,6 +6,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#061225">
 <title>$GODOT_PROJECT_NAME</title>
+<script>
+// Clear shared links before fetching any of the engine or game files.
+let roomFragment = /^#[A-F0-9]{8}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+if(location.hash) history.replaceState(null,'',location.pathname);
+</script>
 $GODOT_HEAD_INCLUDE
 <style>
 *{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden}
@@ -18,6 +23,16 @@ h1 span{color:#ffcb48}
 progress{display:block;appearance:none;width:min(100%,410px);overflow:hidden;background:#07182e;border:none;border-radius:99px;margin:0 auto;height:10px}
 progress::-webkit-progress-bar{background:#07182e}progress::-webkit-progress-value{background:#ffca48;border-radius:99px}progress::-moz-progress-bar{background:#ffca48;border-radius:99px}
 p{color:#a2e3db;font-size:15px;letter-spacing:.02em}small{font-size:13px;color:#b0cad3}
+dialog{background:#0b2338;color:#fff4dc;border:2px solid #45738d;border-radius:19px;width:min(91vw,490px);padding:28px;box-shadow:0 20px 80px #0008}
+dialog::backdrop{background:#020f22db}
+dialog h2{font-size:28px;margin:0}
+dialog p{line-height:1.45;margin:10px 0 21px;color:#c2dce2}
+dialog input{width:100%;padding:12px 15px;color:#fff;letter-spacing:.12em;background:#051325;border:2px solid #467490;border-radius:10px;font:600 20px system-ui}
+dialog div{display:flex;justify-content:flex-end;gap:14px;margin-top:20px}
+dialog button{border:0;border-radius:10px;padding:12px 24px;background:#21435a;color:white;font:700 16px system-ui;cursor:pointer}
+dialog #use-key{background:#ffcc48;color:#07172b}
+dialog button:disabled{opacity:.48;cursor:default}
+dialog :focus-visible{outline:3px solid #50eade;outline-offset:3px}
 @media(max-height:460px){img{width:58px}h1{font-size:27px;margin:12px 0 20px}}
 </style>
 </head>
@@ -33,29 +48,70 @@ p{color:#a2e3db;font-size:15px;letter-spacing:.02em}small{font-size:13px;color:#
 <noscript>Enable JavaScript to play.</noscript>
 </section>
 </main>
+<dialog id="paste-invite" aria-labelledby="paste-title" aria-describedby="paste-hint">
+<h2 id="paste-title">Private invitation</h2>
+<p id="paste-hint">Paste a link or enter the eight-character room key. It stays hidden here. Check your seats before joining.</p>
+<input id="private-key" type="password" aria-label="Link or room key" autocomplete="off" maxlength="160" spellcheck="false" autofocus>
+<div><button id="cancel-key">Cancel</button><button id="use-key" disabled>Use invite</button></div>
+</dialog>
 <script src="$GODOT_URL"></script>
 <script>
 const stage = document.getElementById('canvas');
 const start = document.getElementById('loading');
 const note = document.getElementById('status');
 const bar = document.querySelector('progress');
-// The key is in the fragment, never in an HTTP request. Remove it before play.
-const key = /^#[A-F0-9]{8}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
-if (location.hash) history.replaceState(null,'',location.pathname);
+const givenKey=roomFragment!=='';
+const pasteBox=document.getElementById('paste-invite');
+const privateKey=document.getElementById('private-key');
+const useKey=document.getElementById('use-key');
+let pasted='';
+function pasteInvite(){
+  if(pasteBox.open)return;
+  privateKey.value='';
+  useKey.disabled=true;
+  pasteBox.showModal();
+  privateKey.focus();
+}
+function closePaste(accept){
+  if(accept && useKey.disabled)return;
+  pasted=accept?privateKey.value.trim():'';
+  privateKey.value='';
+  pasteBox.close();
+  stage.focus();
+}
+privateKey.addEventListener('input',()=>{useKey.disabled=!privateKey.value.trim()});
+privateKey.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();closePaste(true)}
+});
+pasteBox.addEventListener('cancel',e=>{e.preventDefault();closePaste(false)});
+document.getElementById('cancel-key').onclick=()=>closePaste(false);
+useKey.onclick=()=>closePaste(true);
+// Keep the native paste gesture. Only the masked field receives it.
+window.addEventListener('keydown',e=>{
+  if(!pasteBox.open && window.Party?.canPaste && (e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='v'){
+    e.stopImmediatePropagation();
+    pasteInvite();
+  }
+},true);
 // The server owns the game. Keep only a short-lived return credential and
 // local input / moderation choices for an accidental reload of this tab.
 const seatKey='bullion-bay-seat-v1';
 function forgetSeat(){try{sessionStorage.removeItem(seatKey)}catch{}}
 const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
-if(key || !reload)forgetSeat();
+if(givenKey || !reload)forgetSeat();
 window.Party = {
-  origin: location.origin, key,
+  origin: location.origin,
+  canPaste:false,
+  takeKey(){const result=roomFragment; roomFragment=''; return result},
+  ask:pasteInvite,
+  get editing(){return pasteBox.open},
+  takePaste(){const result=pasted; pasted=''; return result},
   forgetSeat,
   keepSeat(room){
     try{sessionStorage.setItem(seatKey, JSON.stringify({expires: Date.now()+45000, room}))}catch{}
   },
   restoreSeat(){
-    if(key || !reload)return '';
+    if(givenKey || !reload)return '';
     try{
       const entry=JSON.parse(sessionStorage.getItem(seatKey));
       const remaining=entry?.expires-Date.now();
@@ -64,7 +120,6 @@ window.Party = {
     forgetSeat();
     return '';
   },
-  ask(){const answer=prompt('Paste the private invitation or type a room key.');stage.focus();return answer||''},
   copy(value) {
     // Non-HTTPS LAN hosts can still copy with a user gesture.
     const field = document.createElement('textarea');

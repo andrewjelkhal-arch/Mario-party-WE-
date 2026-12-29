@@ -51,7 +51,11 @@ var locals=1
 var devices=[-2]
 var online=false
 var practice=-1
-var join_code=""
+var join_code="":
+	set(value):
+		join_code=value
+		if value.is_empty():join_masked=false
+var join_masked=false
 var showing=0
 var selected_player=-1
 var arrange_version=-1
@@ -132,8 +136,9 @@ func _ready() -> void:
 	if not saves.damage.is_empty():
 		toast("A save was damaged. Only verified matches are available.")
 	get_tree().auto_accept_quit=false
-	if browser and browser.key!="":
-		join_code=browser.key
+	if browser:join_code=str(browser.takeKey())
+	if browser and join_code!="":
+		join_masked=true
 		online=true
 		goto("join","connect")
 	elif browser and not test_mode:
@@ -343,6 +348,10 @@ func goto(next: String,focus: String="") -> void:
 	reel.reset()
 	session=preload("res://core/report.gd").new()
 	page=next
+	if browser: browser.canPaste=page=="join"
+	if next not in ["join","waiting"]:
+		join_code=""
+		keypad.close()
 	listen_key=""
 	binding_origin=""
 	reaction_tray=false
@@ -374,6 +383,7 @@ func show_menu(which: String,focus: String="") -> void:
 	if which in ["pause","leave","quit"] and page=="match" and modal!=which:
 		_checkpoint(true)
 	modal=which
+	if browser:browser.canPaste=page=="join" and modal==""
 	if room.mode=="couch":
 		session.watch_pause(modal!="")
 		if restore_pending and modal=="":
@@ -665,7 +675,17 @@ func _prepare_cast() -> void:
 		figure.free()
 
 func _process(delta: float) -> void:
-	if not test_mode:_prepare_cast()
+	if not test_mode:
+		_prepare_cast()
+		if browser and page=="join" and modal=="":
+			var code=str(browser.takePaste()).strip_edges().left(160)
+			if not code.is_empty():
+				join_code=code
+				join_masked=true
+				_focus("connect")
+		# Exit through the browser or the desktop window controls too.
+		if page=="settings" or modal=="settings":
+			prefs.fullscreen=get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
 	message_time=maxf(0.0,message_time-delta)
 	if not movie_mode and exporter.pid>=0:
 		var note=exporter.poll()
@@ -731,9 +751,13 @@ func _copy() -> void:
 		toast("Invite copied. This room is only reachable from this computer." if local else "Invite copied. Send it privately to friends.")
 
 func _paste() -> void:
-	var code=str(browser.ask()).strip_edges().left(160) if browser else DisplayServer.clipboard_get().strip_edges().left(160)
+	if browser:
+		browser.ask()
+		return
+	var code=DisplayServer.clipboard_get().strip_edges().left(160)
 	if not code.is_empty():
 		join_code=code
+		join_masked=true
 		_focus("connect")
 	else:
 		toast("No invitation on the clipboard.")
@@ -875,6 +899,7 @@ func activate(id: String) -> void:
 		if id=="use_invite":
 			if not keypad.ready():return
 			join_code=keypad.draft
+			join_masked=true
 			keypad.close()
 			show_menu("","connect")
 		elif id=="cancel":back()
@@ -1201,6 +1226,9 @@ func activate(id: String) -> void:
 		"quit","leave":show_menu(id)
 		"end_app":shutdown()
 		"clear":join_code=""; _focus("type")
+		"show_invite":
+			if page=="join" and not prefs.hide_key and not join_code.is_empty():
+				join_masked=not join_masked
 		"route":
 			if page=="lobby" and room.next_route():
 				toast("Network changed for new invites. Copy again to share.")
@@ -1329,6 +1357,7 @@ func _capture_binding(e: InputEvent) -> bool:
 	return false
 
 func _input(e: InputEvent) -> void:
+	if browser and page=="join" and browser.editing:return
 	if _capture_binding(e):return
 	if e is InputEventMouseMotion:
 		if e.relative.length()>0.4:
