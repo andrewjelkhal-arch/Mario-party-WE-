@@ -1,0 +1,207 @@
+extends Node3D
+const S=preload("res://view/sculpt.gd")
+const City=preload("res://view/city.gd")
+const Light=preload("res://view/light.gd")
+const Actor=preload("res://view/actor.gd")
+const C=preload("res://core/config.gd")
+const Arena=preload("res://arenas/rooftop.gd")
+const Sparks=preload("res://view/particles.gd")
+var camera: Camera3D
+var world: WorldEnvironment
+var actors={}
+var airship: Node3D
+var platform: Node3D
+var fans=[]
+var warning: MeshInstance3D
+var papers=[]
+var rng=RandomNumberGenerator.new()
+var effects=Sparks.new()
+var last_event=-1.0
+var shake=0.0
+var reduced=false
+var tags={}
+var wind=Vector2.ZERO
+var impact=Vector3.ZERO
+const CAM=Vector3(0,21.6,17.4)
+
+func build(s: Dictionary,shadows: bool=true) -> void:
+	rng.seed=5125
+	world=Light.studio(self,"544269",false,shadows)
+	var env=world.environment
+	env.tonemap_white=2.09
+	env.adjustment_saturation=1.17
+	env.ambient_light_color=Color("b9bdfd")
+	env.fog_enabled=true
+	env.fog_mode=Environment.FOG_MODE_DEPTH
+	env.fog_light_color=Color("ff9462")
+	env.fog_depth_begin=29.0
+	env.fog_depth_end=68.0
+	env.fog_density=0.84
+	env.fog_depth_curve=1.13
+	camera=Light.camera(self,CAM,Vector3(0,-0.32,0))
+	camera.fov=39.59
+	var city=S.group(self)
+	_skyline(city)
+	_build_roof(s.contest.district)
+	S.batch(city)
+	add_child(effects)
+	effects.setup(72)
+	for i in s.contest.roster:
+		var root=S.group(self)
+		var figure=Actor.new()
+		root.add_child(figure)
+		figure.build(s.seats[i].face,true,s.contest.proxy==i)
+		figure.scale=Vector3.ONE*0.81
+		var shadow=S.shade(root,Vector3.UP*0.038,1.63,1.247,0.51)
+		var band=S.ring(root,Vector3.UP*0.073,0.85,0.063,C.INK[i],"lit",32)
+		var face=S.group(root)
+		S.drum(face,Vector3(0,0.09,1.12),0.242,0.242,0.075,C.INK[i],"lit",3)
+		var shell=S.ball(root,Vector3.UP*0.892,Vector3(2.26,2.68,2.26),Color(0.51,0.98,1,0.42),"lit")
+		var swipe=S.group(root)
+		for j in 7:
+			var slice=Vector3.BACK.rotated(Vector3.UP,(j-3)*0.345)*1.86
+			var streak=S.ball(swipe,slice+Vector3.UP*1.059,Vector3(0.81,0.086,0.125),Color(1,0.89,0.54,0.78),"lit",8)
+			streak.rotation.y=(j-3)*0.345
+		actors[i]={"root":root,"character":figure,"circle":band,"shadow":shadow,"face":face,
+			"shield":shell,"swipe":swipe,"init":false,"prev_out":false}
+		tags[i]=Vector2.ZERO
+	for k in 54:
+		var bill=S.box(self,Vector3.ZERO,Vector3(0.414,0.022,0.206),
+			["f9e5a2","e0fce7","52ecaa","ffeaae"][k%4],0,"satin")
+		bill.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		papers.append(bill)
+
+func _skyline(city: Node3D) -> void:
+	S.box(city,Vector3(0,-35,0),Vector3(145,0.11,145),"5c3659")
+	for row in range(-4,5):
+		for col in range(-5,6):
+			var pos=Vector3(col*5.25+rng.randf_range(-0.9,0.9),0,row*5.62)
+			if pos.length()<11.5 or pos.z>9 or (pos.z>0 and absf(pos.x)<12):
+				continue
+			var floors=rng.randi_range(6,18)
+			var w=rng.randf_range(1.87,3.47)
+			pos.y=-(floors*0.31+0.25)*w-rng.randf_range(4.0,18.0)
+			if pos.z>0:
+				pos.y-=7.5
+			var tone=["563d68","f08e57","eb9f76","4d476c","563458","3f4170"][rng.randi_range(0,5)]
+			City.tower(city,pos,floors,tone,rng.randi_range(0,3),w)
+	for side in [-1,1]:
+		var block=City.tower(city,Vector3(side*13.09,-18.86,-2.9),14,"4b4570",1,3.27)
+		block.rotation.y=0.29*side
+		var signboard=S.group(city,Vector3(side*13.12,-3.13,-2.7))
+		signboard.rotation.y=-side*0.35
+		signboard.rotation.x=-0.42
+		for pillar in [-1,1]:
+			S.bar(signboard,Vector3(pillar,-1,0),Vector3(pillar,1,0),0.077,S.INK)
+		S.box(signboard,Vector3(0,0.8,0),Vector3(4.48,1.72,0.29),"302343",0.1)
+		S.box(signboard,Vector3(0,0.8,0.157),Vector3(4.281,1.55,0.072),"b63452" if side<0 else "137a73")
+		S.text3(signboard,"SELL!" if side<0 else "BUY!",Vector3(0,0.833,0.211),1.062,"ffea98")
+	airship=S.group(self)
+	S.ball(airship,Vector3.ZERO,Vector3(6.62,2.251,2.193),"ffb029","satin",28)
+	for x in [-1.47,-1.25,1.25,1.47]:
+		S.drum(airship,Vector3(x,0,0),1.067 if absf(x)<1.3 else 1.025,1.044 if absf(x)<1.3 else 1.009,0.163,"ef4e41").rotation.z=PI/2
+	S.box(airship,Vector3(0,-1.192,0),Vector3(1.926,0.511,1.082),"fc6747",0.166)
+	S.box(airship,Vector3(-2.887,0,0),Vector3(0.845,2.406,0.214),"e44941",0.086)
+	S.text3(airship,"HOLD",Vector3(0,0,1.105),0.694,S.INK)
+	airship.rotation.x=-0.428
+
+func _build_roof(district: int) -> void:
+	platform=S.group(self)
+	var col=C.DISTRICTS[district][1]
+	var rim="e4ac65"
+	S.drum(platform,Vector3.DOWN*10.5,8.211,8.211,20.5,"17324a","glass",48)
+	for j in range(1,13):
+		S.drum(platform,Vector3.DOWN*(0.84+j*1.067),8.29,8.29,0.276,"a16b4f","gold",48)
+	for i in 36:
+		var spoke=S.group(platform)
+		spoke.rotation.y=i*PI/18
+		S.box(spoke,Vector3(0,-7.5,8.21),Vector3(0.137,14,0.121),rim)
+		S.box(spoke,Vector3(0.55,-7.5,8.203),Vector3(0.21,14,0.065),"ffa036",0,"lit")
+		S.box(spoke,Vector3(0,0.028,8.075),Vector3(0.76,0.032,0.267),col,0.0,"lit").rotation.y=0.25
+		if i%3==0:
+			S.box(spoke,Vector3(0,0.032,6.75),Vector3(0.064,0.036,1.612),rim)
+	S.drum(platform,Vector3.DOWN*0.4,8.55,8.55,0.646,rim,"gold",64)
+	S.drum(platform,Vector3.DOWN*0.153,8.45,8.45,0.306,"164364","satin",96)
+	S.drum(platform,Vector3.UP*0.004,6.94,6.94,0.013,"205571","satin",80)
+	S.drum(platform,Vector3.UP*0.011,3.52,3.52,0.015,"163650","satin",64)
+	for r in [3.64,3.94,6.93,7.18,7.82]:
+		S.ring(platform,Vector3.UP*0.018,r,0.045,rim,"gold",96)
+	warning=S.ring(platform,Vector3.UP*0.014,8.391,0.104,"ff7c33","lit",96)
+	# A winged coin embossed into the helipad.
+	City.coin(platform,Vector3(0,0.018,0),2.504,true).scale.y=0.25
+	for side in [-1,1]:
+		for j in 4:
+			S.box(platform,Vector3(side*(2.457-j*0.135),0.041,-0.476+0.317*j),
+				Vector3(1.97-j*0.277,0.017,0.198),S.GOLD,0.007).rotation.y=0.154*side
+	S.batch(platform)
+
+func refresh(s: Dictionary,t: float,dt: float) -> void:
+	var a = s.arena
+	var scale_arena=a.radius/Arena.RADIUS
+	platform.scale=Vector3(scale_arena,1,scale_arena)
+	airship.position=Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
+	var danger=fmod(a.t,9.0)>6.76
+	warning.material_override=S.paint("ff3f31" if danger and sin(t*14)>0 else "ffb642","lit")
+	if not a.event.is_empty() and a.event.t!=last_event:
+		last_event=a.event.t
+		var pos=a.event.p
+		var big=a.event.type in ["fall","rescue"]
+		impact=Vector3(pos.x,0.716,pos.y)
+		shake=0.24 if big else 0.095
+		if not reduced:
+			effects.burst(impact,["fff3bf","ffd141","54efc0"] if big else ["ffe894","ffffff","ff7b35"],23 if big else 10,1.3 if big else 0.87,big)
+	for i in actors:
+		var n=actors[i]
+		var f=a.actors[i]
+		var p=Vector3(f.p.x,0.072,f.p.y)
+		var out=f.out>0
+		var deploying=f.rescue>0
+		var stroke=a.t
+		if out:
+			var d=1.35-f.out
+			p.y+=2.91*d-11.86*d*d
+		if deploying:
+			p.y+=2.36*sin((f.rescue/1.14)*PI)
+		var snap=not n.init or (n.prev_out and not out)
+		n.root.position=p if snap else n.root.position.lerp(p,1-exp(-37*dt))
+		n.init=true
+		n.prev_out=out
+		n.root.visible=n.root.position.y> -7.0
+		var target=atan2(f.face.x,f.face.y)
+		var figure=n.character
+		figure.rotation.y=target if snap else lerp_angle(figure.rotation.y,target,1-exp(-26*dt))
+		figure.rotation.x=-0.15-f.stun*2.3
+		figure.rotation.z=(1.35-f.out)*10.45 if out else 0.0
+		var hit=clampf((Arena.SWING-f.cd-Arena.WINDUP+0.085)/0.34,0.0,1.0)
+		figure.pose(t,minf(f.v.length()/7,1),sin(hit*PI),minf(f.guard*10,1),0.86 if deploying else 0.0)
+		figure.rescue.visible=deploying
+		n.circle.visible=not out and not deploying
+		n.shadow.visible=n.circle.visible
+		n.shield.visible=f.guard>0 or f.safe>0.48
+		n.swipe.visible=hit>0.105 and hit<0.871
+		n.swipe.rotation.y=target
+		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
+		n.face.rotation.y=target
+		n.face.visible=n.circle.visible
+		var screen=n.root.position+Vector3.UP*2.37-Vector3.BACK*0.28
+		tags[i]=camera.unproject_position(screen)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
+	shake=maxf(0,shake-dt)
+	var camera_bias=Vector3.ZERO
+	if not reduced:
+		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
+	camera.position=CAM+camera_bias
+	camera.fov=lerpf(31.0,39.59,scale_arena*scale_arena)
+	wind=a.gust
+	for i in papers.size():
+		var bill=papers[i]
+		var dir=Vector3(a.gust.x,0,a.gust.y)
+		bill.visible=not reduced and (i<12 or dir.length()>0.03)
+		if not bill.visible:
+			continue
+		if i<12:
+			bill.position=Vector3(12.1*sin(t*0.25+i*13.562),-1.62+sin(i+t*0.526),10*cos(t*0.25+i*13.562))
+		else:
+			var lane=dir.normalized()
+			bill.position=lane*(fposmod(t*17+i*1.734,23)-11.5)+Vector3(-lane.z,0,lane.x)*(i%19-9)*0.96+Vector3.UP*(0.49+absf(sin(i+t*6.5)))
+		bill.rotation=Vector3(i+t*4.6,t*2.5,i*4.75+t*1.4)
+	effects.step(dt)

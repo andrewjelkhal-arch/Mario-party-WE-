@@ -32,6 +32,8 @@ func paint():
 	var now=Time.get_ticks_usec()
 	stage=load("res://view/"+Stages[mode]+".gd").new()
 	root.add_child(stage)
+	if mode==2:
+		stage.local=range(n)
 	stage.build(s,true)
 	print("Creation ms ",(Time.get_ticks_usec()-now)/1000)
 	for i in 12:
@@ -42,4 +44,7 @@ func paint():
 		", primitives ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	var image=root.get_texture().get_image()
 	image.save_png(args[0])
+	stage.queue_free()
+	for k in 5:
+		await process_frame
 	quit()
