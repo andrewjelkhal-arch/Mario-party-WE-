@@ -25,3 +25,16 @@ A bot teamed with a human cannot place a shared bet or a shared forecast. It can
 The locked pool and yellow house amounts only use accepted tickets. The amount under each possible winner is the entire house payout if that side wins. The fee comes out of losing stakes. A hired temp receives a city top-up to the guarantee on behalf of the owner, even on a void. The finale shares the pool fee by deed, without a top-up. Draft tickets preview the specific bet if accepted, assuming no further orders. Risk is the possible loss including interest on borrowed chips. House fees, prizes and rent are separate lines in the bill. A tied or unmatched pool refunds the stake and cancels unused credit. Biggest bet profit now deducts interest.
 
 [Terms tests](../tests/terms.gd) compare 1,728 combinations of ticket size, winning side, ownership, fee and minimum against an independent expected cut and the sum paid to all landlords. Four credit cases verify that the displayed after-interest profit matches both the wallet and the award.
+
+## Simultaneous rent
+
+Previously, processing a multi-claim finale in landing order could leave one creditor unpaid and give the entire budget to another. The bank now pays prizes, house fees and any earned bounties before clearing rent from the lowest finish upward. An earlier receipt of cash can fund a higher-ranked player's obligation after debt repayment. Each rank pays out of its balance before receiving transfers from its own rank. Tied players never finance one another in circles. When two partners owe more than they have, split the wallet by rent due using whole-chip largest remainders. Bills stay in landing order for readability.
+
+[Order study](../tests/claims.gd) used 1,500 seeds per eight-seat mode from 291000. Each finale with multiple claims ran twice from the same snapshot. Only the order of the claims changed. Board choices use bots at the deadline and independent ranks replace arena skill. The change to the running simulation can affect later purchases and disputes.
+
+| Mode | Multi-claim finales before → after | Different balances or totals before → after | Largest net worth shift |
+|---|---:|---:|---:|
+| Free-for-all | 7,938 → 7,939 | 7 → 0 | 156 → 0 |
+| Duos | 5,722 → 5,721 | 21 → 0 | 307 → 0 |
+
+No immediate leader changed in these samples. Ten deterministic cases check both orders of chained payments, tied debts, split claims, bounties and debt priority. Six seasons of each format run with the regular tests. To repeat this comparison, use the study at d3437a9 with the rules at f434c80 (before) or d3437a9 (after) and pass `-- 1500`.
