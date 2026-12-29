@@ -289,6 +289,10 @@ func rewind(a: Dictionary) -> void:
 		n.exhaust=0.04
 		n.erase("axle")
 
+func anchor(i: int) -> Vector2:
+	if i<0 or i>=cars.size():return Vector2(-1,-1)
+	return camera.unproject_position(cars[i].root.position+Vector3.UP*0.6)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
 	water.set_shader_parameter("tide_scale",0.0 if reduced else 1.0)

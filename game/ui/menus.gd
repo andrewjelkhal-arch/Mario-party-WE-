@@ -1,5 +1,10 @@
 extends "res://ui/ink.gd"
 ## Front end and room setup.
+const Surface=preload("res://surface.gd")
+
+func input_style(x: float,y: float,w: float) -> void:
+	var mode=app.pointer_mode()
+	button("style",Rect2(x,y,w,58),"Play with    /    "+Surface.STYLES[mode],false,true,22,COOL,true)
 func home() -> void:
 	draw_texture_rect(ART,ALL,false)
 	fade(Rect2(0,0,840,900),Color("031a30b2"),Color("031a3000"))
@@ -168,15 +173,24 @@ func options() -> void:
 	for j in app.locals:
 		var y=425+j*62
 		banner("SEAT "+str(j+1),856,y,122,pc(j))
+		if app.pointer_mode()!=Surface.KEYS:
+			text("On-screen controls" if app.pointer_mode()==Surface.TOUCH else "Point and click",1000,y,473,25,WHITE,BOLD,M)
+			continue
 		var enabled=app.available_devices().size()>1
 		knob("device%d-"%j,1024,y,-1,enabled,40)
 		knob("device%d+"%j,1457,y,1,enabled,40)
 		text(app.device_name(app.devices[j]),1054,y,370,22,WHITE,BOLD,M)
+	if app.locals==1:
+		input_style(851,492,633)
 	var copy="Two people can share one keyboard. Connect gamepads for extra seats."
 	if not is_join:
 		copy+=" Empty seats fill with bots."
 	if app.locals>2:
 		copy="Each player uses a different input. Empty seats fill with bots."
+	if app.pointer_mode()==Surface.TOUCH:
+		copy="Play sideways. Use the left thumb to move and the right for actions. One touch player per screen."
+	elif app.pointer_mode()==Surface.MOUSE:
+		copy="Point to move or pick a lane. Use left and right clicks for actions. One mouse player per screen."
 	paragraph(copy,855,657,616,20,SILVER)
 	var label="Join room" if is_join else "Open room" if app.online else "Choose your cast"
 	button("connect",Rect2(849,714,639,68),label,true,not is_join or not app.join_code.is_empty(),27,GOLD,true)
@@ -274,6 +288,12 @@ func guide() -> void:
 		["Make a choice","Use directions and confirm with the first action. When betting, choose left or right, adjust the stake up or down, then lock. The second action passes."],
 		["Shortcuts","Tab   Check standings\n[  ]   Inspect properties\nF8 or Y   Mark a highlight\nEsc or Start   Open the menu\nF11   Toggle fullscreen\nOnline clocks keep running."]]
 	]
+	if app.pointer_mode()!=Surface.KEYS:
+		var touch=app.pointer_mode()==Surface.TOUCH
+		rows[3]=[
+			["Your seat","Use the left stick to move or aim. Tap the right buttons for actions. In Gem Rush, tap a lane or a rock face." if touch else "Point to move, steer or aim. Left click for the main action, right click for the other. Point at a rock to pick a lane."],
+			["Make a choice","Select a lot to inspect it. Use the arrows to pick a winner and adjust the stake before you lock in. You can always pass."],
+			["Controls","Select Mark during a game to save a highlight. Open the pause menu to switch controls. Online clocks keep running."]]
 	for k in 3:
 		var x=65+497*k
 		lift(Rect2(x,215,467,493))

@@ -49,6 +49,9 @@ case "${1:-all}" in
         check_godot --script ../tests/pad.gd
         cat "$out"
         grep -q '^PASS input' "$out"
+        check_godot --script ../tests/surface.gd --quit-after 360
+        cat "$out"
+        grep -q '^PASS surface' "$out"
         check_godot --script ../tests/options.gd
         cat "$out"
         grep -q '^PASS options' "$out"

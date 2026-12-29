@@ -1,4 +1,4 @@
-extends "res://ui/play.gd"
+extends "res://ui/surface.gd"
 const Strip=preload("res://ui/duel_strip.gd")
 const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
@@ -20,6 +20,7 @@ func contest(s: Dictionary) -> void:
 	match s.phase:
 		"brief":brief(s)
 		"countdown","live":
+			gauges=Vector2.ONE
 			match s.contest.game:
 				0:roof(s)
 				1:mine(s)
@@ -29,6 +30,10 @@ func contest(s: Dictionary) -> void:
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
 			menu_icon(1519,16)
+			if buttons_alive and app._playing_pointer():
+				var i=app.room.seats.front()
+				if app.pointer_mode()==Surface.TOUCH:touch_overlay(s,i,_scheme(s,i))
+				else:mouse_overlay(s,i)
 		"result":result(s)
 
 func _rig_label(s: Dictionary) -> void:
@@ -67,6 +72,10 @@ func _brief_controls(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		var name_text=input_name(i,[6,Pad.A,Pad.B][k])
 		if s.contest.game==1 and k==0:
 			name_text=_lane_keys(i)
+		if app.pointer_mode()==Surface.MOUSE:
+			name_text=["Point","Left","Right"][k]
+		if app.pointer_mode()==Surface.TOUCH:
+			name_text=["Lanes" if s.contest.game==1 else "Stick","A","B"][k]
 		var cap=103 if name_text.length()>6 else 80
 		keycap(name_text,mid-cap*0.5,y+108,cap,33)
 		text(labels[k],mid-52,y+145,104,19,WHITE,BOLD,M)
@@ -82,9 +91,9 @@ func brief(s: Dictionary) -> void:
 		banner(C.course(game,s.contest.twist,s.contest.special).to_upper(),335,61,283,HOT)
 	if not app.movie_mode:
 		if app.room.practice_skip():
-			button("practice_ready",Rect2(946,33,343,52),"Start    /    "+input_name(app.room.seats.front(),Pad.A),true,true,22)
+			button("practice_ready",Rect2(946,33,343,52),"Start now" if app.pointer_mode()!=Surface.KEYS else "Start    /    "+input_name(app.room.seats.front(),Pad.A),true,true,22)
 		else:
-			text("F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
+			text("Use Mark to save a highlight" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
 	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
@@ -94,7 +103,7 @@ func brief(s: Dictionary) -> void:
 	text(goal,55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
 	if s.get("lesson",false):
-		button("lesson_ready",Rect2(1063,104,472,68),"Start duel    /    "+input_name(0,Pad.A),true,true,24,GOLD,true)
+		button("lesson_ready",Rect2(1063,104,472,68),"Start duel" if app.pointer_mode()!=Surface.KEYS else "Start duel    /    "+input_name(0,Pad.A),true,true,24,GOLD,true)
 	else:
 		clock_arc(Vector2(1409,101),s,55)
 	var active=_locals(s)
@@ -178,7 +187,10 @@ func _ident(s: Dictionary,tag: String) -> void:
 		return
 	lift(Rect2(18,17,355,63),NAVY,13,STROKE,4)
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
-	banner(tag,266,48,95,GOLD,BLACK,15)
+	if s.phase=="live" and app.pointer_mode()!=Surface.KEYS:
+		button("bookmark",Rect2(254,22,112,51),"Mark",true,true,22,COOL)
+	else:
+		banner(tag,266,48,95,GOLD,BLACK,15)
 
 # Place every card before drawing any of them. A leader can never cut
 # across another number, even when two vehicles come together at speed.
@@ -230,6 +242,7 @@ func _spectators(s: Dictionary) -> void:
 	text(txt,x+12,851,width-24,20,WHITE,BOLD,M)
 
 func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
+	gauges=Vector2(a,b)
 	var top=814
 	panel(Rect2(x,top,w,71),NAVY,11,2,pc(i))
 	banner("P"+str(i+1),x+13,top+34,55,pc(i))
@@ -238,7 +251,7 @@ func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
 		var left=x+79+(width+9)*j
 		var value=a if j==0 else b
 		var c=WHITE if value>=0.99 else SILVER
-		var key=input_name(i,Pad.A+j)
+		var key=["A","B"][j] if app.pointer_mode()==Surface.TOUCH else input_name(i,Pad.A+j)
 		var cap=61 if key.length()>=4 else 48
 		keycap(key,left,top+27,cap,29,c)
 		text(names[j],left+cap+6,top+26,width-cap-6,19,c,BOLD)
@@ -426,6 +439,7 @@ func ride(s: Dictionary) -> void:
 	_spectators(s)
 
 func _lane_keys(i: int) -> String:
+	if app.pointer_mode()!=Surface.KEYS:return "Tap" if app.pointer_mode()==Surface.TOUCH else "Point"
 	var dev=app.device(i)
 	if dev>=0: return "Stick"
 	if app.device_name(dev,true)=="Arrows":return "Arrows"
@@ -508,6 +522,10 @@ func mine(s: Dictionary) -> void:
 		draw_colored_polygon(tri,col)
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
 		var footer=bottom-(139 if shared else 68)
+		if i in local and app.pointer_mode()==Surface.TOUCH:
+			# Never hide the lane warning, even when a far wall projects
+			# underneath the steering hand or the dynamite button.
+			footer=bottom-275
 		if actor.rock>=0 and a.rows[actor.rock*3]==Dig.DOOR:
 			var open=Dig.opening(a,actor.rock)
 			var lane_x=clampf(p.x+w*feed.cross[open].x,p.x+137,box.end.x-137)
@@ -542,11 +560,11 @@ func mine(s: Dictionary) -> void:
 			var cap=minf(106,span*0.5-123) if lane.length()>6 else 66
 			keycap(lane,left+10,footer+26,cap,30)
 			text("Lane",left+cap+16,footer+25,39,18,WHITE,BOLD)
-			keycap(input_name(i,Pad.A),mid-62,footer+26,59,30)
+			keycap("A" if app.pointer_mode()==Surface.TOUCH else input_name(i,Pad.A),mid-62,footer+26,59,30)
 			var toggled=app.prefs.dig_toggle
 			var digging=toggled and app.pad.digging.get(app.device(i),false)
 			text(("Stop" if digging else "Start") if toggled else "Dig",mid+3,footer+25,44,18,COOL if digging else WHITE,BOLD)
-			keycap(input_name(i,Pad.B),left+span-164,footer+26,63,30)
+			keycap("B" if app.pointer_mode()==Surface.TOUCH else input_name(i,Pad.B),left+span-164,footer+26,63,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
 	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")

@@ -10,7 +10,7 @@ func reactions(s: Dictionary) -> void:
 	var tray=app.reaction_tray
 	var button_rect=Rect2(1083,27,182,53) if on_board else Strip.REACT
 	if on_board or watching:
-		button("cheer",button_rect,"Close" if tray else "React   1–4",false,true,20)
+		button("cheer",button_rect,"Close" if tray else "React" if app.pointer_mode()!=Surface.KEYS else "React   1–4",false,true,20)
 	if not tray:
 		# In live play, spoken captions have priority in the same reserved gap.
 		if not on_board and not app.audio.booth.subtitle.is_empty():return

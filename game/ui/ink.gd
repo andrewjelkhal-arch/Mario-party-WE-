@@ -246,6 +246,7 @@ func button(id: String,box: Rect2,label: String,primary: bool=false,enabled: boo
 func knob(id: String,x: float,y: float,sign_dir: int,enabled: bool=true,side: int=44) -> void:
 	var box=Rect2(x-side*0.5,y-side*0.5,side,side)
 	var hot=hit(id,box,enabled)
+	if enabled and buttons_alive:cards.back().knob=true
 	panel(box,GOLD if hot else TOP if enabled else TILE,12,1,STROKE if enabled else TILE)
 	chevron(box.get_center(),sign_dir,BLACK if hot else WHITE if enabled else STROKE,8,3.5)
 
@@ -296,6 +297,28 @@ func point_id(pos: Vector2) -> String:
 		if cards[j].rect.has_point(pos):
 			return cards[j].id
 	return ""
+
+func touch_position(pos: Vector2) -> Vector2:
+	# Enlarge small adjustment controls, never a spend, confirmation or exit.
+	# A visible target always wins. Dead center between two stays unassigned.
+	if not ALL.has_point(pos) or point_id(pos)!="":return pos
+	var best=INF
+	var nearest=pos
+	for card in cards:
+		var id=card.id
+		var step=card.get("knob",false) or id in ["pause","cheer","bookmark"] or id.begins_with("key_")
+		if not step and not (id.begins_with("order") and id.right(1) in ["2","3"]):continue
+		var r=card.rect
+		var center=r.get_center()
+		var padding=(Vector2(86,86)-r.size).clamp(Vector2.ZERO,Vector2(52,52))*0.5
+		if not Rect2(r.position-padding,r.size+2*padding).has_point(pos):continue
+		var d=pos.distance_to(pos.clamp(r.position,r.end))
+		if d<best-1.0:
+			nearest=center
+			best=d
+		elif absf(d-best)<=1.0:
+			nearest=pos
+	return nearest
 
 func nav(dir: Vector2) -> void:
 	use_mouse=false

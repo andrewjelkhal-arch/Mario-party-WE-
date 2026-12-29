@@ -27,6 +27,8 @@ func setup(mode: String):
 	app.message_time=0.0
 	for key in ["contrast","large","dig_toggle","extra_time"]:app.prefs[key]=mode.begins_with("easy")
 	mode=mode.trim_prefix("easy")
+	app.surface.select_mode(2 if mode.begins_with("touch") else 1 if mode.begins_with("mouse") else 0)
+	mode=mode.trim_prefix("touch").trim_prefix("mouse")
 	if mode.begins_with("remap"):
 		mode=mode.trim_prefix("remap")
 		app.pad.bindings[0]=[KEY_PAGEUP,KEY_PAGEDOWN,KEY_A,KEY_D,KEY_HOME,KEY_SPACE]

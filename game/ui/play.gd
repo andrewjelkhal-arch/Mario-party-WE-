@@ -22,6 +22,12 @@ func side_name(s: Dictionary,k: int) -> String:
 	return title
 
 func input_name(i: int,action: int) -> String:
+	var mode=app.pointer_mode()
+	if mode!=Surface.KEYS:
+		var live=app.room.state.get("phase") in ["live","countdown","brief"]
+		if mode==Surface.TOUCH:return "Stick" if action==6 else "Tap"
+		if live and action>=Pad.A:return ["LMB","RMB","Mouse"][action-Pad.A]
+		return "Click"
 	return app.pad.label(app.device(i),action)
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
@@ -104,7 +110,7 @@ func lobby() -> void:
 		if p.group!=0:
 			loc=("Online" if p.group==1 else "Ready" if p.ready else "Choosing…") if p.online else "Rejoining…"
 		if mine:
-			loc=app.device_name(app.device(j),true)
+			loc=app.player_input(j,true)
 		text(loc,right+369,cy,143,22,COOL if mine or p.ready else HOT if p.group!=0 and not p.online else SILVER,BOLD)
 		if l.duo:
 			text("Team "+str(1+j/2),right+510,cy,139,20,pc(j-j%2),BOLD,M)
@@ -130,7 +136,11 @@ func lobby() -> void:
 		button("ready",Rect2(right+390,759,450,72),"Ready    /    Undo" if ready else "Ready up",true,true,28,COOL if ready else GOLD)
 	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
 	if room.endpoint!="": note="Private link   /   Share the invitation with people you trust"
-	if not use_mouse:
+	if app.pointer_mode()==Surface.TOUCH:
+		note="Use the arrows to change executive. Tap Controls to switch inputs."
+	elif app.pointer_mode()==Surface.MOUSE:
+		note="Point to move or aim    •    Left and right click for actions"
+	elif not use_mouse:
 		note="Left / right   Change executive    •    Up / down   Select menu action"
 	text(note,right+2,864,824,19,SILVER,BODY,M)
 
@@ -172,7 +182,7 @@ func _lobby_card(l: Dictionary,i: int,x: float,y: float) -> void:
 		if game==2:actions=["Turbo / fire" if l.duo else "Turbo","Pulse"]
 		var mid=keys-46
 		banner("P%d"%[i+1],x+8,mid,69,pc(i))
-		text(app.device_name(app.device(i),true),x+94,mid-1,171,24,WHITE,BOLD)
+		text(app.player_input(i,true),x+94,mid-1,171,24,WHITE,BOLD)
 		for k in 2:
 			var edge=x+272+k*277
 			keycap(input_name(i,Pad.A+k),edge,mid,82,38,tint)
@@ -281,7 +291,7 @@ func board_scores(s: Dictionary) -> void:
 		text(amount(wallet.cash),x+101,835,width-114,23,WHITE,BOLD)
 		text("Worth  "+amount(worth[seat.team]),x+73,864,width-87,18,GOLD if B.same(s,top,i) else SILVER,BOLD)
 		if i in app.room.seats or s.duo:
-			var tag=app.device_name(app.device(i),true) if i in app.room.seats else ""
+			var tag=app.player_input(i,true) if i in app.room.seats else ""
 			if s.duo:
 				tag=("T%d "%(1+seat.team))+tag
 			panel(Rect2(x+11,768,86,24),col,6)
@@ -455,7 +465,7 @@ func board(s: Dictionary) -> void:
 		control+=("  /  T%d"%(1+seat.team) if s.duo else "")+"   •   "+amount(B.account(s,i).cash)
 		coin(Vector2(x+306,y+63),24)
 	else:
-		if i in app.room.seats:control+="   "+app.device_name(app.device(i),true)
+		if i in app.room.seats:control+="   "+app.player_input(i,true)
 		if s.duo:control+="  /  Team "+str(1+seat.team)
 		clock_arc(Vector2(x+305,y+63),s)
 	text(control,x+118,y+81,164,18,col,BOLD)
@@ -561,7 +571,7 @@ func board(s: Dictionary) -> void:
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
 	if s.phase in ["roll","rent","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
-		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
+		text("P%d    •    "%(i+1)+app.player_input(i),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
 func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	var deal=s.contract
@@ -745,7 +755,7 @@ func wagering(s: Dictionary) -> void:
 		var left=800.0+(w+17)*(j-(n-1)*0.5)-w*0.5
 		_ticket(s,i,left,520,w)
 	if s.get("lesson",false):
-		text("Take your time. Change your stake with up or down, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
+		text("Take your time. Choose a stake, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
 		return
 	var help="Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side."
 	if side:
@@ -754,6 +764,9 @@ func wagering(s: Dictionary) -> void:
 		help="Up / down   Change stake      •      Back your own side or pass. Unmatched bets are refunded."
 	elif local.all(func(i):return orders.can_change(s,i)):
 		help="Left / right   Pick      •      Up / down   Stake      •      Back either side or pass."
+	if app.pointer_mode()!=Surface.KEYS:
+		help="Use the arrows to adjust your pick, then lock it in or pass. Competitors can only back their own side."
+		if side:help="Choose a prediction with the arrows, then lock it in or pass."
 	text(help,68,852,1465,21,SILVER,BODY,M)
 
 func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
@@ -806,7 +819,7 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	var middle=x+w/2
 	lift(Rect2(x,y,w,290),NAVY,18,col)
 	banner("P%d   %s"%[i+1,s.seats[i].name],x+16,y,170,col,BLACK,19)
-	text(app.device_name(app.device(i),true),x+197,y+23,w-217,18,SILVER,BOLD,R)
+	text(app.player_input(i,true),x+197,y+23,w-217,18,SILVER,BOLD,R)
 	if done or busy:
 		text(("LOCKED IN" if pick>=0 else "PASSED") if done else "SENDING…",x+18,y+102,w-36,42,COOL if pick>=0 else SILVER,BIG,M)
 		if pick>=0:
@@ -1100,7 +1113,7 @@ func seating() -> void:
 			text(C.CAST[p.face],x+175,mid-17,237,28,WHITE,BOLD)
 			var input="Open seat" if room.mode!="couch" else "Bot"
 			if j in room.seats:
-				input=app.device_name(app.device(j),true)
+				input=app.player_input(j,true)
 			elif p.group>0:
 				input="Guest %d   /   Player %d"%[p.group-1,p.slot+1] if p.online else "Rejoining…"
 			text(input,x+113,mid+19,297,20,COOL if j in room.seats else SILVER,BODY)
@@ -1123,7 +1136,11 @@ func input_setup() -> void:
 		button("lineup",Rect2(542,y+54,264,60),"Players & bots",false,true,23)
 	button("bindings",Rect2(831,y+54,251,60),"Keys & pads",false,true,23)
 	button("resume",Rect2(1102,y+54,230,60),"Done",true,true,25,GOLD,true)
-	text("Use the arrows to switch inputs. Choosing an input in use swaps two players.",259,y+202,1084,25,SILVER)
+	if local.size()==1:
+		input_style(255,y+163,420)
+		text("Your keyboard or pad stays active.",701,y+192,636,24,SILVER)
+	else:
+		text("Use the arrows to switch inputs. Choosing an input in use swaps two players.",259,y+202,1084,25,SILVER)
 	var available=app.available_devices()
 	var missing=false
 	for slot in local.size():
@@ -1146,6 +1163,8 @@ func input_setup() -> void:
 		var actions=app.device_name(dev) if dev<0 else "Left stick   /   "+app.pad.buttons()
 		text(actions if found else "Reconnect or select a free input",693,mid+16,526,21,COOL if found else SILVER,BODY,M)
 	var note="Two people can share the keyboard. Connect a controller for each extra player."
+	if app.pointer_mode()==Surface.TOUCH:note="Use the left stick or tap a lane. The right thumb controls actions."
+	if app.pointer_mode()==Surface.MOUSE:note="Point to move or pick a lane. Use left and right clicks for actions."
 	if missing:
 		note="A disconnected seat stays yours. Assign a free input here or reconnect the controller."
 	text(note,256,y+high-66,1088,22,GOLD if missing else SILVER,BODY)
@@ -1224,7 +1243,7 @@ func _bid(s: Dictionary,i: int,x: float,w: float) -> void:
 	var accent=pc(i)
 	lift(Rect2(x,y,w,265),NAVY,16,accent)
 	banner("P%d   %s"%[i+1,s.seats[i].name],x+21,y,166,accent)
-	text(app.device_name(app.device(i),true),x+w-156,y+21,132,17,SILVER,BOLD,R)
+	text(app.player_input(i,true),x+w-156,y+21,132,17,SILVER,BOLD,R)
 	if i in s.sale.ready or orders.locked(i):
 		icon("tower",Vector2(x+w/2,y+86),33,accent)
 		var confirmed=i in s.sale.ready

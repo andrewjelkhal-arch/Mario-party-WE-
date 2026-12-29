@@ -1,0 +1,30 @@
+# Touch and mouse play
+
+Choose **Play with** during setup or open **Controls** from a room or the pause menu. Click the row to cycle through **Keys & pads**, **Mouse** and **Touch**. A touch-first browser starts with the on-screen controls. The first screen tap also detects them on a hybrid device. A manual choice takes precedence. The assigned keyboard or pad remains usable.
+
+Pointer play uses one local seat. A second person on the same screen switches the group back to dedicated inputs. Different screens can use different inputs in the same room.
+
+| Game | Touch in landscape | Mouse |
+| --- | --- | --- |
+| Hostile Takeover | Drag the left stick or start a drag on the left half. A shoves. B counters. | Point away from your character to move. Point close to stop. Left click shoves and right click counters. |
+| Gem Rush | Tap a lane, slide across the three buttons or tap a visible rock. Hold A to dig and tap B for dynamite. | Point at a rock. Hold left to dig and press right to blast. |
+| Two-Seater | Steer or aim with the left stick. A changes from turbo to fire with your job. B pulses. | Point to steer or aim. Left click for turbo or fire. Right click to pulse. |
+
+The dig toggle in Accessibility works with either input. Press **Mark** during play to bookmark a moment. Open the pause menu to switch inputs. Online clocks keep moving. A gameplay notice may briefly replace the Mark button.
+
+## What gets checked
+
+- `npm test` runs [789 pointer checks](../tests/surface.gd) against live game scenes and input routing. Coverage includes all stick angles, a three-finger gesture, release and cancel, countdown into play, phase changes, pause, resize, changing seats in the car, tap-to-dig and picking a lane on a moving camera. Only adjustment and navigation targets gain extra space for a near miss. A visible control always has priority. Confirmations keep their visible boundaries.
+- [Browser test](../tests/screen.cjs) uses the exported game and a running local party server. Use a separate Playwright installation. Set `PARTY_ORIGIN` to the loopback URL from the launcher and `CAPTURES` to an optional empty screenshot folder. Each test opens a private online room, enters practice, issues actions, marks a highlight and reloads into the live game. The tests use private disposable profiles. No debug API is included in the game.
+
+```sh
+node tests/screen.cjs retina
+node tests/screen.cjs mouse
+node tests/screen.cjs webkit
+```
+
+Chromium simulates contacts and checks the two pressed button colors in the rendered frame and their release on rotation. WebKit exercises single taps and rotation. Mouse runs use real browser mouse events. The tests check live packets and reconnection. They cannot measure how the controls feel in the hand. Try a physical phone or tablet before promising mobile support, especially for small text, browser bars, audio unlock, device heat and GPU limits. The preferred playtest platform is still a computer.
+
+## Implementation notes
+
+[Godot screen touches](https://docs.godotengine.org/en/stable/classes/class_inputeventscreentouch.html) and [drags](https://docs.godotengine.org/en/stable/classes/class_inputeventscreendrag.html) share contact indices and use the viewport coordinate system. The game [disables mouse emulation](https://docs.godotengine.org/en/stable/classes/class_projectsettings.html#class-projectsettings-property-input-devices-pointing-emulate-mouse-from-touch) and routes one UI tap at a time. Each steering and action finger has a separate owner. The shell uses [touch point availability](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/maxTouchPoints) and the primary pointer as starting hints. The [web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) still needs WebAssembly and WebGL 2.

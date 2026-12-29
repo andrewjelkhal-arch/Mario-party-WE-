@@ -178,6 +178,10 @@ func rewind(a: Dictionary) -> void:
 	last_event=a.event.get("t",-1.0)
 	for n in actors.values():n.init=false
 
+func anchor(i: int) -> Vector2:
+	if not actors.has(i):return Vector2(-1,-1)
+	return camera.unproject_position(actors[i].root.position+Vector3.UP*0.95)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
+
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a = s.arena
 	var scale_arena=a.radius/Arena.RADIUS

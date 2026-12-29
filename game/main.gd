@@ -48,6 +48,9 @@ var movie_mode=false
 var web_clip=preload("res://replay/web.gd").new()
 var exporter=preload("res://replay/export.gd").new()
 var predictor=preload("res://network/presentation.gd").new()
+const Surface=preload("res://surface.gd")
+var surface=Surface.new()
+var last_touch=false
 var pad=Pad.new()
 var feedback=preload("res://feedback.gd").new()
 var keypad=preload("res://ui/keypad.gd").new()
@@ -139,8 +142,9 @@ func _ready() -> void:
 	test_mode=test_mode or verify or movie_mode
 	if OS.has_feature("web"):
 		browser=JavaScriptBridge.get_interface("Party")
-		get_window().size_changed.connect(_viewport_resized)
+		if browser:surface.detected=bool(browser.touch)
 		prefs.low=true
+	get_window().size_changed.connect(_viewport_resized)
 	if not test_mode:
 		_load_prefs()
 		if not OS.has_feature("web") or OS.is_userfs_persistent():
@@ -202,6 +206,8 @@ func _load_prefs() -> void:
 	if file.load(CONFIG)!=OK:
 		return
 	pad.load_map(file.get_value("inputs","map",{}))
+	var chosen=file.get_value("inputs","surface",-1)
+	if chosen is int:surface.select_mode(chosen)
 	for k in prefs:
 		var val=file.get_value("user",k,prefs[k])
 		if typeof(val)==typeof(prefs[k]):
@@ -214,6 +220,7 @@ func _save() -> void:
 	for k in prefs:
 		file.set_value("user",k,prefs[k])
 	file.set_value("inputs","map",pad.save_map())
+	file.set_value("inputs","surface",surface.chosen)
 	if file.save(CONFIG)!=OK:
 		toast("Settings changed for this session. Check storage to keep them.")
 
@@ -238,7 +245,10 @@ func _notification(what: int) -> void:
 			show_menu("quit")
 		else:
 			shutdown()
+	elif what==NOTIFICATION_WM_MOUSE_EXIT and surface.mode()==Surface.MOUSE:
+		surface.clear()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		surface.clear()
 		reel.dragging=false
 		feedback.stop()
 		pad.release()
@@ -298,6 +308,16 @@ func _joy_changed(id: int,connected: bool) -> void:
 			_update_seats()
 		toast(pad.title(id,true)+" disconnected. Reconnect or choose another input under Controls.")
 
+func pointer_mode() -> int:
+	var alone=room.seats.size()==1 if page in ["lobby","match"] else locals==1
+	return surface.mode() if alone else Surface.KEYS
+
+func player_input(i: int,short_name: bool=false) -> String:
+	var mode=pointer_mode()
+	if mode==Surface.TOUCH:return "Touch" if short_name else "Touch    /    Tap a choice"
+	if mode==Surface.MOUSE:return "Mouse" if short_name else "Mouse    /    Click a choice"
+	return device_name(device(i),short_name)
+
 func device_name(which: int,short_name: bool=false) -> String:
 	return pad.title(which,short_name)
 
@@ -342,6 +362,7 @@ func _apply_lineup() -> void:
 	back()
 
 func _switch_device(index: int,step: int) -> void:
+	surface.clear()
 	if index<0 or index>=devices.size():
 		return
 	var all=available_devices()
@@ -374,6 +395,7 @@ func _focus(key: String) -> void:
 	ui.queue_redraw()
 
 func goto(next: String,focus: String="") -> void:
+	surface.clear()
 	web_clip.clear()
 	_discard_city()
 	predictor.reset()
@@ -432,6 +454,7 @@ func _keep_report() -> void:
 	if reports.size()>session.ARCHIVE_LIMIT:reports.pop_back()
 
 func show_menu(which: String,focus: String="") -> void:
+	surface.clear()
 	if which in ["guide","settings","leave","quit","details","players","controls"] and which!=modal:
 		origin=modal
 	if which in ["pause","leave","quit"] and page=="match" and modal!=which:
@@ -616,9 +639,11 @@ func _sync(returning: bool=false) -> void:
 		return
 	shown_game=room.game_number
 	shown_epoch=s.epoch
+	surface.start_phase(s.phase,s.epoch)
 	automatic_sent=false
 	reaction_tray=false
 	pad.clear()
+	if s.phase=="live" and _playing_pointer() and surface.pressed(0):_press_dig()
 	audio.cue(s,returning and s.phase=="finish")
 	first=true
 	project_index=0
@@ -705,9 +730,18 @@ func _physics_process(dt: float) -> void:
 	var moves={}
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
 		var toggle=prefs.dig_toggle and room.state.contest.game==1
-		if not room.connected:pad.digging.clear()
+		if not room.connected:
+			pad.digging.clear()
+			surface.clear()
 		for i in room.seats:
 			moves[i]=pad.move(device(i),toggle)
+			if _playing_pointer():
+				var a=room.state.arena.actors[i]
+				var game=room.state.contest.game
+				var target=Surface.NONE
+				if game!=1 and pointer_mode()==Surface.MOUSE and stage:
+					target=stage.anchor(i if game==0 else a.side)
+				surface.combine(moves[i],game==1,a.get("lane",-1),target,toggle)
 	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll" and not room.state.get("lesson",false):
 		var s=room.state
 		if s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
@@ -787,7 +821,7 @@ func _process(delta: float) -> void:
 	ui.t=t
 	ui.step=dt
 	ui.queue_redraw()
-	if ui.use_mouse:
+	if ui.use_mouse and not last_touch:
 		var pos=get_viewport().get_mouse_position()
 		ui.hover=ui.point_id(pos)
 		if inspection.in_board and modal=="":
@@ -934,6 +968,8 @@ func back() -> void:
 				show_menu("pause")
 
 func _viewport_resized() -> void:
+	surface.clear()
+	reel.dragging=false
 	budget.reset()
 	if budget.scaled and not closing_app:
 		budget.apply(get_window(),scene,stage)
@@ -985,6 +1021,16 @@ func _respond(which: String) -> void:
 
 func activate(id: String) -> void:
 	if id.is_empty():
+		return
+	if id=="style" and (modal=="controls" or (modal=="" and page in ["setup","join"])):
+		surface.select_mode((surface.mode()+1)%Surface.STYLES.size())
+		pad.clear()
+		_save()
+		audio.play("tap")
+		return
+	if id=="bookmark":
+		if page=="match" and modal=="" and room.state.get("phase")=="live" and room.seats.size()==1:
+			_mark_play(device(room.seats.front()))
 		return
 	if page=="join" and id=="keypad" and modal=="":
 		keypad.open(join_code,browser!=null)
@@ -1503,6 +1549,74 @@ func _capture_binding(e: InputEvent) -> bool:
 		return true
 	return false
 
+func _playing_pointer() -> bool:
+	if page!="match" or modal!="" or not room.connected or room.seats.size()!=1 or surface.mode()==Surface.KEYS:return false
+	var s=room.state
+	if s.get("phase") not in ["live","countdown"]:return false
+	var i=room.seats.front()
+	return i in s.contest.roster and i!=s.contest.proxy
+
+func _centers() -> Array:
+	if room.state.contest.game!=1 or not stage:return []
+	var i=room.seats.front()
+	if not stage.feeds.has(i):return []
+	var box=stage.areas[i]
+	return stage.feeds[i].cross.map(func(c):return box.position.x+c.x*box.size.x)
+
+func _press_dig() -> void:
+	if room.state.phase=="live" and prefs.dig_toggle and room.state.contest.game==1:
+		var dev=device(room.seats.front())
+		pad.digging[dev]=not pad.digging.get(dev,false)
+
+func _screen(e: InputEvent) -> void:
+	var id=e.index
+	var pos=e.position
+	var down=e is InputEventScreenTouch and e.pressed and not e.canceled
+	if down:
+		surface.detected=true
+		ui.hover=""
+		pos=ui.touch_position(pos)
+	if _playing_pointer() and pointer_mode()==Surface.TOUCH and surface.gui!=id:
+		if e is InputEventScreenDrag:
+			surface.drag(id,pos,_centers())
+			return
+		if not down:
+			surface.lift(id,e.canceled)
+			return
+		if ui.point_id(pos)=="":
+			if surface.touch(id,pos,room.state.contest.game==1,_centers()):_press_dig()
+			return
+	# A single contact owns the UI until release. A steering thumb cannot
+	# drag the replay bar or activate another button as a menu opens.
+	if down and surface.gui==-1:surface.gui=id
+	if surface.gui!=id:return
+	if e is InputEventScreenTouch:
+		if not down:surface.gui=-1
+		var click=InputEventMouseButton.new()
+		click.position=pos
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=down
+		_input(click)
+	elif reel.dragging:
+		var motion=InputEventMouseMotion.new()
+		motion.position=pos
+		motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+		_input(motion)
+
+func _mouse_play(e: InputEvent) -> bool:
+	if e is InputEventMouseMotion:
+		var over=ui.point_id(e.position)!=""
+		surface.point(Surface.NONE if over else e.position,room.state.contest.game==1,_centers())
+		return false
+	if e.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:return false
+	var action=0 if e.button_index==MOUSE_BUTTON_LEFT else 1
+	if e.pressed and ui.point_id(e.position)!="":
+		surface.pointer=Surface.NONE
+		return action==1
+	if e.pressed:surface.point(e.position,room.state.contest.game==1,_centers())
+	if surface.click(action,e.pressed):_press_dig()
+	return true
+
 func _input(e: InputEvent) -> void:
 	if web_clip.busy:
 		if (e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and not e.echo) or \
@@ -1513,7 +1627,14 @@ func _input(e: InputEvent) -> void:
 			toast("Export cancelled.")
 		return
 	if browser and page=="join" and browser.editing:return
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		_screen(e)
+		last_touch=true
+		return
 	if _capture_binding(e):return
+	if e is InputEventMouseMotion or e is InputEventMouseButton:
+		last_touch=false
+		if _playing_pointer() and pointer_mode()==Surface.MOUSE and _mouse_play(e):return
 	if modal=="reel":
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 			reel.dragging=e.pressed and reel.TIMELINE.has_point(e.position)
