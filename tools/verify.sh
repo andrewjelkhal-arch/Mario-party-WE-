@@ -113,6 +113,9 @@ case "${1:-all}" in
         check_godot --script ../tests/sightlines.gd
         cat "$out"
         grep -q '^PASS sightlines' "$out"
+        check_godot --script ../tests/signs.gd
+        cat "$out"
+        grep -q '^PASS signs' "$out"
         ;;
     graphics)
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/parts.gd > "$out" 2>&1

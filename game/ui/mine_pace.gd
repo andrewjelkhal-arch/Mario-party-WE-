@@ -28,3 +28,10 @@ static func read(a: Dictionary,table: Dictionary) -> Dictionary:
 		result.by_side[side]={"label":label,"lead":signi(lead),
 			"front":ours.z,"rival":theirs.z,"first":on_point[side]}
 	return result
+
+static func cursor(box: Rect2,target: Vector2,shared: bool) -> Vector2:
+	var marker=target*box.size+box.position
+	var top=box.position.y+14 if box.position.y>0 else 93
+	marker.x=clampf(marker.x,box.position.x+38,box.end.x-38)
+	marker.y=clampf(marker.y,top+78,box.end.y-(207 if shared else 114))
+	return marker

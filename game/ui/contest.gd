@@ -603,8 +603,7 @@ func mine(s: Dictionary) -> void:
 		text(pace.label,x+253,top+43,129,18,COOL if pace.lead>0 else SILVER,BOLD,R)
 		if i in local and s.phase=="live":
 			_survey(a,actor,p.x+w-356,top)
-		var target=feed.target*box.size+p
-		var center=Vector2(clampf(target.x,p.x+38,box.end.x-38),clampf(target.y,top+78,bottom-(207 if shared else 114)))
+		var center=Pace.cursor(box,feed.target,shared)
 		var tri=PackedVector2Array([center+Vector2(-14,-10),center+Vector2(14,-10),center+Vector2(0,9)])
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),WHITE,5.5,true)
 		draw_colored_polygon(tri,col)

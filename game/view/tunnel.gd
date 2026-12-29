@@ -54,7 +54,7 @@ var target=Vector2.ZERO
 var reduced=false
 var cross=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
 
-func setup(aspect: float) -> void:
+func setup(aspect: float,quarter: bool=false) -> void:
 	rng.seed=9527
 	env=L.studio(self,"122841",true,false).environment
 	rim_light=$RimLight
@@ -72,6 +72,9 @@ func setup(aspect: float) -> void:
 	env.fog_density=0.99
 	env.fog_depth_curve=0.75
 	camera=L.camera(self,Vector3(0,1.87,5.56),Vector3(0,1.45,0))
+	# A four-up feed still needs space for the clock and progress.
+	# Keep the crest of each lane below the overlaid selection arrow.
+	if quarter:camera.rotation.x+=0.054
 	camera.keep_aspect=Camera3D.KEEP_WIDTH
 	camera.fov=111.0 if aspect>2.0 else (92.8 if aspect<1.1 else 91.0)
 	terrain=S.group(self)
@@ -316,7 +319,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 			var kind=s.rows[row*3+k]
 			if kind==Mine.DOOR:
 				wall.base.visible=false
-				_gate(k,(damp_z-row-1)*DEPTH,Mine.opening(s,row)==k)
+				_gate(k,(damp_z-row-1)*DEPTH,Mine.opening(s,row)==k,depth==0)
 				continue
 			var hp=a.hp[k] if a.rock==row else Mine.hp_for(kind)
 			wall.base.visible=hp>0
@@ -412,8 +415,8 @@ func _protect_signs() -> void:
 			_reserve(passages[k].node.position+Vector3(0,1.53,0.549),0.803,0.49)
 		elif not doors.is_empty() and doors[k].root.visible:
 			var opened=doors[k].free.visible
-			var mid=Vector3(0,3.267,0.68) if opened else Vector3(0,1.625,0.747)
-			_reserve(doors[k].root.position+mid,0.79 if opened else 0.61,0.25 if opened else 0.61)
+			var mid=doors[k].title.position if opened else Vector3(0,1.625,0.747)
+			_reserve(doors[k].root.position+mid,0.90 if opened else 0.61,0.40 if opened else 0.61)
 	if medallion.visible:
 		_reserve(medallion.position+Vector3.BACK*0.09,0.387,0.387)
 
@@ -470,15 +473,17 @@ func _vault() -> void:
 				S.box(free,Vector3(0.396*side,0.13,1.592-j*0.61),Vector3(0.92,0.064,0.156),"4fffc5",0.03,"neon").rotation.y=-side*0.475
 		S.box(free,Vector3(0,3.25,0.616),Vector3(2.13,0.432,0.061),"086457")
 		MeshPart.join(free,"mine_open")
-		S.text3(free,"OPEN",Vector3(0,3.267,0.68),0.31,"94ffda",7)
-		doors.append({"root":frame,"shutter":shutter,"free":free})
+		var title=S.text3(free,"OPEN",Vector3(0,1.53,0.68),0.48,"88ffcb",13)
+		title.no_depth_test=true
+		doors.append({"root":frame,"shutter":shutter,"free":free,"title":title})
 
-func _gate(k: int,distance: float,open: bool) -> void:
+func _gate(k: int,distance: float,open: bool,front: bool) -> void:
 	if doors.is_empty():_vault()
 	var door=doors[k]
 	door.root.position=Vector3((k-1)*SPAN,0,distance)
 	door.root.visible=true
 	door.free.visible=open
+	door.title.visible=front
 	door.shutter.visible=not open
 
 func _badge() -> void:
