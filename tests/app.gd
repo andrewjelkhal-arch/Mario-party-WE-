@@ -268,6 +268,12 @@ func start() -> void:
 	mouse("join")
 	await draw()
 	validate_menu()
+	app.join_code="https://"+"w".repeat(105)+".test/#A1C54312"
+	await draw()
+	mouse("show_invite")
+	await draw()
+	mouse("clear")
+	await draw()
 	for ch in "127.0.0.1:26142#ABCDE123":
 		var e=InputEventKey.new()
 		e.unicode=ch.unicode_at(0)

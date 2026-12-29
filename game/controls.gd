@@ -90,6 +90,8 @@ static func name_of(key: int) -> String:
 		KEY_EQUAL:return "="
 		KEY_PAGEUP:return "PgUp"
 		KEY_PAGEDOWN:return "PgDn"
+		KEY_INSERT:return "Ins"
+		KEY_DELETE:return "Del"
 	return OS.get_keycode_string(key)
 
 func label(device: int,which: int) -> String:

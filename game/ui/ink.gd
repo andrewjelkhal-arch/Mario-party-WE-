@@ -65,11 +65,14 @@ func text(txt: String, x: float, y: float, w: float, size_px: int=26, col: Color
 			h-=1
 			measured=font.get_string_size(txt,L,-1,h).x
 	if measure.is_valid():measure.call(txt,h,measured,w)
-	var at=x+(w-measured)*align*0.5
+	# A free-form address, a driver name or a system error can still
+	# exceed the box at minimum size. Contain it within its own panel.
+	var limit=w if measured>w else -1.0
+	var at=x+maxf(0.0,w-measured)*align*0.5
 	var baseline=Vector2(roundf(at),roundf(y+(font.get_ascent(h)-font.get_descent(h))*0.5))
 	if outline>0:
-		draw_string_outline(font,baseline,txt,L,-1,h,outline,border)
-	draw_string(font,baseline,txt,L,-1,h,col)
+		draw_string_outline(font,baseline,txt,L,limit,h,outline,border)
+	draw_string(font,baseline,txt,L,limit,h,col)
 
 func paragraph(txt: String,x: float,y: float,w: float,size_px: int=23,col: Color=WHITE,font: Font=BODY, align: int=L, line_spacing: float=1.26) -> float:
 	if txt.contains("\n"):
@@ -248,7 +251,7 @@ func knob(id: String,x: float,y: float,sign_dir: int,enabled: bool=true,side: in
 
 func keycap(txt: String,x: float,y: float,width: float,height: float=32.0,fg: Color=WHITE) -> void:
 	panel(Rect2(x,y-height/2,width,height),Color("112439"),8,2,fg.darkened(0.24))
-	text(txt,x+5,y-0.5,width-10,roundi(height*0.57),fg,BOLD,M)
+	text(txt,x+4,y-0.5,width-8,roundi(height*0.60),fg,BOLD,M)
 
 func icon(kind: String,pos: Vector2,r: float,color: Color) -> void:
 	draw_set_transform(pos,0.0,Vector2.ONE*(r/20.0))

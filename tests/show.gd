@@ -27,6 +27,11 @@ func setup(mode: String):
 	app.message_time=0.0
 	for key in ["contrast","large","dig_toggle","extra_time"]:app.prefs[key]=mode.begins_with("easy")
 	mode=mode.trim_prefix("easy")
+	if mode.begins_with("remap"):
+		mode=mode.trim_prefix("remap")
+		app.pad.bindings[0]=[KEY_PAGEUP,KEY_PAGEDOWN,KEY_A,KEY_D,KEY_HOME,KEY_SPACE]
+		app.pad.bindings[1]=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_INSERT]
+	else:app.pad.reset()
 	var cast=[]
 	if mode.begins_with("pair"):
 		cast=[int(mode[4]),int(mode[5])]

@@ -112,6 +112,9 @@ func options() -> void:
 			txt="Private invitation" if txt.contains("#") else "%d characters hidden"%txt.length()
 		if txt.is_empty():
 			txt="Room key" if app.browser else "Address:port#key"
+		if txt.length()>35:
+			# Keep the host prefix and edited suffix in view together.
+			txt=txt.left(15)+"…"+txt.right(17)
 		if int(t*2)%2==0:
 			txt+="|"
 		text(txt,125,457,426 if toggle else 575,24,SILVER if app.join_code.is_empty() else WHITE,BODY)

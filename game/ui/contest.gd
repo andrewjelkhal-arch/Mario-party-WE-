@@ -67,7 +67,8 @@ func _brief_controls(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		var name_text=input_name(i,[6,Pad.A,Pad.B][k])
 		if s.contest.game==1 and k==0:
 			name_text=_lane_keys(i)
-		keycap(name_text,mid-40,y+108,80,33)
+		var cap=103 if name_text.length()>6 else 80
+		keycap(name_text,mid-cap*0.5,y+108,cap,33)
 		text(labels[k],mid-52,y+145,104,19,WHITE,BOLD,M)
 
 func brief(s: Dictionary) -> void:
@@ -232,8 +233,10 @@ func _powers(i: int,a: float,b: float,names: Array,x: float,w: float) -> void:
 		var left=x+79+(width+9)*j
 		var value=a if j==0 else b
 		var c=WHITE if value>=0.99 else SILVER
-		keycap(input_name(i,Pad.A+j),left,top+27,52,27,c)
-		text(names[j],left+58,top+26,width-58,19,c,BOLD)
+		var key=input_name(i,Pad.A+j)
+		var cap=61 if key.length()>=4 else 48
+		keycap(key,left,top+27,cap,29,c)
+		text(names[j],left+cap+6,top+26,width-cap-6,19,c,BOLD)
 		valuebar(Rect2(left,top+49,width,7),value,COOL if value>=0.99 else GOLD)
 
 func _wave_warning(s: Dictionary,local: Array) -> void:
@@ -416,7 +419,9 @@ func _lane_keys(i: int) -> String:
 	var dev=app.device(i)
 	if dev>=0: return "Stick"
 	if app.device_name(dev,true)=="Arrows":return "Arrows"
-	return input_name(i,Pad.L)+" / "+input_name(i,Pad.R)
+	var left=input_name(i,Pad.L)
+	var right=input_name(i,Pad.R)
+	return left+(" / " if left.length()+right.length()<5 else "/")+right
 
 # A one-row survey makes route planning available through an opaque wall.
 # The current obstacle is always in world space. Gates change with time,
@@ -524,13 +529,14 @@ func mine(s: Dictionary) -> void:
 			var left=mid-span*0.5
 			panel(Rect2(left,footer,span,52),NAVY,12,2,col)
 			var lane=_lane_keys(i)
-			keycap(lane,left+10,footer+26,65,30)
-			text("Lane",left+83,footer+25,45,18,WHITE,BOLD)
-			keycap(input_name(i,Pad.A),mid-70,footer+26,61,30)
+			var cap=minf(106,span*0.5-123) if lane.length()>6 else 66
+			keycap(lane,left+10,footer+26,cap,30)
+			text("Lane",left+cap+16,footer+25,39,18,WHITE,BOLD)
+			keycap(input_name(i,Pad.A),mid-62,footer+26,59,30)
 			var toggled=app.prefs.dig_toggle
 			var digging=toggled and app.pad.digging.get(app.device(i),false)
-			text(("Stop" if digging else "Start") if toggled else "Dig",mid-2,footer+25,60,18,COOL if digging else WHITE,BOLD)
-			keycap(input_name(i,Pad.B),left+span-148,footer+26,47,30)
+			text(("Stop" if digging else "Start") if toggled else "Dig",mid+3,footer+25,44,18,COOL if digging else WHITE,BOLD)
+			keycap(input_name(i,Pad.B),left+span-164,footer+26,63,30)
 			var armed=actor.armed>0.0
 			text("Armed" if armed else "Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,COOL if armed else GOLD if actor.blasts>0 else SILVER,BOLD)
 	_ident(s,"GOLD" if a.get("special",false) else "VAULT" if a.get("twist",false) else "MINE")
