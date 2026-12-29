@@ -6,6 +6,8 @@ const Match=preload("res://core/match.gd")
 const Wire=preload("res://network/wire.gd")
 const HELLO_TIMEOUT = 8.0
 const RECONNECT_WINDOW = 40.0
+const STALE_LINK = 4.0
+const HEARTBEAT_FRAMES = 90
 const MAX_UP = 1536
 const MAX_DOWN = 65536
 const PACE = 1.0/C.NET_HZ
@@ -44,6 +46,7 @@ var group = 1
 var token = ""
 var rtt = 0
 var retry_in = 0.0
+var waiting_for_link=false
 var reconnect_age = 0.0
 var handshake = 0.0
 var sent_hello = false
@@ -124,6 +127,7 @@ func _reset_clocks() -> void:
 	sent_reliable=0
 	sent_hello=false
 	retry_in=0
+	waiting_for_link=false
 	reconnect_age=0
 	handshake=0
 	ticks=0
@@ -216,7 +220,13 @@ func open_hosted(options: Array,send: Callable) -> bool:
 
 ## origin is the deployment's own HTTP(S) origin. The key stays out of
 ## request paths and is sent only in the first game message.
-func web(origin: String, key: String, locals: int, options: Array=[]) -> bool:
+func resume_web(origin: String, secret: String, locals: int) -> bool:
+	if secret.length()!=48 or not secret.is_valid_hex_number(false):
+		error="That rejoin link has expired."
+		return false
+	return web(origin,"",locals,[],secret)
+
+func web(origin: String, key: String, locals: int, options: Array=[], secret: String="") -> bool:
 	stop()
 	error=""
 	if locals<1 or locals>C.MAX_LOCAL:
@@ -229,7 +239,10 @@ func web(origin: String, key: String, locals: int, options: Array=[]) -> bool:
 		return _fail("Please check the playtest address.")
 	endpoint=("wss://" if address.begins_with("https://") else "ws://")+domain+"/room"
 	pin=key.strip_edges().to_upper()
-	if options.is_empty():
+	if not secret.is_empty():
+		token=secret
+		status="Rejoining your private room…"
+	elif options.is_empty():
 		if pin.length()!=8 or not pin.is_valid_hex_number(false):
 			return _fail("Enter the eight-character key from your host.")
 		status="Joining a private party…"
@@ -335,6 +348,7 @@ func _on_lost(id: int) -> void:
 		var who=owners[id]
 		owners.erase(id)
 		sequence.erase(id)
+		last_updates.erase(id)
 		for i in lobby.count:
 			if lobby.players[i].group==who:
 				lobby.players[i].online=false
@@ -386,12 +400,31 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 	var chosen=[]
 	var who=0
 	if secret!="":
-		if not credentials.has(secret) or credentials[secret].group in owners.values():
+		if not credentials.has(secret):
 			_reject(id,"The old seat is no longer available.")
 			return
 		who=credentials[secret].group
-		credentials[secret].wait=-1.0
 		chosen=_for_device(lobby,who)
+		if chosen.is_empty() or chosen.size()!=requested:
+			_reject(id,"Rejoin with the original number of local players.")
+			return
+		var previous=owners.find_key(who)
+		if previous!=null:
+			# A stalled socket may survive longer than the client's timeout.
+			# Protect a responsive connection. Only the same private credential
+			# can move a silent device, including all of its couch seats.
+			if (ticks-last_updates.get(previous,ticks))*C.TICK<STALE_LINK:
+				_send(id,["occupied"])
+				deadlines[id]=0.42
+				return
+			owners.erase(previous)
+			sequence.erase(previous)
+			last_updates.erase(previous)
+			for i in chosen:
+				remote_inputs.erase(i)
+				input_age.erase(i)
+			_reject(previous,"Your seat resumed on another connection.")
+		credentials[secret].wait=-1.0
 	else:
 		if not state.is_empty():
 			_reject(id,"This match is already running.")
@@ -421,6 +454,7 @@ func _admit(id: int,p: Array,creating: bool=false) -> void:
 	owners[id]=who
 	deadlines.erase(id)
 	sequence[id]=-1
+	last_updates[id]=ticks
 	_send(id,["welcome",who,chosen,secret])
 	_lobby_changed()
 	if deliver.is_valid() and who==1:
@@ -442,6 +476,7 @@ func _host_packet(id: int,p: Array) -> void:
 		return
 	if not owners.has(id):
 		return
+	last_updates[id]=ticks
 	match p[0]:
 		"ping":
 			if p.size()==2 and p[1] is int and deliver.is_valid():
@@ -519,13 +554,20 @@ func _client_packet(p: Array) -> void:
 			token=p[3]
 			connected=true
 			opening=[]
+			waiting_for_link=false
 			reconnect_age=0
 			status=""
 			last_snapshot=-1
 			last_frame=-1
 			serial+=1
+		"occupied":
+			# Keep the credential for a retry even if the previous socket
+			# hasn't disconnected yet. Never turn this into a fresh join.
+			if not connected and not token.is_empty():
+				waiting_for_link=true
+				retry_in=0.45
 		"error":
-			_fail(str(p[1]).left(120))
+			if p.size()==2: _fail(str(p[1]).left(120))
 		"closed":
 			_fail("The host closed the room.")
 		"cheer":
@@ -630,10 +672,10 @@ func _keep_alive(dt: float) -> void:
 		return
 	var link=peer.get_connection_status()
 	if connected and link==MultiplayerPeer.CONNECTION_CONNECTED:
+		if ticks%HEARTBEAT_FRAMES==0:
+			_send(1,["ping",Time.get_ticks_msec()])
 		if endpoint!="":
 			idle_seconds+=dt
-			if ticks%90==0:
-				_send(1,["ping",Time.get_ticks_msec()])
 			if idle_seconds>HELLO_TIMEOUT:
 				connected=false
 				_dial()
@@ -649,10 +691,10 @@ func _keep_alive(dt: float) -> void:
 		_send(1,opening if not opening.is_empty() else ["hello",C.PROTOCOL,pin,seat_count,token])
 		sent_hello=true
 	if token!="":
-		status="Reconnecting… A temp has your seat."
+		status="Waiting for your previous connection…" if waiting_for_link else "Rejoining your private room…"
 		reconnect_age+=dt
 		if reconnect_age>=RECONNECT_WINDOW:
-			_fail("Connection lost. The host did not respond in time.")
+			_fail("This seat is still in use on the original device." if waiting_for_link else "Connection lost. The host did not respond in time.")
 			return
 		if link==MultiplayerPeer.CONNECTION_DISCONNECTED or handshake>HELLO_TIMEOUT:
 			retry_in-=dt

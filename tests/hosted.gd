@@ -91,9 +91,37 @@ func _initialize() -> void:
 	check(B.bet_of(spectator.state,2).get("amount")==100,"live escrow")
 	var secret=boss.token
 	boss.peer.close()
-	step(150)
+	step(75)
 	check(boss.connected and boss.manages() and boss.token==secret and boss.seats==[0,1],"reconnect organizer")
 	check(boss.table.reports.has(3) and B.bet_of(boss.state,0).get("amount")==60,"preserve moderation and stake")
+	# A reload may arrive before a silent socket has signaled its loss.
+	var reload=Room.new()
+	check(not reload.resume_web(origin,"invalid",2),"an invalid return cannot enter as a new guest")
+	all.append(reload)
+	check(reload.resume_web(origin,secret,1),"request with stale seat count")
+	step(25)
+	check(not reload.connected and not reload.error.is_empty() and boss.connected,"a wrong seat count never takes over")
+	check(reload.resume_web(origin,secret,2),"same-tab rejoin")
+	step(62)
+	check(boss.connected and not reload.connected and reload.token==secret and reload.waiting_for_link,"do not steal from a responsive tab")
+	var old_id=room.owners.find_key(1)
+	var old=boss
+	all.erase(old)
+	step(333)
+	check(reload.connected and reload.manages() and reload.seats==[0,1] and reload.pin==old.pin,"a silent organizer link can be replaced")
+	check(room.owners.size()==3 and not room.owners.has(old_id),"only one connection per returning group")
+	if not reload.connected or reload.state.get("phase")!="bet":
+		check(false,"rejoin before bets close")
+		old.stop()
+		shutdown()
+		return
+	check(B.bet_of(reload.state,0).get("amount")==60 and reload.table.reports.has(3),"suspended tab recovers private report and identical stake")
+	room._on_lost(old_id)
+	room._host_packet(old_id,["leave"])
+	check(room.lobby.players[0].online and room.credentials.has(secret),"late closure cannot vacate restored seats")
+	old.tick(C.TICK)
+	old.stop()
+	boss=reload
 	var prior=boss.pin
 	var saved=friend.token
 	check(boss.remove_guest(3,boss.lobby.players[3].group),"organizer removal")
