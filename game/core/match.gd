@@ -29,7 +29,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
-		"desk":{},"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
+		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[]})
 	if practice>=0:
 		_finale(practice)
 	else:
@@ -80,6 +80,8 @@ func _turn() -> void:
 	s.die = 0
 	s.passed = false
 	s.contract = {}
+	s.built=-1
+	s.projects=B.projects(s,s.turn)
 	s.arena = {}
 	s.contest = {}
 	s.settlement = {}
@@ -420,7 +422,12 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 	var index=s.seats[i].pos
 	match s.phase:
 		"roll":
-			if cmd!="roll":
+			if cmd=="build":
+				if option not in s.projects or not B.upgrade(s,i,option):
+					return false
+				s.built=option
+				_log("%s built on %s. Rent is %d."%[s.seats[i].name,C.space(option).name,B.rent(s,option)])
+			elif cmd!="roll":
 				return false
 			_roll()
 		"buy","upgrade":
@@ -452,7 +459,13 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 func _pick(i: int, bot: bool) -> void:
 	var cmd=""
 	match s.phase:
-		"roll":cmd="roll"
+		"roll":
+			if bot and not s.projects.is_empty():
+				var j=s.projects.front()
+				if B.account(s,i).cash>=C.BOT_BUILD_RESERVE+C.UPGRADE_COST[s.lots[j].level]:
+					decide(i,s.epoch,"build",j)
+					return
+			cmd="roll"
 		"buy","upgrade":
 			cmd="pass"
 			if bot:

@@ -18,6 +18,8 @@ const SPACES = 32
 const SET_SIZE = 3
 const DIE = 6
 const MAX_LEVEL = 3
+const PERMIT_ROUNDS = [3, 8, 13]
+const BOT_BUILD_RESERVE = 220
 const UPGRADE_COST = [90, 130, 180]
 const LEVEL_RENT = [0, 32, 83, 157]
 const SET_MULTIPLIER = 2
@@ -75,7 +77,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 4
+const PROTOCOL = 5
 
 const CALL_TIMES = [2.5, 18.0]
 const CALL_PICK = 5.0

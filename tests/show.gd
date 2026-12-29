@@ -84,6 +84,14 @@ func setup(mode: String):
 					B.upgrade(s,i,i*4+1,true)
 			s.round=5
 		match mode:
+			"permit","built":
+				s.round=C.PERMIT_ROUNDS[0]
+				B.buy(s,0,3)
+				s.seats[1].pos=31
+				m._turn()
+				if mode=="built":
+					m.decide(0,s.epoch,"build",s.projects[0])
+					s.timer-=0.5
 			"buy","rent","upgrade","owner":
 				if mode=="upgrade":
 					s.seats[0].pos=1

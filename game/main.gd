@@ -44,6 +44,7 @@ var latest_device=-2
 var before_lesson={}
 var sheet=0
 var first=true
+var project_index=0
 var message=""
 var message_time=0.0
 var t=0.0
@@ -401,6 +402,7 @@ func _sync() -> void:
 	pad.clear()
 	audio.cue(s)
 	first=true
+	project_index=0
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
 		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.manages() else "exit")
@@ -430,7 +432,7 @@ func _physics_process(dt: float) -> void:
 			moves[i]=pad.sample(device(i))
 	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll" and not room.state.get("lesson",false):
 		var s=room.state
-		if s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
+		if s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
 			automatic_sent=room.choose(s.actor,s.epoch,"roll")
 	room.tick(dt,moves)
 	_poll_room()
@@ -561,7 +563,11 @@ func _respond(which: String) -> void:
 	var s=room.state
 	if s.is_empty() or not PRIMARY.has(s.phase) or s.actor not in room.seats:
 		return
-	if room.choose(s.actor,s.epoch,which):
+	var option=0
+	if which=="build":
+		if s.phase!="roll" or project_index>=s.projects.size():return
+		option=s.projects[project_index]
+	if room.choose(s.actor,s.epoch,which,option):
 		audio.play("select")
 		_sync()
 
@@ -579,6 +585,12 @@ func activate(id: String) -> void:
 		var parts=id.split("_")
 		if parts.size()==4 and room.state.get("phase")=="live" and room.state.desk.get("window")==int(parts[3]):
 			_call_side(int(parts[1]),int(parts[2]))
+		return
+	if id in ["property-","property+"]:
+		var s=room.state
+		if s.get("phase")=="roll" and s.actor in room.seats and s.projects.size()>1:
+			project_index=posmod(project_index+step,s.projects.size())
+			audio.play("tap")
 		return
 	if id.begins_with("act_"):
 		_respond(id.trim_prefix("act_"))
@@ -852,6 +864,14 @@ func _input(e: InputEvent) -> void:
 			if orders.act(room,i,action):
 				audio.play("select" if action>=Pad.A else "tap")
 		elif i==s.actor and PRIMARY.has(s.phase):
+			if s.phase=="roll" and not s.projects.is_empty():
+				if action in [Pad.L,Pad.R]:
+					activate("property-" if action==Pad.L else "property+")
+				elif action<Pad.A:
+					first=action==Pad.U
+				else:
+					_respond("roll" if action==Pad.A and first else "build")
+				return
 			if action<Pad.A:
 				first=action in [Pad.L,Pad.U] or s.phase=="roll"
 			elif action==Pad.A and first:

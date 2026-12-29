@@ -183,7 +183,7 @@ func settings() -> void:
 			elif key=="fullscreen":
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
 			button("set_"+key,Rect2(x,y+32,604,57),value,false,true,24)
-	text("Auto roll throws the die after one second. You still choose every purchase, rent challenge and bet.",108,757,1376,21,SILVER)
+	text("Auto roll waits one second. It always stops for a building permit, purchase, challenge or bet.",108,757,1376,21,SILVER)
 	text("Streamer mode hides room invitations. Graphics settings take effect at the next scene.",69,844,1400,22,SILVER)
 
 func guide() -> void:
@@ -192,7 +192,7 @@ func guide() -> void:
 	if app.modal=="":
 		button("learn",Rect2(1035,125,486,60),"Try a guided Rent Duel",true,true,24,GOLD,true)
 	var rows=[
-		[["Buy the block","Roll and buy vacant lots. Land on your own block to add up to three floors. Own all three lots in a district for double rent."],
+		[["Buy the block","Buy vacant lots. Add floors at home, or build before a roll on permit rounds %s. Owning a district doubles rent."%", ".join(C.PERMIT_ROUNDS)],
 		["Fight the rent","Pay the owner or challenge them. Beat them and keep your rent. Lose and owe double. Further challenges in the same round use the final game's results."],
 		["Win the city","One final contest ends each round. Finish with the most cash plus property and upgrades, less outstanding debt. Nobody goes bankrupt."]],
 		[["Take the cut","Hire a temp to play for you. Take a percentage of losing bets with a guaranteed minimum of "+str(C.HOST_GUARANTEE)+". Or play rigged with one visible perk."],

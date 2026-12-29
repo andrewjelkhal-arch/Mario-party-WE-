@@ -69,7 +69,11 @@ class Link extends Room:
 				if s.phase=="owner":
 					prev_cut=not prev_cut
 					cmd="cut" if prev_cut else "rig"
-				if choose(i,s.epoch,cmd):
+				var property=0
+				if s.phase=="roll" and not s.projects.is_empty():
+					cmd="build"
+					property=s.projects.front()
+				if choose(i,s.epoch,cmd,property):
 					actions+=1
 			elif s.phase=="market":
 				choose(i,s.epoch,"prop",i%2)

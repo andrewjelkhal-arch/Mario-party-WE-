@@ -234,6 +234,11 @@ func board(s: Dictionary) -> void:
 	var by=y+153
 	match s.phase:
 		"roll","move":
+			if s.phase=="roll" and not s.projects.is_empty():
+				_permit(s,x,y,w)
+				return
+			if s.phase=="move" and s.built>=0:
+				_build_mark(s.built,true)
 			var age=s.duration-s.timer
 			var spin=s.phase=="move" and age<C.MOVE_START*0.60
 			var face=1+floori(t*17)%6 if spin else 5 if s.phase=="roll" else s.die
@@ -276,7 +281,7 @@ func board(s: Dictionary) -> void:
 				rent*=C.SET_MULTIPLIER
 			var new_rent=rent
 			if upgrade:
-				new_rent=(space.rent+C.LEVEL_RENT[lot.level+1])*(C.SET_MULTIPLIER if B.set_owned(s,index) else 1)
+				new_rent=B.next_rent(s,index)
 			_pair("Rent",str(rent)+"  ›  "+str(new_rent) if upgrade else str(rent),a,by+110,bw)
 			_pair("House cut",str(cut)+"%  ›  "+str(mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT))+"%" if upgrade else str(cut)+"%",a,by+149,bw)
 			_pair("Floor" if upgrade else "District",str(lot.level+1)+" / "+str(C.MAX_LEVEL) if upgrade else "Full set!" if full else str(group)+" / "+str(C.SET_SIZE),a,by+187,bw,COOL if full else WHITE)
@@ -619,3 +624,49 @@ func _lesson_hint(s: Dictionary) -> void:
 	banner("GUIDED DUEL",268,275,193)
 	text(title.to_upper(),276,339,692,49,WHITE,BIG)
 	paragraph(copy,278,398,685,25,SILVER)
+
+func _permit(s: Dictionary,x: float,y: float,w: float) -> void:
+	var local=s.actor in app.room.seats
+	if not local:
+		icon("tower",Vector2(x+w/2,y+222),42,GOLD)
+		text("BUILDING PERMIT",x+16,y+320,w-32,39,WHITE,BIG,M)
+		paragraph(s.seats[s.actor].name+" can build before rolling.",x+26,y+377,w-52,24,SILVER,BODY,M)
+		return
+	var n=s.projects.size()
+	var lot=s.projects[app.project_index%n]
+	var current=s.lots[lot]
+	var price=C.UPGRADE_COST[current.level]
+	var rivals=B.nearby(s,lot)
+	var margin=x+24
+	_build_mark(lot,false)
+	text("BUILDING PERMIT",margin,y+151,w-48,19,GOLD,BOLD)
+	text(str(app.project_index+1)+" / "+str(n),x+231,y+151,100,20,SILVER,BOLD,R)
+	if n>1:
+		knob("property-",x+45,y+208,-1,true,43)
+		knob("property+",x+w-45,y+208,1,true,43)
+	text(C.space(lot).name.to_upper(),x+69,y+205,w-138,35,WHITE,BIG,M)
+	_pair("Rent","%d  ›  %d"%[B.rent(s,lot),B.next_rent(s,lot)],margin,y+264,w-48,COOL)
+	var cut=B.cut(s,lot)
+	_pair("House cut","%d%%  ›  %d%%"%[cut,mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT)],margin,y+300,w-48,COOL)
+	var traffic="%d rivals within one roll"%rivals if rivals!=1 else "1 rival within one roll"
+	text(traffic,margin,y+341,w-48,20,SILVER,BODY,M)
+	_pick(s,"roll","Just roll",x,y+377,w,true)
+	_pick(s,"build","Build & roll   −"+str(price),x,y+449,w,false)
+
+func _build_mark(index: int,built: bool) -> void:
+	if not app.stage or app.inspection.selected(t)>=0:
+		return
+	var pts=app.inspection.corners(app.stage,index)
+	var center=(pts[0]+pts[2])*0.5
+	var pulse=1.0 if app.prefs.motion else 0.75+0.25*cos(t*9.0)
+	var color=COOL if built else GOLD
+	draw_colored_polygon(pts,Color(color,0.19*pulse))
+	pts.append(pts[0])
+	draw_polyline(pts,BLACK,9,true)
+	draw_polyline(pts,Color(color,pulse),5,true)
+	var loc=Vector2(clampf(center.x,100,1105),center.y+(77 if center.y<205 else -77))
+	var extent=142 if built else 106
+	var area=Rect2(loc.x-extent/2,loc.y-21,extent,42)
+	stroke(center.lerp(loc,0.47),loc,color,4)
+	panel(area,BLACK,11,2,color)
+	text("+1 FLOOR" if built else "BUILD",area.position.x,loc.y-1,extent,21,color,BOLD,M)

@@ -77,6 +77,40 @@ static func rent(s: Dictionary, index: int) -> int:
 	var base = C.space(index).rent + C.LEVEL_RENT[lot.level]
 	return base * (C.SET_MULTIPLIER if set_owned(s,index) else 1)
 
+static func next_rent(s: Dictionary,index: int) -> int:
+	var level=mini(C.MAX_LEVEL,s.lots[index].level+1)
+	return (C.space(index).rent+C.LEVEL_RENT[level])*(C.SET_MULTIPLIER if set_owned(s,index) else 1)
+
+static func nearby(s: Dictionary,index: int) -> int:
+	var rivals=0
+	for seat in s.seats.size():
+		if same(s,seat,s.lots[index].owner):
+			continue
+		var ahead=posmod(index-s.seats[seat].pos,C.SPACES)
+		if ahead>0 and ahead<=C.DIE:
+			rivals+=1
+	return rivals
+
+## Once per wallet in a permit round. Offer in the existing roll window.
+## No new phase or bonus currency. Put the busiest approach first.
+static func projects(s: Dictionary,i: int) -> Array:
+	if s.round not in C.PERMIT_ROUNDS or s.practice>=0:
+		return []
+	for k in s.number:
+		if same(s,s.round_order[k],i):
+			return []
+	var options=[]
+	for j in portfolio(s,i):
+		var level=s.lots[j].level
+		if level<C.MAX_LEVEL and account(s,i).cash>=C.UPGRADE_COST[level]:
+			options.append(j)
+	options.sort_custom(func(a,b):
+		var traffic=nearby(s,a)-nearby(s,b)
+		if traffic!=0: return traffic>0
+		var income=next_rent(s,a)-next_rent(s,b)
+		return income>0 if income else a<b)
+	return options
+
 static func cut(s: Dictionary, index: int) -> int:
 	if index < 0:
 		return C.HOUSE_BASE

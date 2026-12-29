@@ -342,7 +342,20 @@ func run_match() -> void:
 				await draw()
 			elif s.phase in app.PRIMARY and s.actor in app.room.seats:
 				var epoch=s.epoch
-				if s.actor==0:
+				if s.phase=="roll" and not s.projects.is_empty():
+					var options=s.projects.duplicate()
+					app.prefs.auto_roll=true
+					app._physics_process(C.AUTO_ROLL_SECONDS+0.1)
+					app.prefs.auto_roll=false
+					expect(s.epoch==epoch,"auto roll preserves permit decision")
+					if options.size()>1:
+						tap(KEY_D if s.actor==0 else KEY_RIGHT)
+						expect(app.project_index==1,"keyboard cycles lots")
+						mouse("property-")
+						expect(app.project_index==0,"click returns to most exposed lot")
+					tap(KEY_F if s.actor==0 else KEY_SLASH)
+					expect(s.built==options[0] and s.phase=="move","permit key builds then rolls")
+				elif s.actor==0:
 					if s.phase=="owner":
 						mouse("act_rig")
 					else:

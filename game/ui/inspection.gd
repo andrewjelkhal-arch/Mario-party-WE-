@@ -34,7 +34,8 @@ func phase(s: Dictionary,t: float,on_board: bool) -> void:
 		for j in now.size():
 			if last[j]!=now[j]:
 				transfers=transfers.filter(func(d):return d.j!=j)
-				transfers.append({"j":j,"money":now[j]-last[j],"at":t,"lot":s.seats[s.turn].pos})
+				var lot=s.built if s.phase=="move" and s.built>=0 else s.seats[s.turn].pos
+				transfers.append({"j":j,"money":now[j]-last[j],"at":t,"lot":lot})
 	last=now
 
 func cycle(s: Dictionary,direction: int) -> void:

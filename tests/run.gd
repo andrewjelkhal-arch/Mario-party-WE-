@@ -13,6 +13,7 @@ func verify(ok: bool, why: String) -> void:
 
 func _initialize() -> void:
 	test_economy()
+	test_permits()
 	test_markets()
 	test_games()
 	test_rig_and_personalities()
@@ -267,3 +268,38 @@ func test_press_box() -> void:
 			m.tick(C.TICK,[],{})
 		verify(not m.decide(1,s.epoch,"call",1,0),"old window remains locked")
 		verify(m.decide(1,s.epoch,"call",0,1),"next window accepts a fresh choice")
+
+func test_permits() -> void:
+	var m=Match.new()
+	m.start(4,true,C.ROUNDS,484)
+	var s=m.s
+	for j in [1,2,3]: verify(B.buy(s,j%2,j),"permits from a joint portfolio")
+	verify(not m.decide(0,s.epoch,"build",1),"cannot spend a permit early")
+	s.round=C.PERMIT_ROUNDS[0]
+	s.seats[2].pos=C.SPACES-1
+	s.seats[3].pos=2
+	m._turn()
+	verify(s.projects==[3,1,2] and B.nearby(s,3)==2,"busier lot suggested first")
+	var money=B.account(s,0).cash
+	var net=B.worth(s,0)
+	var rent=B.next_rent(s,1)
+	var epoch=s.epoch
+	verify(not m.decide(0,epoch,"build",8) and not m.decide(1,epoch,"build",1),"permit rejects wrong property and seat")
+	verify(m.decide(0,epoch,"build",1),"build on partner's block")
+	verify(s.phase=="move" and s.built==1 and s.die>0,"one operation to build and roll")
+	verify(B.rent(s,1)==rent and B.account(s,1).cash==money-C.UPGRADE_COST[0] and B.worth(s,0)==net,"permit converts cash to equity and applies set multiplier")
+	verify(not m.decide(0,epoch,"build",1),"cannot charge a second time")
+	s.number=1
+	m._turn()
+	verify(s.projects.is_empty(),"one offer per wallet in duos")
+	s.number=0
+	m._turn()
+	m.tick(C.ROLL_SECONDS+1,[0],{})
+	verify(s.phase=="move" and s.built<0,"idle timeout rolls without spending")
+	B.account(s,0).cash=C.UPGRADE_COST[0]-1
+	m._turn()
+	verify(s.projects.is_empty(),"broke players roll freely")
+	B.account(s,0).cash=1000
+	s.lots[1].level=C.MAX_LEVEL
+	m._turn()
+	verify(s.projects==[3,2] and not m.decide(0,s.epoch,"build",1),"a full tower can't grow again")
