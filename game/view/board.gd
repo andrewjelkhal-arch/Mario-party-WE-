@@ -27,6 +27,7 @@ var warm_glass: StandardMaterial3D
 var windows: Node3D
 const Landmarks=preload("res://view/landmarks.gd")
 var landmarks:Landmarks
+var trim=preload("res://view/deed_lights.gd").new()
 var facing:float=atan2(VIEW.x-LOOK.x,VIEW.z-LOOK.z)
 var night_spots=[]
 var accents=[]
@@ -89,6 +90,7 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	landmarks=Landmarks.new()
 	add_child(landmarks)
 	landmarks.build(night_spots)
+	trim.setup(self)
 	_late_shift()
 	_markers()
 	for i in s.seats.size():
@@ -332,6 +334,7 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	_light(s,dt)
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)
+	trim.refresh(self,s,t)
 	var ambient=0.0 if reduced else t
 	landmarks.animate(ambient)
 	for j in buses.size():

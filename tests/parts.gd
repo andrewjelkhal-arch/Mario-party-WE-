@@ -22,6 +22,7 @@ func _initialize() -> void:
 	geometry()
 	crowds()
 	districts()
+	tile_lights()
 	for variant in [false,true,false]:
 		for who in 8:
 			var figure=Actor.new()
@@ -213,4 +214,47 @@ func districts() -> void:
 		check(city.cars.instance_count==city.SEATS and city.cars.mesh==Rig.cache.gondola,"wheel shares cabins")
 		check(Rig.cache.size()==keys and dots.size()==6,"bounded animation and light count")
 		city.free()
+	board.free()
+
+func tile_lights() -> void:
+	var board=Board.new()
+	var s=B.book(8,true)
+	for i in C.SPACES:board.points.append(Board.path(i))
+	s.merge({"phase":"roll","turn":0,"projects":[1,11],"timer":5.0,"duration":5.5})
+	var lights=board.trim
+	lights.setup(board)
+	lights.project=1
+	lights.refresh(board,s,0)
+	check(lights.lit.is_empty(),"no permit for another screen")
+	board.local_seats=[0]
+	lights.refresh(board,s,0)
+	check(lights.lit==[9,10,11],"all related lots on a local permit")
+	s.phase="buy"
+	for j in C.SPACES:
+		lights.inspect=j
+		lights.refresh(board,s,2.0)
+		var p=lights.lamps[0]
+		check(lights.lit==[j] and p.visible and not lights.lamps[1].visible and not lights.lamps[2].visible,"inspection overrides preview")
+		var edge=Vector3.RIGHT.rotated(Vector3.UP,Board.axis(j))
+		check(p.position.is_equal_approx(Board.path(j)+Vector3.UP*0.563) and p.basis.x.normalized().is_equal_approx(edge),"align to every corner and tile")
+	lights.inspect=-1
+	s.phase="notice"
+	s.notice_key="deed"
+	s.seats[0].pos=6
+	s.lots[6].owner=0
+	lights.refresh(board,s,2.0)
+	check(lights.lit==[6] and lights.sparks.size()==1,"single purchase")
+	s.lots[5].owner=1
+	s.lots[7].owner=0
+	lights.refresh(board,s,2.0)
+	check(lights.lit==[5,6,7] and lights.sparks.size()==3,"duo district celebration")
+	board.reduced=true
+	lights.refresh(board,s,2.5)
+	check(lights.lit==[5,6,7] and lights.sparks.is_empty(),"reduced motion keeps only ground trim")
+	s.lots[6].level=1
+	lights.refresh(board,s,2.7)
+	check(lights.lit==[6] and lights.sparks.is_empty(),"an upgrade does not imply another district bonus")
+	s.timer=3.5
+	lights.refresh(board,s,3.0)
+	check(lights.lit.is_empty(),"celebration ends")
 	board.free()

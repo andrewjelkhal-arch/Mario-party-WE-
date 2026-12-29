@@ -340,7 +340,7 @@ func _groups(flagged: int) -> void:
 
 func _turn_flag(s: Dictionary) -> int:
 	if s.phase=="move":return -1
-	if app.inspection.selected(t)>=0:return app.inspection.selected(t)
+	if app.stage.trim.inspect>=0:return app.stage.trim.inspect
 	if s.phase=="roll" and not s.projects.is_empty() and s.actor in app.room.seats and app.stage.pointing<0:return -1
 	var stage=app.stage
 	var seat=s.contract.guest if s.contract.get("sponsored",false) else s.turn
@@ -361,7 +361,7 @@ func _turn_flag(s: Dictionary) -> int:
 	var pos=(p+inward*(extent+bob)).round()
 	var col=pc(seat)
 	var polygon=app.inspection.corners(stage,index)
-	for k in 4:
+	for k in (0 if index in stage.trim.lit else 4):
 		var corner=polygon[k]
 		var bracket=PackedVector2Array([corner.lerp(polygon[posmod(k-1,4)],0.21),corner,corner.lerp(polygon[(k+1)%4],0.21)])
 		draw_polyline(bracket,BLACK,7,true)
@@ -378,45 +378,12 @@ func _turn_flag(s: Dictionary) -> int:
 		text("+%d"%extra,left+77,pos.y-1,29,18,BLACK,BOLD,M)
 	return index
 
-func _district_glow(s: Dictionary) -> void:
-	if app.inspection.selected(t)>=0:return
-	var index=-1
-	var active=false
-	var complete=false
-	var upgrade=false
-	if s.phase in ["buy","upgrade"]:
-		index=s.seats[s.turn].pos
-	elif s.phase=="roll" and not s.projects.is_empty() and s.turn in app.room.seats:
-		index=s.projects[app.project_index%s.projects.size()]
-	elif s.phase=="notice" or s.phase=="move":
-		index=B.acquisition(s)
-		if index<0:
-			if s.phase=="move":index=s.built
-			elif s.notice_key=="deed":index=s.seats[s.turn].pos
-			upgrade=true
-		active=true
-	if index<0:return
-	var district=index/4
-	var age=s.duration-s.timer
-	if active and age>1.24:return
-	if active:
-		complete=not upgrade and B.set_owned(s,index)
-	else:
-		complete=B.offer(s,s.turn,index).complete
-	var ink=GOLD if complete else Color(C.DISTRICTS[district][1]).lightened(0.45)
-	var still=app.prefs.motion
-	for j in range(district*4+1,district*4+1+C.SET_SIZE):
-		if active and not complete and j!=index:continue
-		var corners=app.inspection.corners(app.stage,j)
-		var center=(corners[0]+corners[2])*0.5
-		var u=clampf((age-absf(index-j)*0.08)/0.98,0,1) if active and not still else 0.45
-		var weight=sin(PI*u) if active else (1.0 if complete else 0.74)
-		var points=PackedVector2Array()
-		for p in corners:points.append(center.lerp(p,0.91))
-		points.append(points[0])
-		draw_polyline(points,Color(BLACK,weight*0.77),7,true)
-		draw_polyline(points,Color(ink,weight),4,true)
-		if not active or still or weight<0.1:continue
+func _district_glow() -> void:
+	for signal_info in app.stage.trim.sparks:
+		var j=signal_info[0]
+		var u=signal_info[1]
+		var weight=signal_info[2]
+		var center=app.stage.projected(app.stage.points[j]+Vector3.UP*0.62)
 		# A spreading crown of sparks follows the deed to its own lot.
 		for k in 7:
 			var a=lerpf(-1.33,1.33,k/6.0)
@@ -428,7 +395,7 @@ func _district_glow(s: Dictionary) -> void:
 			sparkle(at,size,WHITE if k%2 else GOLD)
 
 func board(s: Dictionary) -> void:
-	_district_glow(s)
+	_district_glow()
 	_groups(_turn_flag(s))
 	_plates(s)
 	board_header(s)
@@ -885,26 +852,23 @@ func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: 
 
 func _deed(s: Dictionary) -> void:
 	var lens=app.inspection
-	var j=lens.selected(t)
-	if j<0 or (lens.pinned<0 and (s.phase=="move" or not use_mouse)):
+	var j=lens.visible_lot(s.phase,t,use_mouse)
+	if j<0:
 		return
 	var space=C.space(j)
 	var lot=s.lots[j]
 	var color=Color(C.DISTRICTS[space.district][1]) if space.type=="lot" else GOLD
-	var corners=lens.corners(app.stage,j)
 	var p=app.stage.projected(app.stage.points[j]+Vector3.UP*0.62)
 	var x=clampf(p.x+76 if p.x<610 else p.x-443,32,804)
 	var group=app.stage.occupants.get(j,[])
 	var h=264 if group.size()>0 else 192
 	var y=clampf(p.y-97,105,749-h)
 	var edge=Vector2(x if p.x<610 else x+367,clampf(p.y,y+25,y+167))
-	var poly=corners+PackedVector2Array([corners[0]])
-	draw_polyline(poly,BLACK,7,true)
-	draw_polyline(poly,WHITE,3.0,true)
-	stroke(p,edge,BLACK,7)
-	stroke(p,edge,color,3)
-	draw_circle(p,7,BLACK)
-	draw_circle(p,4,color)
+	var origin=p.move_toward(edge,34)
+	stroke(origin,edge,BLACK,7)
+	stroke(origin,edge,color,3)
+	draw_circle(origin,7,BLACK)
+	draw_circle(origin,4,color)
 	lift(Rect2(x,y,367,h),BLACK,16,color,6)
 	if not group.is_empty():
 		stroke(Vector2(x+20,y+191),Vector2(x+347,y+191),STROKE)
@@ -1054,20 +1018,15 @@ func _permit(s: Dictionary,x: float,y: float,w: float) -> void:
 	_pick(s,"build",("Buy & roll" if plan.vacant else "Build & roll")+"   −"+amount(plan.price),x,y+449,w,false)
 
 func _build_mark(index: int,built: bool,vacant: bool) -> void:
-	if not app.stage or app.inspection.selected(t)>=0:
+	if not app.stage or app.stage.trim.inspect>=0:
 		return
 	var pts=app.inspection.corners(app.stage,index)
 	var center=(pts[0]+pts[2])*0.5
-	var pulse=1.0 if app.prefs.motion else 0.75+0.25*cos(t*9.0)
 	var color=COOL if built else GOLD
-	draw_colored_polygon(pts,Color(color,0.19*pulse))
-	pts.append(pts[0])
-	draw_polyline(pts,BLACK,9,true)
-	draw_polyline(pts,Color(color,pulse),5,true)
 	var loc=Vector2(clampf(center.x,100,1105),center.y+(77 if center.y<205 else -77))
 	var extent=142 if built else 106
 	var area=Rect2(loc.x-extent/2,loc.y-21,extent,42)
-	stroke(center.lerp(loc,0.47),loc,color,4)
+	stroke(center.lerp(loc,0.593),loc,color,4)
 	panel(area,BLACK,11,2,color)
 	var caption=("BOUGHT" if built else "BUY") if vacant else ("+1 FLOOR" if built else "BUILD")
 	if vacant and built and B.set_owned(app.room.state,index):caption="FULL SET"

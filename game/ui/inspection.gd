@@ -81,6 +81,10 @@ func aim(stage,pos: Vector2,time: float) -> void:
 func selected(t: float) -> int:
 	return pinned if pinned>=0 else hover if hover!=dismissed and t-changed>0.21 else -1
 
+func visible_lot(phase_name: String,t: float,use_mouse: bool) -> int:
+	if not in_board or (pinned<0 and (phase_name=="move" or not use_mouse)):return -1
+	return selected(t)
+
 static func civic(j: int) -> String:
 	match j:
 		0:return "Collect %d for passing this space or landing here."%C.PAYDAY
