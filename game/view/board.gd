@@ -1,5 +1,6 @@
 extends Node3D
 ## Bullion Bay. Four gentle arcs around an exchange with an interior taxi loop.
+const Dice=preload("res://view/die.gd")
 const S=preload("res://view/sculpt.gd")
 const City=preload("res://view/city.gd")
 const Light=preload("res://view/light.gd")
@@ -17,6 +18,7 @@ var points=[]
 var blocks={}
 var players=[]
 var marker: Node3D
+var dice=Dice.new()
 var active_ring: Node3D
 var buses=[]
 var boats=[]
@@ -50,6 +52,9 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	world.environment.tonemap_white=2.24
 	world.environment.adjustment_saturation=1.18
 	camera=Light.camera(self,VIEW,LOOK,26.65)
+	camera.add_child(dice)
+	dice.position=Vector3(-5.26,0.35,-13.0)
+	dice.build()
 	City.water(self,WATER)
 	for j in C.SPACES:
 		points.append(path(j))
@@ -284,6 +289,7 @@ func _place(s: Dictionary, i: int) -> Vector3:
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
+	dice.throw(s,reduced)
 	_set_deeds(s,dt)
 	for j in buses.size():
 		var k=fmod(j*5.3+t*0.985,32.0)

@@ -63,7 +63,9 @@ func setup(mode: String):
 				if mode=="owner":
 					m._challenge()
 			"news":m._event()
-			"move":m._roll()
+			"move":
+				m._roll()
+				s.timer-=C.MOVE_START*0.82
 			"market":m._civic(16)
 			"duel","bet","brief","countdown","live","result","finish":
 				if mode=="duel":

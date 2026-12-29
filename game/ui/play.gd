@@ -223,12 +223,17 @@ func board(s: Dictionary) -> void:
 	match s.phase:
 		"roll","move":
 			var age=s.duration-s.timer
-			var spin=s.phase=="move" and age<C.MOVE_START
+			var spin=s.phase=="move" and age<C.MOVE_START*0.60
 			var face=1+floori(t*17)%6 if spin else 5 if s.phase=="roll" else s.die
 			var angle=-0.117
 			if not app.prefs.motion:
 				angle=age*14 if spin else -0.117+0.11*sin(t*2.42)
-			die(Vector2(mid,y+223+(0.0 if app.prefs.motion else sin(t*3.9)*5)),face,109,WHITE,BLACK,angle)
+			if s.phase=="roll" or app.prefs.motion:
+				die(Vector2(mid,y+223+(0.0 if app.prefs.motion else sin(t*3.9)*5)),face,109,WHITE,BLACK,angle)
+			elif spin:
+				text("ROLLING…",a,y+235,bw,49,GOLD,BIG,M)
+			else:
+				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
 				text("ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
 				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
