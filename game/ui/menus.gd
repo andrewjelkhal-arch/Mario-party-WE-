@@ -81,6 +81,9 @@ func options() -> void:
 	var is_practice=app.practice>=0 and not is_join
 	var title="Join a private room" if is_join else C.TITLES[app.practice] if is_practice else "Host online" if app.online else "Local party"
 	bg(title,"ROOM SETUP" if not is_practice else "PRACTICE")
+	if not is_join:
+		text("BOT DIFFICULTY",963,60,350,18,GOLD,BOLD,M)
+		_stepper("skill",956,118,364,C.DIFFICULTY[app.skill])
 	lift(Rect2(65,217,716,590))
 	lift(Rect2(815,217,710,590))
 	if is_join:

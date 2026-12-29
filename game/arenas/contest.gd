@@ -1,4 +1,5 @@
 extends RefCounted
+const C = preload("res://core/config.gd")
 const Roof = preload("res://arenas/rooftop.gd")
 const Mine = preload("res://arenas/mine.gd")
 const Ride = preload("res://arenas/ride.gd")
@@ -7,6 +8,7 @@ const MODES = [Roof,Mine,Ride]
 static func make(contest: Dictionary) -> Dictionary:
 	var mode=MODES[contest.game]
 	var arena=mode.make(contest.roster,contest.sides,contest.rig,contest.seed)
+	arena.difficulty=clampi(contest.get("skill",C.NORMAL),0,C.DIFFICULTY.size()-1)
 	arena.twist=contest.get("twist",false)
 	if arena.twist: mode.alternate(arena)
 	return arena

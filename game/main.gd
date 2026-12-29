@@ -34,6 +34,7 @@ var guide_page=0
 var count=4
 var duo=false
 var rounds=C.ROUNDS
+var skill=C.NORMAL
 var locals=1
 var devices=[-2]
 var online=false
@@ -341,11 +342,11 @@ func _join() -> void:
 				return
 			ok=room.web(browser.origin,parts[-1],locals)
 		else:
-			ok=room.web(browser.origin,"",locals,[count,duo,rounds,practice])
+			ok=room.web(browser.origin,"",locals,[count,duo,rounds,practice,skill])
 	elif page=="join":
 		ok=room.join(join_code,locals)
 	else:
-		ok=room.open(count,locals,duo,rounds,practice,online)
+		ok=room.open(count,locals,duo,rounds,practice,online,C.NET_PORT,skill)
 	if not ok:
 		toast(room.error)
 		room.error=""
@@ -718,6 +719,7 @@ func activate(id: String) -> void:
 		"prev":guide_page=maxi(0,guide_page-1)
 		"arcade":goto("arcade","game0")
 		"venue":online=not online
+		"skill-","skill+":skill=posmod(skill+step,C.DIFFICULTY.size())
 		"ffa","duo":
 			duo=id=="duo"
 			if duo:

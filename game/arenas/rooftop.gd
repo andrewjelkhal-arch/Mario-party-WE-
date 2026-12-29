@@ -7,8 +7,8 @@ const FINAL_RADIUS = 4.45
 const SHRINK_DELAY = 6.0
 const SPEED = 6.85
 const ATTACK_RANGE = 2.95
-const SWING = 0.77
-const WINDUP = 0.115
+const SWING = 0.88
+const WINDUP = 0.225
 const GUARD = 0.42
 const GUARD_RESET = 1.68
 const HIT = 7
@@ -34,6 +34,11 @@ static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dict
 
 static func ai(s: Dictionary, i: int) -> Dictionary:
 	var f = s.actors[i]
+	var level=s.get("difficulty",C.NORMAL)
+	var frame=roundi(s.t/C.TICK)
+	if frame<f.get("think_at",0):
+		return f.plan
+	f.think_at=frame+C.ROOF_REACTION[level]+(f.skill%3)-1
 	var target = null
 	var distance = INF
 	for j in s.actors:
@@ -54,13 +59,14 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 			toward = toward.rotated(rhythm * (0.36 if f.cd<0.15 else 1.12))
 		if f.cd>0.4 and distance<2.2:
 			toward = (toward.rotated(1.5)-f.p*0.15).normalized()
-		go = distance < ATTACK_RANGE+0.2 and rhythm > -0.62 - 0.038*f.skill
-		block = not go and distance<3.3 and target.cd < 0.24 and rhythm < -0.5
-		if target.charge > 0 and f.skill>=6 and rhythm>0.35:
+		go = distance < ATTACK_RANGE+0.2 and rhythm > [-0.35,-0.58,-0.72][level] - 0.028*f.skill
+		block = not go and distance<3.3 and target.cd < 0.24 and rhythm < -0.6 and level>0
+		if target.charge>0 and distance<3.7 and level>0 and rhythm>(0.92 if level==1 else 0.27):
 			block = true
 	if f.p.length()>s.radius-1.15:
 		toward = (-f.p.normalized()+toward*0.33).normalized()
-	return {"dir":toward, "a":go, "b":block}
+	f.plan={"dir":toward, "a":go, "b":block}
+	return f.plan
 
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.t += dt
@@ -108,7 +114,9 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				f.charge = WINDUP
 				f.cd = SWING
 				f.safe = 0.0
-				f.v += f.face*5.6
+				# A short, readable lunge. Running in should not sail through
+				# a stationary target while the briefcase is winding up.
+				f.v = f.v*0.34+f.face*3.25
 			else:
 				var desired = dir*SPEED*(0.34 if f.guard > 0 else 1.0)
 				f.v = f.v.move_toward(desired,52.0*dt)

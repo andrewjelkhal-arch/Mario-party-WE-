@@ -19,7 +19,7 @@ var previous_deck = -1
 var orientations=[]
 var venues={}
 
-func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false) -> void:
+func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false, skill: int=C.NORMAL) -> void:
 	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
 	assert(practice>=-1 and practice<C.TITLES.size())
 	rng.seed = seed_value
@@ -33,7 +33,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	last_finale = -1
 	previous_deck = -1
 	s = B.book(count,duo,cast)
-	s.merge({"epoch":0,"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
+	s.merge({"epoch":0,"skill":clampi(skill,0,C.DIFFICULTY.size()-1),"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
 		"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
 		"contest":{},"arena":{},"settlement":{},"contract":{},"market":{},"passed":false,
@@ -389,7 +389,7 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	s.desk={}
 	var twist=finale and venues.get(game,0)%2==1
 	if finale: venues[game]=venues.get(game,0)+1
-	s.contest = {"game":game,"twist":twist,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
+	s.contest = {"game":game,"skill":s.skill,"twist":twist,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
 		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}
 	s.settlement = {}
 	s.arena = {}

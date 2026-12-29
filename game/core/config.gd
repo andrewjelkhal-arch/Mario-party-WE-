@@ -73,6 +73,15 @@ const LONG_NOTICE = 3.5
 const BRIEF_SECONDS = 5.0
 const COUNTDOWN = 3.0
 const RESULTS_SECONDS = 6.5
+# Bot decision intervals (60 Hz ticks) and skill bands. These affect CPU
+# choices only. A human's stats never depend on placement or the score.
+const DIFFICULTY = ["Casual","Regular","Expert"]
+const NORMAL = 1
+const ROOF_REACTION = [18,14,6]
+const MINE_REACTION = [14,12,4]
+const DRIVING_REACTION = [14,8,4]
+const DRIVER_BASE = [0.819,0.919,0.952]
+const DRIVER_SPREAD = [0.011,0.006,0.0016]
 const BOT_TIME = 0.85
 const BOT_BUY = 0.91
 const BOT_CHALLENGE = 0.60

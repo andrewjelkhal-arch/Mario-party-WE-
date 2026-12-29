@@ -32,7 +32,7 @@ func _initialize() -> void:
 	var port=randi_range(32000,56000)
 	var origin="http://127.0.0.1:"+str(port)
 	check(hub.listen(port)==OK,"listen on loopback")
-	check(boss.web(origin,"",2,[8,true,4,-1]),"create")
+	check(boss.web(origin,"",2,[8,true,4,-1,2]),"create")
 	check(other.web(origin,"",1,[3,false,12,2]),"create second")
 	step(90)
 	if not boss.connected or not other.connected:
@@ -60,6 +60,7 @@ func _initialize() -> void:
 	friend._send(1,["swap",0,friend.lobby_version,1,3])
 	step(22)
 	check(boss.seats==[0,1],"only a host can move another player")
+	check(boss.lobby.skill==2 and spectator.lobby.skill==2,"bot difficulty shared")
 	check(boss.swap_seats(1,3,boss.lobby_version),"organizer requests a team swap")
 	step(22)
 	check(friend.seats==[2,1,4,5] and boss.seats==[0,3],"swap device seats in a full hosted room")

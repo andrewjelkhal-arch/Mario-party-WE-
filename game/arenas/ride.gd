@@ -64,11 +64,25 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 		"props":props,"pads":boosters,"shots":[],"seed":seed_value,"event":{},"swap":false}
 
 static func _drive_ai(s: Dictionary, a: Dictionary) -> Dictionary:
-	var lane = 1.45*sin(s.t*1.57+a.side*3.64)+0.12
-	var ahead = a.theta+0.30
+	var level=s.get("difficulty",C.NORMAL)
+	var frame=roundi(s.t/C.TICK)
+	if frame<a.get("think_at",0):
+		return a.plan
+	a.think_at=frame+C.DRIVING_REACTION[level]+(a.personality%3)-1
+	var drift=sin(s.t*1.57+a.side*3.64)
+	var lane = [1.52,1.13,0.58][level]*drift+[0.18,-0.34,-0.93][level]
+	var ahead = a.theta+[0.49,0.39,0.31][level]
 	var target = point(ahead,lane)
 	var dir = a.p.direction_to(target)
-	return {"dir":dir,"a":fmod(s.t+a.side*0.79,6.35)<0.3,"b":false}
+	var pulse=false
+	if level>0 and a.pcd<=0:
+		for rival in s.cars:
+			if rival.side!=a.side and rival.safe<=0 and rival.p.distance_to(a.p)<[0,2.45,3.02][level]:
+				pulse=true
+				break
+	var period=[6.35,5.32,4.46][level]
+	a.plan={"dir":dir,"a":fmod(s.t+a.side*0.79,period)<0.32,"b":pulse}
+	return a.plan
 
 static func _aim(s: Dictionary, a: Dictionary) -> Vector2:
 	var closest = 7.75
@@ -147,7 +161,8 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			if not active:
 				speed *= 0.58
 			if not moves.has(c.driver):
-				speed *= 0.77+0.012*c.personality
+				var level=s.get("difficulty",C.NORMAL)
+				speed *= C.DRIVER_BASE[level]+C.DRIVER_SPREAD[level]*c.personality
 			c.v = c.v.lerp(c.f*speed,dt*8.6)
 		c.p += c.v*dt
 		for pad in s.pads:

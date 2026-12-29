@@ -47,6 +47,11 @@ static func hp_for(code: int) -> int:
 	return 2 if code==7 else code
 
 static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
+	var level=s.get("difficulty",C.NORMAL)
+	var frame=roundi(s.t/C.TICK)
+	if frame<a.get("think_at",0):
+		return a.plan
+	a.think_at=frame+C.MINE_REACTION[level]+(a.pace%3)-1
 	var n = mini(ROWS-1,floori(a.z))
 	var target = a.lane
 	var best = 100.0
@@ -56,18 +61,19 @@ static func ai(s: Dictionary, i: int, a: Dictionary) -> Dictionary:
 	for lane in 3:
 		var hp = a.hp[lane] if a.rock>=0 else hp_for(s.rows[n*3+lane])
 		var rate = hp+absf(lane-a.x)*0.72
-		rate += sin(n*5.67+i*3.777+lane*2.8)*(1.38-float(a.pace)*0.076)
+		rate += sin(n*5.67+i*3.777+lane*2.8)*([1.92,1.42,0.87][level]-float(a.pace)*0.062)
 		if lane == s.alarm:
 			rate += 5.0
 		if rate < best:
 			best = rate
 			target = lane
-			costly = hp>=3
-	if a.rock<0 and a.pace<5 and s.alarm<0:
+			costly = hp>=(2 if level==2 or (level==1 and a.pace>=9) else 3)
+	if a.rock<0 and a.pace<[12,10,0][level] and s.alarm<0:
 		target = a.lane
-	return {"dir":Vector2(signi(target-a.lane),0),
-		"a":sin(s.t*3.1+i) > -0.67-a.pace*0.024,
+	a.plan={"dir":Vector2(signi(target-a.lane),0),
+		"a":sin(s.t*3.1+i) > [-0.54,-0.64,-0.94][level]-a.pace*0.024,
 		"b":costly and a.rock>=0 and a.blasts>0 and target==a.lane}
+	return a.plan
 
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	var old_time: float = s.t

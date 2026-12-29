@@ -5,7 +5,7 @@ const LOT=2
 const TRAINING_SEED=99403
 
 func teach() -> void:
-	start(4,false,C.ROUNDS,TRAINING_SEED)
+	start(4,false,C.ROUNDS,TRAINING_SEED,[],-1,false,0)
 	s.lesson=true
 	s.lesson_role=""
 	s.lesson_paid=false

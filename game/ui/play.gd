@@ -96,7 +96,7 @@ func lobby() -> void:
 		text("P"+str(j+1),right+21,cy-1,58,21,BLACK,BOLD,M)
 		avatar(p.face,j,Vector2(right+130,cy),30 if taller else 24)
 		text(C.CAST[p.face],right+179,cy-1,170,27,WHITE,BOLD)
-		var loc="Available" if online else C.ROLES[p.face]
+		var loc="Open seat" if online else C.ROLES[p.face]
 		if p.group!=0:
 			loc="Remote" if p.online else "Rejoining…"
 		if mine:
@@ -108,7 +108,8 @@ func lobby() -> void:
 			knob("cast%d-"%j,right+697,cy,-1)
 			knob("cast%d+"%j,right+788,cy,1)
 		else:
-			text("CPU" if p.group==0 else "HOST" if p.group==1 else "GUEST",right+689,cy,115,18,SILVER,BOLD,M)
+			var kind=C.DIFFICULTY[l.skill]+" bot" if p.group==0 else "Host" if p.group==1 else "Guest"
+			text(kind.to_upper(),right+662,cy,157,18,SILVER,BOLD,M)
 	if n<=4:
 		var top=186+h*n+25
 		var copy="Open seats automatically fill with bots. Friends can join until you start." if online else "Your local players use the controls chosen in setup. Everyone else is a bot."
