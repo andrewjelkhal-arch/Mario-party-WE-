@@ -286,6 +286,54 @@ func _wave_warning(s: Dictionary,local: Array) -> void:
 	text(hint,1095,49,375,23,tint,BOLD,M)
 	valuebar(Rect2(1103,72,359,6),1.0-eta/Roof.RETURN_TIME,tint)
 
+func _fighter(s: Dictionary,i: int) -> String:
+	return "Temp" if s.contest.proxy==i else s.seats[i].name
+
+func _roof_news(s: Dictionary,local: Array) -> void:
+	var a=s.arena
+	var falls=[]
+	for i in a.actors:
+		if a.actors[i].out>0:falls.append(i)
+	falls.sort_custom(func(i,j):
+		var ours=i in local or a.actors[i].hit_by in local
+		var theirs=j in local or a.actors[j].hit_by in local
+		if falls.size()>3 and ours!=theirs:return ours
+		return a.actors[i].out>a.actors[j].out)
+	var next=106
+	for i in falls.slice(0,3):
+		var part=a.actors[i]
+		var hit=part.hit_by
+		var x=1220
+		var accent=pc(hit) if hit>=0 else HOT
+		panel(Rect2(x,next,347,61),NAVY,12,2,accent)
+		var y=next+30
+		if hit>=0:
+			avatar(s.seats[hit].face,hit,Vector2(x+30,y),19)
+			text(_fighter(s,hit),x+55,y-1,91,21,accent,BOLD)
+			var reward="KO" if a.special else "KO  +%d"%Roof.KO
+			banner(reward,x+149,y,94,GOLD,BLACK,19)
+			text(_fighter(s,i),x+251,y-1,86,20,SILVER,BOLD)
+		else:
+			avatar(s.seats[i].face,i,Vector2(x+30,y),19)
+			text(_fighter(s,i),x+55,y-1,107,21,pc(i),BOLD)
+			banner("FELL" if a.special else "FELL   -%d"%Roof.FALL,x+199,y,129,HOT)
+		next+=70
+	if a.event.is_empty() or a.t-a.event.t>0.79 or a.event.type in ["hit","fall"] or falls.size()>=3:return
+	var e=a.event
+	var call={"wave":"SHOCKWAVE!","counter":"COUNTER!","rescue":"SAVED!","vault":"SLAMMED!","brace":"BLOCKED!"}.get(e.type,"")
+	var i=e.j if e.j>=0 else e.i
+	if e.type=="wave" and e.get("blocked",-1) in a.actors:
+		i=e.blocked
+		call="WAVE BLOCKED!"
+	if call.is_empty():return
+	if falls.size()>0:
+		panel(Rect2(1243,next,324,61),NAVY,12,2,pc(i))
+		text(call,1255,next+30,169,23,WHITE,BOLD)
+		text(_fighter(s,i),1430,next+30,120,23,pc(i),BOLD,R)
+	else:
+		banner(call,1273,150,281,pc(i),BLACK,26)
+		text(_fighter(s,i),1290,202,254,29,WHITE,BOLD,M,5)
+
 func roof(s: Dictionary) -> void:
 	var a=s.arena
 	var stats=Arena.standings(a)
@@ -312,29 +360,23 @@ func roof(s: Dictionary) -> void:
 		var y=104+k*57
 		var x=21
 		var place=stats.rank[idx]
-		panel(Rect2(x,y,218,50),NAVY,13,2,pc(i) if place==1 else STROKE)
-		text(str(place),x+8,y+23,25,19,GOLD if place==1 else SILVER,BOLD,M)
 		var pair=s.contest.sides[idx]
+		var ours=pair.any(func(j):return j in local)
+		var edge=pc(i) if ours else GOLD if place==1 else STROKE
+		panel(Rect2(x,y,281,50),TILE if ours else NAVY,13,3 if ours else 2,edge)
+		text(str(place),x+6,y+23,25,21,GOLD if place==1 else SILVER,BOLD,M)
 		for j in pair.size():
 			var f=pair[j]
-			avatar(s.seats[f].face,f,Vector2(x+56+38*j,y+24),18)
+			avatar(s.seats[f].face,f,Vector2(x+55+40*j,y+24),18)
 		if pair.size()==1:
-			text("Temp" if s.contest.proxy==i else s.seats[i].name,x+83,y+23,67,17,pc(i),BOLD)
+			var chip=Rect2(x+80,y+10,38,29)
+			panel(chip,pc(i) if ours else BLACK,7)
+			text("P"+str(1+i),x+82,y+23,34,18,BLACK if ours else pc(i),BOLD,M)
+			text(_fighter(s,i),x+124,y+23,89,20,WHITE if ours else pc(i),BOLD)
 		else:
-			text("T"+str(1+idx),x+121,y+23,27,17,pc(i),BOLD)
-		text(amount(stats.points[idx]),x+150,y+23,58,22,WHITE,BOLD,R)
-	if not a.event.is_empty():
-		var e=a.event
-		if a.t-e.t<0.79 and e.type!="hit":
-			var call="SHOCKWAVE!" if e.type=="wave" else "COUNTER!" if e.type=="counter" else "SAVED!" if e.type=="rescue" else "KNOCKOUT!" if e.j>=0 else "OUT!"
-			if e.type=="vault": call="SLAMMED!"
-			if e.type=="brace": call="BLOCKED!"
-			var i=e.j if e.j>=0 else e.i
-			if e.type=="wave" and e.get("blocked",-1) in a.actors:
-				i=e.blocked
-				call="WAVE BLOCKED!"
-			banner(call,1273,150,281,pc(i),BLACK,26)
-			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)
+			text("P%d + P%d"%[i+1,pair[1]+1],x+121,y+23,91,20,WHITE if ours else pc(i),BOLD)
+		text(amount(stats.points[idx]),x+215,y+23,56,23,WHITE,BOLD,R)
+	_roof_news(s,local)
 	var swing=Roof.swing(a) if a.get("twist",false) else {}
 	var wind_eta=Roof.WIND_START-fmod(a.t,Roof.WIND_PERIOD)
 	var forecast=swing.is_empty() and wind_eta<=Roof.WIND_WARNING and wind_eta<a.duration-a.t
@@ -360,6 +402,9 @@ func roof(s: Dictionary) -> void:
 			panel(Rect2(left,814,span-10,71),NAVY,11,2,pc(i))
 			banner("P"+str(i+1),left+13,848,55,pc(i))
 			var label="Back in %.1fs"%wait if f.out>0 else "Rescue    /    %.1fs"%wait
+			if f.out>0:
+				var source="KO by "+_fighter(s,f.hit_by) if f.hit_by>=0 else "Fell" if a.special else "Fell  -%d"%Roof.FALL
+				label=source+"   /   "+label
 			text(label,left+83,840,span-114,22,WHITE,BOLD,M)
 			valuebar(Rect2(left+83,863,span-114,7),1.0-wait/(Roof.FALL_TIME if f.out>0 else Roof.RETURN_TIME),pc(i))
 		else:

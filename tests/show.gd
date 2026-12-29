@@ -470,6 +470,24 @@ func setup(mode: String):
 		var idle={"dir":Vector2.ZERO,"a":false,"b":false}
 		for k in (25 if mode=="air" else 57 if mode=="impact" else 75):
 			m.tick(C.TICK,[0,1],{0:{"dir":Vector2.ZERO,"a":false,"b":k==55 and mode=="braced"},1:idle})
+	if mode in ["shields","knockouts"]:
+		m._stage("live",s.arena.duration)
+		s.arena.t=6.5
+		s.timer=s.arena.duration-6.5
+		for j in count:
+			var f=s.arena.actors[j]
+			f.p=Vector2((j%4-1.5)*2.87,(-1 if j>=4 else 1)*1.83)
+			f.face=Vector2.DOWN.rotated(j%3*0.63-0.63)
+			if mode=="shields":
+				if j%4==0:f.safe=0.73
+				if j%4==1:f.guard=0.33
+				if j%4==3:
+					f.cd=m.Arena.Roof.SWING-0.085
+					f.charge=m.Arena.Roof.WINDUP-0.085
+			elif j in [0,3,6]:
+				f.out=0.23+j*0.16
+				f.p=Vector2.LEFT.rotated(j*0.7)*10
+				f.hit_by=-1 if j==3 else (j+1)%count
 	if mode in ["countdown","live","result","finish"]:
 		m._stage("countdown",C.COUNTDOWN)
 		if mode!="countdown":

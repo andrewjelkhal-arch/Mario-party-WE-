@@ -80,6 +80,9 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		var face=S.group(root)
 		S.drum(face,Vector3(0,0.09,1.12),0.242,0.242,0.075,C.INK[i],"lit",3)
 		var shell=S.ball(root,Vector3.UP*0.892,Vector3(2.26,2.68,2.26),Color(0.51,0.98,1,0.42),"lit")
+		var coating=ShaderMaterial.new()
+		coating.shader=preload("res://view/defense.gdshader")
+		shell.material_override=coating
 		var tell=S.group(face,Vector3.UP*0.035)
 		var arc=acos(Arena.AIM_DOT)
 		S.sector(tell,Vector3.ZERO,0.82,Arena.ATTACK_RANGE,arc,Color(1,0.48,0.088,0.32))
@@ -258,6 +261,12 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.circle.visible=not out and not deploying
 		n.shadow.visible=n.circle.visible
 		n.shield.visible=grounded and (f.guard>0 or (f.safe>0 and f.stun<=0))
+		if n.shield.visible:
+			var coating=n.shield.material_override
+			var parry=f.guard>0
+			coating.set_shader_parameter("counter",parry)
+			var remaining=f.guard/Arena.GUARD if parry else f.safe/Arena.RESPAWN_SHIELD
+			coating.set_shader_parameter("remaining",1.0 if reduced else remaining)
 		n.tell.visible=grounded and f.charge>0 and f.stun<=0
 		if n.tell.visible:
 			n.sweep.visible=not reduced
