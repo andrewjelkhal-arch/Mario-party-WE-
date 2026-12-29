@@ -35,7 +35,8 @@ const origin=option('--origin',local)
 if(origin!==local && (!origin.startsWith('https://') || new URL(origin).origin!==origin || bind!==loopback))
   throw Error('The reverse-proxy origin must be a bare HTTPS origin with a loopback backend.')
 const authority=new URL(origin).host
-const dir=option('--web',join(root,'build','Web'))
+const bundled=existsSync(join(root,'server','Web','index.html'))
+const dir=option('--web',bundled?join(root,'server','Web'):join(root,'build','Web'))
 const names=['index.html','index.js','index.wasm','index.pck','index.icon.png','index.apple-touch-icon.png','index.png',
   'index.audio.position.worklet.js','index.audio.worklet.js']
 const types={'.wasm':'application/wasm','.js':'text/javascript; charset=UTF-8','.html':'text/html; charset=UTF-8','.png':'image/png','.pck':'application/octet-stream'}
@@ -53,7 +54,8 @@ for(const name of names) {
 const windows=process.platform==='win32'
 const desktop=process.platform==='darwin'?'Mac/Capitalist Party.app/Contents/MacOS/Capitalist Party':
   windows?'Windows/Capitalist Party.exe':'Linux/Capitalist Party.x86_64'
-const executable=option('--game',args.includes('--source')?'':join(root,'build',desktop))
+const native=bundled?join(root,desktop.slice(desktop.indexOf('/')+1)):join(root,'build',desktop)
+const executable=option('--game',args.includes('--source')?'':native)
 let game=executable, prefix=[]
 if (!game||!existsSync(game)) {
   if(!existsSync(join(root,'game','project.godot'))) throw Error('Keep the matching desktop build beside the server or use --game.')
@@ -122,10 +124,18 @@ http.on('error',err=>{console.error(err.message);finish(1)})
 service.once('exit',()=>{if(!stopped){console.error('The local room service exited.');finish(1)}})
 service.once('error',err=>{console.error(err.message);finish(1)})
 service.stderr.pipe(process.stderr)
-let output=''
-service.stdout.on('data',chunk=>{
-  output=(output+chunk.toString()).slice(-1024)
-  if(stopped||started||!output.includes('Private party service ready'))return
+// Export templates may fully buffer stdout when they have no terminal.
+// Confirm that the service is accepting connections before opening the page.
+service.stdout.resume()
+function checkReady() {
+  if(stopped||started)return
+  const test=connect(internalPort,loopback)
+  test.setTimeout(1000,()=>test.destroy(new Error('Readiness timeout')))
+  test.once('error',()=>{if(!stopped&&!started)setTimeout(checkReady,150)})
+  test.once('connect',()=>{test.end();startWeb()})
+}
+function startWeb() {
+  if(stopped||started)return
   started=true
   http.listen(port,bind,()=>{
     console.log('Play Capitalist Party at '+origin+'/')
@@ -137,7 +147,8 @@ service.stdout.on('data',chunk=>{
       spawn(cmd,params,{stdio:'ignore',detached:true}).on('error',()=>console.log('Open the link above to play.')).unref()
     }
   })
-})
+}
+checkReady()
 setTimeout(()=>{if(!started&&!stopped){console.error('The room service did not start in time.');finish(1)}},30000).unref()
 for(const sig of ['SIGINT','SIGTERM','SIGHUP'])process.once(sig,()=>finish(0))
 process.once('exit',()=>{if(service.exitCode===null&&!service.killed)service.kill()})

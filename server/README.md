@@ -15,13 +15,21 @@ The launcher needs Node.js 22 or newer and the matching native executable. Guest
 
 ## Run from source or a bundled playtest
 
+For a packaged build, extract the entire folder, open a terminal in the folder containing the game and run
+
+```sh
+node server/start.mjs --launch
+```
+
+Keep the executable next to the server folder. The static files live in `server/Web`. On Linux, if extraction dropped the executable bit, restore it with `chmod +x "Capitalist Party.x86_64"`.
+
 From the project root after exporting **Browser**, run
 
 ```sh
 node server/start.mjs --source --port 8787
 ```
 
-The source option uses Godot from `tools/godot.sh` or `GODOT_BIN`. A bundled version uses the matching desktop game at `build/Mac`, `build/Windows` or `build/Linux`, plus the static files under `build/Web`. Supply paths explicitly with `--game` and `--web`. The default listener is `127.0.0.1`. Use `--list` to find eligible addresses, then supply the intended address with `--bind`. Add `--launch` to open your browser. Each game uses a WebSocket on the same host and port as the page.
+The source option uses Godot from `tools/godot.sh` or `GODOT_BIN`. Without that option, a development checkout prefers an exported game at `build/Mac`, `build/Windows` or `build/Linux`, plus the static files under `build/Web`. Supply paths explicitly with `--game` and `--web`. The default listener is `127.0.0.1`. Use `--list` to find eligible addresses, then supply the intended address with `--bind`. Add `--launch` to open your browser. Each game uses a WebSocket on the same host and port as the page.
 
 For an existing, access-controlled HTTPS service, set `--origin` to its full HTTPS origin without a trailing slash. The launcher then binds only to loopback. An existing reverse proxy must preserve the original Host and forward upgrades at `/room` to that same port. Use dedicated access controls for that network. The launcher has no account system, billing, directory or persistence. No internet deployment or relay is included. Direct LAN play sends traffic in the clear. Use only with people and networks you trust.
 

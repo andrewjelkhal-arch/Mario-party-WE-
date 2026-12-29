@@ -49,6 +49,8 @@ func run(app) -> void:
 		elif app.room.state.winner<0 or not app.room.state.bets.is_empty():
 			failure="End-of-match settlement failed."
 		else:
+			if "--verify-movie" in OS.get_cmdline_user_args() and not OS.has_feature("web"):
+				await movie(app)
 			app.activate("again")
 			await draw(app)
 			if app.page!="lobby":
@@ -62,3 +64,33 @@ func run(app) -> void:
 func draw(app) -> void:
 	await app.get_tree().process_frame
 	await app.get_tree().process_frame
+
+# Optional native smoke test. This invokes the same signed application that
+# will open when a player chooses Export AVI. Remove only our own new file.
+func movie(app) -> void:
+	if app.reel.collection.is_empty():
+		failure="The release did not record a highlight."
+		return
+	app.activate("moments")
+	await draw(app)
+	if app.modal!="reel":
+		failure="Could not open highlight."
+		return
+	app.activate("export_clip")
+	var start=Time.get_ticks_msec()
+	while app.exporter.pid>=0 and Time.get_ticks_msec()-start<90000:
+		await app.get_tree().process_frame
+	var path=app.exporter.last_video
+	if path=="" or app.exporter.pid>=0 or not FileAccess.file_exists(path):
+		failure="Highlight export did not finish. "+app.message
+	else:
+		var file=FileAccess.open(path,FileAccess.READ)
+		var header=file.get_buffer(12)
+		if file.get_length()<102400 or header.slice(0,4).get_string_from_ascii()!="RIFF" or header.slice(8,12).get_string_from_ascii()!="AVI ":
+			failure="Incomplete movie header."
+		else:
+			print("PASS release movie / ",file.get_length()," bytes")
+		file.close()
+		if DirAccess.remove_absolute(path)!=OK:
+			failure="Could not clean up the temporary movie."
+	app._close_reel()
