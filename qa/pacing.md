@@ -21,16 +21,16 @@ Each row after the bot baseline substitutes a fixed number of seconds to roll, m
 | 4 Duos | 3 / 6 / 8 | 40 | 27:39 | 30:26 | 30:49 | 0 |
 | 4 Duos | 4 / 7 / 10 | 40 | 29:39 | 32:37 | 33:01 | 0 |
 | 4 Duos | Auto / 7 / 10 | 40 | 27:27 | 30:25 | 30:49 | 0 |
-| 8 FFA | Bot clocks | 40 | 30:50 | 31:48 | 31:52 | 0 |
-| 8 FFA | 2 / 5 / 7 | 40 | 40:24 | 41:40 | 41:51 | 0 |
-| 8 FFA | 3 / 6 / 8 | 40 | 43:48 | 45:12 | 45:21 | 6 |
-| 8 FFA | 4 / 7 / 10 | 40 | 47:22 | 48:54 | 49:03 | 37 |
-| 8 FFA | Auto / 7 / 10 | 40 | 43:11 | 44:46 | 44:51 | 0 |
-| 8 Duos | Bot clocks | 40 | 30:31 | 31:43 | 31:56 | 0 |
-| 8 Duos | 2 / 5 / 7 | 40 | 39:48 | 41:10 | 41:31 | 0 |
-| 8 Duos | 3 / 6 / 8 | 40 | 43:10 | 44:32 | 45:03 | 1 |
-| 8 Duos | 4 / 7 / 10 | 40 | 46:47 | 48:18 | 48:52 | 36 |
-| 8 Duos | Auto / 7 / 10 | 40 | 42:22 | 43:51 | 44:25 | 0 |
+| 8 FFA | Bot clocks | 40 | 29:39 | 30:34 | 30:41 | 0 |
+| 8 FFA | 2 / 5 / 7 | 40 | 39:13 | 40:26 | 40:40 | 0 |
+| 8 FFA | 3 / 6 / 8 | 40 | 42:36 | 43:58 | 44:10 | 0 |
+| 8 FFA | 4 / 7 / 10 | 40 | 46:11 | 47:40 | 47:52 | 34 |
+| 8 FFA | Auto / 7 / 10 | 40 | 41:59 | 43:32 | 43:40 | 0 |
+| 8 Duos | Bot clocks | 40 | 29:25 | 30:36 | 30:46 | 0 |
+| 8 Duos | 2 / 5 / 7 | 40 | 38:42 | 40:06 | 40:25 | 0 |
+| 8 Duos | 3 / 6 / 8 | 40 | 42:04 | 43:28 | 43:57 | 0 |
+| 8 Duos | 4 / 7 / 10 | 40 | 45:41 | 47:08 | 47:46 | 30 |
+| 8 Duos | Auto / 7 / 10 | 40 | 41:16 | 42:44 | 43:19 | 0 |
 
 The upper tail matters more than the mean for an eight-person stream. Track the actual wall clock from launch to the standings in five real sessions. Log a pause separately. Ask observers to write down long waits before suggesting changes.
 
