@@ -70,6 +70,9 @@ func refresh(s: Dictionary,i: int,deliberate: bool=false) -> void:
 		pending.erase(i)
 		passing.erase(i)
 		return
+	# The partner's change may reach us ahead of our own receipt. Preserve
+	# the submitted amount on screen until we know what the host accepted.
+	if locked(i):return
 	var before=amounts[i]
 	var arr=values(s,i)
 	if arr.is_empty():
@@ -103,7 +106,7 @@ func can_change(s: Dictionary,i: int) -> bool:
 	return side_market or B.side_of(s.contest.sides,i)<0
 
 func locked(i: int) -> bool:
-	return pending.get(i,0)>Time.get_ticks_msec()
+	return pending.get(i,{}).get("sending",false)
 
 func bid(room,i: int,button: int) -> bool:
 	var s=room.state
@@ -111,7 +114,7 @@ func bid(room,i: int,button: int) -> bool:
 	if button in [4,5]:
 		var value=amounts[i] if button==4 else 0
 		if room.choose(i,s.epoch,"bid",0,value):
-			pending[i]=Time.get_ticks_msec()+550
+			pending[i]=room.submissions.get(i,{})
 			passing[i]=button==5
 			return true
 		return false
@@ -158,7 +161,7 @@ func act(room,i: int,button: int) -> bool:
 			var success=room.choose(i,s.epoch,command,picks[i] if place else -1,amounts[i] if place else 0)
 			if success:
 				passing[i]=not place
-				pending[i]=Time.get_ticks_msec()+550
+				pending[i]=room.submissions.get(i,{})
 			return success
 		_:
 			return false

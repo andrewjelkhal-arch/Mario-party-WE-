@@ -67,6 +67,35 @@ var sequence = {}
 var input_stream=preload("res://network/input_stream.gd").new()
 var last_updates = {}
 var sent_reliable = 0
+# A pending receipt belongs to one local seat and one decision window.
+# The ticket UI also holds that receipt until the authority replies.
+var submissions={}
+const ACCEPTED=0
+const CLOSED=1
+const REFUSED=2
+
+func _clear_submissions() -> void:
+	for request in submissions.values():request.sending=false
+	submissions.clear()
+
+func waiting(i: int) -> bool:
+	return submissions.has(i) and submissions[i].epoch==state.get("epoch")
+
+func _receive_decision(i: int, epoch: int, result: int) -> void:
+	if i not in seats or not submissions.has(i) or submissions[i].epoch!=epoch:return
+	var pending=submissions[i]
+	pending.sending=false
+	submissions.erase(i)
+	if result==ACCEPTED:return
+	var subject="P%d   •   "%(i+1)
+	if result==CLOSED:
+		table.notice=subject+"Time ran out before your choice arrived."
+	elif pending.command in ["bet","borrow","prop"]:
+		table.notice=subject+"No stake placed. Check the wallet and try again."
+	elif pending.command=="bid":
+		table.notice=subject+"Bid declined. Check your limit."
+	else:
+		table.notice=subject+"That choice is no longer available."
 
 func _dispose_peer() -> void:
 	if peer:
@@ -90,6 +119,7 @@ func stop() -> void:
 		if peer is ENetMultiplayerPeer:
 			peer.host.flush()
 	_dispose_peer()
+	_clear_submissions()
 	mode="off"
 	deliver=Callable()
 	host_report=null
@@ -528,9 +558,14 @@ func _host_packet(id: int,p: Array) -> void:
 							_send(host_id,["flagged",p[2]])
 		"choice":
 			if game and p.size()==7 and p[1] is int and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
+				var verdict=CLOSED if p[3]!=state.epoch else REFUSED
 				if game.decide(p[2],p[3],p[4],p[5],p[6]):
+					verdict=ACCEPTED
 					if p[4]=="call": _crowd()
 					else: _full_state()
+				# Same ordered channel as the updated board or call. Never
+				# broadcast a private offer or the reason it was rejected.
+				_send(id,["decision",game_number,p[2],p[3],verdict])
 		"keys":
 			if not game or p.size()!=5 or not p[1] is int or not p[2] is int or p[1]!=game_number or p[2]!=state.epoch or state.phase!="live" or not p[3] is int or not p[4] is Array:
 				return
@@ -559,9 +594,13 @@ func _client_packet(p: Array) -> void:
 			if manages() and p.size()==2 and p[1] is int and p[1]>=0 and p[1]<lobby.get("count",0):
 				table.reports[p[1]]=[]
 				table.notice="A guest flagged P%d. See Players in the room menu."%(p[1]+1)
+		"decision":
+			if connected and p.size()==5 and p[1]==game_number and p[2] is int and p[3] is int and p[4] in [ACCEPTED,CLOSED,REFUSED]:
+				_receive_decision(p[2],p[3],p[4])
 		"welcome":
 			if p.size()!=4 or not p[1] is int or not p[2] is Array or not p[3] is String:
 				return
+			_clear_submissions()
 			input_stream.reset()
 			group=p[1]
 			seats=p[2]
@@ -602,6 +641,7 @@ func _client_packet(p: Array) -> void:
 		"reset":
 			if not connected or p.size()!=2 or not p[1] is int or p[1]<game_number:
 				return
+			_clear_submissions()
 			state={}
 			download_book={}
 			table.clear()
@@ -617,6 +657,7 @@ func _client_packet(p: Array) -> void:
 				return
 			var same_stage=game_number==p[1] and not state.is_empty() and state.epoch==p[3].epoch
 			if game_number!=p[1]:
+				_clear_submissions()
 				download_book={}
 				table.clear()
 			game_number=p[1]
@@ -925,6 +966,8 @@ func choose(i: int,epoch: int,command: String,option: int=0,amount: int=0) -> bo
 			if command=="call": _crowd()
 			else: _full_state()
 		return accepted
+	if epoch!=state.epoch or waiting(i):return false
+	submissions[i]={"epoch":epoch,"command":command,"sending":true}
 	_send(1,["choice",game_number,i,epoch,command,option,amount])
 	return true
 

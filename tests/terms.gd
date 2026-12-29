@@ -16,6 +16,7 @@ func check(ok: bool,what: String) -> void:
 
 func _initialize() -> void:
 	tickets()
+	remote_tickets()
 	accounting()
 	tied_tables()
 	dead_heats()
@@ -241,3 +242,74 @@ func report_wait() -> void:
 	report.observe(room,true)
 	check(report.book.longest_gap_s==22 and report.book.round_times==[30.0],"count each opportunity without duplicating time")
 	room.stop()
+
+class Mailbox extends Room:
+	var queue=[]
+	func _transmit(_id: int,data: PackedByteArray,_realtime: bool) -> void:
+		if mode=="host":
+			data=data.slice(4).decompress(data.decode_u32(0),FileAccess.COMPRESSION_ZSTD)
+		queue.append(bytes_to_var(data))
+
+func remote_tickets() -> void:
+	var host=Mailbox.new()
+	var guest=Mailbox.new()
+	var orders=Orders.new()
+	host.open(4,2,true,C.QUICK,-1)
+	host.launch(284)
+	host.mode="host"
+	host.owners[16]=2
+	for i in [2,3]:
+		host.lobby.players[i].online=true
+		host.lobby.players[i].slot=i-2
+		host.lobby.players[i].group=2
+	guest.mode="client"
+	guest._client_packet(["welcome",2,[2,3],"test"])
+	guest._client_packet(["lobby",host.lobby.duplicate(true),1])
+	var wallet=B.account(host.state,2)
+	wallet.cash=180
+	host.game._prepare(0,[[0,1],[2,3]],true,-1,-1,[],0,0)
+	host._full_state()
+	guest._client_packet(host.queue.pop_front())
+	var epoch=guest.state.epoch
+	orders.reset(guest.state,guest.seats)
+	check(orders.act(guest,2,4) and orders.act(guest,3,4),"both submit from the unchanged device view")
+	check(orders.locked(2) and orders.locked(3),"lock is per seat")
+	check(not guest.choose(2,epoch,"bet",0,0) and not orders.act(guest,2,5) and guest.queue.size()==2,"duplicate clicks blocked")
+	for j in 2:host._host_packet(16,guest.queue.pop_front())
+	check(wallet.cash==150 and host.state.bets.size()==1,"only one order fits")
+	check(host.queue.size()==3,"public state and two private decisions")
+	guest._client_packet(host.queue.pop_front())
+	for i in [2,3]:orders.refresh(guest.state,i)
+	check(orders.chosen(guest.state,2) and orders.amounts[3]==30 and orders.locked(3),"retain submitted amount during delay")
+	guest._client_packet(host.queue.pop_front())
+	check(not guest.waiting(2) and guest.waiting(3),"first reply cannot clear second order")
+	guest._client_packet(["decision",guest.game_number,3,epoch-1,Room.REFUSED])
+	check(orders.locked(3) and guest.table.notice=="","ignore an older rejection")
+	guest._client_packet(host.queue.pop_front())
+	check(not orders.locked(3) and guest.table.notice.contains("P4"),"clear just the refused ticket with feedback")
+	orders.refresh(guest.state,3)
+	check(orders.amounts[3]==15 and orders.review.has(3),"revised terms")
+	check(orders.act(guest,3,4) and guest.queue.is_empty(),"review cannot send a resized wager")
+	check(orders.act(guest,3,4) and guest.queue.size()==1,"confirmed at 15")
+	host._host_packet(16,guest.queue.pop_front())
+	check(wallet.cash==135 and B.bet_of(host.state,3).amount==15,"confirmed wager debited exactly once")
+	while not host.queue.is_empty():guest._client_packet(host.queue.pop_front())
+	check(not orders.locked(3) and orders.chosen(guest.state,3),"authoritative result")
+	B.settle(host.state,0,[],0)
+	host.game._civic(16)
+	host._full_state()
+	guest._client_packet(host.queue.pop_front())
+	orders.reset(guest.state,guest.seats)
+	check(orders.act(guest,2,4),"forecast sent")
+	var late=guest.queue.pop_front()
+	host.game._stage("notice",1.5)
+	host._full_state()
+	host._host_packet(16,late)
+	while not host.queue.is_empty():guest._client_packet(host.queue.pop_front())
+	check(guest.table.notice.contains("Time ran out") and not guest.waiting(2),"late ticket identifies a closed window")
+	check(guest.choose(2,guest.state.epoch,"pass"),"pending link test")
+	var receipt=guest.submissions[2]
+	guest._client_packet(["welcome",2,[2,3],"test"])
+	check(not receipt.sending and guest.submissions.is_empty(),"rejoining clears local uncertainty")
+	guest.stop()
+	host.stop()

@@ -1082,8 +1082,9 @@ func _bid(s: Dictionary,i: int,x: float,w: float) -> void:
 	text(app.device_name(app.device(i),true),x+w-156,y+21,132,17,SILVER,BOLD,R)
 	if i in s.sale.ready or orders.locked(i):
 		icon("tower",Vector2(x+w/2,y+86),33,accent)
-		text("LOCKED",x+18,y+151,w-36,42,accent,BIG,M)
-		text("Waiting for the reveal",x+17,y+199,w-34,21,SILVER,BODY,M)
+		var confirmed=i in s.sale.ready
+		text("LOCKED" if confirmed else "SENDING…",x+18,y+151,w-36,42,accent,BIG,M)
+		text("Waiting for the reveal" if confirmed else "Waiting for the host",x+17,y+199,w-34,21,SILVER,BODY,M)
 		return
 	var held=Auction.holdings(s,i,lot)
 	var full=held==C.SET_SIZE-1
