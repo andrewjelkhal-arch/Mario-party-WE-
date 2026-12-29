@@ -602,8 +602,8 @@ func _world(target: int,rebuild: bool=false) -> void:
 	add_child(stage)
 	stage.reduced=prefs.motion
 	var review=modal=="reel"
+	if scene in [2,3]:stage.replay=review
 	if scene==3:
-		stage.replay=review
 		stage.local=reel.lens_seats() if review else room.seats
 		stage.low=prefs.low
 	if scene==4:

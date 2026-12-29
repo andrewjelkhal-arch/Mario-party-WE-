@@ -28,6 +28,8 @@ var playhead=0.0
 var hold=0.0
 var paused=false
 var row=0
+const Angle=preload("res://replay/angle.gd")
+var orbit=Vector2(0,Angle.NORMAL)
 var cam_target=Vector3.ZERO
 var cam_ready=false
 var wide=false
@@ -150,7 +152,8 @@ func _select(s: Dictionary) -> void:
 		elif s.practice<0:
 			var shared="Shared first prize. Stakes returned."
 			outcome=shared if outcome.is_empty() or s.settlement.deals.is_empty() else shared+"    /    "+outcome
-	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig,"tie":s.settlement.tie}
+	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig,
+		"tie":s.settlement.tie,"time":a.t,"margin":preload("res://ui/verdict.gd").reason(s)}
 	var bonus=(6 if not con.finale else 0)+minf(12,stake/28.0)
 	if con.rig>=0 and con.rig!=winner:
 		bonus+=13
@@ -217,6 +220,13 @@ func _trim(choice: Dictionary,bonus: float,manual: bool) -> Dictionary:
 	while final>first+1 and frames[final-1][0][0]>=end:
 		final-=1
 	var data=frames.slice(first,final+1)
+	# Hot states can arrive more slowly than the simulation. The marker
+	# belongs to the frame showing the action, never the preceding one.
+	choice=choice.duplicate()
+	for sample in data:
+		if sample[0][0]>=choice.moment_at-0.0001:
+			choice.moment_at=sample[0][0]
+			break
 	return {"game":current.arena.game,"manual":manual,"score":choice.score+bonus,
 		"moment":choice,"info":current,"data":data,"start":float(data[0][0][0]),"end":float(data[-1][0][0])}
 
@@ -233,6 +243,7 @@ func play(index: int) -> bool:
 	dragging=false
 	selected=posmod(index,collection.size())
 	clip=collection[selected]
+	if clip.game==0:orbit=Angle.choose(clip)
 	state=clip.info.duplicate(true)
 	playhead=clip.start
 	row=0
@@ -305,7 +316,7 @@ func direct(stage,dt: float) -> void:
 	if clip.game==2:
 		var car=a.cars[actor.side]
 		pos=car.p+car.v*0.135
-	var target=Vector3(pos.x,0.71,pos.y)
+	var target=Vector3(pos.x,Angle.LOOK,pos.y)
 	cam_target=cam_target.lerp(target,1.0-exp(-dt*9.0)) if cam_ready else target
 	cam_ready=true
 	if wide or stage.reduced:
@@ -315,7 +326,9 @@ func direct(stage,dt: float) -> void:
 		return
 	var angle=clampf((playhead-clip.start)/(clip.end-clip.start),0,1)
 	if clip.game==0:
-		var offset=Vector3(sin(angle*0.55-0.25)*13.5,9.45,13.5)
+		var yaw=orbit.x+Angle.ARC*(playhead-clip.moment.moment_at)/(clip.end-clip.start)
+		var flat=Angle.D*cos(orbit.y)
+		var offset=Vector3(sin(yaw)*flat,Angle.D*sin(orbit.y),cos(yaw)*flat)
 		stage.camera.look_at_from_position(cam_target+offset,cam_target)
 		stage.camera.fov=35.0+2.0*sin(angle*PI)
 	else:

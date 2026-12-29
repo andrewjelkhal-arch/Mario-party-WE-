@@ -8,7 +8,7 @@ const STREET=-39.5
 const BLOCKS=["a65259","77446b","8b5268","bd7568","533859","5b537c","844761"]
 const NEON=["363064","724474","273263","343979","542b65","302a53","353060"]
 
-static func build(root: Node3D,evening: bool) -> void:
+static func build(root: Node3D,evening: bool,orbit: bool=false) -> void:
 	var rng=RandomNumberGenerator.new()
 	rng.seed=5125
 	var streets=S.box(root,Vector3(0,STREET-0.06,0),Vector3(264,0.10,264),"382655")
@@ -76,6 +76,10 @@ static func build(root: Node3D,evening: bool) -> void:
 					S.box(cap,Vector3.UP*0.44,Vector3(w*0.69,0.69,l*0.66),tone)
 					S.box(cap,Vector3.UP*0.811,Vector3(w*0.74,0.105,l*0.72),accent)
 					if evening:S.box(cap,Vector3.UP*0.957,Vector3(0.10,0.396,0.133),"ff728e",0.0,"lit")
+	# The traveling replay camera also sees the streets behind the fixed
+	# seat camera. Batch their windows with the skyline, using an independent
+	# seed to keep the visible rooftops identical across the two views.
+	if orbit:_backdrop(volumes)
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	batch.use_custom_data=true
@@ -92,6 +96,28 @@ static func build(root: Node3D,evening: bool) -> void:
 	buildings.material_override=glass
 	buildings.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(buildings)
+
+static func _backdrop(volumes: Array) -> void:
+	var rng=RandomNumberGenerator.new()
+	rng.seed=86399
+	for row in range(1,11):
+		for col in range(-10,11):
+			if row<=3 and absi(col)<=6 and absi(col)>=(3 if row==1 else 4):continue
+			var p=PITCH*Vector2(col,row)
+			var d=p.length()
+			if d<11.9 or (d>46 and rng.randf()<0.52):continue
+			p+=Vector2(rng.randf_range(-0.258,0.258),rng.randf_range(-0.253,0.253))
+			var base=Vector3(rng.randf_range(2.775,4.11),rng.randf_range(17.72,29.95),rng.randf_range(2.797,4.28))
+			var color=Color(roundf(base.y*1.53),roundf(base.x*1.53),rng.randf(),rng.randf())
+			var center=Vector3(p.x,STREET+base.y*0.5,p.y)
+			volumes.append([Transform3D(Basis.from_scale(base),center),color])
+			if d>29.0:continue
+			for tier in rng.randi_range(1,3):
+				var h=rng.randf_range(0.79,1.53)
+				center.y+=(base.y+h)*0.5
+				base=Vector3(base.x*0.73,h,base.z*0.73)
+				var top=Color(2.0,roundf(2.0*base.x),color.b,color.a)
+				volumes.append([Transform3D(Basis.from_scale(base),center),top])
 
 static func flight(root: Node3D) -> Node3D:
 	var ship=S.group(root)

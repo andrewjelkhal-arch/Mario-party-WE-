@@ -24,6 +24,7 @@ var effects=Sparks.new()
 var last_event=-1.0
 var shake=0.0
 var reduced=false
+var replay=false
 var wind=Vector2.ZERO
 var impact=Vector3.ZERO
 const CAM=Vector3(0,21.6,17.4)
@@ -102,7 +103,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		papers.append(bill)
 
 func _skyline(city: Node3D) -> void:
-	preload("res://view/skyline.gd").build(city,evening)
+	preload("res://view/skyline.gd").build(city,evening,replay)
 	for side in [-1,1]:
 		var block=City.tower(city,Vector3(side*10.76,-23.35,2.42),14,"4b4570",1,3.27)
 		block.rotation.y=0.29*side

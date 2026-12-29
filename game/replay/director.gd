@@ -52,6 +52,23 @@ func resume(at: float) -> void:
 	previous.clear()
 	recent={}
 
+# The teammate with the highest running score can be below the roof
+# while a partner puts them into the lead. Follow the active scorer.
+func _action(a: Dictionary,stats: Dictionary,side: int) -> int:
+	if a.game==2:return representative(a,stats,side)
+	var hero=-1
+	var gain=-INF
+	for i in stats.order:
+		var actor=a.actors[i]
+		if actor.side!=side:continue
+		if a.game==0 and actor.out>0:continue
+		var value=actor.score if a.game==0 else actor.gold
+		var delta=value-previous.get(i,value)
+		if delta>gain:
+			hero=i
+			gain=delta
+	return hero
+
 func sample(a: Dictionary,local: Array) -> void:
 	if start<0:start=a.t
 	_impact(a,local)
@@ -60,10 +77,13 @@ func sample(a: Dictionary,local: Array) -> void:
 	var stats=Arena.standings(a)
 	var top=stats.sides[0] if stats.winners.size()==1 else -1
 	if top>=0 and lead>=0 and top!=lead and a.t-start>=1.1:
-		var focus=representative(a,stats,top)
-		changes[top]=shot(a.t,"lead",focus,representative(a,stats,lead),33.0)
+		var focus=_action(a,stats,top)
+		if focus>=0:changes[top]=shot(a.t,"lead",focus,representative(a,stats,lead),33.0)
 	if top>=0:lead=top
-	if not special:return
+	if not special:
+		if a.game==0:
+			for i in stats.order:previous[i]=a.actors[i].score
+		return
 	for i in stats.order:
 		var actor=a.actors[i]
 		var side=actor.side

@@ -4,6 +4,7 @@ const C=Game.C
 const Reel=preload("res://replay/highlights.gd")
 const Export=preload("res://replay/export.gd")
 const Director=Reel.Director
+const Call=preload("res://replay/call.gd")
 var failures=0
 var checks=0
 var reel=Reel.new()
@@ -20,6 +21,7 @@ func _initialize() -> void:
 			simulate(game,variant)
 			landlord(game,variant)
 	subjects()
+	callouts()
 	bookmarks()
 	retention()
 	interruptions()
@@ -59,6 +61,8 @@ func simulate(game: int,variant: int) -> void:
 	expect(var_to_bytes(s)==snapshot,"selection and playback leave the room unchanged")
 	expect(reel.lens_seats().size()==2 or game!=1,"two distinct mining subjects")
 	expect(not reel.seek(NAN),"ignore invalid times")
+	expect(Call.copy(reel).result and not Call.copy(reel).detail.is_empty(),"final reason at end of replay")
+	expect(reel.seek(cut.moment.moment_at) and reel.state.arena.t==cut.moment.moment_at,"marker selects an actual frame")
 	for ratio in [0.3,0.0,0.9,1.0,0.5]:
 		var dest=lerpf(cut.start,cut.end,ratio)
 		expect(reel.seek(dest),"random access")
@@ -110,6 +114,27 @@ func landlord(game: int,variant: int) -> void:
 				2:expect(a.cars[owner.side].stamps>=C.RIG_GATE_CREDIT,"landlord permit")
 
 func subjects() -> void:
+	for special in [false,true]:
+		var match_game=Game.new()
+		match_game.start(4,true,4,3141,[],0,false,C.NORMAL,special)
+		var roof=match_game.s.arena
+		roof.actors[0].score=9
+		roof.actors[1].score=2
+		roof.actors[2].score=12
+		var pick=Director.new()
+		pick.sample(roof,[0])
+		roof.actors[1].score+=2
+		roof.t=1.4
+		pick.sample(roof,[0])
+		expect(pick.changes[0].i==1,"film the teammate taking the lead")
+		roof.actors[0].out=0.19
+		roof.actors[2].score=14
+		roof.t=1.5
+		pick.sample(roof,[0])
+		roof.actors[2].score=10
+		roof.t=1.6
+		pick.sample(roof,[0])
+		expect(pick.changes[0].i==1 and pick.changes[0].moment_at==1.6,"standing partner when rival loses the lead")
 	# A pair wins together after P2 breaks through. The closest rival
 	# should be P4. A race camera also needs the driver after the handoff.
 	for game in [1,2]:
@@ -262,3 +287,42 @@ func interruptions() -> void:
 	m._resolve()
 	reel.record(m.s,2,[1])
 	expect(reel.collection.is_empty(),"isolated frames should not produce a movie")
+
+func callouts():
+	var m=Game.new()
+	m.start(4,true,4,21588,[],0)
+	var s=m.s
+	var event=Director.shot(3.0,"counter",0,1,22)
+	var summary={"name":"Test","outcome":"Real outcome","time":15.231}
+	var clip={"moment":event,"info":{"summary":summary},"game":0,"end":3.0}
+	var player={"state":s,"clip":clip,"playhead":2.9999,"hold":0.0}
+	for what in ["counter","gate","fall","hit","smash","ring","lead","exit","seam"]:
+		event.what=what
+		s.arena.t=2.97
+		player.playhead=2.9999
+		player.hold=0.0
+		expect(Call.copy(player).line=="","no early "+what)
+		s.arena.t=3.0
+		player.playhead=3.0
+		var call=Call.copy(player)
+		expect(not call.result and not call.line.is_empty(),"show action even on final frame")
+		if what=="lead":expect(call.line.contains(s.seats[0].name) and call.line.contains(s.seats[1].name),"both names on a lead change")
+		if what=="counter":expect(call.line.contains(s.seats[1].name),"counter belongs to defender")
+		player.hold=0.51
+		var done=Call.copy(player)
+		expect(done.result and done.detail.begins_with("Final result") and done.detail.contains("Real outcome"),"later verdict identified")
+	summary.unfinished=true
+	summary.outcome="Recording ended before the result"
+	summary.erase("time")
+	expect(Call.copy(player).line=="Bookmarked play","no winner on unfinished clip")
+	# An event between guest updates is shown on the first observed
+	# snapshot that contains it. Preserve the actual time in the source.
+	var store=Reel.new()
+	s.arena.t=0.0
+	m._stage("live",s.arena.duration)
+	for n in 120:
+		if n%6==0:store.record(s,1,[0])
+		m.tick(C.TICK,[],{})
+	var picked=Director.shot(0.752,"hit",0,1,11)
+	var cut=store._trim(picked,0.0,false)
+	expect(absf(cut.moment.moment_at-0.8)<0.001 and picked.moment_at==0.752,"align guest marker without modifying event")
