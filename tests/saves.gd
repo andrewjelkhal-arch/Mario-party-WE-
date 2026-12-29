@@ -22,6 +22,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	integrity()
+	permits()
 	for game in C.TITLES.size():
 		for course in 4: arena_checkpoint(game,course)
 	for duo in [false,true]:
@@ -106,6 +107,25 @@ func integrity() -> void:
 	room.open(4,1,false,4,2)
 	room.launch(345)
 	check(not after.save("manual",room,dev),"practice never saved")
+	room.stop()
+
+func permits() -> void:
+	var room=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	room.open(8,1,false,12,-1)
+	room.launch(7765)
+	var s=room.state
+	for j in [5,6]:B.buy(s,0,j)
+	s.round=C.PERMIT_ROUNDS.front()
+	room.game._turn()
+	if check(s.projects.front()==7 and store.save("manual",room,[-2]),"save an expansion choice"):
+		var entry=store.read("manual")
+		check(entry.state.projects==s.projects,"all permit options preserved")
+		entry.state.projects=B.projects(s,0,false)
+		check(entry.state.projects.size()==2 and Saves._valid(entry),"earlier floor-only choice still works")
+		entry.state.projects.append(10)
+		check(not Saves._valid(entry),"reject foreign permit choices")
 	room.stop()
 
 func arena_checkpoint(game: int,course: int) -> void:

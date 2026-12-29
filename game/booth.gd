@@ -114,6 +114,9 @@ func cue(s: Dictionary) -> void:
 		return
 	if replay:
 		return
+	if B.completed(s):
+		say("district",4.0)
+		return
 	match s.phase:
 		"roll":
 			if s.number==0 and not s.get("lesson",false):
@@ -136,9 +139,7 @@ func cue(s: Dictionary) -> void:
 		"market":
 			say("market")
 		"notice":
-			if s.title=="Deed secured" and B.set_owned(s,s.seats[s.turn].pos):
-				say("district",4.0)
-			elif s.title=="Tax audit":
+			if s.title=="Tax audit":
 				say("audit",21.0)
 			elif s.title=="Too small to fail":
 				say("bailout",21.0)

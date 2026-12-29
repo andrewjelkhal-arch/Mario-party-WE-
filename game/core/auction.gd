@@ -13,11 +13,7 @@ static func limit(s: Dictionary,seat: int,lot: int) -> int:
 	return maxi(0,(maximum/C.SALE_STEP)*C.SALE_STEP)
 
 static func holdings(s: Dictionary,seat: int,lot: int) -> int:
-	var owned=0
-	var start=lot-lot%4
-	for j in range(start+1,start+1+C.SET_SIZE):
-		if B.same(s,seat,s.lots[j].owner): owned+=1
-	return owned
+	return B.holdings(s,seat,lot)
 
 static func can_list(s: Dictionary,lot: int) -> bool:
 	if not C.AUCTIONS or s.get("lesson",false) or s.practice>=0 or s.round<s.next_sale:

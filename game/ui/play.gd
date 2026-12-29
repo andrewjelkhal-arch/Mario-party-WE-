@@ -331,6 +331,7 @@ func _groups(flagged: int) -> void:
 func _turn_flag(s: Dictionary) -> int:
 	if s.phase=="move":return -1
 	if app.inspection.selected(t)>=0:return app.inspection.selected(t)
+	if s.phase=="roll" and not s.projects.is_empty() and s.actor in app.room.seats and app.stage.pointing<0:return -1
 	var stage=app.stage
 	var seat=s.contract.guest if s.contract.get("sponsored",false) else s.turn
 	if stage.pointing>=0 and stage.pointing<s.seats.size():seat=stage.pointing
@@ -367,7 +368,57 @@ func _turn_flag(s: Dictionary) -> int:
 		text("+%d"%extra,left+77,pos.y-1,29,18,BLACK,BOLD,M)
 	return index
 
+func _district_glow(s: Dictionary) -> void:
+	if app.inspection.selected(t)>=0:return
+	var index=-1
+	var active=false
+	var complete=false
+	var upgrade=false
+	if s.phase in ["buy","upgrade"]:
+		index=s.seats[s.turn].pos
+	elif s.phase=="roll" and not s.projects.is_empty() and s.turn in app.room.seats:
+		index=s.projects[app.project_index%s.projects.size()]
+	elif s.phase=="notice" or s.phase=="move":
+		index=B.acquisition(s)
+		if index<0:
+			if s.phase=="move":index=s.built
+			elif s.notice_key=="deed":index=s.seats[s.turn].pos
+			upgrade=true
+		active=true
+	if index<0:return
+	var district=index/4
+	var age=s.duration-s.timer
+	if active and age>1.24:return
+	if active:
+		complete=not upgrade and B.set_owned(s,index)
+	else:
+		complete=B.offer(s,s.turn,index).complete
+	var ink=GOLD if complete else Color(C.DISTRICTS[district][1]).lightened(0.45)
+	var still=app.prefs.motion
+	for j in range(district*4+1,district*4+1+C.SET_SIZE):
+		if active and not complete and j!=index:continue
+		var corners=app.inspection.corners(app.stage,j)
+		var center=(corners[0]+corners[2])*0.5
+		var u=clampf((age-absf(index-j)*0.08)/0.98,0,1) if active and not still else 0.45
+		var weight=sin(PI*u) if active else (1.0 if complete else 0.74)
+		var points=PackedVector2Array()
+		for p in corners:points.append(center.lerp(p,0.91))
+		points.append(points[0])
+		draw_polyline(points,Color(BLACK,weight*0.77),7,true)
+		draw_polyline(points,Color(ink,weight),4,true)
+		if not active or still or weight<0.1:continue
+		# A spreading crown of sparks follows the deed to its own lot.
+		for k in 7:
+			var a=lerpf(-1.33,1.33,k/6.0)
+			var travel=32.0+(1.0-pow(1.0-u,3.0))*(33.0+10*(k%3))
+			var at=center+Vector2.UP.rotated(a)*travel+Vector2.DOWN*u*u*28
+			if at.y<101 or at.y>749 or at.x>1197:continue
+			var size=weight*(12 if k%2 else 8)
+			sparkle(at,size+1.8,Color(BLACK,weight*0.62))
+			sparkle(at,size,WHITE if k%2 else GOLD)
+
 func board(s: Dictionary) -> void:
+	_district_glow(s)
 	_groups(_turn_flag(s))
 	_plates(s)
 	board_header(s)
@@ -380,7 +431,6 @@ func board(s: Dictionary) -> void:
 	var seat=s.seats[i]
 	var index=(s.from+s.die)%C.SPACES if s.phase=="move" else s.seats[s.turn].pos
 	var space=C.space(index)
-	var lot=s.lots[index]
 	var h=531
 	var x=1211
 	var y=169
@@ -391,6 +441,8 @@ func board(s: Dictionary) -> void:
 	var tag="YOUR TURN" if i in app.room.seats else "BOT TURN" if device_group==0 else "HOST TURN" if device_group==1 else "GUEST TURN"
 	if s.phase=="owner":
 		tag="LANDLORD"
+	if s.phase=="roll" and not s.projects.is_empty() and i in app.room.seats:
+		tag="CITY PERMIT"
 	if s.phase=="notice":
 		tag="CITY DESK"
 	banner(tag,x+24,y-4,166,col)
@@ -413,7 +465,7 @@ func board(s: Dictionary) -> void:
 				_permit(s,x,y,w)
 				return
 			if s.phase=="move" and s.built>=0:
-				_build_mark(s.built,true)
+				_build_mark(s.built,true,s.lots[s.built].level==0)
 			var age=s.duration-s.timer
 			var spin=s.phase=="move" and age<C.MOVE_START*C.DIE_REVEAL
 			var face=0 if spin or s.phase=="roll" else s.die
@@ -444,30 +496,10 @@ func board(s: Dictionary) -> void:
 					if s.passed:
 						text("Payday   +"+amount(C.PAYDAY),a,y+462,bw,24,COOL,BOLD,M)
 		"buy","upgrade":
-			var upgrade=s.phase=="upgrade"
-			var price=C.UPGRADE_COST[lot.level] if upgrade else space.cost
-			var rent=B.rent(s,index)
-			var cut=B.cut(s,index)
-			var label="ADD A FLOOR" if upgrade else "VACANT LOT"
-			var district=C.DISTRICTS[space.district]
-			text(label+"   /   "+district[0].to_upper(),a,by,bw,18,Color(district[1]),BOLD)
-			text(space.name.to_upper(),a,by+52,bw,48,WHITE,BIG)
-			var group=0
-			for j in range(space.district*4+1,space.district*4+4):
-				if B.same(s,i,s.lots[j].owner):
-					group+=1
-			var full=group==C.SET_SIZE-1 and not upgrade
-			if full:
-				cut+=C.SET_CUT
-				rent*=C.SET_MULTIPLIER
-			var new_rent=rent
-			if upgrade:
-				new_rent=B.next_rent(s,index)
-			_pair("Rent",str(rent)+"  ›  "+str(new_rent) if upgrade else str(rent),a,by+110,bw)
-			_pair("House cut",str(cut)+"%  ›  "+str(mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT))+"%" if upgrade else str(cut)+"%",a,by+149,bw)
-			_pair("Floor" if upgrade else "District",str(lot.level+1)+" / "+str(C.MAX_LEVEL) if upgrade else "Full set!" if full else str(group)+" / "+str(C.SET_SIZE),a,by+187,bw,COOL if full else WHITE)
-			_pick(s,s.phase,("Upgrade" if upgrade else "Buy")+"   "+amount(price),x,y+377,w,true)
-			var list_now=not upgrade and Auction.can_list(s,index)
+			var plan=B.offer(s,i,index)
+			_offer(s,index,plan,x,y,w)
+			_pick(s,s.phase,("Buy" if plan.vacant else "Upgrade")+"   "+amount(plan.price),x,y+377,w,true)
+			var list_now=plan.vacant and Auction.can_list(s,index)
 			_pick(s,"pass","Auction   /   Earn %d%%"%C.SALE_LISTING if list_now else "Pass",x,y+449,w,false)
 		"rent","owner":
 			var d=s.contract
@@ -498,7 +530,7 @@ func board(s: Dictionary) -> void:
 				_pick(s,"rig","Play rigged",x,y+449,w,false)
 		"notice":
 			var accent=HOT if s.notice_key in ["audit","duel"] else GOLD if s.notice_key in ["card","cash"] else COOL
-			var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","market":"SIDE MARKET"}
+			var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","home":"YOUR PROPERTY","market":"SIDE MARKET"}
 			banner(note[s.notice_key],a,by+13,205,accent)
 			text(s.title.to_upper(),a,by+80,bw,45,WHITE,BIG)
 			paragraph(s.body,a,by+138,bw,25,SILVER)
@@ -517,7 +549,7 @@ func board(s: Dictionary) -> void:
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
-	if s.phase in ["roll","move","rent","buy","upgrade","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
+	if s.phase in ["roll","move","rent","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
 func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:
@@ -921,35 +953,70 @@ func _lesson_hint(s: Dictionary) -> void:
 	text(title.to_upper(),276,339,692,49,WHITE,BIG)
 	paragraph(copy,278,398,685,25,SILVER)
 
+func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float,permit: bool=false) -> void:
+	var space=C.space(index)
+	var district=C.DISTRICTS[space.district]
+	var margin=x+24
+	var inner=w-48
+	var label="VACANT LOT" if plan.vacant else "FLOOR %d / %d"%[plan.level,C.MAX_LEVEL]
+	if plan.vacant and plan.complete:label="FULL SET"
+	elif plan.vacant and permit:label="FIRST DEED" if plan.owned==1 else "EXPAND"
+	var count=s.projects.size() if permit else 0
+	var switches=count>1
+	if switches:
+		var pitch=minf(16,210.0/count)
+		for k in count:
+			var px=x+w/2+(k-0.5*(count-1))*pitch
+			draw_circle(Vector2(px,y+229),minf(4.5,pitch*0.36),GOLD if k==app.project_index else STROKE,true,-1,true)
+		knob("property-",x+45,y+201,-1,true,43)
+		knob("property+",x+w-45,y+201,1,true,43)
+	text(label+"   •   "+district[0].to_upper(),margin,y+151,inner,18,Color(district[1]),BOLD)
+	text(space.name.to_upper(),x+69 if switches else margin,y+(191 if switches else 200),w-138 if switches else inner,36 if switches else 45,WHITE,BIG,M if switches else L)
+	var income=str(plan.rent)
+	var fee=str(plan.cut)+"%"
+	if not plan.vacant or plan.complete:
+		income=str(B.rent(s,index))+"   ›   "+income
+		fee=str(B.cut(s,index))+"%   ›   "+fee
+	_pair("Rent",income,margin,y+252,inner,COOL if plan.complete or not plan.vacant else WHITE)
+	_pair("House cut",fee,margin,y+288,inner,COOL if plan.complete or not plan.vacant else WHITE)
+	stroke(Vector2(margin,y+308),Vector2(x+w-24,y+308),STROKE)
+	_pair("Cash left",amount(plan.left),margin,y+335,inner,HOT if plan.left<C.MIN_STAKE else WHITE)
+	# Show the three lots in board order, including a partner's title.
+	# The prospective deed has a white outline. The current turn is the
+	# only change considered when forecasting who hosts the finale.
+	var i=s.turn
+	var foot=y+568
+	panel(Rect2(x,foot-25,w,50),NAVY,14,1,STROKE)
+	var first=space.district*4+1
+	for n in C.SET_SIZE:
+		var j=first+n
+		var owner=s.lots[j].owner
+		if j==index and plan.vacant:owner=i
+		var box=Rect2(x+11+n*44,foot-15,39,30)
+		var c=pc(owner) if owner>=0 else TILE
+		panel(box,c,6,3 if j==index else 1,WHITE if j==index else STROKE)
+		var stamp="P%d"%(owner+1) if owner>=0 else "–"
+		if j==index and plan.vacant:stamp="+"+stamp
+		text(stamp,box.position.x+2,foot-1,35,18,BLACK if owner>=0 else SILVER,BOLD,M)
+	var front=B.venue(s,index,i).district==space.district
+	var prospect="Would host finale" if front else "1 rival in range" if plan.rivals==1 else "%d rivals in range"%plan.rivals
+	text(prospect,x+151,foot-1,w-166,19,GOLD if front else SILVER,BOLD,M)
+
 func _permit(s: Dictionary,x: float,y: float,w: float) -> void:
 	var local=s.actor in app.room.seats
 	if not local:
 		icon("tower",Vector2(x+w/2,y+222),42,GOLD)
-		text("BUILDING PERMIT",x+16,y+320,w-32,39,WHITE,BIG,M)
-		paragraph(s.seats[s.actor].name+" can build before rolling.",x+26,y+377,w-52,24,SILVER,BODY,M)
+		text("CITY PERMIT",x+16,y+320,w-32,39,WHITE,BIG,M)
+		paragraph(s.seats[s.actor].name+" can invest before rolling.",x+26,y+377,w-52,24,SILVER,BODY,M)
 		return
-	var n=s.projects.size()
-	var lot=s.projects[app.project_index%n]
-	var current=s.lots[lot]
-	var price=C.UPGRADE_COST[current.level]
-	var rivals=B.nearby(s,lot)
-	var margin=x+24
-	_build_mark(lot,false)
-	text("BUILDING PERMIT",margin,y+151,w-48,19,GOLD,BOLD)
-	text(str(app.project_index+1)+" / "+str(n),x+231,y+151,100,20,SILVER,BOLD,R)
-	if n>1:
-		knob("property-",x+45,y+208,-1,true,43)
-		knob("property+",x+w-45,y+208,1,true,43)
-	text(C.space(lot).name.to_upper(),x+69,y+205,w-138,35,WHITE,BIG,M)
-	_pair("Rent","%d  ›  %d"%[B.rent(s,lot),B.next_rent(s,lot)],margin,y+264,w-48,COOL)
-	var cut=B.cut(s,lot)
-	_pair("House cut","%d%%  ›  %d%%"%[cut,mini(cut+C.HOUSE_LEVEL,C.HOUSE_LIMIT)],margin,y+300,w-48,COOL)
-	var traffic="%d rivals within one roll"%rivals if rivals!=1 else "1 rival within one roll"
-	text(traffic,margin,y+341,w-48,20,SILVER,BODY,M)
+	var lot=s.projects[app.project_index%s.projects.size()]
+	var plan=B.offer(s,s.actor,lot)
+	_build_mark(lot,false,plan.vacant)
+	_offer(s,lot,plan,x,y,w,true)
 	_pick(s,"roll","Just roll",x,y+377,w,true)
-	_pick(s,"build","Build & roll   −"+str(price),x,y+449,w,false)
+	_pick(s,"build",("Buy & roll" if plan.vacant else "Build & roll")+"   −"+amount(plan.price),x,y+449,w,false)
 
-func _build_mark(index: int,built: bool) -> void:
+func _build_mark(index: int,built: bool,vacant: bool) -> void:
 	if not app.stage or app.inspection.selected(t)>=0:
 		return
 	var pts=app.inspection.corners(app.stage,index)
@@ -965,7 +1032,9 @@ func _build_mark(index: int,built: bool) -> void:
 	var area=Rect2(loc.x-extent/2,loc.y-21,extent,42)
 	stroke(center.lerp(loc,0.47),loc,color,4)
 	panel(area,BLACK,11,2,color)
-	text("+1 FLOOR" if built else "BUILD",area.position.x,loc.y-1,extent,21,color,BOLD,M)
+	var caption=("BOUGHT" if built else "BUY") if vacant else ("+1 FLOOR" if built else "BUILD")
+	if vacant and built and B.set_owned(app.room.state,index):caption="FULL SET"
+	text(caption,area.position.x,loc.y-1,extent,21,color,BOLD,M)
 
 func seating() -> void:
 	var room=app.room
@@ -1099,6 +1168,7 @@ func auction(s: Dictionary) -> void:
 	if closed:
 		var win=sale.winner
 		var title="NO SALE" if win<0 else team(s,win).to_upper()+" WINS THE DEED"
+		if B.completed(s):title=team(s,win).to_upper()+" OWNS "+C.DISTRICTS[sale.lot/4][0].to_upper()+"    /    RENT ×%d"%C.SET_MULTIPLIER
 		var age=s.duration-s.timer
 		var offset=0 if app.prefs.motion else 26*(1.0-clampf(age*4,0,1))
 		lift(Rect2(169,555+offset,1262,228),NAVY,19,GOLD)

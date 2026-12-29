@@ -107,7 +107,10 @@ static func board(s: Dictionary,hidden: Dictionary) -> bool:
 			if not _index(game,C.TITLES.size()) or not _index(scores[game],s.rounds+1):return false
 	for seat in hidden.partners:
 		if not _index(seat,count) or not _index(hidden.partners[seat],count):return false
-	if s.phase=="roll" and s.projects!=B.projects(s,s.turn):return false
+	if s.phase=="roll" and s.projects!=B.projects(s,s.turn):
+		# An earlier format-2 save can be in the middle of a permit
+		# with only the floor choices offered at the time.
+		if s.projects!=B.projects(s,s.turn,false):return false
 	if s.phase in ["buy","rent","upgrade"] and s.seats[s.turn].pos%4==0:return false
 	if s.phase=="notice" and hidden.cont not in ["advance","owner"]:return false
 	if s.phase=="notice" and hidden.cont=="owner" and s.contract.is_empty():return false

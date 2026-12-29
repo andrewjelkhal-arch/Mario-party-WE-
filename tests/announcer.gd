@@ -56,6 +56,35 @@ func run():
 	mic.advance(19,false)
 	mic.action(g.s)
 	check(mic.count==count,"only one swap call")
+	for method in ["buy","auction","permit"]:
+		mic.reset()
+		g.start(4,false,12,829,[],-1,false,C.NORMAL,false,[0])
+		var s=g.s
+		for j in [1,3]:g.B.buy(s,0,j)
+		if method=="buy":
+			s.seats[0].pos=2
+			g._land()
+			g.decide(0,s.epoch,"buy")
+			s.title="Edited caption"
+		elif method=="auction":
+			s.turn=2
+			s.seats[2].pos=2
+			g._list(2)
+			g.decide(0,s.epoch,"bid",0,s.sale.reserve)
+			g._hammer()
+		else:
+			s.round=C.PERMIT_ROUNDS.front()
+			g._turn()
+			g.decide(0,s.epoch,"build",2)
+		mic.cue(s)
+		check(mic.count==1 and mic.key=="district","full district via "+method)
+		mic.reset()
+		s.turn=0
+		s.seats[0].pos=1
+		g._land()
+		g.decide(0,s.epoch,"upgrade")
+		mic.cue(s)
+		check(mic.count==0,"no new title for upgrading")
 	mic.cue({})
 	mic.replay=true
 	check(not mic.say("welcome",0.0,0.0),"no new speech in a replay")

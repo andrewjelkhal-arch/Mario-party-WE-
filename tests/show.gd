@@ -215,6 +215,25 @@ func setup(mode: String):
 					s.accounts[who].cash+=3600-B.worth(s,i)
 					if mode=="draw" and who>1: s.accounts[who].cash-=400+who
 				m._after_game()
+			"set_permit","first_deed","block","block_notice","deed_rolled","host_site":
+				s.round=C.PERMIT_ROUNDS.front()
+				s.lots[3].owner=-1
+				s.seats[0].pos=3
+				if mode=="first_deed":
+					s.lots[1].owner=-1
+					s.lots[2].owner=-1
+					s.seats[0].pos=31
+				if mode=="host_site":
+					for lot in s.lots:lot.level=0
+				m._turn()
+				if mode in ["block","block_notice"]:
+					m._land()
+					if mode=="block_notice":
+						m.decide(0,s.epoch,"buy")
+						s.timer-=0.46
+				if mode=="deed_rolled":
+					m.decide(0,s.epoch,"build",s.projects[0])
+					s.timer-=0.5
 			"permit","built":
 				s.round=C.PERMIT_ROUNDS[0]
 				B.buy(s,0,3)

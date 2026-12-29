@@ -90,50 +90,151 @@ static func set_owned(s: Dictionary, index: int) -> bool:
 			return false
 	return true
 
+## A single trigger for the district celebration in the view, captions
+## and sound. A subsequent upgrade or a return home is not a purchase.
+static func acquisition(s: Dictionary) -> int:
+	match s.phase:
+		"move":
+			var index=s.get("built",-1)
+			if index>=0 and s.lots[index].level==0:return index
+		"notice":
+			if s.get("notice_key")=="deed":
+				var index=s.seats[s.turn].pos
+				if s.lots[index].level==0:return index
+		"hammer":
+			if s.sale.winner>=0:return s.sale.lot
+	return -1
+
+static func completed(s: Dictionary) -> bool:
+	var j=acquisition(s)
+	return j>=0 and set_owned(s,j)
+
+static func holdings(s: Dictionary,seat: int,index: int) -> int:
+	var count=0
+	var start=index-index%4
+	for j in range(start+1,start+1+C.SET_SIZE):
+		if same(s,seat,s.lots[j].owner):count+=1
+	return count
+
+static func offer(s: Dictionary,i: int,index: int) -> Dictionary:
+	# Show the amounts the deal will actually lock in, including the
+	# bonus on the last deed of a set. Vacant plots have no paid floors.
+	var lot=s.lots[index]
+	var vacant=lot.owner<0
+	var count=holdings(s,i,index)+int(vacant)
+	var complete=count==C.SET_SIZE
+	var level=0 if vacant else mini(lot.level+1,C.MAX_LEVEL)
+	var price=C.space(index).cost if vacant else C.UPGRADE_COST[lot.level] if lot.level<C.MAX_LEVEL else 0
+	return {"price":price,"left":account(s,i).cash-price,"owned":count,"complete":complete,
+		"vacant":vacant,"level":level,"rivals":nearby(s,index,i),
+		"rent":_rent(index,level,complete),"cut":_rate(level,complete)}
+
+static func _rent(index: int,level: int,complete: bool) -> int:
+	return (C.space(index).rent+C.LEVEL_RENT[level])*(C.SET_MULTIPLIER if complete else 1)
+
+static func _rate(level: int,complete: bool) -> int:
+	return mini(C.HOUSE_LIMIT,C.HOUSE_BASE+C.HOUSE_LEVEL*level+(C.SET_CUT if complete else 0))
+
 static func rent(s: Dictionary, index: int) -> int:
-	var lot = s.lots[index]
-	var base = C.space(index).rent + C.LEVEL_RENT[lot.level]
-	return base * (C.SET_MULTIPLIER if set_owned(s,index) else 1)
+	return _rent(index,s.lots[index].level,set_owned(s,index))
 
 static func next_rent(s: Dictionary,index: int) -> int:
-	var level=mini(C.MAX_LEVEL,s.lots[index].level+1)
-	return (C.space(index).rent+C.LEVEL_RENT[level])*(C.SET_MULTIPLIER if set_owned(s,index) else 1)
+	return _rent(index,mini(C.MAX_LEVEL,s.lots[index].level+1),set_owned(s,index))
 
-static func nearby(s: Dictionary,index: int) -> int:
+static func cut(s: Dictionary, index: int) -> int:
+	return C.HOUSE_BASE if index<0 else _rate(s.lots[index].level,set_owned(s,index))
+
+static func nearby(s: Dictionary,index: int,owner: int=-1) -> int:
+	if owner<0:owner=s.lots[index].owner
 	var rivals=0
 	for seat in s.seats.size():
-		if same(s,seat,s.lots[index].owner):
-			continue
+		if same(s,seat,owner):continue
 		var ahead=posmod(index-s.seats[seat].pos,C.SPACES)
-		if ahead>0 and ahead<=C.DIE:
-			rivals+=1
+		if ahead>0 and ahead<=C.DIE:rivals+=1
 	return rivals
 
-## Once per wallet in a permit round. Offer in the existing roll window.
-## No new phase or bonus currency. Put the busiest approach first.
-static func projects(s: Dictionary,i: int) -> Array:
+# One optional, full-price site per permit. A wallet with no deeds gets
+# the next affordable vacancy on its route. Otherwise offer a vacancy in
+# a district where that wallet is the only landlord. Never move a rival.
+static func _site(s: Dictionary,i: int,first: bool) -> int:
+	var balance=account(s,i).cash
+	if first:
+		for step in range(1,C.SPACES+1):
+			var j=posmod(s.seats[i].pos+step,C.SPACES)
+			if j%4 and s.lots[j].owner<0 and C.space(j).cost<=balance:return j
+		return -1
+	var chosen=-1
+	var best_count=0
+	var best_traffic=0
+	for start in range(0,C.SPACES,4):
+		var owned=holdings(s,i,start+1)
+		if owned==0 or owned>=C.SET_SIZE or C.space(start+1).cost>balance:continue
+		var empty=[]
+		for j in range(start+1,start+1+C.SET_SIZE):
+			if s.lots[j].owner<0:empty.append(j)
+		if owned+empty.size()!=C.SET_SIZE:continue
+		for j in empty:
+			var traffic=nearby(s,j,i)
+			if owned<best_count or (owned==best_count and traffic<best_traffic):continue
+			if chosen>=0 and owned==best_count and traffic==best_traffic and rent(s,j)<=rent(s,chosen):continue
+			chosen=j
+			best_count=owned
+			best_traffic=traffic
+	return chosen
+
+## Once per wallet in a permit round. Use the existing roll window.
+## A set completion comes first, followed by a busy floor or the new deed.
+static func projects(s: Dictionary,i: int,include_site: bool=true) -> Array:
 	if s.round not in C.PERMIT_ROUNDS or s.practice>=0:
 		return []
 	for k in s.number:
-		if same(s,s.round_order[k],i):
-			return []
+		if same(s,s.round_order[k],i):return []
 	var options=[]
-	for j in portfolio(s,i):
+	var lots=portfolio(s,i)
+	for j in lots:
 		var level=s.lots[j].level
 		if level<C.MAX_LEVEL and account(s,i).cash>=C.UPGRADE_COST[level]:
 			options.append(j)
 	options.sort_custom(func(a,b):
 		var traffic=nearby(s,a)-nearby(s,b)
-		if traffic!=0: return traffic>0
+		if traffic!=0:return traffic>0
 		var income=next_rent(s,a)-next_rent(s,b)
 		return income>0 if income else a<b)
+	if include_site:
+		var site=_site(s,i,lots.is_empty())
+		if site>=0:
+			var priority=options.is_empty() or holdings(s,i,site)==C.SET_SIZE-1 or nearby(s,options.front())<C.BUSY_APPROACH
+			options.insert(0 if priority else 1,site)
 	return options
 
-static func cut(s: Dictionary, index: int) -> int:
-	if index < 0:
-		return C.HOUSE_BASE
-	var bonus = C.SET_CUT if set_owned(s,index) else 0
-	return mini(C.HOUSE_LIMIT,C.HOUSE_BASE + C.HOUSE_LEVEL * s.lots[index].level + bonus)
+## The leading venue can change on the next turn. Project one purchase
+## or floor using exactly the same ranking and cut rules as settlement.
+static func venue(s: Dictionary,site: int=-1,buyer: int=-1) -> Dictionary:
+	var best=-1
+	var leader={}
+	for offset in C.DISTRICTS.size():
+		var district=(offset+s.round-1)%C.DISTRICTS.size()
+		var owners=[]
+		var floors=0
+		var highest=0
+		for j in range(district*4+1,district*4+1+C.SET_SIZE):
+			var lot=s.lots[j]
+			var owner=lot.owner
+			var level=lot.level
+			if j==site:
+				if owner<0:owner=buyer
+				elif same(s,owner,buyer):level=mini(level+1,C.MAX_LEVEL)
+			if owner>=0:
+				owners.append(owner)
+				floors+=level
+				highest=maxi(highest,level)
+		var rank=floors*(C.SET_SIZE+1)+owners.size()
+		if rank<=best:continue
+		best=rank
+		var complete=owners.size()==C.SET_SIZE and owners.all(func(i):return same(s,i,owners[0]))
+		var rate=_rate(highest,complete) if not owners.is_empty() else 0
+		leader={"district":district,"owners":owners,"cut":rate,"floors":floors}
+	return leader
 
 static func buy(s: Dictionary, i: int, index: int) -> bool:
 	if index < 0 or index >= C.SPACES or index % 4 == 0 or s.lots[index].owner >= 0:

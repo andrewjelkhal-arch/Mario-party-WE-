@@ -173,7 +173,9 @@ func cue(s: Dictionary,returning: bool=false) -> void:
 	song(theme(s))
 	if s.is_empty() or returning:return
 	match s.phase:
-		"move": play("dice",0.81)
+		"move":
+			play("dice",0.81)
+			if s.get("built",-1)>=0:play("coins",0.51,1.15)
 		"notice":
 			if s.notice_key in ["cash","deed"]:
 				play("coins")

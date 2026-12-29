@@ -33,6 +33,7 @@ const DIE = 6
 const MAX_LEVEL = 3
 const PERMIT_ROUNDS = [3, 8, 13]
 const BOT_BUILD_RESERVE = 220
+const BUSY_APPROACH = 2
 # At most one listing every two rounds. Keep the standard buy/pass flow
 # at two-wallet tables and whenever fewer than two rivals can bid.
 const AUCTIONS = true
@@ -124,7 +125,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 11
+const PROTOCOL = 12
 
 const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0

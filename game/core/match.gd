@@ -207,7 +207,7 @@ func _land() -> void:
 				if lot.level<C.MAX_LEVEL and B.account(s,i).cash>=C.UPGRADE_COST[lot.level]:
 					_stage("upgrade",_landing_time(),i)
 				else:
-					_news("Home turf","%s keeps the keys to %s." % [s.seats[i].name,space.name],"deed")
+					_news("Home turf","%s keeps the keys to %s." % [s.seats[i].name,space.name],"home")
 			else:
 				_contract(lot.owner,index,B.rent(s,index),false)
 				_stage("rent",_landing_time(),i)
@@ -406,24 +406,7 @@ func _duel(rigged: bool) -> void:
 		d.lot/4 if d.lot>=0 else (s.round-1)%C.DISTRICTS.size())
 
 func _venue() -> Dictionary:
-	# Highest total improvements. Prefer an occupied venue and rotate ties.
-	var best = -1
-	var venue = {}
-	for off in C.DISTRICTS.size():
-		var d = (off+s.round-1)%C.DISTRICTS.size()
-		var owners = []
-		var score = 0
-		var pct = 0
-		for j in range(d*4+1,d*4+4):
-			var lot = s.lots[j]
-			if lot.owner>=0:
-				owners.append(lot.owner)
-				score += lot.level*(C.SET_SIZE+1)+1
-				pct = maxi(pct,B.cut(s,j))
-		if score > best:
-			best=score
-			venue={"district":d,"owners":owners,"cut":pct}
-	return venue
+	return B.venue(s)
 
 # Up to 105 possible pairings. A guest and the owner they're challenging
 # can never be in the same car. Prefer new teammates. If there is no valid
@@ -628,10 +611,14 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 	match s.phase:
 		"roll":
 			if cmd=="build":
-				if option not in s.projects or not B.upgrade(s,i,option):
-					return false
+				if option not in s.projects:return false
+				var vacant=s.lots[option].owner<0
+				if vacant:
+					if not B.buy(s,i,option):return false
+				elif not B.upgrade(s,i,option):return false
 				s.built=option
-				_log("%s built on %s. Rent is %d."%[s.seats[i].name,C.space(option).name,B.rent(s,option)])
+				_log("%s %s %s. Rent is %d."%[s.seats[i].name,"bought" if vacant else "built on",
+					C.space(option).name,B.rent(s,option)])
 			elif cmd!="roll":
 				return false
 			_roll()
@@ -641,8 +628,12 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 			elif cmd=="pass":
 				_advance()
 			elif cmd=="buy" and s.phase=="buy" and B.buy(s,i,index):
-				_news("Deed secured","%s buys %s. Rent is %d." % [s.seats[i].name,
-					C.space(index).name,B.rent(s,index)],"deed")
+				if B.set_owned(s,index):
+					_news("Full district","%s owns %s. Rent ×%d and +%d%% house cut on all three lots." % [s.seats[i].name,
+						C.DISTRICTS[index/4][0],C.SET_MULTIPLIER,C.SET_CUT],"deed")
+				else:
+					_news("Deed secured","%s buys %s. Rent is %d." % [s.seats[i].name,
+						C.space(index).name,B.rent(s,index)],"deed")
 			elif cmd=="upgrade" and s.phase=="upgrade" and B.upgrade(s,i,index):
 				_news("New floor","%s now charges %d rent with a %d%% cut." % [
 					C.space(index).name,B.rent(s,index),B.cut(s,index)],"deed")
@@ -668,10 +659,10 @@ func _pick(i: int, bot: bool) -> void:
 	match s.phase:
 		"roll":
 			if bot and not s.projects.is_empty():
-				var j=s.projects.front()
-				if B.account(s,i).cash>=C.BOT_BUILD_RESERVE+C.UPGRADE_COST[s.lots[j].level]:
-					decide(i,s.epoch,"build",j)
-					return
+				for j in s.projects:
+					if B.offer(s,i,j).left>=C.BOT_BUILD_RESERVE:
+						decide(i,s.epoch,"build",j)
+						return
 			cmd="roll"
 		"buy","upgrade":
 			cmd="pass"

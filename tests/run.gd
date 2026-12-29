@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_economy()
 	test_payday()
 	test_permits()
+	test_land_office()
 	test_tempo()
 	test_clocks()
 	test_twists()
@@ -341,6 +342,63 @@ func test_permits() -> void:
 	s.lots[1].level=C.MAX_LEVEL
 	m._turn()
 	verify(s.projects==[3,2] and not m.decide(0,s.epoch,"build",1),"a full tower can't grow again")
+
+func test_land_office() -> void:
+	var m=Match.new()
+	m.start(8,false,C.ROUNDS,814,[],-1,false,C.NORMAL,false,[0])
+	var s=m.s
+	s.round=C.PERMIT_ROUNDS.front()
+	s.seats[0].pos=29
+	B.buy(s,1,30)
+	B.buy(s,1,31)
+	m._turn()
+	verify(s.projects==[1],"first-deed permit wraps, skips owned lots and civic stops")
+	var cost=C.space(1).cost
+	B.account(s,0).cash=cost-1
+	m._turn()
+	verify(s.projects.is_empty(),"no installment purchase with insufficient cash")
+	B.account(s,0).cash=cost
+	m._turn()
+	verify(not m.decide(0,s.epoch,"build",2),"no unlisted purchase")
+	verify(m.decide(0,s.epoch,"build",1) and B.account(s,0).cash==0 and s.built==1 and s.lots[1].level==0,"full price on first deed")
+	B.account(s,0).cash=1100
+	B.buy(s,2,2)
+	m._turn()
+	verify(s.projects==[1],"cannot expand into a rival's district")
+	B.buy(s,0,5)
+	B.buy(s,0,7)
+	m._turn()
+	verify(s.projects.front()==6,"set completion leads active permit choices")
+	var preview=B.offer(s,0,6)
+	var venue=B.venue(s,6,0)
+	var net=B.worth(s,0)
+	verify(preview.complete and preview.owned==3 and preview.left==1100-3*C.space(6).cost,"project linked costs")
+	verify(m.decide(0,s.epoch,"build",6) and B.worth(s,0)==net,"voluntary purchase preserves equity")
+	verify(B.venue(s)==venue and venue.district==1 and venue.owners==[0,0,0],"forecast of the round venue at purchase")
+	verify(B.rent(s,6)==preview.rent and B.cut(s,6)==preview.cut,"new set bonus and fee match preview")
+	for duo in [true,false]:
+		for j in C.SPACES:
+			if j%4==0:continue
+			var book=B.book(8,duo)
+			book.round=1+j%C.ROUNDS
+			var holder=1 if duo else 0
+			var base=j-j%4
+			for rival in [2,5]:
+				var lot=(base+rival*4)%C.SPACES+1
+				B.buy(book,rival,lot)
+				for k in j%3:B.upgrade(book,rival,lot,true)
+			for k in range(base+1,base+4):
+				if k!=j:B.buy(book,holder,k)
+			for k in range(-1,C.MAX_LEVEL):
+				var earlier=book.duplicate(true)
+				var plan=B.offer(book,0,j)
+				var next=B.venue(book,j,0)
+				verify(book==earlier,"reading the offer spends nothing")
+				verify(B.buy(book,0,j) if k<0 else B.upgrade(book,0,j),"execute exact offer")
+				verify(plan.level==k+1 and plan.rent==B.rent(book,j) and plan.cut==B.cut(book,j),"all advertised prices paid")
+				verify(plan.left==B.account(book,0).cash and B.venue(book)==next,"host and money are accurate in every district")
+			verify(B.rent(book,j)==(C.space(j).rent+C.LEVEL_RENT.back())*C.SET_MULTIPLIER,"full tower pays double rent")
+			verify(B.cut(book,j)==C.HOUSE_LIMIT,"full set capped at the maximum fee")
 
 func test_clocks() -> void:
 	var r=preload("res://network/room.gd").new()
