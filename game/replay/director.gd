@@ -118,7 +118,7 @@ func choose(s: Dictionary) -> Dictionary:
 	if fresh:return change
 	if a.game==2 and not a.get("special",false):
 		var second=a.cars[a.actors[rival].side]
-		if absf(a.cars[side].dist-second.dist)<0.06:
+		if absf(a.cars[side].dist-second.dist)<Arena.Ride.PHOTO_GAP:
 			return shot(end,"photo",winner,rival,29.0)
 	if not best.is_empty():return best
 	return shot(end,"finish",winner,rival,10.0)

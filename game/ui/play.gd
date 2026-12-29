@@ -1127,7 +1127,7 @@ func auction(s: Dictionary) -> void:
 	text(C.DISTRICTS[lot.district][0].to_upper(),349,62,545,23,accent,BOLD)
 	text(lot.name.to_upper(),63,149,819,83,WHITE,BIG)
 	text("Value   %d      /      Rent   %d      /      House cut   %d%%"%[lot.cost,lot.rent,C.HOUSE_BASE],67,222,842,25,SILVER,BOLD)
-	lift(Rect2(899,51,438,191),NAVY,16,STROKE)
+	lift(Rect2(899,64,438,178),NAVY,16,STROKE)
 	avatar(seller.face,sale.seller,Vector2(970,146),46)
 	text("LISTED BY",1036,97,269,17,SILVER,BOLD)
 	text(seller.name,1034,141,280,38,pc(sale.seller),BOLD)

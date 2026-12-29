@@ -63,7 +63,7 @@ func _brief_controls(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		var mate=pair[1] if i==pair[0] else pair[0]
 		note="With "+s.seats[mate].name
 		if s.contest.game==2:
-			note=("Driver" if labels[0]=="Drive" else "Gunner")+"   /   "+s.seats[mate].name
+			note=("Drive   /   "+s.seats[mate].name+" aims") if labels[0]=="Drive" else ("Aim   /   "+s.seats[mate].name+" drives")
 	elif s.contest.game==2:
 		note="Driving   /   Auto fire"
 	text(note,x+101,y+63,w-121,17,SILVER,BODY)
@@ -96,7 +96,7 @@ func brief(s: Dictionary) -> void:
 			text("Use Mark to save a highlight" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
-	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
+	var goal="One car, two wallets. Finish together to both win." if temporary else C.LESSONS[game]
 	if game==1 and s.contest.sides.front().size()>1:
 		goal="First partner to the gem wins. Striped crates supply both miners."
 	if s.contest.get("special",false):goal=C.OBJECTIVES[game]
@@ -122,9 +122,9 @@ func brief(s: Dictionary) -> void:
 			_brief_controls(s,active[k],807+(k-active.size()*0.5)*w,600,w-14)
 	var tip=TIP[game] if game!=0 else TIP[0]%[Roof.HIT,Roof.KO]
 	if game==2 and s.contest.sides[0].size()>1:
-		tip="Point to steer or aim. Aimed shots fire faster. Pulse to shield both seats. Swap halfway."
+		tip="Point to steer or aim. Pulse shields both seats. Roles switch automatically halfway."
 	if s.contest.get("twist",false):
-		tip=C.TWIST_TIPS[game]+("    /    Swap roles halfway." if game==2 and s.contest.sides[0].size()>1 else "")
+		tip=C.TWIST_TIPS[game]+("    /    Roles switch automatically halfway." if game==2 and s.contest.sides[0].size()>1 else "")
 	if s.contest.get("special",false) and game==0:
 		tip="Hold the ring. Shoves move rivals out. Only time in the ring scores."
 		if s.contest.twist:tip+="    /    Dodge the swinging safe!"
@@ -132,8 +132,8 @@ func brief(s: Dictionary) -> void:
 		tip="+%d per row. Dig a star for +%d extra. Blasts lose the bonus. First to the gem gets +%d."%[Dig.ROW_GOLD,Dig.SEAM_BONUS,Dig.EXIT_BONUS]
 		if s.duo:tip+=" Team gold adds up."
 	if s.contest.get("special",false) and game==2:
-		tip="Aim between gold posts for a point and a boost. Each gate counts once per lap."
-		if s.contest.sides[0].size()>1:tip+=" Swap roles halfway."
+		tip="Drive through gold gates to score and boost. One point per gate each lap."
+		if s.contest.sides[0].size()>1:tip+=" Roles switch automatically halfway."
 	if s.contest.rig>=0:
 		var rig=s.contest.rig
 		var playing_rig=active==[rig]
@@ -369,6 +369,39 @@ func roof(s: Dictionary) -> void:
 func _gates(n: int) -> String:
 	return "1 gate" if n==1 else "%d gates"%n
 
+func _handoff(s: Dictionary,local: Array) -> void:
+	var a=s.arena
+	var before=a.duration*0.5-a.t
+	var seconds=maxi(1,ceili(before-0.0001))
+	if absf(before)>3.0:
+		if not a.swap:banner("ROLES %ds"%seconds,883,45,138,COOL)
+		return
+	var line="ROLES SWITCH IN %ds"%seconds
+	var seats="Keep your controls"
+	var color=GOLD
+	if a.swap:
+		line="ROLES REVERSED!"
+		if app.audio.booth.key=="crew" and not app.audio.booth.subtitle.is_empty():
+			line=app.audio.booth.subtitle.to_upper()
+		var drivers=PackedStringArray()
+		var gunners=PackedStringArray()
+		for i in local:
+			var c=a.cars[a.actors[i].side]
+			var list=drivers if c.driver==i else gunners
+			list.append("P"+str(i+1))
+		if local.size()==1:
+			color=pc(local.front())
+			seats="You aim   /   Hold to fire" if drivers.is_empty() else "You drive   /   Point to steer"
+		elif not local.is_empty():
+			var labels=PackedStringArray()
+			if not drivers.is_empty():labels.append("Drive   "+" + ".join(drivers))
+			if not gunners.is_empty():labels.append("Aim   "+" + ".join(gunners))
+			seats="     /     ".join(labels)
+	# Keep instructions in the infield, clear of cars and the outside line.
+	panel(Rect2(629,368,342,121),BLACK,14,3,GOLD)
+	text(line,639,405,322,37,GOLD,BIG,M)
+	text(seats,642,452,316,22,color,BOLD,M)
+
 func ride(s: Dictionary) -> void:
 	var a=s.arena
 	var table=Arena.standings(a)
@@ -388,16 +421,7 @@ func ride(s: Dictionary) -> void:
 	text(txt,1107,43,227,21,WHITE,BOLD)
 	var course_lead=(_gates(lead.stamps) if express else "%.2f laps"%km) if a.t>0 else "Go right   > "
 	text(course_lead,1324,42,156,22,GOLD,BOLD,R)
-	if duos:
-		var before=a.duration/2.0-a.t
-		var phrase="SWAP IN "+str(ceili(before))+"s" if before>0 else "SEATS SWAPPED"
-		if absf(before)<3.1:
-			# Keep the handoff on the pit island instead of covering the road.
-			if before<=0: phrase="SWAP SEATS!"
-			panel(Rect2(682,379,236,100),BLACK,12,3,GOLD)
-			text(phrase,692,425,216,35,GOLD,BIG,M)
-		elif before>0:
-			banner("SWAP %ds"%ceili(before),883,45,138,COOL)
+	if duos:_handoff(s,local)
 	var shared=local.size()<app.room.seats.size()
 	var span=Strip.controls(local.size(),0).size.x+10 if shared else minf(500.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
@@ -432,7 +456,7 @@ func ride(s: Dictionary) -> void:
 			if not a.swap:
 				display=role+"   >   "+("AIM" if drive else "DRIVE")+"   IN "+str(ceili(a.duration/2.0-a.t))
 			else:
-				display="NOW    /    "+role
+				display=role+" NOW    /    "+("Point to steer" if drive else "Hold to fire")
 			accent=GOLD
 		panel(Rect2(left+7,770,span-24,38),NAVY,9)
 		text(display,left+18,788,span-47,19,accent,BOLD,M)

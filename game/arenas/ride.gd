@@ -5,6 +5,7 @@ extends RefCounted
 const C = preload("res://core/config.gd")
 const AXIS = Vector2(12.0,6.05)
 const HALF_ROAD = 2.68
+const PHOTO_GAP = 0.06
 const MAX_SPEED = 10.5
 const TURN_RATE = 5.65
 const TURBO_CD = 4.4

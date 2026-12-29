@@ -650,7 +650,7 @@ func _sync(returning: bool=false) -> void:
 	reaction_tray=false
 	pad.clear()
 	if s.phase=="live" and _playing_pointer() and surface.pressed(0):_press_dig()
-	audio.cue(s,returning and s.phase=="finish")
+	audio.cue(s,returning and s.phase=="finish",room.seats)
 	first=true
 	project_index=0
 	orders.reset(s,room.seats)

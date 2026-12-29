@@ -56,6 +56,17 @@ func run():
 	mic.advance(19,false)
 	mic.action(g.s)
 	check(mic.count==count,"only one swap call")
+	g._stage("brief",3)
+	mic.cue(g.s)
+	g._stage("live",g.s.arena.duration)
+	mic.advance(22,false)
+	mic.action(g.s)
+	check(mic.key=="crew","different call on next handoff")
+	mic.clear()
+	g.s.arena.t+=2
+	mic.action(g.s)
+	check(mic.key.is_empty(),"don't call late after joining")
+	headlines(mic)
 	for method in ["buy","auction","permit"]:
 		mic.reset()
 		g.start(4,false,12,829,[],-1,false,C.NORMAL,false,[0])
@@ -203,3 +214,59 @@ func mix() -> void:
 	await create_timer(0.12,true,false,true).timeout
 	await m.drain()
 	m.queue_free()
+
+func headlines(mic) -> void:
+	var g=Match.new()
+	for game in 3:
+		mic.reset()
+		g.start(4,true,C.QUICK,55,[],game,false,C.NORMAL,true)
+		mic.cue(g.s)
+		check(mic.key==["ring","paydirt","express"][game],"name scoring objective")
+	for gap in [0,0.01,0.25]:
+		mic.reset()
+		g.start(4,true,C.QUICK,55,[],2)
+		g.s.arena.cars[1].dist=2.0
+		g.s.arena.cars[0].dist=2.0+gap
+		g._resolve()
+		mic.cue(g.s)
+		check(mic.key==("tie" if gap==0 else "photo" if gap<0.05 else ""),"race gap "+str(gap))
+	for sale in [true,false]:
+		mic.reset()
+		g.start(4,false,C.ROUNDS,540,[],-1,false,C.NORMAL,false,[0])
+		g._list(1)
+		mic.cue(g.s,[0])
+		check(mic.count==0,"seller isn't a bidder")
+		var buyer=g.s.sale.bidders.front()
+		mic.cue(g.s,[buyer])
+		check(mic.key=="bid","open bids")
+		if sale:g.decide(buyer,g.s.epoch,"bid",0,g.s.sale.reserve)
+		g._hammer()
+		mic.advance(4.5,false)
+		mic.cue(g.s,[0])
+		check(mic.key==("sold" if sale else "pass"),"real auction result")
+		if sale:
+			mic.reset()
+			mic.cue(g.s,[buyer])
+			check(mic.key=="first","first acquisition by auction")
+	for e in [[0,false,"crash"],[7,false,""],[7,true,"grant"],[5,false,""],[9,false,"blame"]]:
+		mic.reset()
+		g.start(4,true,C.ROUNDS,415)
+		if e[1]:g.B.buy(g.s,g.s.turn,1)
+		g.deck=[e[0]]
+		g._event()
+		mic.cue(g.s)
+		check(mic.key==e[2],"follow the event receipt "+str(e))
+	mic.reset()
+	g.start(4,true,C.ROUNDS,454,[],-1,false,C.NORMAL,false,[0])
+	g.s.round=C.PERMIT_ROUNDS.front()
+	g._turn()
+	mic.cue(g.s,[2])
+	check(mic.count==0,"no call for other people's permits")
+	mic.cue(g.s,[0])
+	check(mic.key=="permit","offer on this device")
+	g.decide(0,g.s.epoch,"build",g.s.projects.front())
+	mic.reset()
+	mic.cue(g.s,[2])
+	check(mic.count==0,"no call for other people's deeds")
+	mic.cue(g.s,[1])
+	check(mic.key=="first","first acquisition by partner permit")

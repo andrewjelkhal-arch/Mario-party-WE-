@@ -283,7 +283,7 @@ func guide() -> void:
 		["Share a wallet","Duos split one betting limit. Spectating partners can bet against their teammate with a separate %d chips. If short, you may borrow %d and repay %d from future income."%[C.BETRAYAL_BUDGET,C.LOAN,B.debt_due()]]],
 		[[C.TITLES[0],"Shove rivals off the roof. Counter as a gold arc appears. In Market Share, only time inside the moving ring scores. Dodge the swinging safe."],
 		[C.TITLES[1],"Dig low numbers, dodge red lanes and blast locked doors. Be first to the gem. In Pay Dirt, dig stars for extra gold. Blasting loses the bonus."],
-		[C.TITLES[2],"Point to steer. Boost through crates. A gunner aims and fires. Pulse to shield the car. Swap jobs halfway. In Express Lane, hit the most gold gates."]],
+		[C.TITLES[2],"Steer through gates or turbo through crates. Your gunner aims and fires. Jobs switch automatically halfway. Solo guns fire on their own."]],
 		[["Your seat","K1     "+app.device_name(-2)+"\nK2     "+app.device_name(-1)+"\nPad    Stick / "+app.pad.buttons()+"\nChange keys or swap gamepad buttons in Settings."],
 		["Make a choice","Use directions and confirm with the first action. When betting, choose left or right, adjust the stake up or down, then lock. The second action passes."],
 		["Shortcuts","Tab   Check standings\n[  ]   Inspect properties\nF8 or Y   Mark a highlight\nEsc or Start   Open the menu\nF11   Toggle fullscreen\nOnline clocks keep running."]]

@@ -43,7 +43,7 @@ In the lobby, left and right change your own character. Up and down reach the ro
 |---|---|---|---|
 | **Hostile Takeover** | Score hits and knock rivals off the roof. Counter the incoming shove. | Shove / counter | A swinging safe crosses the roof |
 | **Gem Rush** | Reach the gem first. Dig the lowest-numbered lane and pick up explosives. | Dig / blast | Moving gates require timing or a blast |
-| **Two-Seater** | Drive farthest around the circuit. Point in a screen direction. Crews switch jobs halfway. | Turbo or fire / pulse | Oncoming armored vans |
+| **Two-Seater** | Drive farthest around the circuit. Point in a screen direction. Crews switch jobs automatically halfway. | Turbo or fire / pulse | Oncoming armored vans |
 
 Every group of three finales covers all three games. A Rent Duel uses a different game from the finales on either side. Even free-for-all groups of at least four can form temporary car crews without combining wallets. A pending rent dispute always puts the opponents in different cars.
 

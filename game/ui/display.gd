@@ -539,12 +539,13 @@ func _caption(s: Dictionary) -> void:
 	if line.is_empty():
 		return
 	# The center of the track already spells out this exact line.
-	if app.audio.booth.key=="swap" and s.phase=="live" and s.contest.game==2 and absf(s.arena.t-s.arena.duration*0.5)<3.3:
+	if app.audio.booth.key in ["swap","crew"] and s.phase=="live" and s.contest.game==2 and s.arena.swap and absf(s.arena.t-s.arena.duration*0.5)<=3.0:
 		return
 	# These anchors keep the spoken copy clear of wagers, timers and local controls.
 	var center=Vector2(671,112)
 	match s.phase:
 		"bet","market": center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
+		"sale","hammer": center=Vector2(1118,32)
 		"brief": center=Vector2(800,307)
 		"live","countdown": center=Vector2(555,48)
 		"result": center=Vector2(860,77)

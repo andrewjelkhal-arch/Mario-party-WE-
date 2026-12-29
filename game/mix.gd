@@ -169,9 +169,9 @@ static func theme(s: Dictionary) -> int:
 	var shift=(s.round-1)*CITY.size()/s.rounds
 	return CITY[clampi(shift,0,CITY.size()-1)]
 
-func cue(s: Dictionary,returning: bool=false) -> void:
+func cue(s: Dictionary,returning: bool=false,local:Array=[]) -> void:
 	if returning:booth.clear()
-	else:booth.cue(s)
+	else:booth.cue(s,local)
 	last_tick=0
 	last_event=-1.0
 	previous.clear()
