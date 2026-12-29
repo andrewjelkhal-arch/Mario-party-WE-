@@ -527,6 +527,16 @@ func rematch() -> bool:
 	_lobby_changed()
 	return true
 
+func launch_lesson() -> bool:
+	if not open(4,1,false,C.ROUNDS,-1,false):
+		return false
+	game_number+=1
+	game=preload("res://core/lesson.gd").new()
+	game.teach()
+	state=game.s
+	_full_state()
+	return true
+
 func launch(seed_value: int = -1) -> void:
 	if not authority() or lobby.is_empty() or (not state.is_empty() and state.phase!="finish"):
 		return

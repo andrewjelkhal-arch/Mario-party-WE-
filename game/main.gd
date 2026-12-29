@@ -40,6 +40,8 @@ var online=false
 var practice=-1
 var join_code=""
 var showing=0
+var latest_device=-2
+var before_lesson={}
 var sheet=0
 var first=true
 var message=""
@@ -283,6 +285,10 @@ func _join() -> void:
 
 func _close(next: String="home") -> void:
 	room.stop()
+	if not before_lesson.is_empty():
+		devices=before_lesson.devices
+		locals=before_lesson.locals
+		before_lesson={}
 	join_code=""
 	online=false
 	practice=-1
@@ -353,7 +359,7 @@ func _sync() -> void:
 	first=true
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
-		show_menu("","again" if room.authority() else "exit")
+		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.authority() else "exit")
 		_world(0)
 		var winners=s.finalists if s.practice>=0 else [s.winner,s.winner+1] if s.duo else [s.winner]
 		stage.show_cast(winners.map(func(i):return s.seats[i].face),true)
@@ -374,7 +380,7 @@ func _physics_process(dt: float) -> void:
 	if not room.state.is_empty() and room.state.phase=="live" and modal=="":
 		for i in room.seats:
 			moves[i]=pad.sample(device(i))
-	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll":
+	if prefs.auto_roll and not automatic_sent and modal=="" and room.state.get("phase")=="roll" and not room.state.get("lesson",false):
 		var s=room.state
 		if s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
 			automatic_sent=room.choose(s.actor,s.epoch,"roll")
@@ -464,7 +470,7 @@ func back() -> void:
 		origin=""
 		show_menu("" if modal=="pause" else prev)
 		if page=="match" and room.state.phase=="finish" and modal=="":
-			_focus("again" if room.authority() else "exit")
+			_focus("lesson_party" if room.state.get("lesson",false) else "again" if room.authority() else "exit")
 		return
 	match page:
 		"home": show_menu("quit")
@@ -540,6 +546,21 @@ func activate(id: String) -> void:
 			practice=-1
 			online=id!="local"
 			goto("join" if id=="join" else "setup","paste" if id=="join" else "connect")
+		"learn":
+			if page not in ["home","arcade","guide"] and not room.state.get("lesson",false):
+				return
+			if before_lesson.is_empty():
+				before_lesson={"devices":devices.duplicate(),"locals":locals}
+			var wanted=latest_device
+			devices=[wanted if wanted in Pad.available() else -2]
+			locals=1
+			online=false
+			if room.launch_lesson():
+				goto("match")
+		"lesson_ready":
+			if room.state.get("lesson",false) and room.choose(0,room.state.epoch,"ready"):
+				_sync()
+		"lesson_party":_close("setup"); _focus("connect")
 		"guide","settings":
 			if modal!="":
 				show_menu(id)
@@ -756,6 +777,7 @@ func _input(e: InputEvent) -> void:
 	if pressed.is_empty():
 		return
 	var dev=pressed[0]
+	latest_device=dev
 	var action=pressed[1]
 	var idx=devices.find(dev)
 	var i=room.seats[idx] if idx>=0 and idx<room.seats.size() else -1
@@ -764,7 +786,9 @@ func _input(e: InputEvent) -> void:
 			return
 		ui.use_mouse=false
 		var s=room.state
-		if s.phase=="live" and action in [Pad.L,Pad.R]:
+		if s.phase=="brief" and s.get("lesson",false) and action==Pad.A:
+			activate("lesson_ready")
+		elif s.phase=="live" and action in [Pad.L,Pad.R]:
 			_call_side(i,action)
 		elif s.phase in ["market","bet"]:
 			if orders.act(room,i,action):

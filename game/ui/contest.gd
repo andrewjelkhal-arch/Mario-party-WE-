@@ -85,7 +85,10 @@ func brief(s: Dictionary) -> void:
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	text(C.LESSONS[game],55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
-	clock_arc(Vector2(1409,101),s,55)
+	if s.get("lesson",false):
+		button("lesson_ready",Rect2(1063,104,472,68),"Start duel    /    "+input_name(0,Pad.A),true,true,24,GOLD,true)
+	else:
+		clock_arc(Vector2(1409,101),s,55)
 	var active=_locals(s)
 	if active.is_empty():
 		var line=side_name(s,0)+"    vs    "+side_name(s,1)
@@ -434,7 +437,7 @@ func result(s: Dictionary) -> void:
 		var mid=y+101+size_px*(k+0.4)
 		text(row[0],898,mid,423,mini(23,size_px-4),SILVER,BOLD)
 		text(row[1],1324,mid,163,mini(25,size_px-3),row[2],BOLD,R)
-	var after="Back to the city"
+	var after="Lesson summary" if s.get("lesson",false) else "Back to the city"
 	if s.contest.finale:
 		after="Final standings" if s.round==s.rounds else "Round "+str(s.round+1)
 	text(after,69,836,1412,22,SILVER,BOLD,R)

@@ -78,6 +78,9 @@ func awards(s: Dictionary) -> Array:
 	return medals
 
 func finish(s: Dictionary) -> void:
+	if s.get("lesson",false):
+		_lesson_end(s)
+		return
 	var practice=s.practice>=0
 	var name_text=side_name(s,s.settlement.winner) if practice else team(s,s.winner)
 	var subtitle=C.TITLES[s.practice] if practice else amount(B.worth(s,s.winner))+" net worth"
@@ -340,3 +343,39 @@ func summary() -> void:
 	var saved=report.path!=""
 	button("save_stats",Rect2(939,788,302,64),"Saved" if saved else "Save report",true,not saved,24)
 	button("open_stats",Rect2(1264,788,262,64),"Open folder",false,saved,23)
+
+func _lesson_end(s: Dictionary) -> void:
+	var landlord=s.lesson_role=="landlord"
+	var rig=landlord and s.contest.get("rig")==0
+	vault_title("Deal closed","LESSON COMPLETE")
+	cast_title(s.seats[0].name,"Landlord" if landlord else "Challenger",true)
+	var x=696
+	var amount_in=B.account(s,0).cash
+	var delta=B.worth(s,0)-C.START_CASH
+	lift(Rect2(x,157,832,493))
+	var title="You paid the rent" if s.lesson_paid else "You played rigged" if rig else "You took the cut" if landlord else "You challenged rent"
+	text(title.to_upper(),x+36,222,766,51,WHITE,BIG)
+	var note="Paying guarantees the cost. Challenge next time to try to get out of paying rent entirely."
+	if not s.lesson_paid:
+		var d=s.settlement.deals.front()
+		if landlord:
+			note="Vix dodged the rent." if d.saved else "Vix paid you %d in double rent."%d.amount
+			if not rig:
+				note+=" You also earned %d in fees for hiring a temp."%s.seats[0].fees
+			else:
+				note+=" You chose the parachute and gave up the house fee."
+		else:
+			note="You beat the rig and skipped rent." if d.saved else "You paid %d in double rent. The bet and the rent settle separately."%d.amount
+	paragraph(note,x+39,304,748,25,SILVER)
+	stroke(Vector2(x+36,414),Vector2(x+791,414),STROKE)
+	var bet=s.settlement.get("pool",{}).get("net",{}).get(0,0)
+	_pair("Bet result",plus(bet),x+40,441,746,COOL if bet>0 else HOT if bet<0 else WHITE)
+	_pair("Your cash",amount(amount_in),x+40,478,746)
+	_pair("Property value",amount(B.worth(s,0)-amount_in),x+40,515,746)
+	_pair("Change in net worth",plus(delta),x+40,552,746,COOL if delta>=0 else HOT)
+	text("In a match, the highest net worth at the closing bell wins.",x+38,601,747,21,SILVER)
+	button("lesson_party",Rect2(x,698,831,70),"Set up a local party",true,true,26,GOLD,true)
+	button("learn",Rect2(x,789,400,59),"Try the other side",false,true,22)
+	button("exit",Rect2(x+422,789,409,59),"Main menu",false,true,22)
+	if not app.reel.collection.is_empty():
+		button("moments",Rect2(156,839,428,46),"Watch the replay",false,true,21)

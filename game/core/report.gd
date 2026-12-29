@@ -69,7 +69,7 @@ func _begin(room,test: bool) -> void:
 
 func observe(room,test: bool=false) -> void:
 	var s=room.state
-	if not room.authority() or s.is_empty() or s.practice>=0:
+	if not room.authority() or s.is_empty() or s.practice>=0 or s.get("lesson",false):
 		return
 	if room.game_number!=id:
 		_begin(room,test)

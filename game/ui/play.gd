@@ -130,6 +130,10 @@ func menu_icon(x: float=1510,y: float=27) -> void:
 	icon("pause",box.get_center(),17,BLACK if hot else WHITE)
 
 func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
+	if s.get("lesson",false) and s.phase not in ["move","notice","result"]:
+		draw_circle(pos,r,BLACK,true,-1,true)
+		icon("crown",pos,r*0.60,GOLD)
+		return
 	var accent=HOT if s.timer<3.05 else GOLD
 	draw_circle(pos,r,BLACK,true,-1,true)
 	draw_arc(pos,r-2,-PI/2,TAU*maxf(0.0001,s.timer/maxf(0.01,s.duration))-PI/2,56,accent,4,true)
@@ -141,7 +145,7 @@ func board_header(s: Dictionary) -> void:
 	icon("tower",Vector2(67,55),18,GOLD)
 	text("BULLION BAY",100,52,145,28,WHITE,BIG)
 	stroke(Vector2(252,37),Vector2(252,74),STROKE,2)
-	text("Round  %d / %d"%[s.round,s.rounds],269,54,145,22,GOLD,BOLD,M)
+	text("Tutorial" if s.get("lesson",false) else "Round  %d / %d"%[s.round,s.rounds],269,54,145,22,GOLD,BOLD,M)
 	var start=454
 	if s.phase not in ["bet","market"]:
 		var box=Rect2(start,29,71+s.seats.size()*47,51)
@@ -240,7 +244,7 @@ func board(s: Dictionary) -> void:
 			else:
 				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
-				text("AUTO ROLL" if app.prefs.auto_roll and s.turn in app.room.seats else "ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
+				text("AUTO ROLL" if app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false) else "ROLL FOR PROFIT",a,y+338,bw,42,WHITE,BIG,M)
 				text("Leaving "+space.name,a,y+384,bw,21,SILVER,BODY,M)
 				_pick(s,"roll","Roll die",x,y+428,w,true)
 			else:
@@ -317,6 +321,8 @@ func board(s: Dictionary) -> void:
 				for k in [-1,1]:
 					sparkle(Vector2(mid+49*k,y+427),9,accent)
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
+	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
+		_lesson_hint(s)
 	if s.phase in ["roll","move","rent","buy","upgrade","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
@@ -443,6 +449,9 @@ func wagering(s: Dictionary) -> void:
 		var i=local[j]
 		var left=800.0+(w+17)*(j-(n-1)*0.5)-w*0.5
 		_ticket(s,i,left,520,w)
+	if s.get("lesson",false):
+		text("Take your time. Change your stake with up or down, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
+		return
 	text("Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side." if not side else "Left / right   Change prediction      •      Second button   Pass",68,852,1465,21,SILVER,BODY,M)
 
 func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
@@ -561,7 +570,7 @@ func _money(s: Dictionary) -> void:
 	var sources=receipts.filter(func(d):return d.money<0)
 	var targets=receipts.filter(func(d):return d.money>0)
 	for d in lens.transfers:
-		var elapsed=t-d.at
+		var elapsed=maxf(0.0,t-d.at)
 		var center=start+(float(d.j)+0.5)*single
 		var origin=Vector2(center,793)
 		var finish=app.stage.projected(app.stage.points[d.lot]+Vector3.UP*0.82)
@@ -590,3 +599,20 @@ func _money(s: Dictionary) -> void:
 		var yy=top
 		panel(Rect2(zx,yy,extent,43),Color(BLACK,opacity),12,2,Color(color,opacity))
 		text(("Team  " if s.duo else "")+label,zx+4,yy+20,extent-8,24,Color(color,opacity),BOLD,M)
+
+func _lesson_hint(s: Dictionary) -> void:
+	var title="Your first deal"
+	var copy="Play as Hampton. This practice roll always lands on the same lot. Roll the die to choose your role."
+	if s.phase=="buy":
+		title="Choose a side"
+		copy="Buy Union Wharf to play the landlord. Pass and Vix buys it, so you can challenge the rent."
+	elif s.phase=="rent":
+		title="You owe Vix"
+		copy="Pay to end the lesson here, or challenge Vix to a rooftop fight. Your rent doubles if you lose."
+	elif s.phase=="owner":
+		title="You own the wharf"
+		copy="Take the cut to watch a temp fight for you. Play rigged to face Vix with a golden parachute."
+	lift(Rect2(237,273,770,238),BLACK,22,GOLD)
+	banner("GUIDED DUEL",268,275,193)
+	text(title.to_upper(),276,339,692,49,WHITE,BIG)
+	paragraph(copy,278,398,685,25,SILVER)

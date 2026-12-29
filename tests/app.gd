@@ -279,6 +279,7 @@ func start() -> void:
 	tap(KEY_ESCAPE)
 	await draw()
 	expect(app.page=="home","leave lobby and setup")
+	await walkthrough()
 	for k in 3:
 		mouse("arcade")
 		await draw()
@@ -373,3 +374,43 @@ func finish() -> void:
 	if not failed:
 		print("PASS app")
 	quit(int(failed>0))
+
+func walkthrough() -> void:
+	mouse("guide")
+	await draw()
+	for route in ["pay","challenge","rig","cut"]:
+		mouse("learn")
+		await draw()
+		var s=app.room.state
+		expect(s.get("lesson",false) and app.room.mode=="couch","lesson is local only")
+		var seen=-1
+		for step in 6450:
+			if s.phase=="finish":break
+			if s.epoch!=seen:
+				seen=s.epoch
+				await draw()
+				validate_menu()
+				if s.actor==0 and s.phase in app.PRIMARY:
+					var action={"roll":"roll","buy":"pass" if route in ["pay","challenge"] else "buy",
+						"owner":route,"rent":route}[s.phase]
+					app._physics_process(24.0)
+					expect(s.epoch==seen,"no lesson decision deadline")
+					mouse("act_"+action)
+				elif s.phase=="bet":
+					app._physics_process(21.0)
+					expect(s.bets.size()==3 and s.phase=="bet","no tutorial wager timeout")
+					mouse("order0_4")
+				elif s.phase=="brief":
+					app._physics_process(18.0)
+					expect(s.phase=="brief","read instructions without timer")
+					mouse("lesson_ready")
+			app._physics_process(C.TICK)
+		await draw()
+		validate_menu()
+		expect(s.phase=="finish" and not s.market_open,"lesson settles "+route)
+		expect(s.lesson_paid==(route=="pay") and s.played==int(route!="pay"),"lesson outcome")
+		expect(s.lesson_role==("landlord" if route in ["rig","cut"] else "challenger"),"chosen role")
+		expect(not app.session.closed,"lessons stay out of the scorecard")
+	mouse("exit")
+	await draw()
+	expect(app.page=="home" and app.locals==2,"restore original seat setup")

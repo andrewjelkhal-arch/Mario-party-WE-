@@ -27,6 +27,24 @@ func setup(mode: String):
 	app.message_time=0.0
 	if mode=="home":
 		return
+	if mode.begins_with("lesson"):
+		app.activate("learn")
+		var data=app.room.state
+		var target=mode.trim_prefix("lesson")
+		for k in 5700:
+			if data.phase==target or data.phase=="finish":
+				break
+			if data.actor==0 and data.phase in app.PRIMARY:
+				var cmd=app.PRIMARY[data.phase]
+				if data.phase=="owner" and game_id==0: cmd="rig"
+				if data.phase=="buy" and game_id==1: cmd="pass"
+				app._respond(cmd)
+			elif data.phase=="bet":
+				app.activate("order0_4")
+			elif data.phase=="brief":
+				app.activate("lesson_ready")
+			app._physics_process(C.TICK)
+		return
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)
 		return

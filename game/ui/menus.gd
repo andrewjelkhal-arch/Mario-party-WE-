@@ -160,7 +160,8 @@ func arcade() -> void:
 		paragraph(C.LESSONS[i],x+26,619,418,24,SILVER)
 		text("Play",x+26,725,320,29,GOLD,BOLD)
 		chevron(Vector2(x+424,724),1,GOLD,9)
-	text("Play a single contest. No bets, no rent, no paperwork.",66,841,1342,24,WHITE,BODY)
+	text("Play a single contest. No bets, no rent, no paperwork.",66,841,924,24,WHITE,BODY)
+	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)
 
 func settings() -> void:
 	bg("Settings","PREFERENCES")
@@ -186,6 +187,8 @@ func settings() -> void:
 func guide() -> void:
 	bg("How to play","FIELD GUIDE")
 	var page=app.guide_page
+	if app.modal=="":
+		button("learn",Rect2(1035,125,486,60),"Try a guided Rent Duel",true,true,24,GOLD,true)
 	var rows=[
 		[["Buy the block","Roll and buy vacant lots. Land on your own block to add up to three floors. Own all three lots in a district for double rent."],
 		["Fight the rent","Pay the owner or challenge them. Beat them and keep your rent. Lose and owe double. Further challenges in the same round use the final game's results."],
