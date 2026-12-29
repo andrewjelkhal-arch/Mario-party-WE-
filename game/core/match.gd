@@ -390,7 +390,8 @@ func _market_result() -> void:
 # The turn cursor stays put while a held challenge is heard. Point to
 # the actual guest even when a different player rolled most recently.
 static func visitor(s: Dictionary) -> int:
-	if s.phase=="owner" or s.contract.get("sponsored",false):return s.contract.guest
+	var deal=s.get("contract",{})
+	if s.phase=="owner" or deal.get("sponsored",false):return deal.get("guest",s.turn)
 	return s.turn
 
 static func waiting(s: Dictionary) -> bool:
