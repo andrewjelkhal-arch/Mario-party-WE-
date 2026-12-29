@@ -60,15 +60,20 @@ static func make(_roster: Array, sides: Array, rig: int, seed_value: int) -> Dic
 	# from its own grid box instead of awarding those at the front a head start.
 	for k in sides.size():
 		var side = sides[k]
-		var start = -floori(k/3.0)*0.158
-		var lane = (k%3-1)*1.7
+		# Assign a different front row each heat. A house or the first
+		# controller must not always receive the inside line.
+		var slot=posmod(k+(seed_value>>12),sides.size())
+		var start = -floori(slot/3.0)*0.158
+		var lane = (slot%3-1)*1.7
 		if sides.size()==2:
-			lane = (k-0.5)*2.4
+			lane = (slot-0.5)*2.4
 		cars.append({"p":point(start,lane),"f":tangent(start),"v":Vector2.ZERO,
 			"turret":tangent(start),"start":start,"theta":start,"dist":0.0,
 			"crew":side,"driver":side[0],"gunner":side[-1],"hits":0,"stun":0.0,
 			"safe":1.1, "turbo_key":0.0,"wave_key":0.0,"fire_key":0.0, "cd":0.0, "gcd":0.0,"pcd":0.0, "wave":0.0,
 			"rig":rig in side,"boost":0.0,"pad":0.0,"crash":0.0,"side":k,
+			"line":C.bot_style(seed_value+47,side[0],256)*TAU/256.0,
+			"launch":C.bot_style(seed_value+197,side[0],24)/30.0,
 			"personality":C.bot_style(seed_value,side[0],13)})
 		for seat in side:
 			actors[seat]={"side":k,"score":0,"p":point(start,lane)}
@@ -81,7 +86,7 @@ static func _drive_ai(s: Dictionary, a: Dictionary) -> Dictionary:
 	if frame<a.get("think_at",0):
 		return a.plan
 	a.think_at=frame+C.DRIVING_REACTION[level]+(a.personality%3)-1
-	var drift=sin(s.t*1.57+a.side*3.64)
+	var drift=sin(s.t*1.57+a.line)
 	var lane = [1.52,1.13,0.58][level]*drift+[0.18,-0.34,-0.93][level]
 	var ahead = a.theta+[0.49,0.39,0.31][level]
 	var target = point(ahead,lane)
@@ -93,7 +98,9 @@ static func _drive_ai(s: Dictionary, a: Dictionary) -> Dictionary:
 				pulse=true
 				break
 	var period=[6.35,5.32,4.46][level]
-	a.plan={"dir":dir,"a":fmod(s.t+a.side*0.79,period)<0.32,"b":pulse}
+	# A bot may hesitate at the start. The second grid slot must not
+	# systematically wait almost an entire cooldown to use its first boost.
+	a.plan={"dir":dir,"a":s.t>=a.launch and fmod(s.t-a.launch,period)<0.32,"b":pulse}
 	return a.plan
 
 static func _aim(s: Dictionary, a: Dictionary) -> Vector2:

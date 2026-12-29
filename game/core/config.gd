@@ -77,10 +77,10 @@ const RESULTS_SECONDS = 6.5
 # choices only. A human's stats never depend on placement or the score.
 const DIFFICULTY = ["Casual","Regular","Expert"]
 const NORMAL = 1
-const ROOF_REACTION = [18,14,6]
+const ROOF_REACTION = [18,15,6]
 const MINE_REACTION = [14,12,4]
 const DRIVING_REACTION = [14,8,4]
-const DRIVER_BASE = [0.819,0.919,0.952]
+const DRIVER_BASE = [0.836,0.899,0.952]
 const DRIVER_SPREAD = [0.011,0.006,0.0016]
 const BOT_TIME = 0.85
 const BOT_BUY = 0.91
@@ -132,7 +132,7 @@ const LESSONS = [
 const RIG_REENTRY_FORCE = 23.0
 const RIG_REENTRY_RANGE = 7.8
 const RIG_MINE_START = 2
-const RIG_SPEED_PERCENT = 4
+const RIG_SPEED_PERCENT = 2
 const PERKS = [
 	"Golden parachute • return with a shockwave",
 	"Insider route • start %d rows ahead"%RIG_MINE_START,
