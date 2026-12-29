@@ -81,6 +81,24 @@ func _initialize() -> void:
 	step(22)
 	check(boss.seats==[0,1],"only a host can move another player")
 	check(boss.lobby.skill==2 and spectator.lobby.skill==2,"bot difficulty shared")
+	var proposal=Room.Options.current(boss.lobby)
+	proposal.count=6
+	check(not boss.apply_options(boss.lobby_version,proposal),"cannot eject a guest by shrinking a room")
+	proposal.count=8
+	proposal.practice=2
+	proposal.twist=true
+	proposal.skill=0
+	proposal.rounds=12
+	check(not friend.apply_options(friend.lobby_version,proposal),"guests cannot change the game")
+	friend._send(1,["options",0,friend.lobby_version,proposal])
+	step(18)
+	check(boss.lobby.practice==-1 and boss.lobby.skill==2,"authority validates organizer status")
+	var original=Room.Options.current(boss.lobby)
+	check(boss.apply_options(boss.lobby_version,proposal),"host can select a practice course in place")
+	step(22)
+	check(friend.lobby.practice==2 and friend.lobby.twist and spectator.lobby.skill==0,"course, rules and bot level reach every device")
+	check(boss.apply_options(boss.lobby_version,original),"change back to a board without losing the group")
+	step(22)
 	check(boss.unconfirmed()==[2,3,4,5,6,7] and not boss.confirm_ready(true),"ready count excludes host")
 	var previous_layout=friend.lobby.layout
 	check(friend.confirm_ready(true) and spectator.confirm_ready(true),"two devices may confirm simultaneously")
@@ -200,6 +218,15 @@ func _initialize() -> void:
 	other.launch()
 	step()
 	check(other.state.get("phase")=="brief","practice match on remaining service")
+	var last=hub._lookup(other.pin,"")
+	for request in ["same","switch","lobby"]:
+		last.game._stage("finish",0)
+		last._full_state()
+		step(16)
+		check(other.rematch(request),"make a practice request")
+		step(22)
+		if request=="lobby":check(other.state.is_empty() and other.connected,"return from practice without closing room")
+		else:check(other.state.phase=="brief" and other.state.arena.twist==(request=="switch"),"selected practice layout")
 	shutdown()
 
 func shutdown() -> void:

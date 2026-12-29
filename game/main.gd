@@ -48,6 +48,7 @@ var join_code=""
 var showing=0
 var selected_player=-1
 var arrange_version=-1
+var proposal={}
 var latest_device=-2
 var before_lesson={}
 var sheet=0
@@ -468,6 +469,13 @@ func _sync() -> void:
 	var s=room.state
 	if page!="match" or s.is_empty():
 		if page=="lobby" and not room.lobby.is_empty() and not room.seats.is_empty():
+			if room.manages():
+				count=room.lobby.count
+				duo=room.lobby.duo
+				skill=room.lobby.skill
+				rounds=room.lobby.rounds
+				practice=room.lobby.practice
+			subject=clampi(subject,0,room.lobby.count-1)
 			if showing not in room.seats:
 				showing=room.seats.front()
 			_world(0)
@@ -675,6 +683,10 @@ func back() -> void:
 	if modal=="start_anyway":
 		show_menu("","launch")
 		return
+	if modal=="rules":
+		proposal={}
+		show_menu("","rules")
+		return
 	if modal=="seating":
 		selected_player=-1
 		show_menu("","arrange")
@@ -752,6 +764,23 @@ func activate(id: String) -> void:
 		return
 	var step=1 if id.ends_with("+") else -1
 	if page=="lobby" and room.manages():
+		if id=="rules" and modal=="":
+			proposal=room.Options.current(room.lobby)
+			show_menu("rules","rule_board" if proposal.practice<0 else "rule_arena"+str(proposal.practice))
+			return
+		if modal=="rules" and id.begins_with("rule_"):
+			room.Options.edit(proposal,room.lobby,id.trim_prefix("rule_"))
+			if id=="rule_seats-" and proposal.count<=room.Options.minimum(room.lobby,proposal.duo):_focus("rule_seats+")
+			if id=="rule_seats+" and proposal.count>=C.MAX_PLAYERS:_focus("rule_seats-")
+			audio.play("tap")
+			return
+		if id=="apply_rules" and modal=="rules":
+			if room.apply_options(room.lobby_version,proposal):
+				proposal={}
+				show_menu("","launch")
+				_sync()
+			else:toast("Check the room size. No occupied seats can be removed.")
+			return
 		if id=="arrange":
 			selected_player=-1
 			show_menu("seating","slot"+str(room.seats.front()))
@@ -933,8 +962,10 @@ func activate(id: String) -> void:
 		"replay_cut":_watch(reel.selected)
 		"pause_cut":reel.paused=not reel.paused
 		"lens":reel.wide=not reel.wide
-		"again":
-			if room.rematch():
+		"again","switch_course","practice_lobby":
+			var choice="lobby"
+			if room.lobby.practice>=0 and id!="practice_lobby": choice="switch" if id=="switch_course" else "same"
+			if room.rematch(choice):
 				_poll_room()
 				_sync()
 		"exit":
@@ -1132,8 +1163,8 @@ func _input(e: InputEvent) -> void:
 			inspection.cycle(room.state,1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		return
 	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
-		if page=="lobby" and room.manages() and modal=="":
-			activate("launch")
+		if page=="lobby" and modal=="":
+			activate("launch" if room.manages() else "ready")
 		elif page=="match" or modal!="":
 			back()
 		return
@@ -1180,7 +1211,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			# Keep personal cast changes on left/right. Vertical movement
 			# must reach the host tools even when no mouse is available.
-			var choices=["launch","ready","arrange","controls","players","route","copy","back"].filter(
+			var choices=["launch","ready","arrange","controls","rules","players","route","copy","back"].filter(
 				func(id):return ui.cards.any(func(card):return card.id==id))
 			if not choices.is_empty():
 				var from=choices.find(ui.focus)

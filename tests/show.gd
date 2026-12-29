@@ -66,6 +66,12 @@ func setup(mode: String):
 		return
 	app.room.open(count,locals,duo,12,game_id,false)
 	app.goto("lobby")
+	if mode=="rules" or mode=="multirules":
+		app.activate("rules")
+		if mode=="multirules":
+			app.activate("rule_arena2")
+			app.activate("rule_alternate")
+		return
 	if mode=="controls":
 		app.activate("controls")
 		return
@@ -103,7 +109,7 @@ func setup(mode: String):
 		app.prefs.hide_key=mode=="private"
 		return
 	if mode.begins_with("alt"):
-		app.room.game_number=1
+		app.room.lobby.twist=true
 		mode=mode.trim_prefix("alt")
 	app.room.launch(7777)
 	var m=app.room.game

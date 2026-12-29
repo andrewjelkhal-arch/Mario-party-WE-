@@ -4,6 +4,7 @@ extends RefCounted
 const C=preload("res://core/config.gd")
 const Match=preload("res://core/match.gd")
 const Wire=preload("res://network/wire.gd")
+const Options=preload("res://network/options.gd")
 const HELLO_TIMEOUT = 8.0
 const RECONNECT_WINDOW = 40.0
 const STALE_LINK = 4.0
@@ -171,7 +172,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		addresses=local_routes(IP.get_local_addresses())
 		address=addresses.front()
 		_rotate_key()
-	lobby={"layout":0,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
+	lobby={"layout":0,"twist":false,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
 		lobby.players.append({"face":i,"ready":false,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
@@ -495,14 +496,16 @@ func _host_packet(id: int,p: Array) -> void:
 						seat.ready=p[3]
 						changed=true
 				if changed:_lobby_changed()
-		"launch","rematch","remove","swap":
+		"launch","rematch","remove","swap","options":
 			if not deliver.is_valid() or owners[id]!=1 or p.size()<2 or not p[1] is int or game_number!=p[1]:
 				return
 			if p[0]=="launch" and state.is_empty() and p.size()==3:
 				if p[2]==lobby_version: launch()
 				else: _send(id,["roster_changed"])
-			elif p[0]=="rematch" and state.get("phase")=="finish":
-				rematch()
+			elif p[0]=="rematch" and state.get("phase")=="finish" and p.size()==3 and p[2] is String:
+				rematch(p[2])
+			elif p[0]=="options" and p.size()==4 and p[2] is int and p[3] is Dictionary:
+				if not apply_options(p[2],p[3]): _send(id,["roster_changed"])
 			elif p[0]=="swap" and p.size()==5 and p[2] is int and p[3] is int and p[4] is int:
 				swap_seats(p[3],p[4],p[2])
 			elif p[0]=="remove" and p.size()==5 and p[2] is int and p[3] is int and p[4] is int and p[2]==lobby_version:
@@ -759,6 +762,25 @@ func confirm_ready(value: bool) -> bool:
 	_send(1,["ready",game_number,lobby.layout,value])
 	return true
 
+func apply_options(version: int,proposal: Dictionary) -> bool:
+	if not manages() or not state.is_empty() or lobby.is_empty() or version!=lobby_version:return false
+	if not Options.valid(lobby,proposal):return false
+	if proposal==Options.current(lobby):return true
+	if mode=="client":
+		_send(1,["options",game_number,version,proposal])
+		return true
+	var before=lobby.players.duplicate()
+	Options.replace(lobby,proposal)
+	_reset_ready()
+	table.realign(before,lobby.players)
+	if not deliver.is_valid():
+		seats=_for_device(lobby,group)
+	_lobby_changed()
+	if deliver.is_valid():
+		for id in owners:
+			if owners[id]==1:_send(id,["admin",pin,table.reports.keys()])
+	return true
+
 func swap_seats(a: int,b: int,version: int) -> bool:
 	if not manages() or not state.is_empty() or lobby.is_empty() or version!=lobby_version:
 		return false
@@ -799,13 +821,18 @@ func face(i: int, choice: int) -> void:
 	elif connected:
 		_send(1,["face",i,choice,lobby.players[i].slot])
 
-func rematch() -> bool:
+func rematch(choice: String="lobby") -> bool:
+	if choice not in ["lobby","same","switch"] or lobby.is_empty():return false
+	if choice!="lobby" and (lobby.practice<0 or state.get("phase")!="finish"):return false
 	if manages() and mode=="client" and state.get("phase")=="finish":
-		_send(1,["rematch",game_number])
+		_send(1,["rematch",game_number,choice])
 		return true
 	if not authority() or lobby.is_empty() or (not state.is_empty() and state.phase!="finish"):
 		return false
-	if lobby.practice>=0:
+	if choice!="lobby":
+		if choice=="switch":
+			lobby.twist=not lobby.twist
+			_lobby_changed()
 		launch()
 		return true
 	game=null
@@ -839,7 +866,7 @@ func launch(seed_value: int = -1) -> void:
 	game_number+=1
 	table.clear()
 	game=Match.new()
-	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,game_number%2==0,lobby.skill)
+	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,lobby.twist,lobby.skill)
 	state=game.s
 	last_epoch=-1
 	_full_state()

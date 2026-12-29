@@ -1,4 +1,4 @@
-extends "res://ui/menus.gd"
+extends "res://ui/lobby_rules.gd"
 ## Cast selection, city turns, portfolio and markets.
 const Auction=preload("res://core/auction.gd")
 const Pad=preload("res://controls.gd")
@@ -25,7 +25,8 @@ func input_name(i: int,action: int) -> String:
 	return Pad.label(app.device(i),action)
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
-	fade(Rect2(550,0,1050,900),Color("03122700"),Color("021027ed"))
+	fade(Rect2(600,0,331,900),Color("02132700"),Color("021327eb"))
+	draw_rect(Rect2(931,0,669,900),Color("021327eb"))
 	fade(Rect2(0,0,1600,233),Color("021429ed"),Color("01122700"),true)
 	fade(Rect2(0,584,1600,316),Color("05152c00"),Color("011526ef"),true)
 	banner(sub,55,55,221,accent)
@@ -53,12 +54,13 @@ func lobby() -> void:
 	var head="Choose your cast"
 	vault_title(head,"PRIVATE ROOM" if online else "LOCAL LOBBY")
 	button("controls",Rect2(313,32,176,48),"Controls",false,true,21)
+	if room.manages():button("rules",Rect2(505,32,147,48),"Rules",false,true,21)
 	cast_title(C.CAST[actor],C.ROLES[actor],false,pc(i))
 	for sign_dir in [-1,1]:
 		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
 	var right=688
 	var n=l.count
-	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
+	var tag=(C.TWISTS[l.practice] if l.twist else C.TITLES[l.practice]) if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
 	if online:
@@ -117,7 +119,7 @@ func lobby() -> void:
 		if l.duo:
 			copy="Two teammates share a wallet. Each character still gets their own turn."
 		paragraph(copy,right+13,top,746,24,SILVER)
-	var button_text="Play "+C.TITLES[l.practice] if l.practice>=0 else "Start match"
+	var button_text="Play "+(C.TWISTS[l.practice] if l.twist else C.TITLES[l.practice]) if l.practice>=0 else "Start match"
 	if room.manages():
 		var waiting_on=room.unconfirmed().size()
 		if waiting_on:

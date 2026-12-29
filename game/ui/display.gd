@@ -49,6 +49,7 @@ func _draw() -> void:
 			"players":players()
 			"seating":seating()
 			"start_anyway":start_anyway()
+			"rules":room_rules()
 			"summary":summary()
 			"remove":remove_confirm()
 			"save_confirm":save_confirm()
@@ -156,12 +157,16 @@ func finish(s: Dictionary) -> void:
 			button("moments",Rect2(156,839,428,46),"Highlight reel    /    "+str(count)+suffix,false,true,20,GOLD,true)
 	if app.session.closed:
 		button("summary",Rect2(369,839,293,46),"Match report",false,true,19)
-	var rematch="Back to lobby"
-	if practice:
-		rematch="Play standard rules" if s.contest.get("twist",false) else "Try "+C.TWISTS[s.contest.game]
-	button("again",Rect2(x,762,512,71),rematch if app.room.manages() else "Waiting for host…",true,app.room.manages(),26,GOLD,true)
-	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
-	button("exit",Rect2(x+531,762,311,71),label)
+	if practice and app.room.manages():
+		var changed="Standard course" if s.contest.get("twist",false) else C.TWISTS[s.contest.game]
+		button("again",Rect2(x,762,220,71),"Play again",true,true,24,GOLD,true)
+		button("switch_course",Rect2(x+236,762,260,71),changed,false,true,23)
+		button("practice_lobby",Rect2(x+512,762,153,71),"Lobby")
+		button("exit",Rect2(x+681,762,161,71),"Leave")
+		text("Current course    /    "+(C.TWISTS[s.contest.game] if s.contest.twist else "Standard"),x+5,865,758,20,SILVER,BODY)
+	else:
+		button("again",Rect2(x,762,512,71),"Back to lobby" if app.room.manages() else "Waiting for host…",true,app.room.manages(),26,GOLD,true)
+		button("exit",Rect2(x+531,762,311,71),"Main menu")
 	if not practice:
 		text("Cash + real estate + upgrades − debt",x+5,865,544,19,SILVER,BODY,M)
 

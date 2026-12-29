@@ -22,7 +22,7 @@ func prepare(scene: int,local: int,night: bool):
 	app.duo=scene==2 and night
 	app.practice=scene
 	app.room.open(8,local,app.duo,12,scene,false)
-	app.room.game_number=1 if night else 0
+	app.room.lobby.twist=night
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s

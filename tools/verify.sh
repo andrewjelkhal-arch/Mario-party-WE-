@@ -40,6 +40,9 @@ case "${1:-all}" in
         check_godot --script ../tests/rotation.gd
         cat "$out"
         grep -q '^PASS rotation' "$out"
+        check_godot --script ../tests/options.gd
+        cat "$out"
+        grep -q '^PASS options' "$out"
         check_godot --script ../tests/network.gd
         cat "$out"
         grep -q '^PASS network' "$out"
