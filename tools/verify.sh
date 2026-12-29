@@ -25,6 +25,9 @@ case "${1:-all}" in
         check_godot --script ../tests/run.gd
         cat "$out"
         grep -q '^PASS' "$out"
+        check_godot --script ../tests/network.gd
+        cat "$out"
+        grep -q '^PASS network' "$out"
         ;;
     all) "$0" types; "$0" test ;;
     *) echo "Usage: $0 [import|types|test|all]"; exit 1 ;;

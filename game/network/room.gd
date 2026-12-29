@@ -1,0 +1,567 @@
+extends RefCounted
+## The transport owns peer identity. The match owns all gameplay state.
+## A peer can bring several couch seats. Invites are private, direct UDP.
+const C=preload("res://core/config.gd")
+const Match=preload("res://core/match.gd")
+const HELLO_TIMEOUT = 8.0
+const RECONNECT_WINDOW = 40.0
+const MAX_UP = 1536
+const MAX_DOWN = 65536
+const PACE = 1.0/C.NET_HZ
+
+var peer: ENetMultiplayerPeer
+var mode = "off" # off / couch / host / client
+var lobby: Dictionary = {}
+var seats: Array = []
+var state: Dictionary = {}
+var game = null
+var status = ""
+var error = ""
+var invite = ""
+var address = ""
+var pin = ""
+var port = C.NET_PORT
+var serial = 0
+var lobby_version = 0
+var game_number = 0
+var connected = false
+var seat_count = 1
+var last_ping = 0
+var group = 1
+var token = ""
+var rtt = 0
+var retry_in = 0.0
+var reconnect_age = 0.0
+var handshake = 0.0
+var sent_hello = false
+var last_epoch = -1
+var last_snapshot = -1
+var last_frame = -1
+var outgoing = 0.0
+var ticks = 0
+var sent_bytes = 0
+var received_bytes = 0
+var owners = {}
+var credentials = {}
+var deadlines = {}
+var sequence = {}
+var remote_inputs = {}
+var input_age = {}
+var last_updates = {}
+var sent_reliable = 0
+
+func _dispose_peer() -> void:
+	if peer:
+		peer.close()
+		peer = null
+
+func stop() -> void:
+	if mode=="client" and connected:
+		_send(1,["leave"])
+		if peer:
+			peer.host.flush()
+	if mode=="host":
+		_broadcast(["closed"])
+		if peer:
+			peer.host.flush()
+	_dispose_peer()
+	mode="off"
+	lobby={}
+	seats=[]
+	game=null
+	state={}
+	status=""
+	connected=false
+	token=""
+	pin=""
+	invite=""
+	owners.clear()
+	sequence.clear()
+	credentials.clear()
+	deadlines.clear()
+	remote_inputs.clear()
+	input_age.clear()
+	last_updates.clear()
+	_reset_clocks()
+	serial+=1
+
+func _reset_clocks() -> void:
+	last_epoch=-1
+	last_frame=-1
+	last_snapshot=-1
+	sent_reliable=0
+	sent_hello=false
+	retry_in=0
+	reconnect_age=0
+	handshake=0
+	ticks=0
+	outgoing=0
+	game_number=0
+	rtt=0
+
+func _fail(why: String) -> bool:
+	stop()
+	error=why
+	return false
+
+func authority() -> bool:
+	return mode=="couch" or mode=="host"
+
+func _bind(p: ENetMultiplayerPeer) -> void:
+	peer=p
+	peer.peer_connected.connect(_on_peer)
+	peer.peer_disconnected.connect(_on_lost)
+
+func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online: bool=false, listen_port: int=C.NET_PORT) -> bool:
+	stop()
+	error=""
+	if not C.allowed(count,duo) or not C.rounds_valid(rounds) or locals<1 or locals>mini(count,C.MAX_LOCAL):
+		return _fail("Check room size and pairs.")
+	if practice < -1 or practice >= C.TITLES.size():
+		return _fail("Unknown game.")
+	mode="host" if online else "couch"
+	port=listen_port
+	group=1
+	if online:
+		pin=Crypto.new().generate_random_bytes(4).hex_encode().to_upper()
+		_bind(ENetMultiplayerPeer.new())
+		if peer.create_server(port,C.MAX_PLAYERS+3,3)!=OK:
+			return _fail("Could not open UDP port %d. Close any other host." % port)
+		address=lan_address()
+		invite=address+":"+str(port)+"#"+pin
+	lobby={"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"ready":false}
+	for i in count:
+		lobby.players.append({"face":i,"group":1 if i<locals else 0,"online":i<locals})
+	seats=range(locals)
+	seat_count=locals
+	lobby_version+=1
+	serial+=1
+	connected=true
+	return true
+
+static func lan_address() -> String:
+	var fallback="127.0.0.1"
+	for ip in IP.get_local_addresses():
+		if ip.contains(":"):
+			continue
+		if ip.begins_with("192.168."):
+			return ip
+		if ip.begins_with("10.") or (ip.begins_with("172.") and int(ip.get_slice(".",1)) in range(16,32)):
+			fallback=ip
+	return fallback
+
+func join(code: String, locals: int) -> bool:
+	stop()
+	error=""
+	if locals<1 or locals>C.MAX_LOCAL:
+		return _fail("Choose one to four local seats.")
+	var parts=code.strip_edges().split("#")
+	if parts.size()!=2 or parts[1].length()!=8:
+		return _fail("Paste the host address and the eight-character room key.")
+	var host=parts[0].split(":")
+	pin=parts[1].to_upper()
+	address=host[0].strip_edges()
+	port=C.NET_PORT if host.size()==1 else int(host[1])
+	if address.is_empty() or host.size()>2 or port<1 or port>65535:
+		return _fail("Check the address and port.")
+	mode="client"
+	seat_count=locals
+	status="Contacting host…"
+	if not _dial():
+		return _fail("Could not reach that room. Check the invitation.")
+	return true
+
+func _dial() -> bool:
+	_dispose_peer()
+	sent_hello=false
+	handshake=0
+	_bind(ENetMultiplayerPeer.new())
+	return peer.create_client(address,port,3)==OK
+
+func _send(id: int, message: Array, realtime: bool=false) -> void:
+	if not peer or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	peer.set_target_peer(id)
+	peer.transfer_channel=1 if realtime else 0
+	peer.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if realtime else MultiplayerPeer.TRANSFER_MODE_RELIABLE
+	var data = var_to_bytes(message)
+	if mode=="host":
+		var compressed = data.compress(FileAccess.COMPRESSION_ZSTD)
+		var packet = PackedByteArray()
+		packet.resize(4)
+		packet.encode_u32(0,data.size())
+		packet.append_array(compressed)
+		data=packet
+	if peer.put_packet(data)==OK:
+		sent_bytes+=data.size()
+
+func _broadcast(message: Array, realtime: bool=false) -> void:
+	for id in owners:
+		_send(id,message,realtime)
+
+func _on_peer(id: int) -> void:
+	if mode=="host":
+		deadlines[id]=HELLO_TIMEOUT
+
+func _on_lost(id: int) -> void:
+	if mode=="host":
+		deadlines.erase(id)
+		if not owners.has(id):
+			return
+		var who=owners[id]
+		owners.erase(id)
+		sequence.erase(id)
+		for i in lobby.count:
+			if lobby.players[i].group==who:
+				lobby.players[i].online=false
+				remote_inputs.erase(i)
+				input_age.erase(i)
+		for key in credentials:
+			if credentials[key].group==who:
+				credentials[key].wait=RECONNECT_WINDOW
+		_lobby_changed()
+	elif mode=="client" and id==1:
+		connected=false
+
+func _release(who: int) -> void:
+	for seat in lobby.players:
+		if seat.group==who:
+			seat.group=0
+			seat.online=false
+	for key in credentials.keys():
+		if credentials[key].group==who:
+			credentials.erase(key)
+	_lobby_changed()
+
+func _lobby_changed() -> void:
+	lobby_version+=1
+	serial+=1
+	if mode=="host":
+		_broadcast(["lobby",lobby,lobby_version])
+
+func _reject(id: int,why: String) -> void:
+	_send(id,["error",why])
+	deadlines[id]=1.0
+
+func _admit(id: int,p: Array) -> void:
+	if owners.has(id) or p.size()!=5 or not p[1] is int or not p[2] is String or not p[3] is int or not p[4] is String:
+		return
+	if p[1]!=C.PROTOCOL:
+		_reject(id,"Both players need the same game version.")
+		return
+	if p[2]!=pin:
+		_reject(id,"Incorrect room key.")
+		return
+	var requested: int=p[3]
+	var secret: String=p[4]
+	var chosen=[]
+	var who=0
+	if secret!="":
+		if not credentials.has(secret) or credentials[secret].group in owners.values():
+			_reject(id,"The old seat is no longer available.")
+			return
+		who=credentials[secret].group
+		credentials[secret].wait=-1.0
+		for i in lobby.count:
+			if lobby.players[i].group==who:
+				chosen.append(i)
+	else:
+		if not state.is_empty():
+			_reject(id,"This match is already running.")
+			return
+		if requested<1 or requested>C.MAX_LOCAL:
+			_reject(id,"Invalid seat count.")
+			return
+		for i in lobby.count:
+			if lobby.players[i].group==0:
+				chosen.append(i)
+			if chosen.size()==requested:
+				break
+		if chosen.size()!=requested:
+			_reject(id,"Not enough free seats in that room.")
+			return
+		who=2
+		var busy=lobby.players.map(func(row):return row.group)
+		while busy.has(who):
+			who+=1
+		secret=Crypto.new().generate_random_bytes(24).hex_encode()
+		credentials[secret]={"group":who,"wait":-1.0}
+	for seat in chosen:
+		lobby.players[seat].group=who
+		lobby.players[seat].online=true
+	owners[id]=who
+	deadlines.erase(id)
+	sequence[id]=-1
+	_send(id,["welcome",who,chosen,secret])
+	_lobby_changed()
+	if not state.is_empty():
+		_send(id,["match",game_number,ticks,state])
+
+func _owns(id: int, idx: int) -> bool:
+	return idx>=0 and idx<lobby.count and owners.get(id,-1)==lobby.players[idx].group
+
+func _host_packet(id: int,p: Array) -> void:
+	if p[0]=="hello":
+		_admit(id,p)
+		return
+	if not owners.has(id):
+		return
+	match p[0]:
+		"leave":
+			var who=owners[id]
+			_on_lost(id)
+			_release(who)
+			peer.disconnect_peer(id)
+		"face":
+			if p.size()==3 and p[1] is int and p[2] is int and _owns(id,p[1]):
+				_face(p[1],p[2])
+		"choice":
+			if game and p.size()==7 and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
+				if game.decide(p[2],p[3],p[4],p[5],p[6]):
+					_full_state()
+		"keys":
+			if not game or p.size()!=5 or p[1]!=game_number or p[2]!=state.epoch or state.phase!="live" or not p[3] is int or not p[4] is Array:
+				return
+			if sequence[id]>=p[3] or p[4].size()>C.MAX_LOCAL:
+				return
+			sequence[id]=p[3]
+			for row in p[4]:
+				if row is Array and row.size()==4 and row[0] is int and _owns(id,row[0]) and row[1] is Vector2 and row[1].is_finite() and row[2] is bool and row[3] is bool:
+					remote_inputs[row[0]]={"dir":row[1].limit_length(),"a":row[2],"b":row[3]}
+					input_age[row[0]]=0.0
+
+func _client_packet(p: Array) -> void:
+	match p[0]:
+		"welcome":
+			if p.size()!=4 or not p[1] is int or not p[2] is Array or not p[3] is String:
+				return
+			group=p[1]
+			seats=p[2]
+			token=p[3]
+			connected=true
+			reconnect_age=0
+			status=""
+			last_snapshot=-1
+			last_frame=-1
+			serial+=1
+		"error":
+			_fail(str(p[1]).left(120))
+		"closed":
+			_fail("The host closed the room.")
+		"lobby":
+			if connected and p.size()==3 and p[1] is Dictionary and p[2] is int:
+				lobby=p[1]
+				lobby_version=p[2]
+				serial+=1
+		"reset":
+			state={}
+			game_number=p[1]
+			serial+=1
+		"match":
+			if not connected or p.size()!=4 or not p[1] is int or not p[2] is int or not p[3] is Dictionary:
+				return
+			if p[1]<game_number or p[2]<last_snapshot:
+				return
+			game_number=p[1]
+			last_snapshot=p[2]
+			if not state.is_empty() and state.epoch==p[3].epoch and p[2]<last_frame:
+				return
+			state=p[3]
+			serial+=1
+		"frame":
+			if connected and not state.is_empty() and p.size()==6 and p[1]==game_number and p[2]==state.epoch and p[3]>last_frame:
+				last_frame=p[3]
+				state.timer=p[4]
+				if not p[5].is_empty():
+					state.arena=p[5]
+
+func _read_packets() -> void:
+	peer.poll()
+	var budget=96
+	while peer and peer.get_available_packet_count()>0 and budget>0:
+		budget-=1
+		var id=peer.get_packet_peer()
+		var packet=peer.get_packet()
+		received_bytes+=packet.size()
+		if mode=="client":
+			if id!=1 or packet.size()<=4 or packet.size()>MAX_DOWN:
+				continue
+			var length=packet.decode_u32(0)
+			if length<=0 or length>MAX_DOWN:
+				continue
+			packet=packet.slice(4).decompress(length,FileAccess.COMPRESSION_ZSTD)
+		elif packet.size()>MAX_UP or packet.size()<4:
+			continue
+		var msg=bytes_to_var(packet)
+		if not msg is Array or msg.is_empty() or not msg[0] is String:
+			continue
+		if mode=="host":
+			_host_packet(id,msg)
+		else:
+			_client_packet(msg)
+
+func _keep_alive(dt: float) -> void:
+	if mode=="host":
+		for id in deadlines.keys():
+			deadlines[id]-=dt
+			if deadlines[id]<0:
+				deadlines.erase(id)
+				peer.disconnect_peer(id)
+		for key in credentials.keys():
+			var entry=credentials[key]
+			if entry.wait<0:
+				continue
+			entry.wait-=dt
+			if entry.wait<=0:
+				_release(entry.group)
+		return
+	if mode!="client":
+		return
+	var link=peer.get_connection_status()
+	if connected and link==MultiplayerPeer.CONNECTION_CONNECTED:
+		if ticks%60==0:
+			var remote=peer.get_peer(1)
+			if remote:
+				rtt=roundi(remote.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+		return
+	connected=false
+	handshake+=dt
+	if link==MultiplayerPeer.CONNECTION_CONNECTED and not sent_hello:
+		_send(1,["hello",C.PROTOCOL,pin,seat_count,token])
+		sent_hello=true
+	if token!="":
+		status="Reconnecting… A temp has your seat."
+		reconnect_age+=dt
+		if reconnect_age>=RECONNECT_WINDOW:
+			_fail("Connection lost. The host did not respond in time.")
+			return
+		if link==MultiplayerPeer.CONNECTION_DISCONNECTED or handshake>HELLO_TIMEOUT:
+			retry_in-=dt
+			if retry_in<=0:
+				_dial()
+				retry_in=1.0
+	elif handshake>=HELLO_TIMEOUT or link==MultiplayerPeer.CONNECTION_DISCONNECTED:
+		_fail("No answer. Check the invitation and UDP reachability.")
+
+func _face(i: int,face: int) -> bool:
+	if not state.is_empty() or face<0 or face>=C.MAX_PLAYERS:
+		return false
+	var old=lobby.players[i].face
+	for player in lobby.players:
+		if player.face==face:
+			if player.group!=0 and player.group!=lobby.players[i].group:
+				return false
+			player.face=old
+			break
+	lobby.players[i].face=face
+	_lobby_changed()
+	return true
+
+func face(i: int, choice: int) -> void:
+	if i not in seats:
+		return
+	if authority():
+		_face(i,choice)
+	elif connected:
+		_send(1,["face",i,choice])
+
+func rematch() -> bool:
+	if not authority() or lobby.is_empty() or (not state.is_empty() and state.phase!="finish"):
+		return false
+	if lobby.practice>=0:
+		launch()
+		return true
+	game=null
+	state={}
+	remote_inputs.clear()
+	input_age.clear()
+	if mode=="host":
+		_broadcast(["reset",game_number])
+	_lobby_changed()
+	return true
+
+func launch(seed_value: int = -1) -> void:
+	if not authority() or lobby.is_empty() or (not state.is_empty() and state.phase!="finish"):
+		return
+	if seed_value==-1:
+		seed_value=randi()
+	game_number+=1
+	game=Match.new()
+	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice)
+	state=game.s
+	last_epoch=-1
+	_full_state()
+
+func _full_state() -> void:
+	if mode=="host":
+		_broadcast(["match",game_number,ticks,state])
+	if last_epoch!=state.epoch:
+		remote_inputs.clear()
+		input_age.clear()
+	last_epoch=state.epoch
+	serial+=1
+	sent_reliable=ticks
+
+func choose(i: int,epoch: int,command: String,option: int=0,amount: int=0) -> bool:
+	if i not in seats or state.is_empty() or not connected:
+		return false
+	if authority():
+		var accepted=game.decide(i,epoch,command,option,amount)
+		if accepted:
+			_full_state()
+		return accepted
+	_send(1,["choice",game_number,i,epoch,command,option,amount])
+	return true
+
+func participants() -> Array:
+	var active=[]
+	for i in lobby.count:
+		if lobby.players[i].online:
+			active.append(i)
+	return active
+
+func tick(dt: float,moves: Dictionary={}) -> void:
+	ticks+=1
+	if peer:
+		if peer.get_connection_status()!=MultiplayerPeer.CONNECTION_DISCONNECTED:
+			_read_packets()
+		_keep_alive(dt)
+	if state.is_empty() or not connected:
+		return
+	outgoing+=dt
+	if mode=="client":
+		state.timer=maxf(0,state.timer-dt)
+		if state.phase=="live" and outgoing>=PACE:
+			var inputs=[]
+			for i in seats:
+				if moves.has(i):
+					var m=moves[i]
+					inputs.append([i,m.dir,m.a,m.b])
+			_send(1,["keys",game_number,state.epoch,ticks,inputs],true)
+			outgoing=0.0
+		return
+	if state.phase=="finish":
+		return
+	var all_moves={}
+	for i in seats:
+		if moves.has(i):
+			all_moves[i]=moves[i]
+	for i in input_age:
+		input_age[i]+=dt
+		if input_age[i]<=C.INPUT_EXPIRY:
+			all_moves[i]=remote_inputs[i]
+	var before=snapshot_count()
+	game.tick(dt,participants(),all_moves)
+	if state.epoch!=last_epoch or before!=snapshot_count():
+		_full_state()
+	elif mode=="host" and not owners.is_empty() and outgoing>=PACE:
+		if state.phase=="live":
+			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,state.arena],true)
+		elif ticks%15==0:
+			_broadcast(["frame",game_number,state.epoch,ticks,state.timer,{}],true)
+		outgoing=0.0
+
+func snapshot_count() -> int:
+	if state.phase=="market":
+		return state.market.picks.size()
+	return state.bets.size()
