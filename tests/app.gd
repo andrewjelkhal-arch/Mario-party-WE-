@@ -724,6 +724,22 @@ func walkthrough() -> void:
 		expect(s.lesson_paid==(route=="pay") and s.played==int(route!="pay"),"lesson outcome")
 		expect(s.lesson_role==("landlord" if route in ["rig","cut"] else "challenger"),"chosen role")
 		expect(not app.session.closed,"lessons stay out of the scorecard")
+	for role in ["challenger","landlord"]:
+		mouse("other_lesson")
+		await draw()
+		var state=app.room.state
+		var owner=0 if role=="landlord" else 1
+		expect(state.lesson_role==role and state.phase==("owner" if role=="landlord" else "rent") and state.actor==0,"skip directly to other role")
+		expect(state.lots[2].owner==owner and B.worth(state,0)==C.START_CASH and state.contract.owner==owner,"opening deed and finances preserved")
+		if owner==0:mouse("act_cut")
+		else:mouse("act_pay")
+		for step in 5300:
+			if state.phase=="finish":break
+			if state.phase=="bet":app.activate("order0_4")
+			if state.phase=="brief":app.activate("lesson_ready")
+			app._physics_process(C.TICK)
+		await draw()
+		expect(state.phase=="finish","alternate lesson finishes "+role)
 	mouse("exit")
 	await draw()
 	expect(app.page=="home" and app.locals==2,"restore original seat setup")

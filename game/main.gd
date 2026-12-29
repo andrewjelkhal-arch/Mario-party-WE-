@@ -1004,16 +1004,20 @@ func activate(id: String) -> void:
 			practice=-1
 			online=id!="local"
 			goto("join" if id=="join" else "setup","paste" if id=="join" else "connect")
-		"learn":
+		"learn","other_lesson":
 			if page not in ["home","arcade","guide"] and not room.state.get("lesson",false):
 				return
+			var role=""
+			if id=="other_lesson":
+				if not room.state.get("lesson",false) or room.state.phase!="finish":return
+				role="challenger" if room.state.lesson_role=="landlord" else "landlord"
 			if before_lesson.is_empty():
 				before_lesson={"devices":devices.duplicate(),"locals":locals}
 			var wanted=latest_device
 			devices=[wanted if wanted in Pad.available() else -2]
 			locals=1
 			online=false
-			if room.launch_lesson():
+			if room.launch_lesson(role):
 				goto("match")
 		"practice_ready":
 			if room.start_practice(): _sync()

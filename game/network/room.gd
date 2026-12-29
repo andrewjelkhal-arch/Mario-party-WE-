@@ -916,12 +916,12 @@ func start_practice() -> bool:
 	_full_state()
 	return true
 
-func launch_lesson() -> bool:
+func launch_lesson(role: String="") -> bool:
 	if not open(4,1,false,C.ROUNDS,-1,false):
 		return false
 	game_number+=1
 	game=preload("res://core/lesson.gd").new()
-	game.teach()
+	game.teach(role)
 	state=game.s
 	_full_state()
 	return true

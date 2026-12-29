@@ -127,10 +127,17 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("special",false) and game==2:
 		tip="Aim between gold posts for a point and a boost. Each gate counts once per lap."
 		if s.contest.sides[0].size()>1:tip+=" Swap roles halfway."
-	if s.contest.rig>=0 and game==0:
-		tip="Shove for %d points. Knockouts score %d. Counter the shockwave when %s lands."%[Roof.HIT,Roof.KO,s.seats[s.contest.rig].name]
-	elif s.contest.rig>=0:
-		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
+	if s.contest.rig>=0:
+		var rig=s.contest.rig
+		var playing_rig=active==[rig]
+		if game==0:
+			var hint="Your first fall triggers a parachute. Landing sends a shockwave."
+			if not playing_rig:
+				hint="Counter the shockwave when %s lands."%s.seats[rig].name
+			tip="Shove for %d. Knockouts score %d. %s"%[Roof.HIT,Roof.KO,hint]
+		else:
+			var who="You get" if playing_rig else s.seats[rig].name+" gets"
+			tip+="    /    "+who+" "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
 
 func countdown(s: Dictionary) -> void:

@@ -8,11 +8,21 @@ const TRAINING_SEED=99403
 func _draw_priority(_openers: Array) -> Array:
 	return range(s.seats.size())
 
-func teach() -> void:
+func teach(role: String="") -> void:
 	start(4,false,C.ROUNDS,TRAINING_SEED,[],-1,false,0)
 	s.lesson=true
 	s.lesson_role=""
 	s.lesson_paid=false
+	# After the first lesson, replay only the scripted lead-in. Resolve
+	# real purchases and AI turns so the contract and wallet match a replay.
+	if role in ["landlord","challenger"]:
+		decide(0,s.epoch,"roll")
+		tick(s.timer,[0],{})
+		decide(0,s.epoch,"buy" if role=="landlord" else "pass")
+		for step in 12:
+			if s.actor==0 and s.phase in ["owner","rent"]:return
+			tick(s.timer,[0],{})
+		assert(false,"The guided role must reach its decision")
 
 func _roll() -> void:
 	s.die=LOT

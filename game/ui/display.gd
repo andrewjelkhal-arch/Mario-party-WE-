@@ -464,8 +464,9 @@ func _lesson_end(s: Dictionary) -> void:
 	_pair("Change in net worth",plus(delta),x+40,552,746,COOL if delta>=0 else HOT)
 	text("In a match, the highest net worth at the closing bell wins.",x+38,601,747,21,SILVER)
 	button("lesson_party",Rect2(x,698,831,70),"Set up a local party",true,true,26,GOLD,true)
-	button("learn",Rect2(x,789,400,59),"Try the other side",false,true,22)
-	button("exit",Rect2(x+422,789,409,59),"Main menu",false,true,22)
+	button("other_lesson",Rect2(x,789,330,59),"Try challenging" if landlord else "Try being landlord",false,true,22)
+	button("learn",Rect2(x+346,789,230,59),"Start over",false,true,22)
+	button("exit",Rect2(x+592,789,239,59),"Main menu",false,true,22)
 	if not app.reel.collection.is_empty():
 		button("moments",Rect2(156,839,428,46),"Watch the replay",false,true,21)
 
