@@ -1,7 +1,7 @@
 extends SceneTree
 ## Study of capped deferrals. Every policy starts from the same seeds.
-## Ranks use an independent generator. No changes to the real game.
-const Match=preload("res://core/match.gd")
+## Ranks use an independent generator. Exercise the game's actual
+## challenge logic. Only the cap and co-owner rotation vary.
 const C=preload("res://core/config.gd")
 var rng=RandomNumberGenerator.new()
 
@@ -15,48 +15,21 @@ class Trial:
 	var swaps=0
 	var turns=0
 
-	func agent(owner: int) -> int:
-		if rotate and s.duo and owner in seen and (owner^1) not in seen:return owner^1
-		return owner
+	func _wait_limit() -> int:return limit
 
-	func possible(start: int) -> bool:
-		var stop=mini(s.seats.size(),start+limit+1)
-		for k in range(s.number+1,stop):
-			var who=s.round_order[k]
-			for distance in range(1,C.DIE+1):
-				var owner=s.lots[(s.seats[who].pos+distance)%C.SPACES].owner
-				if owner>=0 and not B.same(s,owner,who) and agent(owner) not in seen:return true
-		return false
-
-	func _contract(owner: int,lot: int,amount: int,sponsored: bool) -> void:
-		super._contract(owner,lot,amount,sponsored)
-		if s.spotlight or sponsored:return
-		var rep=agent(owner)
-		if rep in seen and (not s.overflow.is_empty() or possible(s.number)):
-			s.contract.featured=false
-		else:s.contract.owner=rep
+	func _represent(owner: int,handled: Array) -> int:
+		return super._represent(owner,handled) if rotate else owner
 
 	func _advance() -> void:
-		if not s.spotlight and not s.overflow.is_empty():
-			var first=s.round_order.find(s.overflow.front().guest)
-			if not possible(first):
-				turns+=s.number-first
-				s.contract=s.overflow.pop_front()
-				s.contract.featured=true
-				super._challenge()
-				return
+		var first=s.round_order.find(s.overflow.front().guest) if waiting(s) else -1
 		super._advance()
+		if first>=0 and s.phase=="owner":turns+=s.number-first
 
 	func _challenge() -> void:
-		if not s.spotlight:
-			if not s.contract.featured:
-				if s.overflow.is_empty():waited+=1
-				s.overflow.append(s.contract.duplicate())
-				_news("Pending","Pending","duel")
-				return
-			elif not s.overflow.is_empty():
-				swaps+=1
-				turns+=s.number-s.round_order.find(s.overflow.front().guest)
+		if s.contract.get("waiting",false):waited+=1
+		if waiting(s) and s.contract.featured:
+			swaps+=1
+			turns+=s.number-s.round_order.find(s.overflow.front().guest)
 		super._challenge()
 
 	func _duel(rigged: bool) -> void:

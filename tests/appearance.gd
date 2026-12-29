@@ -1,7 +1,12 @@
 extends SceneTree
 ## Replay a fixed list of challenges. No prediction about how players
 ## would respond to the new rule. Compare opportunities and timing only.
-const Match=preload("res://core/match.gd")
+class Original:
+	extends "res://core/match.gd"
+
+	func _wait_limit() -> int:return 0
+	func _represent(owner: int,_handled: Array) -> int:return owner
+
 const C=preload("res://core/config.gd")
 var rng=RandomNumberGenerator.new()
 var raw=[]
@@ -60,7 +65,7 @@ func apply(count: int,duo: bool,mode: int) -> void:
 
 func read_table(n: int,duo: bool,key: int) -> void:
 	rng.seed=key*83+1
-	var m=Match.new()
+	var m=Original.new()
 	m.start(n,duo,C.ROUNDS,key)
 	var s=m.s
 	raw=[]
