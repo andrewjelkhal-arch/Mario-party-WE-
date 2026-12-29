@@ -160,6 +160,18 @@ func start() -> void:
 	await draw()
 	expect(app.page=="match" and app.room.state.phase=="roll","real match")
 	validate_menu()
+	var lens=app.inspection
+	for k in C.SPACES:
+		var center=app.stage.projected(app.stage.points[k]+Vector3.UP*0.62)
+		expect(lens.pick(app.stage,center)==k,"project lot "+str(k))
+	tap(KEY_BRACKETRIGHT)
+	await draw()
+	expect(lens.pinned==1,"browse the next lot")
+	stick(0,JOY_BUTTON_LEFT_SHOULDER)
+	await draw()
+	expect(lens.pinned==0,"gamepad inspect previous lot")
+	tap(KEY_ESCAPE)
+	expect(lens.pinned==-1 and app.modal=="","clear the pin")
 	tap(KEY_ENTER)
 	expect(app.room.state.phase=="roll","other keyboard cannot roll for me")
 	tap(KEY_TAB)

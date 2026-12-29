@@ -18,6 +18,7 @@ var room=Room.new()
 var predictor=preload("res://network/presentation.gd").new()
 var pad=Pad.new()
 var orders=Orders.new()
+var inspection=preload("res://ui/inspection.gd").new()
 var audio=Mix.new()
 var ui=UI.new()
 var page="home"
@@ -174,6 +175,7 @@ func _focus(key: String) -> void:
 
 func goto(next: String,focus: String="") -> void:
 	predictor.reset()
+	inspection.reset()
 	page=next
 	modal=""
 	origin=""
@@ -290,6 +292,7 @@ func _sync() -> void:
 		_world(2+s.contest.game)
 	else:
 		_world(1)
+	inspection.phase(s,t,scene==1 and s.phase not in ["bet","market"])
 	if modal=="" and s.phase!="finish":
 		_focus("")
 	if s.phase in ["live","bet","market","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
@@ -326,8 +329,12 @@ func _process(delta: float) -> void:
 	ui.step=dt
 	ui.queue_redraw()
 	if ui.use_mouse:
-		ui.hover=ui.point_id(get_viewport().get_mouse_position())
-		var cursor=Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW
+		var pos=get_viewport().get_mouse_position()
+		ui.hover=ui.point_id(pos)
+		if inspection.in_board and modal=="":
+			inspection.aim(stage,pos,t)
+		var pointing=ui.hover!="" or (inspection.hover>=0 and modal=="")
+		var cursor=Input.CURSOR_POINTING_HAND if pointing else Input.CURSOR_ARROW
 		if Input.get_current_cursor_shape()!=cursor:
 			Input.set_default_cursor_shape(cursor)
 
@@ -506,7 +513,13 @@ func _key_input(e: InputEventKey) -> bool:
 	if not e.pressed:
 		return false
 	if e.keycode==KEY_ESCAPE and not e.echo:
+		if modal=="" and inspection.pinned>=0:
+			inspection.pinned=-1
+			return true
 		back()
+		return true
+	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
+		inspection.cycle(room.state,1 if e.keycode==KEY_BRACKETRIGHT else -1)
 		return true
 	if e.keycode==KEY_F11 and not e.echo:
 		_setting("set_fullscreen")
@@ -547,12 +560,22 @@ func _input(e: InputEvent) -> void:
 		ui.use_mouse=true
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			var selected=ui.point_id(e.position)
+			if selected=="" and modal=="" and inspection.in_board:
+				if inspection.toggle(stage,e.position):
+					audio.play("tap")
+				return
 			ui.focus=selected
 			activate(selected)
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			back()
 		return
 	if e is InputEventKey and _key_input(e):
+		return
+	if e is InputEventJoypadButton and e.pressed and modal=="" and inspection.in_board and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y]:
+		if e.button_index==JOY_BUTTON_Y:
+			inspection.pinned=-1
+		else:
+			inspection.cycle(room.state,1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		return
 	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
 		if page=="lobby" and room.authority() and modal=="":

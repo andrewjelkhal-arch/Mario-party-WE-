@@ -97,6 +97,22 @@ func setup(mode: String):
 				m._after_game()
 	if args.size()>6: s.round=int(args[6])
 	app.goto("match")
+	if mode=="inspect":
+		app.inspection.pinned=15
+	elif mode=="transfer":
+		app.t=2.92
+		s.turn=0
+		s.seats[0].pos=13
+		m._land()
+		m._pay()
+		app._sync()
+	elif mode=="closing":
+		app.t=2.92
+		s.turn=7
+		s.seats[7].pos=31
+		m._land()
+		m.decide(7,s.epoch,"buy")
+		app._sync()
 	if mode in ["pause","details","leave"]:
 		app.show_menu(mode)
 

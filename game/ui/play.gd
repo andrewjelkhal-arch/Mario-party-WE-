@@ -190,6 +190,9 @@ func board_scores(s: Dictionary) -> void:
 func board(s: Dictionary) -> void:
 	board_header(s)
 	board_scores(s)
+	_money(s)
+	if buttons_alive:
+		_deed(s)
 	var i=s.actor if s.actor>=0 else s.turn
 	var col=pc(i)
 	var seat=s.seats[i]
@@ -312,7 +315,7 @@ func board(s: Dictionary) -> void:
 				for k in [-1,1]:
 					sparkle(Vector2(mid+49*k,y+427),9,accent)
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
-	if s.phase in ["roll","move","rent","buy","upgrade","owner"] and i in app.room.seats:
+	if s.phase in ["roll","move","rent","buy","upgrade","owner"] and i in app.room.seats and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.device_name(app.device(i)),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
 func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:
@@ -506,3 +509,82 @@ func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: 
 			return
 		label="No opposition yet   /   refund" if quote.voided else "Profit if correct now   "+plus(quote.profit)
 	text(label,x+11,y,w-22,19,COOL,BOLD,M)
+
+func _deed(s: Dictionary) -> void:
+	var lens=app.inspection
+	var j=lens.selected(t)
+	if j<0 or (lens.pinned<0 and (s.phase=="move" or not use_mouse)):
+		return
+	var space=C.space(j)
+	var lot=s.lots[j]
+	var color=Color(C.DISTRICTS[space.district][1]) if space.type=="lot" else GOLD
+	var corners=lens.corners(app.stage,j)
+	var p=app.stage.projected(app.stage.points[j]+Vector3.UP*0.62)
+	var x=clampf(p.x+76 if p.x<610 else p.x-443,32,804)
+	var y=clampf(p.y-97,105,557)
+	var edge=Vector2(x if p.x<610 else x+367,clampf(p.y,y+25,y+167))
+	var poly=corners+PackedVector2Array([corners[0]])
+	draw_polyline(poly,BLACK,7,true)
+	draw_polyline(poly,WHITE,3.0,true)
+	stroke(p,edge,BLACK,7)
+	stroke(p,edge,color,3)
+	draw_circle(p,7,BLACK)
+	draw_circle(p,4,color)
+	lift(Rect2(x,y,367,192),BLACK,16,color,6)
+	var heading=C.DISTRICTS[space.district][0] if space.type=="lot" else "City stop" if space.type=="civic" else "Event"
+	text(heading.to_upper(),x+20,y+26,220,18,color,BOLD)
+	var tag="CLICK TO PIN" if lens.pinned<0 else "PINNED"
+	text(tag,x+238,y+26,108,15,SILVER,BOLD,R)
+	text(space.name.to_upper(),x+20,y+64,325,41,WHITE,BIG)
+	if space.type!="lot":
+		paragraph(lens.civic(j),x+20,y+112,323,22,SILVER)
+		return
+	var desc="Vacant   /   Buy for "+amount(space.cost)
+	if lot.owner>=0:
+		desc=team(s,lot.owner)+"   /   "+("Full set" if B.set_owned(s,j) else "Level "+str(lot.level))
+	text(desc,x+20,y+107,327,21,pc(lot.owner) if lot.owner>=0 else SILVER,BOLD)
+	stroke(Vector2(x+20,y+133),Vector2(x+347,y+133),STROKE)
+	text("Rent   "+amount(B.rent(s,j)),x+20,y+160,136,21,WHITE,BOLD)
+	text("House cut   "+str(B.cut(s,j))+"%",x+144,y+160,202,21,GOLD,BOLD,R)
+
+func _money(s: Dictionary) -> void:
+	var lens=app.inspection
+	if lens.transfers.is_empty():
+		return
+	var width=minf(278,1546.0/s.seats.size())
+	var start=(1600-width*s.seats.size())*0.5
+	var single=width*(2.0 if s.duo else 1.0)
+	var receipts=lens.transfers
+	lens.transfers=receipts.filter(func(d):return t-d.at<1.78)
+	var sources=receipts.filter(func(d):return d.money<0)
+	var targets=receipts.filter(func(d):return d.money>0)
+	for d in lens.transfers:
+		var elapsed=t-d.at
+		var center=start+(float(d.j)+0.5)*single
+		var origin=Vector2(center,793)
+		var finish=app.stage.projected(app.stage.points[d.lot]+Vector3.UP*0.82)
+		var positive=d.money>0
+		var color=COOL if positive else HOT
+		var move=not app.prefs.motion
+		var raised=19.0*(1.0-exp(-elapsed*8)) if move else 12.0
+		var top=738-raised
+		if not positive and not targets.is_empty():
+			finish=Vector2(start+(float(targets[0].j)+0.5)*single,785)
+		if positive:
+			origin=Vector2(638,273)
+			finish=Vector2(center,793)
+		var flow=move and elapsed<1.12 and (not positive or sources.is_empty())
+		if flow:
+			for k in 5:
+				var u=clampf((elapsed-k*0.073)/0.75,0,1)
+				if u<=0 or u>=1: continue
+				var pos=origin.lerp(finish,u)
+				pos.y-=sin(u*PI)*(146+5*k)
+				coin(pos,10+1.5*sin(u*TAU*3))
+		var opacity=1.0-smoothstep(1.4,1.75,elapsed)
+		var label=plus(d.money)
+		var extent=156 if s.duo else 103
+		var zx=center-extent*0.5
+		var yy=top
+		panel(Rect2(zx,yy,extent,43),Color(BLACK,opacity),12,2,Color(color,opacity))
+		text(("Team  " if s.duo else "")+label,zx+4,yy+20,extent-8,24,Color(color,opacity),BOLD,M)
