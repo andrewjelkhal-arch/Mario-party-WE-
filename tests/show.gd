@@ -119,19 +119,35 @@ func setup(mode: String):
 				m._roll()
 				s.timer-=C.MOVE_START*0.82
 			"market":m._civic(16)
-			"duel","bet","brief","countdown","live","result","finish":
-				if mode=="duel":
+			"duel","bet","brief","countdown","live","result","finish","cut_end","rig_end","short_cash","dodge":
+				if mode in ["duel","cut_end","rig_end","short_cash","dodge"]:
 					s.turn=2
 					s.seats[2].pos=1
 					m._land()
 					m._challenge()
-					m._duel(true)
+					m._duel(mode!="cut_end")
+					if mode=="short_cash": B.account(s,2).cash=10
 				else:
 					m._finale()
 				if mode not in ["bet","duel"]:
 					for i in count:
 						m._pick(i,true)
 					m._brief()
+					if mode in ["rig_end","cut_end","dodge","short_cash"]:
+						m._stage("live",s.arena.duration)
+						if mode=="dodge":
+							s.contract.bounty=true
+						if mode in ["dodge","short_cash","rig_end"]:
+							# Only the winner is staged. Actual settlement code produces the receipt.
+							var victor=2 if mode=="dodge" else 0
+							var winner=s.arena.actors[victor]
+							winner.score=207 if s.arena.game==0 else 38
+							if s.arena.game==1: winner.z=38
+							if s.arena.game==2: s.arena.cars[winner.side].dist=5.1
+							m._resolve()
+						else:
+							while s.phase=="live":m.tick(C.TICK,[],{})
+						s.timer-=1.6
 				else:
 					for i in range(locals,count):
 						m._pick(i,true)

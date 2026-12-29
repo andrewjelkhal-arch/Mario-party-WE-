@@ -176,6 +176,13 @@ func cue(s: Dictionary) -> void:
 		"finish":play("victory",0.78)
 
 func game(s: Dictionary,local: Array) -> void:
+	if s.phase=="result" and not s.contest.finale and last_tick==0:
+		var elapsed=s.duration-s.timer
+		if elapsed>=0.24:
+			last_tick=1
+			if elapsed<0.50:
+				play("slam",0.49,1.22)
+		return
 	if s.phase=="countdown":
 		if last_tick!=ceili(s.timer):
 			last_tick=ceili(s.timer)

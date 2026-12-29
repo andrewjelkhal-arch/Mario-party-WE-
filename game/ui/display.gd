@@ -413,7 +413,7 @@ func _caption(s: Dictionary) -> void:
 		"bet","market": center=Vector2(777 if s.contest.get("twist",false) else 620,51)
 		"brief": center=Vector2(800,307)
 		"live","countdown": center=Vector2(800,181 if s.contest.game==2 else 169)
-		"result": center=Vector2(420,763)
+		"result": center=Vector2(860,77)
 		"finish": center=Vector2(355,218)
 	var w=BOLD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x+58
 	panel(Rect2(center.x-w/2,center.y-24,w,48),BLACK,12,2,GOLD)

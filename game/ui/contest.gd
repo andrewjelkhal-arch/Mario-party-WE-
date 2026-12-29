@@ -396,10 +396,62 @@ func _ranks(s: Dictionary,x: float,y: float,w: float,spacing: int,show_prizes: b
 		if show_prizes and r.prizes.has(pair[0]):
 			text(plus(r.prizes[pair[0]]),x+w-92,mid-1,73,21,COOL,BOLD,R)
 
+# Resolve both stakes in the same frame. The certificate is the result of
+# the rent challenge. The ledger on the right settles bettors and the house.
+func _rent_receipt(s: Dictionary) -> void:
+	var d=s.settlement.deals[0]
+	var guest=s.seats[d.guest].name
+	var owner=s.seats[d.owner].name
+	var voided=d.saved>0
+	var fully_paid=d.amount>=s.contract.amount*C.CHALLENGE_MULT
+	var note="RENT WAIVED" if voided else "DOUBLE RENT" if fully_paid else "CASH LIMIT"
+	var value=d.saved if voided else d.amount
+	var mark="VOID" if voided else "PAID" if fully_paid else "SHORT"
+	var stamp=Color("117661") if voided else Color("ad3b2e")
+	var sheet=Color("fff2cb")
+	var rule=Color("c6ad7b")
+	var ink=Color("10253a")
+	var lot=C.space(s.contract.lot).name if s.contract.lot>=0 else "City lease"
+	var age=s.duration-s.timer
+	var still=app.prefs.motion
+	var rise=0.0 if still else 42*pow(1.0-clampf(age*4.0,0.0,1.0),3)
+	draw_set_transform(Vector2(67,432+rise))
+	panel(Rect2(0,8,776,353),Color("735634"),14)
+	panel(Rect2(0,0,776,353),sheet,14)
+	panel(Rect2(16,15,744,323),sheet,7,2,rule)
+	text("BULLION BAY     /     RENT DUEL",39,48,420,21,ink,BOLD)
+	text(lot.to_upper(),464,47,273,21,ink,BOLD,R)
+	stroke(Vector2(36,81),Vector2(739,81),rule,2.0)
+	avatar(s.seats[d.guest].face,d.guest,Vector2(106,171),56)
+	text(note,192,132,354,48,ink,BIG)
+	coin(Vector2(220,202),26)
+	text(amount(value),260,201,238,65,ink,BIG)
+	var line=guest+" kept the rent" if voided else guest+" paid "+owner
+	if d.bounty>0:line+="    •    Bounty +"+amount(d.bounty)
+	if not fully_paid and not voided:line+="    •    "+amount(value)+" of "+amount(s.contract.amount*C.CHALLENGE_MULT)
+	text(line,38,278,690,27,ink,BOLD)
+	var by=owner+" played rigged" if s.contest.rig>=0 else owner+" took the house cut"
+	if s.contest.rig>=0:
+		by+="    /    "+C.PERKS[s.contest.game].get_slice(" • ",0)
+	else:
+		by+="    /    "+str(s.contest.cut)+"% with a "+str(C.HOST_GUARANTEE)+" minimum"
+	text(by,39,315,696,21,ink,BODY)
+	for j in 2:
+		var x=0 if j==0 else 776
+		draw_circle(Vector2(x,81),10,BLACK,true,-1,true)
+	var press=1.0 if still else clampf((age-0.15)*7.0,0.0,1.0)
+	if press>0.0:
+		var scale_mark=1.0+0.24*pow(1.0-press,2)-0.046*sin(press*PI)
+		draw_set_transform(Vector2(67+620,432+rise+176),-0.165,Vector2.ONE*scale_mark)
+		draw_rect(Rect2(-112,-49,224,98),stamp,false,6,true)
+		draw_rect(Rect2(-101,-38,202,76),stamp,false,2,true)
+		text(mark,-88,0,176,63,stamp,BIG,M)
+	draw_set_transform(Vector2.ZERO)
+
 func _ledger(s: Dictionary) -> Array:
 	var r=s.settlement
 	var rows=[]
-	for d in r.deals:
+	for d in (r.deals if s.contest.finale else []):
 		var name_text=s.seats[d.guest].name
 		if d.saved>0:
 			var what=name_text+" dodged "+amount(d.saved)+" rent"
@@ -441,11 +493,13 @@ func result(s: Dictionary) -> void:
 		text("Practice complete",325,833,942,25,SILVER,BODY,M)
 		return
 	_ranks(s,67,272,776,66,true)
+	if not s.contest.finale and not r.deals.is_empty() and not s.contract.is_empty():
+		_rent_receipt(s)
 	var rows=_ledger(s)
 	var size_px=clampi(382/maxi(rows.size(),1),18,49)
 	var y=271
 	lift(Rect2(865,y,666,515))
-	var title="Pool   "+amount(r.pool.total)
+	var title="Betting pool    "+amount(r.pool.total)
 	text(title,898,y+48,577,30,WHITE,BOLD)
 	stroke(Vector2(898,y+86),Vector2(1495,y+86),STROKE)
 	for k in rows.size():
