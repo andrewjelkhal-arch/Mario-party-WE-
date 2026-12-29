@@ -1264,6 +1264,18 @@ func activate(id: String) -> void:
 func in_menu() -> bool:
 	return modal!="" or page!="match" or room.state.get("phase")=="finish"
 
+func _mark_play(device_id: int) -> void:
+	var idx=devices.find(device_id)
+	var seat=room.seats[idx] if idx>=0 and idx<room.seats.size() else -1
+	if not room.connected:
+		toast("Wait for the connection to return.")
+	elif reel.mark(seat):
+		var focus=reel.marked.back().i
+		toast("Bookmarked   /   P%d   %s"%[focus+1,room.state.seats[focus].name])
+	else:
+		toast("Play already marked.")
+	message_time=1.25
+
 func _key_input(e: InputEventKey) -> bool:
 	if not e.pressed:
 		return false
@@ -1288,9 +1300,8 @@ func _key_input(e: InputEventKey) -> bool:
 				if idx>=0 and idx<room.seats.size(): _cheer(room.seats[idx],code)
 				return true
 	if e.keycode==KEY_F8 and page=="match" and modal=="" and room.state.get("phase")=="live" and not e.echo:
-		if reel.mark():
-			toast("Bookmarked for the highlight reel.")
-			message_time=1.25
+		var keyboard=latest_device if latest_device<0 and latest_device in devices else -2 if -2 in devices else -1
+		_mark_play(keyboard)
 		return true
 	if e.keycode==KEY_F11 and not e.echo:
 		_setting("set_fullscreen")
@@ -1397,9 +1408,7 @@ func _input(e: InputEvent) -> void:
 			_cheer(room.seats[idx],code)
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_Y and modal=="" and room.state.get("phase")=="live":
-		if reel.mark():
-			toast("Bookmarked for the highlight reel.")
-			message_time=1.25
+		_mark_play(e.device)
 		return
 	if e is InputEventJoypadButton and e.pressed and modal=="" and inspection.in_board and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y]:
 		if e.button_index==JOY_BUTTON_Y:

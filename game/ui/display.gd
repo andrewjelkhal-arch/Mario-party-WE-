@@ -348,7 +348,11 @@ func cinema() -> void:
 	var end=drive.playhead>=clip.end
 	var response={"wave":"Golden parachute","rescue":"Saved by the rig","fall":"Going down!",
 		"hit":"Shoved","counter":"Counter!","smash":"Road clear","crash":"Pileup!",
-		"mark":"Your play","finish":"Race for the gem" if clip.game==1 else "Closing seconds"}
+		"stopped":"Shockwave blocked!","vault":"Safe landing?","brace":"Held the line!",
+		"ring":"Time in the ring","gate":"Gate secured!","seam":"Struck gold!","exit":"Exit bonus!",
+		"lead":"Late lead change!","tie":"Too close to call","photo":"Photo finish",
+		"mark":"P%d    /    %s"%[event.i+1,"Temp" if event.i==s.contest.proxy else s.seats[event.i].name],
+		"finish":"Race for the gem" if clip.game==1 and not a.get("special",false) else "Closing seconds"}
 	var headline=info.summary.name+(" win" if " & " in info.summary.name else " wins") if end else response.get(event.what,"Closing seconds")
 	if end and info.summary.get("tie",false): headline="Dead heat!"
 	var lower=767 if saved else 697

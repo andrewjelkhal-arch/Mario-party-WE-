@@ -1,0 +1,152 @@
+extends SceneTree
+const Game=preload("res://core/match.gd")
+const C=Game.C
+const Reel=preload("res://replay/highlights.gd")
+const Export=preload("res://replay/export.gd")
+const Director=Reel.Director
+var failures=0
+var checks=0
+var reel=Reel.new()
+
+func expect(ok: bool,label: String) -> void:
+	checks+=1
+	if not ok:
+		failures+=1
+		if failures<16:printerr("FAIL ",label)
+
+func _initialize() -> void:
+	for game in 3:
+		for variant in 4:simulate(game,variant)
+	subjects()
+	bookmarks()
+	retention()
+	if failures==0:print("PASS highlights / ",checks," checks")
+	quit(int(failures>0))
+
+func simulate(game: int,variant: int) -> void:
+	var duo=variant%2==1
+	var special=variant>=2
+	var m=Game.new()
+	m.start(8,duo,12,758431+variant,[],game,duo,C.NORMAL,special)
+	var s=m.s
+	m._stage("live",s.arena.duration)
+	while s.phase=="live":
+		reel.record(s,0,[1,5])
+		m.tick(C.TICK,[],{})
+	var snapshot=var_to_bytes(s)
+	reel.record(s,0,[1,5])
+	expect(reel.collection.size()==game+1,"one automatic clip per sport")
+	var index=reel.collection.find_custom(func(item):return item.game==game)
+	expect(index>=0,"clip present")
+	if index<0:return
+	expect(reel.play(index),"read first frame")
+	var cut=reel.clip
+	expect(cut.start<=cut.moment.moment_at+0.0001 and cut.end>=cut.moment.moment_at-0.0001,"contains event")
+	expect(cut.info.contest.game==game and cut.info.arena.game==game,"matching sport")
+	expect(var_to_bytes(cut).size()<Export.MAX_BYTES-2048,"clip fits local movie pass")
+	var frames=0
+	var finished=false
+	while frames<410:
+		frames+=1
+		expect(reel.state.arena.actors.has(cut.moment.i),"visible subject belongs to arena")
+		if reel.advance(1.0/30.0):
+			finished=true
+			break
+	expect(finished and reel.hold>1.25,"entire movie advances")
+	expect(var_to_bytes(s)==snapshot,"selection and playback leave the room unchanged")
+	expect(reel.lens_seats().size()==2 or game!=1,"two distinct mining subjects")
+	reel.stop()
+
+func subjects() -> void:
+	# A pair wins together after P2 breaks through. The closest rival
+	# should be P4. A race camera also needs the driver after the handoff.
+	for game in [1,2]:
+		var m=Game.new()
+		m.start(4,true,4,77899,[],game)
+		var a=m.s.arena
+		a.t=31.0
+		if game==1:
+			for i in 4:
+				a.actors[i].z=[7.0,27.8,23.0,27.3][i]
+		else:
+			a.swap=true
+			for j in 2:
+				a.cars[j].driver=a.cars[j].crew[1]
+				a.cars[j].gunner=a.cars[j].crew[0]
+				a.cars[j].dist=3.2-j*0.02
+		var cut=Director.new()
+		cut.sample(a,[0])
+		m._resolve()
+		var selected=cut.choose(m.s)
+		expect(selected.i==1 and selected.j==3,"winner and runner-up use the right pair member")
+		expect(selected.what==("finish" if game==1 else "photo"),"close finish")
+	for game in 3:
+		var m=Game.new()
+		m.start(4,false,4,555,[],game,true,C.NORMAL,true)
+		var a=m.s.arena
+		var cut=Director.new()
+		cut.sample(a,[0])
+		a.t=2.0
+		match game:
+			0:a.actors[1].score=1
+			1:
+				a.actors[1].gold=4
+				a.actors[1].shine=0.5
+			2:a.cars[1].stamps=1
+		cut.sample(a,[0])
+		m._resolve()
+		var selected=cut.choose(m.s)
+		expect(selected.what==["ring","seam","gate"][game] and selected.i==1,"winning objective "+str(game))
+
+func bookmarks() -> void:
+	reel.reset()
+	var m=Game.new()
+	m.start(8,false,4,589321,[],0)
+	var s=m.s
+	m._stage("live",s.arena.duration)
+	for frame in 550:
+		reel.record(s,0,[0,1])
+		if frame==0:
+			expect(reel.mark(1),"mark first live frame")
+			expect(not reel.mark(1),"ignore repeat from same player")
+			expect(reel.mark(0),"two local players can mark the same moment")
+		if frame%75==74:
+			expect(reel.mark(1),"new personal bookmark")
+		m.tick(C.TICK,[],{})
+	m._resolve()
+	reel.record(s,0,[0,1])
+	expect(reel.collection.filter(func(cut):return cut.manual).size()==Reel.MARKS,"five newest bookmarks")
+	var previous=INF
+	for item in reel.collection:
+		if item.manual:
+			expect(item.moment.i==1 and item.moment.moment_at<previous,"focus chosen seat and newest first")
+			previous=item.moment.moment_at
+	expect(previous>3.0,"old entries retire first")
+
+func retention() -> void:
+	reel.reset()
+	var m=Game.new()
+	# The winning miner also marked their own finish. Show just one copy.
+	m.start(4,false,4,5827,[],1)
+	m._stage("live",m.s.arena.duration)
+	for k in 210:
+		m.tick(C.TICK,[],{})
+		reel.record(m.s,2,[1])
+	m.s.arena.actors[1].z=23.0
+	m.s.arena.actors[1].score=23
+	expect(reel.mark(1),"personal finish")
+	m._resolve()
+	reel.record(m.s,2,[1])
+	expect(reel.collection.size()==1 and reel.collection[0].manual,"one copy of the same play")
+	# Five later bookmarks in a different sport retire that manual copy.
+	m=Game.new()
+	m.start(4,false,4,9820,[],2)
+	m._stage("live",m.s.arena.duration)
+	for k in 450:
+		m.tick(C.TICK,[],{})
+		reel.record(m.s,2,[1])
+		if k%85==2:expect(reel.mark(1),"newer racing play")
+	m._resolve()
+	reel.record(m.s,2,[1])
+	expect(reel.collection.filter(func(cut):return cut.game==1 and not cut.manual).size()==1,"restore the mining highlight")
+	expect(reel.personal.size()==5 and reel.collection.size()<=7,"memory stays bounded")

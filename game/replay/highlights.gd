@@ -6,16 +6,17 @@ const Wire=preload("res://network/wire.gd")
 const MARKS=5
 const LENGTH=5.9
 const RATE=30.0
-const EVENT={"fall":18,"counter":13,"wave":26,"rescue":19,"hit":5,
-	"blast":10,"crash":11,"smash":6,"collapse":13}
+const Director=preload("res://replay/director.gd")
+var director=Director.new()
+var serial=0
 var collection=[]
+var automatic={}
+var personal=[]
 var current={}
 var live_id=-1
 var marked=[]
 var frames=[]
 var last_frame=-1.0
-var last_event=-1.0
-var candidate={}
 var game_id=-1
 var selected=-1
 var state={}
@@ -31,6 +32,9 @@ var wide=false
 func reset() -> void:
 	stop()
 	collection=[]
+	automatic={}
+	personal=[]
+	serial=0
 	_clear()
 	game_id=-1
 
@@ -38,10 +42,9 @@ func _clear() -> void:
 	current={}
 	frames=[]
 	marked=[]
-	candidate={}
+	director=Director.new()
 	live_id=-1
 	last_frame=-1.0
-	last_event=-1.0
 
 func _start(s: Dictionary) -> void:
 	_clear()
@@ -72,28 +75,19 @@ func _sample(a: Dictionary,local: Array,force: bool=false) -> void:
 	snap[1]=a.event.duplicate()
 	frames.append(snap)
 	last_frame=a.t
-	if a.event.is_empty() or a.event.t<=last_event:
-		return
-	var e=a.event
-	last_event=e.t
-	if not EVENT.has(e.type) or e.t<1.1:
-		return
-	var j=-1
-	if e.has("j") and e.j>=0:
-		j=a.cars[e.j].gunner if a.game==2 else e.j
-	# Prefer a local hit, an actual knockout or a last-second reversal.
-	var score=EVENT[e.type]+(5 if e.i in local or j in local else 0)+e.t/a.duration*9.0
-	if j>=0 and j!=e.i:
-		score+=3.0
-	if score>=candidate.get("score",0.0):
-		candidate={"moment_at":e.t,"what":e.type,"i":e.i,"j":j,"score":score}
+	director.sample(a,local)
 
-func mark() -> bool:
-	if live_id<0 or frames.size()<2 or (not marked.is_empty() and last_frame-marked[-1]<1.0):
-		return false
-	marked.append(last_frame)
-	if marked.size()>MARKS:
-		marked.pop_front()
+func mark(seat: int=-1) -> bool:
+	if live_id<0 or frames.is_empty():return false
+	var arena=current.arena.duplicate(true)
+	if not Wire.unpack(arena,frames.back()):return false
+	var focus=director.bookmark(arena,seat)
+	for prior in marked:
+		if prior.i==focus.i and absf(focus.moment_at-prior.moment_at)<1.0:return false
+	serial+=1
+	focus.score=100.0+serial
+	marked.append(focus)
+	if marked.size()>MARKS:marked.pop_front()
 	return true
 
 func _select(s: Dictionary) -> void:
@@ -102,7 +96,15 @@ func _select(s: Dictionary) -> void:
 	var con=s.contest
 	var stake=0
 	var outcome=""
-	if not s.settlement.deals.is_empty():
+	if s.settlement.deals.size()>1:
+		var paid=0
+		var avoided=0
+		for deal in s.settlement.deals:
+			paid+=deal.amount
+			avoided+=deal.saved
+			stake+=deal.amount+deal.saved+deal.bounty
+		outcome="%d rent challenges   •   %d paid   •   %d avoided"%[s.settlement.deals.size(),paid,avoided]
+	elif not s.settlement.deals.is_empty():
 		var d=s.settlement.deals[0]
 		stake=d.amount+d.saved+d.bounty
 		if d.saved>0:
@@ -125,51 +127,32 @@ func _select(s: Dictionary) -> void:
 		if not con.finale:
 			outcome="Normal rent due. Stakes returned."
 		elif s.practice<0:
-			outcome="Shared first prize. Stakes returned."
+			var shared="Shared first prize. Stakes returned."
+			outcome=shared if outcome.is_empty() or s.settlement.deals.is_empty() else shared+"    /    "+outcome
 	current["summary"]={"name":name,"winner":winner,"outcome":outcome,"rig":con.rig,"tie":s.settlement.tie}
 	var bonus=(6 if not con.finale else 0)+minf(12,stake/28.0)
 	if con.rig>=0 and con.rig!=winner:
 		bonus+=13
-	var choice=candidate
-	if choice.is_empty() or a.game==1:
-		var second=s.settlement.stats.order[1]
-		for j in s.settlement.stats.order:
-			if a.actors[j].side!=a.actors[winner].side:
-				second=j
-				break
-		var close=0.0
-		if a.game==1:
-			close=13.0-clampf(absf(a.actors[winner].z-a.actors[second].z)*2.8,0,13)
-		choice={"moment_at":a.t-0.48,"what":"finish","i":winner,"j":second,"score":10.0+close}
+	var choice=director.choose(s)
 	var saved=_trim(choice,bonus,false)
-	var replace=-1
-	var keep=true
-	for i in collection.size():
-		if collection[i].game!=a.game or collection[i].manual:
-			continue
-		if collection[i].score>=saved.score:
-			keep=false
-		else:
-			replace=i
-		break
-	if replace>=0:
-		collection.remove_at(replace)
-	if keep:
-		collection.append(saved)
-	for moment in marked:
-		if keep and absf(moment-choice.moment_at)<1.5:
-			saved.manual=true
-			saved.score=100+s.played+moment/100.0
-			continue
-		var person=winner
-		if not candidate.is_empty() and absf(moment-candidate.moment_at)<1.8:
-			person=candidate.i
-		var focus={"moment_at":moment,"what":"mark","i":person,"j":-1,"score":100+s.played+moment/100.0}
-		collection.append(_trim(focus,bonus,true))
-	collection.sort_custom(func(x,y):return x.manual if x.manual!=y.manual else x.score>y.score)
-	for i in range(collection.size()-1,-1,-1):
-		if collection[i].manual and i>=MARKS:
-			collection.remove_at(i)
+	if not automatic.has(a.game) or saved.score>automatic[a.game].score:
+		automatic[a.game]=saved
+	# Newest first, independent of the stakes or final score. Keep the
+	# automatic copy available if a near-identical bookmark later retires.
+	for focus in marked:
+		personal.push_front(_trim(focus,0.0,true))
+		if personal.size()>MARKS:personal.pop_back()
+	collection=personal.duplicate()
+	var ranked=automatic.values()
+	ranked.sort_custom(func(x,y):return x.score>y.score)
+	for item in ranked:
+		var covered=false
+		for manual in personal:
+			if not is_same(item.info,manual.info):continue
+			if manual.moment.i==item.moment.i and absf(manual.moment.moment_at-item.moment.moment_at)<1.25:
+				covered=true
+				break
+		if not covered:collection.append(item)
 
 func _trim(choice: Dictionary,bonus: float,manual: bool) -> Dictionary:
 	var end=minf(last_frame,maxf(frames[0][0][0]+LENGTH,choice.moment_at+(1.42 if manual else 2.17)))

@@ -64,6 +64,9 @@ case "${1:-all}" in
         check_godot --script ../tests/motion.gd --quit-after 120
         cat "$out"
         grep -q '^PASS motion' "$out"
+        check_godot --script ../tests/highlights.gd
+        cat "$out"
+        grep -q '^PASS highlights' "$out"
         check_godot --script ../tests/announcer.gd
         cat "$out"
         grep -q '^PASS booth' "$out"
