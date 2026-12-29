@@ -1,0 +1,293 @@
+extends SceneTree
+## End-to-end interaction with the game scene. Only the clock and input are
+## external, no debug choice helpers and no direct edits to the match.
+const Game=preload("res://main.tscn")
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+var app
+var passed=0
+var failed=0
+var visited={}
+var modes={}
+var frames=0
+var last_epoch=-1
+var plays=0
+var present=0
+var captures=""
+var tick_div=120
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("capture="):
+			captures=arg.trim_prefix("capture=")
+		if arg.begins_with("step="):
+			tick_div=maxi(1,int(arg.trim_prefix("step=")))
+	call_deferred("start")
+
+func expect(ok: bool,why: String) -> void:
+	if not ok:
+		failed+=1
+		printerr("FAIL ",why," / ",app.page," ",app.modal," ",app.room.state.get("phase","")," ",app.ui.focus)
+	else:
+		passed+=1
+
+func draw() -> void:
+	await process_frame
+	await process_frame
+	present+=1
+	if captures!="":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(captures+"/%05d.png"%present)
+
+func mouse(id: String) -> void:
+	for card in app.ui.cards:
+		if card.id!=id:
+			continue
+		var pos=card.rect.get_center()
+		expect(app.ui.point_id(pos)==id,"unobstructed target "+id)
+		var e=InputEventMouseButton.new()
+		e.position=pos
+		e.button_index=MOUSE_BUTTON_LEFT
+		e.pressed=true
+		app._input(e)
+		e.pressed=false
+		app._input(e)
+		return
+	expect(false,"missing button "+id)
+
+func key(value: int,press: bool=true) -> void:
+	var e=InputEventKey.new()
+	e.keycode=value
+	e.physical_keycode=value
+	e.pressed=press
+	app._input(e)
+
+func tap(value: int) -> void:
+	key(value)
+	key(value,false)
+
+func stick(pad_id: int,button: int) -> void:
+	var e=InputEventJoypadButton.new()
+	e.device=pad_id
+	e.button_index=button
+	e.pressed=true
+	app._input(e)
+	e.pressed=false
+	app._input(e)
+
+func validate_menu() -> void:
+	var ids=[]
+	for card in app.ui.cards:
+		expect(Rect2(0,0,1600,900).encloses(card.rect),"visible target "+card.id)
+		expect(card.id not in ids,"unique target "+card.id)
+		ids.append(card.id)
+		expect(app.ui.point_id(card.rect.get_center())==card.id,"not covered "+card.id)
+	visited[app.page+"/"+app.modal]=true
+
+func start() -> void:
+	seed(725144)
+	app=Game.instantiate()
+	app.test_mode=true
+	root.add_child(app)
+	app.set_physics_process(false)
+	await draw()
+	expect(app.page=="home","title")
+	validate_menu()
+	stick(0,JOY_BUTTON_DPAD_DOWN)
+	expect(app.ui.focus=="host","directional nav")
+	stick(0,JOY_BUTTON_DPAD_UP)
+	expect(app.ui.focus=="local","go back up")
+	mouse("guide")
+	await draw()
+	validate_menu()
+	for j in 3:
+		tap(KEY_ENTER)
+		await draw()
+	expect(app.page=="home","guide completed with keyboard")
+	mouse("settings")
+	await draw()
+	validate_menu()
+	mouse("music-")
+	await draw()
+	expect(app.prefs.music==56,"volume")
+	mouse("set_motion")
+	await draw()
+	expect(app.prefs.motion,"reduced motion")
+	mouse("set_motion")
+	tap(KEY_ESCAPE)
+	await draw()
+	mouse("join")
+	await draw()
+	validate_menu()
+	for ch in "127.0.0.1:26142#ABCDE123":
+		var e=InputEventKey.new()
+		e.unicode=ch.unicode_at(0)
+		e.pressed=true
+		app._input(e)
+	expect(app.join_code=="127.0.0.1:26142#ABCDE123","join field")
+	mouse("clear")
+	expect(app.join_code.is_empty(),"clear invite")
+	tap(KEY_ESCAPE)
+	await draw()
+	tap(KEY_SPACE)
+	await draw()
+	expect(app.page=="setup","open local with Space")
+	validate_menu()
+	mouse("locals+")
+	await draw()
+	expect(app.locals==2 and app.devices==[-2,-1],"shared keyboard")
+	mouse("device0+")
+	expect(app.devices[0]==-1 and app.devices[1]==-2,"swap keyboard assignments")
+	await draw()
+	mouse("device0-")
+	mouse("duo")
+	await draw()
+	mouse("count+")
+	await draw()
+	expect(app.count==6 and app.duo,"even size for pairs")
+	mouse("length4")
+	mouse("connect")
+	await draw()
+	validate_menu()
+	expect(app.page=="lobby" and app.room.lobby.count==6,"open lobby")
+	tap(KEY_RIGHT)
+	await draw()
+	expect(app.room.lobby.players[1].face==2,"second player's cast")
+	mouse("hero1-")
+	await draw()
+	expect(app.room.lobby.players[1].face==1,"swap back")
+	mouse("launch")
+	await draw()
+	expect(app.page=="match" and app.room.state.phase=="roll","real match")
+	validate_menu()
+	tap(KEY_ENTER)
+	expect(app.room.state.phase=="roll","other keyboard cannot roll for me")
+	tap(KEY_TAB)
+	await draw()
+	validate_menu()
+	mouse("sheet2")
+	await draw()
+	expect(app.sheet==2,"inspect another portfolio")
+	tap(KEY_TAB)
+	await draw()
+	mouse("pause")
+	await draw()
+	validate_menu()
+	var remaining=app.room.state.timer
+	app._physics_process(3.7)
+	expect(app.room.state.timer==remaining,"offline pause freezes timer")
+	mouse("settings")
+	await draw()
+	tap(KEY_ESCAPE)
+	await draw()
+	expect(app.modal=="pause","return to pause")
+	mouse("resume")
+	await draw()
+	expect(app.modal=="","resume")
+	await run_match()
+	if app.room.state.get("phase")!="finish":
+		await finish()
+		return
+	expect(app.room.state.played>=5,"finales and duel")
+	expect(app.room.state.winner==B.standing(app.room.state).front().seat,"top wallet wins")
+	for name_text in ["buy","bet","brief","countdown","live","result","finish","owner"]:
+		expect(visited.has(name_text),"visited "+name_text)
+	validate_menu()
+	mouse("again")
+	await draw()
+	expect(app.page=="lobby","rematch lobby")
+	tap(KEY_ESCAPE)
+	await draw()
+	tap(KEY_ESCAPE)
+	await draw()
+	expect(app.page=="home","leave lobby and setup")
+	for k in 3:
+		mouse("arcade")
+		await draw()
+		validate_menu()
+		mouse("game"+str(k))
+		await draw()
+		validate_menu()
+		mouse("connect")
+		await draw()
+		mouse("launch")
+		await draw()
+		expect(app.room.state.get("practice")==k,"practice id "+str(k))
+		await run_match()
+		expect(app.room.state.get("winner",-1)>=0,"practice winner")
+		mouse("again")
+		await draw()
+		expect(app.room.state.phase=="brief","instant replay practice")
+		tap(KEY_ESCAPE)
+		await draw()
+		mouse("leave")
+		await draw()
+		validate_menu()
+		mouse("return_title")
+		await draw()
+		expect(app.page=="home","exit practice")
+	expect(modes.size()==3,"all games and views loaded")
+	await finish()
+
+func run_match() -> void:
+	last_epoch=-1
+	var elapsed=0.0
+	while not app.room.state.is_empty() and elapsed<1350.0:
+		var s=app.room.state
+		if s.epoch!=last_epoch:
+			last_epoch=s.epoch
+			await draw()
+			validate_menu()
+			visited[s.phase]=true
+			if s.phase=="finish":
+				break
+			if s.phase=="live":
+				modes[s.contest.game]=true
+				expect(app.stage!=null and app.scene==s.contest.game+2,"correct 3D scene")
+				key(KEY_SPACE)
+				key(KEY_D)
+				key(KEY_ENTER)
+				key(KEY_LEFT)
+			elif s.phase=="result":
+				for which in [KEY_SPACE,KEY_D,KEY_ENTER,KEY_LEFT]:
+					key(which,false)
+			elif s.phase=="bet" or s.phase=="market":
+				tap(KEY_UP)
+				tap(KEY_S)
+				for i in [1,0]:
+					var eligible=not app.orders.values(s,i).is_empty()
+					tap(KEY_ENTER if i==1 else KEY_SPACE)
+					if eligible:
+						expect(app.orders.chosen(s,i),"valid wager locked")
+				await draw()
+			elif s.phase in app.PRIMARY and s.actor in app.room.seats:
+				var epoch=s.epoch
+				if s.actor==0:
+					if s.phase=="owner":
+						mouse("act_rig")
+					else:
+						mouse("act_"+app.PRIMARY[s.phase])
+				else:
+					tap(KEY_ENTER)
+				expect(app.room.state.epoch>epoch,"local keyboard or mouse chose "+s.phase)
+		s=app.room.state
+		var dt=C.TICK if s.phase=="live" else 0.10
+		app._physics_process(dt)
+		frames+=1
+		elapsed+=dt
+		if frames%tick_div==0:
+			await draw()
+		if failed>12:
+			break
+	expect(elapsed<1350.0,"terminates")
+	print("Session ",plays," • ",roundi(elapsed),"s • ",app.room.state.get("played",0)," games")
+	plays+=1
+
+func finish() -> void:
+	app.audio.quiet()
+	app.queue_free()
+	await create_timer(0.14).timeout
+	print("UI checks ",passed," passed, ",failed," failed, ",frames," input steps • ",present," rendered states")
+	if not failed:
+		print("PASS app")
+	quit(int(failed>0))

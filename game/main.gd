@@ -44,6 +44,8 @@ var shown_epoch=-1
 var test_mode=false
 
 func _ready() -> void:
+	var verify="--verify-local" in OS.get_cmdline_user_args()
+	test_mode=test_mode or verify
 	if not test_mode:
 		_load_prefs()
 		_window()
@@ -58,6 +60,9 @@ func _ready() -> void:
 	ui.attach(self)
 	ui.focus="local"
 	get_tree().auto_accept_quit=false
+	if verify:
+		var suite=preload("res://diagnostics.gd").new()
+		await suite.run(self)
 
 func _load_prefs() -> void:
 	var file=ConfigFile.new()
@@ -98,7 +103,7 @@ func _notification(what: int) -> void:
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
 			show_menu("pause")
 
-func shutdown() -> void:
+func shutdown(code: int=0) -> void:
 	set_process_input(false)
 	set_physics_process(false)
 	set_process(false)
@@ -106,7 +111,7 @@ func shutdown() -> void:
 	room.stop()
 	# Give the audio thread a final callback to release active streams.
 	await get_tree().create_timer(0.08).timeout
-	get_tree().quit()
+	get_tree().quit(code)
 
 func _exit_tree() -> void:
 	room.stop()
