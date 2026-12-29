@@ -22,7 +22,7 @@ var previous_deck = -1
 var orientations=[]
 var venues={}
 
-func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false, skill: int=C.NORMAL) -> void:
+func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = [], practice: int = -1, alternate: bool=false, skill: int=C.NORMAL, special: bool=false) -> void:
 	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
 	assert(practice>=-1 and practice<C.TITLES.size())
 	rng.seed = seed_value
@@ -44,7 +44,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 		"contest":{},"arena":{},"settlement":{},"receipts":[],"contract":{},"market":{},"passed":false,
 		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
-		venues[practice]=int(alternate)
+		venues[practice]=int(alternate)+int(special)*2
 		_finale(practice)
 	else:
 		_round()
@@ -442,8 +442,9 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 		roster.append_array(side)
 	s.desk={}
 	var twist=finale and venues.get(game,0)%2==1
+	var special=finale and venues.get(game,0)%4>=2 and game==0
 	if finale: venues[game]=venues.get(game,0)+1
-	s.contest = {"game":game,"skill":s.skill,"twist":twist,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
+	s.contest = {"game":game,"skill":s.skill,"twist":twist,"special":special,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
 		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}
 	s.settlement = {}
 	s.arena = {}
@@ -462,6 +463,8 @@ func _brief() -> void:
 		layout=C.TITLES.size()
 	if s.contest.twist:
 		layout+=C.TITLES.size()+1
+	if s.contest.special:
+		layout+=(C.TITLES.size()+1)*2
 	var short=s.seats.size()>=C.LARGE_TABLE and layout in orientations
 	if s.contest.finale and layout not in orientations:
 		orientations.append(layout)

@@ -80,8 +80,8 @@ func brief(s: Dictionary) -> void:
 	fade(Rect2(0,291,1600,609),Color("05122100"),Color("031328f7"),true)
 	var type="PRACTICE" if s.practice>=0 else ("ROUND "+str(s.round)+" FINALE" if s.contest.finale else "RENT DUEL   /   %ds"%int(s.arena.duration))
 	banner(type,54,61,249,accent)
-	if s.contest.get("twist",false):
-		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
+	if s.contest.get("twist",false) or s.contest.get("special",false):
+		banner(C.course(game,s.contest.twist,s.contest.special).to_upper(),335,61,283,HOT)
 	if not app.movie_mode:
 		if app.room.practice_skip():
 			button("practice_ready",Rect2(946,33,343,52),"Start    /    "+input_name(app.room.seats.front(),Pad.A),true,true,22)
@@ -92,6 +92,7 @@ func brief(s: Dictionary) -> void:
 	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
 	if game==1 and s.contest.sides.front().size()>1:
 		goal="First partner to the gem wins. Striped crates supply both miners."
+	if s.contest.get("special",false):goal=C.OBJECTIVES[game]
 	text(goal,55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
 	if s.get("lesson",false):
@@ -117,6 +118,9 @@ func brief(s: Dictionary) -> void:
 		tip="Point to steer or aim. Aimed shots fire faster. Pulse to shield both seats. Swap halfway."
 	if s.contest.get("twist",false):
 		tip=C.TWIST_TIPS[game]+("    /    Swap roles halfway." if game==2 and s.contest.sides[0].size()>1 else "")
+	if s.contest.get("special",false) and game==0:
+		tip="Hold the ring. Shoves move rivals out. Only time in the ring scores."
+		if s.contest.twist:tip+="    /    Dodge the swinging safe!"
 	if s.contest.rig>=0:
 		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
@@ -236,7 +240,14 @@ func roof(s: Dictionary) -> void:
 		if a.actors[i].out>0.01:
 			continue
 		_tag(app.stage.tags[i],i,"TEMP" if s.contest.proxy==i else "P"+str(i+1),i in local)
-	_ident(s,"CRANE" if a.get("twist",false) else "BRAWL")
+	if a.get("special",false):
+		var here=[]
+		for i in local:
+			if Roof.inside(a,a.actors[i]):here.append("P%d"%(i+1))
+		var label="Get in the gold ring" if here.is_empty() else "Scoring    "+", ".join(here)
+		lift(Rect2(1115,21,364,56),NAVY,11,GOLD if here.is_empty() else COOL)
+		text(label,1124,46,343,22,GOLD if here.is_empty() else COOL,BOLD,M)
+	_ident(s,"RING" if a.get("special",false) else "CRANE" if a.get("twist",false) else "BRAWL")
 	_clock(s)
 	for k in stats.sides.size():
 		var idx=stats.sides[k]

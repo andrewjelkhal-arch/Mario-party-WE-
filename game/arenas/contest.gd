@@ -9,6 +9,7 @@ static func make(contest: Dictionary) -> Dictionary:
 	var mode=MODES[contest.game]
 	var arena=mode.make(contest.roster,contest.sides,contest.rig,contest.seed)
 	arena.difficulty=clampi(contest.get("skill",C.NORMAL),0,C.DIFFICULTY.size()-1)
+	arena.special=contest.get("special",false)
 	arena.twist=contest.get("twist",false)
 	if arena.twist: mode.alternate(arena)
 	if not contest.get("finale",true):

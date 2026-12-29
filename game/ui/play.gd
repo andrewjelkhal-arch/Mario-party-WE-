@@ -483,8 +483,8 @@ func wagering(s: Dictionary) -> void:
 	if shared: tag="TEMPORARY TEAMS"
 	draw_rect(ALL,Color("031428d9"))
 	banner(tag,66,64,218,COOL if shared else HOT if not side and not s.contest.finale else GOLD)
-	if not side and s.contest.get("twist",false):
-		banner(C.TWISTS[s.contest.game].to_upper(),317,64,248,HOT)
+	if not side and (s.contest.get("twist",false) or s.contest.get("special",false)):
+		banner(C.course(s.contest.game,s.contest.twist,s.contest.special).to_upper(),317,64,248,HOT)
 	text(title.to_upper(),62,145,781,82,WHITE,BIG)
 	var total=0
 	for bet in s.bets:
@@ -497,6 +497,7 @@ func wagering(s: Dictionary) -> void:
 	var body="The next %d dice. Stake %d to get %d back."%[C.PROP_DICE,C.PROP_COST,C.PROP_PAY] if side else C.LESSONS[s.contest.game]
 	if not side and s.contest.get("twist",false):
 		body=C.TWIST_TIPS[s.contest.game]
+	if not side and s.contest.get("special",false):body=C.OBJECTIVES[s.contest.game]
 	if not side and not s.contest.finale:
 		body=["Score the most hits and knockouts.","Dig to the giant gem first.","Lead the race at the closing bell."][s.contest.game]
 	text(body,65,223,886 if side or s.contest.finale else 468,26,SILVER,BODY)

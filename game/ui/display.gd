@@ -466,7 +466,7 @@ func _caption(s: Dictionary) -> void:
 	# These anchors keep the spoken copy clear of wagers, timers and local controls.
 	var center=Vector2(671,112)
 	match s.phase:
-		"bet","market": center=Vector2(777 if s.contest.get("twist",false) else 620,51)
+		"bet","market": center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
 		"brief": center=Vector2(800,307)
 		"live","countdown": center=Vector2(800,181 if s.contest.game==2 else 169)
 		"result": center=Vector2(860,77)

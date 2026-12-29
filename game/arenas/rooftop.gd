@@ -22,6 +22,21 @@ const HIT = 7
 const KO = 100
 const FALL = 23
 const CREDIT_TIME = 3.7
+const ZONE_RADIUS = 2.31
+const ZONE_PERIOD = 0.5
+const ZONE_LOOP = 12.0
+
+# A continuous path, initially centered so no spawn gets free points.
+# As the roof shrinks the center stays a full radius inside the rim.
+static func zone(s: Dictionary,lead: float=0.0) -> Vector2:
+	var t=s.t+lead
+	var angle=(s.seed%16)*TAU/16.0 + t*TAU/ZONE_LOOP*(1.0 if s.seed%2 else -1.0)
+	var reach=maxf(0.0,s.radius-ZONE_RADIUS-0.45)
+	var width=smoothstep(1.6,4.5,t)*(0.72+0.27*sin(t*0.821))
+	return Vector2.RIGHT.rotated(angle)*width*reach
+
+static func inside(s: Dictionary,f: Dictionary) -> bool:
+	return f.out<=0 and f.rescue<=0 and f.p.distance_squared_to(zone(s))<=ZONE_RADIUS*ZONE_RADIUS
 
 static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var actors = {}
@@ -70,6 +85,15 @@ static func ai(s: Dictionary, i: int) -> Dictionary:
 		block = not go and distance<3.3 and target.cd < 0.24 and rhythm < -0.6 and level>0
 		if target.charge>0 and distance<3.7 and level>0 and rhythm>(0.92 if level==1 else 0.27):
 			block = true
+	if s.get("special",false):
+		var aim=zone(s,[0.0,0.21,0.36][level])
+		var offset=Vector2.RIGHT.rotated(f.skill*2.4+i*3.4+s.t*0.48)
+		aim+=offset*[1.54,0.97,0.56][level]
+		if f.p.distance_to(aim)>[1.25,0.94,0.61][level] or target==null or distance>ATTACK_RANGE:
+			toward=f.p.direction_to(aim)
+			go=go and distance<ATTACK_RANGE and toward.dot(f.p.direction_to(target.p))>0.26
+		elif not go:
+			toward*=0.23
 	if f.p.length()>s.radius-1.15:
 		toward = (-f.p.normalized()+toward*0.33).normalized()
 	f.plan={"dir":toward, "a":go, "b":block}
@@ -166,16 +190,22 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		else:
 			var j = f.hit_by if f.recent > 0 else -1
 			if j != -1:
-				s.actors[j].score += KO
+				if not s.get("special",false):s.actors[j].score += KO
 				s.actors[j].kos += 1
 			else:
-				f.score -= FALL
+				if not s.get("special",false):f.score -= FALL
 			f.falls += 1
 			f.out = FALL_TIME
 			f.v = f.v.limit_length(12)
 			s.event = {"t":s.t,"type":"fall","i":i,"j":j,"p":f.p}
 		f.recent = 0.0
 		f.hit_by = -1
+
+	if s.get("special",false):
+		var frame=roundi(s.t/C.TICK)
+		if frame%roundi(ZONE_PERIOD/C.TICK)==0:
+			for f in s.actors.values():
+				if inside(s,f):f.score+=1
 
 static func _return_wave(s: Dictionary,i: int) -> void:
 	var f=s.actors[i]
@@ -190,7 +220,7 @@ static func _return_wave(s: Dictionary,i: int) -> void:
 		o.stun=0.41
 		o.hit_by=i
 		o.recent=CREDIT_TIME
-		f.score+=HIT
+		if not s.get("special",false):f.score+=HIT
 		f.hits+=1
 	s.event={"t":s.t,"type":"wave","i":i,"j":i,"p":f.p}
 
@@ -261,7 +291,7 @@ static func _resolve_attacks(s: Dictionary, attacks: Array) -> void:
 		victim.recent=CREDIT_TIME
 		victim.safe=0.27
 		victim.damage+=1
-		hitter.score+=HIT
+		if not s.get("special",false):hitter.score+=HIT
 		hitter.hits+=1
 		if hit.counter:
 			hitter.parries+=1

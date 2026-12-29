@@ -11,6 +11,9 @@ var world: WorldEnvironment
 var actors={}
 var airship: Node3D
 var platform: Node3D
+var zone: Node3D
+var zone_light: Node3D
+var evening=false
 var fans=[]
 var warning: MeshInstance3D
 var return_rings=[]
@@ -39,12 +42,26 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	env.fog_depth_end=68.0
 	env.fog_density=0.84
 	env.fog_depth_curve=1.13
+	evening=s.arena.get("special",false)
+	if evening:
+		env.background_color=Color("151642")
+		env.fog_light_color=Color("402276")
+		env.fog_depth_begin=26
+		env.fog_depth_end=67
+		env.ambient_light_color=Color("b3c3ff")
+		env.ambient_light_energy=0.39
+		var list=get_children().filter(func(n):return n is DirectionalLight3D)
+		list[0].light_color=Color("adc2ff")
+		list[0].light_energy=0.95
+		list[1].light_color=Color("ff5390")
+		list[2].light_color=Color("4dffe1")
 	camera=Light.camera(self,CAM,Vector3(0,-0.32,0))
 	camera.fov=39.59
 	var city=S.group(self)
 	_skyline(city)
 	_build_roof(s.contest.district)
 	if s.arena.get("twist",false):_construction()
+	if s.arena.get("special",false):_mark_zone()
 	S.batch(city)
 	add_child(effects)
 	effects.setup(72)
@@ -95,6 +112,9 @@ func _skyline(city: Node3D) -> void:
 			if pos.z>0:
 				pos.y-=7.5
 			var tone=["563d68","f08e57","eb9f76","4d476c","563458","3f4170"][rng.randi_range(0,5)]
+			if evening:
+				tone=["283b68","784572","223150","273b70","363660"][floors%5]
+				S.drum(city,pos+Vector3.UP*(((floors*0.31+0.693)*w)),0.111,0.111,0.194,"fe367d","neon",8)
 			City.tower(city,pos,floors,tone,rng.randi_range(0,3),w)
 	for side in [-1,1]:
 		var block=City.tower(city,Vector3(side*13.09,-18.86,-2.9),14,"4b4570",1,3.27)
@@ -119,7 +139,7 @@ func _skyline(city: Node3D) -> void:
 func _build_roof(district: int) -> void:
 	platform=S.group(self)
 	var col=C.DISTRICTS[district][1]
-	var rim="e4ac65"
+	var rim="539ae1" if evening else "e4ac65"
 	S.drum(platform,Vector3.DOWN*10.5,8.211,8.211,20.5,"17324a","glass",48)
 	for j in range(1,13):
 		S.drum(platform,Vector3.DOWN*(0.84+j*1.067),8.29,8.29,0.276,"a16b4f","gold",48)
@@ -138,6 +158,12 @@ func _build_roof(district: int) -> void:
 	for r in [3.64,3.94,6.93,7.18,7.82]:
 		S.ring(platform,Vector3.UP*0.018,r,0.045,rim,"gold",96)
 	warning=S.ring(platform,Vector3.UP*0.014,8.391,0.104,"ff7c33","lit",96)
+	if evening:
+		for j in 32:
+			var radial=Vector3.RIGHT.rotated(Vector3.UP,TAU*j/32.0)
+			S.bar(platform,radial*3.72+Vector3.UP*0.033,radial*3.91+Vector3.UP*0.033,0.031,"799af3","lit",6)
+		S.batch(platform)
+		return
 	# A winged coin embossed into the helipad.
 	City.coin(platform,Vector3(0,0.018,0),2.504,true).scale.y=0.25
 	for side in [-1,1]:
@@ -151,9 +177,15 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var scale_arena=a.radius/Arena.RADIUS
 	platform.scale=Vector3(scale_arena,1,scale_arena)
 	airship.position=Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
+	if zone:
+		var center=Arena.zone(a)
+		zone.position=Vector3(center.x,0.068,center.y)
+		var pulse=fposmod(a.t,Arena.ZONE_PERIOD)/Arena.ZONE_PERIOD
+		zone_light.scale=Vector3.ONE*(0.96 if reduced else lerpf(0.67,0.98,pulse))
+		if not reduced:zone.rotation.y=0.5*a.t
 	if crane:_sweep(a)
 	var danger=strip.visible if strip else fmod(a.t,Arena.WIND_PERIOD)>Arena.WIND_START-Arena.WIND_WARNING
-	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(t*9)>0) else "ffb642","lit")
+	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(t*9)>0) else "50cbef" if evening else "ffb642","lit")
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
 		var pos=a.event.p
@@ -294,3 +326,20 @@ func _sweep(a: Dictionary) -> void:
 	strip.scale.x=maxf(1,a.radius-0.11)
 	shade.visible=pass_info.visible and p.length()<a.radius-0.5
 	shade.position=Vector3(p.x,0.076,p.y)
+
+func _mark_zone() -> void:
+	zone=S.group(self)
+	var r=Arena.ZONE_RADIUS
+	S.drum(zone,Vector3.ZERO,r,r,0.018,Color("ffb62d97"),"flat",64)
+	var lamp=OmniLight3D.new()
+	lamp.position=Vector3.UP*3.2
+	lamp.omni_range=5.5
+	lamp.light_color=Color("ffba44")
+	lamp.light_energy=3.25
+	zone.add_child(lamp)
+	S.ring(zone,Vector3.UP*0.036,r,0.077,"ffda38","neon",72)
+	for k in 12:
+		var p=Vector3.RIGHT.rotated(Vector3.UP,TAU*k/12)
+		S.bar(zone,p*(r-0.32)+Vector3.UP*0.034,p*(r-0.14)+Vector3.UP*0.034,0.042,"fff19e","lit",6)
+	S.batch(zone)
+	zone_light=S.ring(zone,Vector3.UP*0.027,r,0.026,"ffecad","lit",64)

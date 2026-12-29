@@ -172,7 +172,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		addresses=local_routes(IP.get_local_addresses())
 		address=addresses.front()
 		_rotate_key()
-	lobby={"layout":0,"twist":false,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
+	lobby={"layout":0,"twist":false,"special":false,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
 		lobby.players.append({"face":i,"ready":false,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
@@ -897,7 +897,7 @@ func launch(seed_value: int = -1) -> void:
 	game_number+=1
 	table.clear()
 	game=Match.new()
-	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,lobby.twist,lobby.skill)
+	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,lobby.twist,lobby.skill,lobby.special)
 	state=game.s
 	last_epoch=-1
 	_full_state()

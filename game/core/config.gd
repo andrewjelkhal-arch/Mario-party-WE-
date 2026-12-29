@@ -121,7 +121,7 @@ const INPUT_EXPIRY = 0.35
 const INPUT_INTERVAL = 1.0 / 30.0
 const NET_HZ = 20
 const NET_PORT = 26142
-const PROTOCOL = 8
+const PROTOCOL = 9
 
 const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0
@@ -171,6 +171,18 @@ const TWIST_TIPS=[
 	"Use the green gate or blast a locked door. A pick cannot open it.",
 	"Avoid oncoming cash vans. Shoot, boost or pulse to clear them."
 ]
+const SPECIALS=["Market share","Pay dirt","Express lane"]
+const SPECIAL_HAZARDS=["Crane","Vault","Traffic"]
+const OBJECTIVES=[
+	"Stay in the moving gold ring. Score every half second inside.",
+	"Collect the most gold. Dig starred blocks for extra gold.",
+	"Drive through the most gold gates. Distance breaks ties."
+]
+
+static func course(game: int,twist: bool,special: bool,original: String="Standard") -> String:
+	if special:return SPECIALS[game]+("  /  "+SPECIAL_HAZARDS[game] if twist else "")
+	return TWISTS[game] if twist else original
+
 const DURATION = [39.0, 48.0, 42.0]
 # Rent duels put two players in focus while the rest of the table watches.
 const DUEL_SECONDS = [30.0, 34.0, 30.0]

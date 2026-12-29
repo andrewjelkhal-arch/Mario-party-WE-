@@ -116,6 +116,9 @@ func setup(mode: String):
 		app.room.invite=app.room.address+":26142#"+app.room.pin
 		app.prefs.hide_key=mode=="private"
 		return
+	if mode.begins_with("new"):
+		app.room.lobby.special=true
+		mode=mode.trim_prefix("new")
 	if mode.begins_with("alt"):
 		app.room.lobby.twist=true
 		mode=mode.trim_prefix("alt")
