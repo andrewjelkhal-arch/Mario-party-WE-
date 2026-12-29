@@ -17,7 +17,7 @@ const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
 	"auto_roll":false,"reactions":true,"fast_cpu":false,"contrast":false,"large":false,
-	"extra_time":false,"dig_toggle":false}
+	"extra_time":false,"untimed":false,"dig_toggle":false}
 var thumbs=[
 	preload("res://assets/previews/0.png"),
 	preload("res://assets/previews/1.png"),
@@ -159,6 +159,8 @@ func _ready() -> void:
 			saves.setup()
 		if browser: prefs.fullscreen=false
 		_window()
+	room.untimed=prefs.untimed
+	if room.untimed:prefs.extra_time=false
 	room.extra_time=prefs.extra_time
 	Input.joy_connection_changed.connect(_joy_changed)
 	add_child(audio)
@@ -868,7 +870,7 @@ func _process(delta: float) -> void:
 			if modal!="" or not get_window().has_focus():budget.reset()
 			elif budget.observe(delta):budget.apply(get_window(),scene,stage)
 	if not room.state.is_empty() and modal=="":
-		audio.game(room.state,room.seats)
+		if not room.waits_for_players():audio.game(room.state,room.seats)
 	ui.t=t
 	ui.step=dt
 	ui.queue_redraw()
@@ -1059,13 +1061,20 @@ func _setting(key: String) -> void:
 		prefs[name_key]=clampi(prefs[name_key]+(5 if last=="+" else -5),0,100)
 	else:
 		var name_key=key.trim_prefix("set_")
-		prefs[name_key]=not prefs[name_key]
+		if name_key=="extra_time":
+			# Keep existing saved 2× preferences. The third mode waits
+			# for input until the player explicitly confirms a choice.
+			var doubled=prefs.extra_time
+			prefs.extra_time=not doubled and not prefs.untimed
+			prefs.untimed=doubled
+			room.untimed=prefs.untimed
+			room.extra_time=prefs.extra_time
+		else:
+			prefs[name_key]=not prefs[name_key]
 		if name_key=="fullscreen":
 			_window()
 		elif name_key=="low":
 			_graphics()
-		elif name_key=="extra_time":
-			room.extra_time=prefs.extra_time
 	audio.settings(prefs)
 	_save()
 

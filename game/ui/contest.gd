@@ -95,8 +95,13 @@ func brief(s: Dictionary) -> void:
 	if s.contest.get("twist",false) or s.contest.get("special",false):
 		banner(C.course(game,s.contest.twist,s.contest.special).to_upper(),335,61,283,HOT)
 	if not app.movie_mode:
-		if app.room.practice_skip():
-			button("practice_ready",Rect2(946,33,343,52),"Start now" if app.pointer_mode()!=Surface.KEYS else "Start    /    "+input_name(app.room.seats.front(),Pad.A),true,true,22)
+		if app.room.practice_skip() or app.room.waits_for_players():
+			var keys=[]
+			for seat in app.room.seats:
+				var key=input_name(seat,Pad.A)
+				if key not in keys:keys.append(key)
+			var prompt="Start now" if app.pointer_mode()!=Surface.KEYS else "Start    /    "+" or ".join(keys)
+			button("practice_ready",Rect2(880,33,409,52),prompt,true,app.room.practice_skip(),22)
 		else:
 			text("Use Mark to save a highlight" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)

@@ -458,7 +458,7 @@ func summary() -> void:
 	var ai="1 bot" if bots==1 else "%d bots"%bots
 	var headline="%d rounds    •    %s at launch    •    %s"%[b.rounds,seats,ai]
 	if b.get("fast_bots",false):headline+="    •    2× bot turns"
-	if b.get("extra_time",false):headline+="    •    2× decisions"
+	if b.get("extra_time",false):headline+="    •    Extra time"
 	text(headline,65,204,875,25,SILVER,BODY)
 	var attendance=""
 	if b.get("lineup_changes",0)>0:

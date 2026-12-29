@@ -128,7 +128,7 @@ func observe(room,test: bool=false) -> void:
 	elapsed=maxf(0,now()-start)
 	active=maxf(0,elapsed-paused-(now()-opened_at if opened_at>=0 else 0.0))
 	attendance(room)
-	if room.mode=="couch" and room.game and room.game.extended:book.extra_time=true
+	if room.mode=="couch" and room.game and (room.game.extended or room.waits_for_players()):book.extra_time=true
 	# Calls open during the same live epoch. Don't record extra time
 	# against the round or add the same settlement a second time.
 	var window=s.desk.get("phase","") if s.phase=="live" else ""

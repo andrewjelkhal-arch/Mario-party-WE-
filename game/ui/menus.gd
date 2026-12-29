@@ -120,6 +120,9 @@ func _stepper(key: String,x: float,y: float,width: float,txt: String,before: boo
 	text(txt,x+52,y,width-104,29,WHITE,BOLD,M)
 	knob(key+"+",x+width-22,y,1,after)
 
+func decision_style() -> String:
+	return "No limit" if app.prefs.untimed else "2× time" if app.prefs.extra_time else "Standard"
+
 func options() -> void:
 	var is_join=app.page=="join"
 	var is_practice=app.practice>=0 and not is_join
@@ -174,12 +177,16 @@ func options() -> void:
 			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,true,23,COOL)
 		else:
 			heading("Match length",102,622)
+			if not app.online:
+				button("set_extra_time",Rect2(409,597,326,44),"Decisions    /    "+decision_style(),false,true,20,COOL,true)
 			for k in 4:
 				var n=[4,8,12,15][k]
 				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
 			var pace="Fast turns from round %d"%C.FAST_ROLL_FROM_ROUND if app.count>=C.LARGE_TABLE else "Highest net worth wins"
 			var estimate=C.planning_time(app.count,app.rounds)+"    /    "+pace
-			if not app.online and app.prefs.extra_time:
+			if not app.online and app.prefs.untimed:
+				estimate="No time limit on local decisions"
+			elif not app.online and app.prefs.extra_time:
 				estimate="2× decision time    /    Allow longer for this match"
 			text(estimate,106,758,625,21,SILVER)
 	heading("On this screen",854,269)
@@ -253,7 +260,7 @@ func accessibility() -> void:
 		["contrast","High contrast","Darker panels, brighter text and clearer button outlines."],
 		["large","Larger small print","Enlarge small labels wherever space allows."],
 		["dig_toggle","Tap to dig","In Gem Rush, press once to dig continuously. Press again to stop."],
-		["extra_time","Longer local decisions","Double the time for new board choices, bets and briefings in local games."]
+		["extra_time","Local decision time","Board choices, bids, bets and briefings. Minigames and online play stay timed."]
 	]
 	for k in rows.size():
 		var row=rows[k]
@@ -262,7 +269,7 @@ func accessibility() -> void:
 		text(row[1],112,y,866,33,WHITE,BOLD)
 		text(row[2],112,y+50,907,24,SILVER)
 		var enabled=app.prefs[row[0]]
-		var label=("2× time" if enabled else "Standard") if k==3 else ("On" if enabled else "Off")
+		var label=decision_style() if k==3 else ("On" if enabled else "Off")
 		button("set_"+row[0],Rect2(1062,y-11,420,71),label,false,true,28)
 	text("You can also change reduced motion and captions in Settings, or remap your controls under Keys & pads.",70,842,1456,23,SILVER)
 

@@ -128,7 +128,7 @@ func _write(id: String,entry: Dictionary) -> bool:
 func save(id: String,room,devices: Array) -> bool:
 	if not eligible(room) or room.state.phase=="finish": return false
 	var data={"locals":room.seats,"devices":devices,"state":room.state,
-		"seed":room.game.rng.seed,"rng":room.game.rng.state,"private":{},
+		"seed":room.game.rng.seed,"rng":room.game.rng.state,"private":{},"untimed":room.waits_for_players(),
 		"when":Time.get_datetime_string_from_system(false,true)}
 	for field in PRIVATE_FIELDS: data.private[field]=room.game.get(field)
 	return _write(id,data)
@@ -195,4 +195,8 @@ func restore(id: String,room,available: Array) -> Array:
 	room.game.rng.state=data.rng
 	for field in PRIVATE_FIELDS:room.game.set(field,data.private[field])
 	room.state=s
+	# A decision saved while waiting can have a single simulation tick
+	# remaining. Give it a full window when restoring into timed play.
+	if data.get("untimed")==true and not room.untimed:
+		s.timer=s.duration
 	return devices

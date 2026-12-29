@@ -24,6 +24,7 @@ func _initialize() -> void:
 	integrity()
 	archived()
 	permits()
+	wait_restore()
 	for game in C.TITLES.size():
 		for course in 4: arena_checkpoint(game,course)
 	for duo in [false,true]:
@@ -108,6 +109,28 @@ func integrity() -> void:
 	room.open(4,1,false,4,2)
 	room.launch(345)
 	check(not after.save("manual",room,dev),"practice never saved")
+	room.stop()
+
+func wait_restore() -> void:
+	var room=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	room.untimed=true
+	room.open(4,1,false,12,-1)
+	room.launch(7765)
+	room.tick(900.0)
+	check(room.state.phase=="roll" and room.state.timer<=C.TICK*1.01,"wait on a manual decision")
+	check(store.save("manual",room,[-2]),"save untimed")
+	room.stop()
+	check(store.restore("manual",room,[-2])==[-2],"untimed results survive")
+	room.tick(120.0)
+	check(room.state.phase=="roll" and room.waits_for_players(),"still untimed after restore")
+	room.stop()
+	room.untimed=false
+	check(store.restore("manual",room,[-2])==[-2],"timed local load")
+	check(room.state.timer==room.state.duration,"restart a timed window on restore")
+	room.tick(2.0)
+	check(room.state.phase=="roll","enough time to make a choice")
 	room.stop()
 
 func permits() -> void:

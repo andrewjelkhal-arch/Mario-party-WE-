@@ -27,6 +27,9 @@ func setup(mode: String):
 	app.message_time=0.0
 	for key in ["contrast","large","dig_toggle","extra_time"]:app.prefs[key]=mode.begins_with("easy")
 	mode=mode.trim_prefix("easy")
+	app.prefs.untimed=mode.begins_with("untimed")
+	app.room.untimed=app.prefs.untimed
+	mode=mode.trim_prefix("untimed")
 	app.surface.select_mode(2 if mode.begins_with("touch") else 1 if mode.begins_with("mouse") else 0)
 	mode=mode.trim_prefix("touch").trim_prefix("mouse")
 	if mode.begins_with("remap"):
@@ -67,6 +70,8 @@ func setup(mode: String):
 	if mode=="quick":
 		app.activate("quick")
 		return
+	if mode=="studying":
+		mode="brief"
 	if mode=="home":
 		return
 	if mode.begins_with("drill"):
@@ -610,6 +615,7 @@ func paint():
 	var modes=args[1].split(",")
 	for mode in modes:
 		setup(mode)
+		if mode.ends_with("studying") and app.room.state.get("phase")=="brief":app.room.tick(4.0)
 		if args.size()>8:
 			app.audio.booth.subtitles=true
 			app.audio.booth.last=-100.0

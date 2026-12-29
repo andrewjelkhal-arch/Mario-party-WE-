@@ -38,6 +38,14 @@ var extra_time=false:
 		extra_time=enabled
 		if mode=="couch" and game and not state.get("lesson",false):
 			game.extra_time=enabled
+# Local only. Time limits remain part of every network room.
+var untimed=false:
+	set(enabled):
+		if untimed and not enabled and waits_for_players():
+			# Leaving the option in the pause menu should not expire a
+			# choice the instant play resumes.
+			state.timer=state.duration
+		untimed=enabled
 var status = ""
 var error = ""
 var invite = ""
@@ -993,8 +1001,18 @@ func exercise(retry: bool=false) -> bool:
 	_full_state()
 	return true
 
+func waits_for_players() -> bool:
+	if mode!="couch" or not untimed or state.is_empty() or state.get("lesson",false) or training():return false
+	match state.phase:
+		"roll","buy","upgrade","rent","owner":return state.actor in seats
+		"sale":return state.sale.bidders.any(func(i):return i in seats)
+		"market","bet","brief":return true
+	return false
+
 func practice_skip() -> bool:
-	return not training() and mode=="couch" and seats.size()==1 and state.get("practice",-1)>=0 and state.get("phase")=="brief" and state.duration-state.timer>=C.PRACTICE_SKIP_AFTER
+	if mode!="couch" or state.get("phase")!="brief" or training() or state.get("lesson",false):return false
+	if state.duration-state.timer<C.PRACTICE_SKIP_AFTER:return false
+	return waits_for_players() or (seats.size()==1 and state.get("practice",-1)>=0)
 
 func start_practice() -> bool:
 	if not practice_skip():return false
@@ -1106,7 +1124,14 @@ func tick(dt: float,moves: Dictionary={}) -> void:
 	input_stream.consume(all_moves,dt)
 	var before=snapshot_count()
 	var desk=state.desk.get("phase")
-	game.tick(dt,participants(),all_moves)
+	var elapsed=dt
+	if waits_for_players():
+		# Let bots decide and all-answered ballots close normally. Only
+		# the timeout itself is held. Arenas still receive every tick.
+		var floor_time=minf(C.TICK,state.duration)
+		state.timer=maxf(floor_time,state.timer)
+		elapsed=minf(dt,maxf(0.0,state.timer-floor_time))
+	game.tick(elapsed,participants(),all_moves)
 	if state.phase=="live" and desk!=state.desk.get("phase"):
 		_crowd()
 	if state.epoch!=last_epoch or before!=snapshot_count():

@@ -59,7 +59,8 @@ func lobby() -> void:
 	var n=l.count
 	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
-	if not online and app.prefs.extra_time:how_many+="   /   2× reading time"
+	if not online and app.prefs.untimed:how_many+="   /   Untimed choices"
+	elif not online and app.prefs.extra_time:how_many+="   /   2× reading time"
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
 	if online:
 		button("players",Rect2(1175,34,184,48),"Players",false,true,21)
@@ -214,6 +215,15 @@ func menu_icon(x: float=1510,y: float=27) -> void:
 	icon("pause",box.get_center(),17,BLACK if hot else WHITE)
 
 func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
+	if app.room.waits_for_players():
+		draw_circle(pos,r,BLACK,true,-1,true)
+		draw_arc(pos,r-2,0,TAU,56,COOL,3,true)
+		var curve=PackedVector2Array()
+		for k in 49:
+			var angle=k*TAU/48.0
+			curve.append(pos+r*Vector2(0.63*sin(angle),0.30*sin(2.0*angle)))
+		draw_polyline(curve,COOL,maxf(3.5,r*0.115),true)
+		return
 	if s.get("lesson",false) and s.phase not in ["move","notice","result"]:
 		draw_circle(pos,r,BLACK,true,-1,true)
 		icon("crown",pos,r*0.60,GOLD)
@@ -452,7 +462,7 @@ func board(s: Dictionary) -> void:
 			else:
 				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
-				var fast=s.duration<C.ROLL_SECONDS
+				var fast=s.duration<C.ROLL_SECONDS and not app.room.waits_for_players()
 				var automatic=fast or (app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false))
 				text("AUTO ROLL" if automatic else "ROLL FOR PROFIT",a,y+338,bw,42,COOL if fast else WHITE,BIG,M)
 				var caption="Leaving "+space.name
@@ -605,7 +615,9 @@ func wagering(s: Dictionary) -> void:
 	text(body,65,223,886 if side or s.contest.finale else 468,26,SILVER,BODY)
 	clock_arc(Vector2(1428,107),s,56)
 	menu_icon()
-	valuebar(Rect2(957,190,550,10),s.timer/s.duration,GOLD if s.timer>3 else HOT)
+	if app.room.waits_for_players():
+		valuebar(Rect2(957,190,550,10),float(audience)/s.seats.size(),COOL)
+	else:valuebar(Rect2(957,190,550,10),s.timer/s.duration,GOLD if s.timer>3 else HOT)
 	text("%d / %d decided"%[audience,s.seats.size()],965,236,537,21,SILVER,BOLD,R)
 	if side:
 		for k in 3:
@@ -1152,7 +1164,9 @@ func auction(s: Dictionary) -> void:
 			var bid=sale.bids.get(i,0)
 			note="Pass" if bid==0 else ("Sold   " if won else "")+amount(bid)
 		text(note,x+10,417,width-20,22,edge if ready else SILVER,BOLD,M)
-	valuebar(Rect2(67,476,1463,7),s.timer/s.duration,COOL if closed else GOLD)
+	if app.room.waits_for_players():
+		valuebar(Rect2(67,476,1463,7),float(sale.ready.size())/num,COOL)
+	else:valuebar(Rect2(67,476,1463,7),s.timer/s.duration,COOL if closed else GOLD)
 	if closed:
 		var win=sale.winner
 		var title="NO SALE" if win<0 else team(s,win).to_upper()+" WINS THE DEED"
