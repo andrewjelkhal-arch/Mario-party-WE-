@@ -51,7 +51,7 @@ To inspect performance on a display, run once per profile. These tests draw 60 w
 
 ### Private package checks
 
-All three 0.4.0 archives survived extraction. Each matching desktop and Web data pack compared byte-for-byte with its export. The universal Mac executable passed ad hoc signature verification on macOS. On Apple silicon the packaged game ran the two-seat local exercise and exported a 254-frame AVI. The other desktop data packs and the Web data pack passed the same game exercise in the local engine without movie export.
+All three 0.4.0 archives survived extraction. Each matching desktop and Web data pack compared byte-for-byte with its export. A second build with a clean import cache and the fixed main node ID produced identical game data on all four targets. This comparison covers PCK data files, excluding archive metadata and signatures. The universal Mac executable passed ad hoc signature verification on macOS. On Apple silicon the packaged game ran the two-seat local exercise and exported a 254-frame AVI. The other desktop data packs and the Web data pack passed the same game exercise in the local engine without movie export.
 
 Extract the full archive in a new folder. The Mac smoke test exercises a two-seat local game with bots, every action game, a return to the lobby and a separate AVI export by the actual packaged app. The movie check validates the file header and removes only its test file. Use a spare display and a writable user data directory.
 
