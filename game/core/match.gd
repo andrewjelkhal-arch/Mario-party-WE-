@@ -700,6 +700,9 @@ func decide(i: int, epoch: int, cmd: String, option: int = 0, value: int = 0) ->
 
 func _pick(i: int, bot: bool) -> void:
 	var cmd=""
+	# A fast AI must not spend the human's shared betting allowance.
+	# It can still play a betrayal out of its own personal reserve.
+	var shared_with_human=bot and s.duo and (i^1) in seated
 	match s.phase:
 		"roll":
 			if bot and not s.projects.is_empty():
@@ -725,7 +728,7 @@ func _pick(i: int, bot: bool) -> void:
 			cmd="rig" if bot and rng.randf()<C.BOT_RIG else "cut"
 		"market":
 			var option=-1
-			if bot and B.account(s,i).cash>=C.PROP_COST:
+			if bot and not shared_with_human and B.account(s,i).cash>=C.PROP_COST:
 				option=rng.randi_range(0,1)
 			decide(i,s.epoch,"prop",option)
 			return
@@ -734,9 +737,11 @@ func _pick(i: int, bot: bool) -> void:
 			var pick = B.side_of(sides,i)
 			if pick<0:
 				pick=rng.randi_range(0,sides.size()-1)
+			var personal=B.private_pick(s,sides,i,pick)
+			var eligible=bot and (personal or (not shared_with_human and not B.loan_available(s,i)))
 			var limit=B.ceiling(s,sides,i,pick)
 			var amount=0
-			if bot and not B.loan_available(s,i) and limit>=C.MIN_STAKE and rng.randf()<C.BOT_BET:
+			if eligible and limit>=C.MIN_STAKE and rng.randf()<C.BOT_BET:
 				amount=mini(limit,C.STAKES[rng.randi_range(0,3)])
 			decide(i,s.epoch,"bet",pick,amount)
 			return

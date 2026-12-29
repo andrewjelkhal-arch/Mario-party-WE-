@@ -25,6 +25,9 @@ case "${1:-all}" in
         check_godot --script ../tests/run.gd
         cat "$out"
         grep -q '^PASS' "$out"
+        check_godot --script ../tests/partner.gd
+        cat "$out"
+        grep -q '^PASS partner' "$out"
         check_godot --script ../tests/terms.gd
         cat "$out"
         grep -q '^PASS terms' "$out"

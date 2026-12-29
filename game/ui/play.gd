@@ -738,6 +738,8 @@ func wagering(s: Dictionary) -> void:
 	if app.pointer_mode()!=Surface.KEYS:
 		help="Use the arrows to adjust your pick, then lock it in or pass. Competitors can only back their own side."
 		if side:help="Choose a prediction with the arrows, then lock it in or pass."
+	if s.duo and local.any(func(i):return app.room.lobby.players[i^1].group==0):
+		help+="    •    Bot partners leave shared betting money to you."
 	text(help,68,852,1465,21,SILVER,BODY,M)
 
 func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
@@ -816,7 +818,7 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	var tone=SILVER
 	if not side:
 		if B.private_pick(s,s.contest.sides,i,pick):
-			line="Betrayal fund   "+amount(s.seats[i].slush)
+			line="Betrayal fund   "+amount(s.seats[i].slush)+"   /   Wallet safe"
 			tone=HOT
 		elif order.credit(s,i):
 			line="Borrow %d   /   owe %d"%[C.LOAN,B.debt_due()]
@@ -830,6 +832,10 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		title_lock="Confirm" if order.approved.has(i) else "Borrow?"
 	if choices.is_empty():
 		line="No stake left   •   Pass to continue"
+		if not side and movable and s.duo:
+			var mate=B.side_of(s.contest.sides,i^1)
+			if mate>=0 and B.ceiling(s,s.contest.sides,i,1-pick)>=C.MIN_STAKE:
+				line="Fund empty   •   Switch to your partner" if mate!=pick else "Try your betrayal fund or pass"
 		tone=HOT
 	elif order.review.has(i):
 		title_lock="Review"
