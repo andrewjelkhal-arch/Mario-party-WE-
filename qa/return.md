@@ -1,6 +1,6 @@
 # Returning to a live table
 
-Guests must use matching builds. Protocol 13 adds a small progress check to the existing heartbeat on direct connections and the private browser service. This number is independent of the local checkpoint format.
+Guests must use matching builds. Protocol 14 carries transaction history and rent claims. It keeps the progress check added in protocol 13 on direct connections and the private browser service. This number is independent of the local checkpoint format.
 
 ## What changes for a player
 
@@ -12,10 +12,10 @@ Guests must use matching builds. Protocol 13 adds a small progress check to the 
 
 ## Evidence
 
-[Guest snapshot tests](../tests/snapshots.gd) use 10 four-round matches covering two to eight seats and 24 practice sessions covering all 12 courses, solo and Duo. Through the actual Godot serializer, 1,925 full updates reproduced the authority. Forty-seven incomplete or inconsistent updates left the last good guest view intact. Additional cases check a change from two seats to eight after a missed rematch, partial lobby updates, recovery after a missed wager, a quiet healthy connection, duplicate refresh suppression, a missed final and a missed lobby reset.
+[Guest snapshot tests](../tests/snapshots.gd) use 10 four-round matches covering two to eight seats and 24 practice sessions covering all 12 courses, solo and Duo. Through the actual Godot serializer, 1,925 full updates reproduced the authority. Fifty-four incomplete or inconsistent updates left the last good guest view intact. Additional cases check a change from two seats to eight after a missed rematch, partial lobby updates, recovery after a missed wager, a quiet healthy connection, duplicate refresh suppression, a missed final and a missed lobby reset.
 
-[Private service test](../tests/hosted.gd) deliberately discards one guest’s first finish message. That guest receives the same final state as the host with no replay of the preceding game. The organizer retains the only copy of the report sent by the service. [Local save tests](../tests/saves.gd) compare 128 deterministic restores with uninterrupted sessions, including escrow and auctions.
+[Private service test](../tests/hosted.gd) deliberately discards one guest’s first finish message. That guest receives the same final state as the host with no replay of the preceding game. The organizer retains the only copy of the report sent by the service. [Local save tests](../tests/saves.gd) compare 130 deterministic restores with uninterrupted sessions, including escrow and auctions.
 
-[Full table tests](../tests/fulltable.gd) use a separate socket per player. The report counts special objectives in both duels and finales. Test the exact course sequence for each sport and format independently before comparing their combined count with the organizer’s report.
+[Full table tests](../tests/fulltable.gd) use a separate socket per player. The report counts special objectives in both duels and finales. The test compares the course sequence for each sport and format with the organizer’s report. Both the 12-round free-for-all and the 15-round Duo run recovered an interrupted wager and later restored the entire [wallet ledger](ledger.md), including the original opening receipt.
 
 These checks are repeatable on one machine with `npm test`, `npm run test:network` and `npm run test:table`. They cover local sockets and deliberately delayed or omitted updates. Actual distance, wireless conditions and mobile background suspension still need field tests.
