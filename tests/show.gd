@@ -183,13 +183,26 @@ func setup(mode: String):
 			app.room.rtt=42
 			app.ui.focus="ready"
 		return
-	if mode in ["routes","private","loopback"]:
+	if mode in ["routes","private","loopback","sharing","masked","showlink","unshare"]:
+		app.can_share=true
 		app.room.mode="host"
 		app.room.addresses=["192.168.100.111","10.100.0.5"] if mode!="loopback" else ["127.0.0.1"]
 		app.room.address=app.room.addresses[0]
 		app.room.pin="ABCD1234"
 		app.room.invite=app.room.address+":26142#"+app.room.pin
-		app.prefs.hide_key=mode=="private"
+		app.prefs.hide_key=mode in ["private","masked"]
+		if mode in ["sharing","masked","showlink","unshare"]:
+			if mode!="sharing":
+				var demo=app.Link.new()
+				demo.previous=app.room.pin
+				demo.started=true
+				demo.origin="http://192.168.100.111:42886"
+				app.room.web_link=demo
+				if mode=="showlink" and FileAccess.file_exists("res://../build/qr-sample.json"):
+					demo.serial=1
+					demo._handle(app.room,FileAccess.get_file_as_string("res://../build/qr-sample.json"))
+			app.activate("share")
+			if mode=="unshare":app.activate("end_link")
 		return
 	if mode.begins_with("new"):
 		app.room.lobby.special=true

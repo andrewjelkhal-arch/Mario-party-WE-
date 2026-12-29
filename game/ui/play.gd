@@ -74,13 +74,22 @@ func lobby() -> void:
 		if not show:
 			label="Connected    •    "+str(room.rtt)+" ms"
 		panel(Rect2(right,109,840,61),BLACK,13,2,STROKE)
-		var routes=show and room.addresses.size()>1
-		if show and room.addresses==["127.0.0.1"] and not app.prefs.hide_key:
-			label="This computer only    /    "+label
-		text(label,right+19,138,397 if routes else 585,23 if show else 24,COOL,BODY)
+		var sharing=app.can_share and app.Link.eligible(room)
+		var routes=show and room.addresses.size()>1 and not room.web_link
+		var local=show and room.addresses==["127.0.0.1"]
+		if local and not app.prefs.hide_key:
+			label=("Here only    /    " if sharing else "This computer only    /    ")+label
+		var right_edge=right+(424 if sharing else 625)
 		if routes:
-			button("route",Rect2(right+420,115,190,46),"Network %d / %d"%[room.addresses.find(room.address)+1,room.addresses.size()],false,true,19)
-		if show:
+			var network="Net %d / %d" if sharing else "Network %d / %d"
+			var bw=113 if sharing else 190
+			right_edge-=bw+13
+			button("route",Rect2(right_edge,115,bw,46),network%[room.addresses.find(room.address)+1,room.addresses.size()],false,true,19)
+		text(label,right+16,138,right_edge-right-31,23 if show else 24,COOL,BODY)
+		if sharing:
+			button("copy",Rect2(right+424,115,176,46),"Copy address",false,true,20)
+			button("share",Rect2(right+614,115,218,46),"Link & QR" if room.web_link else "Invite browsers",true,true,21,COOL)
+		elif show:
 			button("copy",Rect2(right+625,115,207,46),"Copy invite",false,true,21)
 	else:
 		text("Use the arrows to change your executive." if room.seats.size()==1 else "Pick your seat, then use the arrows to change executives.",right+7,133,827,22,SILVER)

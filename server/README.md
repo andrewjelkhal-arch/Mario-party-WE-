@@ -1,17 +1,29 @@
-# Browser playtest
+# Play with friends in a browser
 
-The desktop game runs on its own. This optional launcher serves the **same 3D game** in a desktop browser and runs the rules on a separate local Godot process. Each invitation is for one private room. One service can run up to twelve rooms, subject to machine capacity. Players can also choose local play without joining a service.
+## From the desktop game
 
-## Start from a playtest package
+1. Extract the complete package. Keep **server** beside the app. On Linux the executables are `Capitalist Party.x86_64` and `server/Party Link`. If your extractor stripped their executable bits, restore both.
+2. Choose **Host Online → Open room → Invite browsers**. Check the selected network. Choose **Start sharing** on a trusted private network. This starts a companion on this computer. No Node installation or account is required for this option.
+3. Have friends on that network scan the QR code, or use **Copy link** and send it privately. If you see **This computer only**, the game sees no eligible LAN address. You can test in another tab here. Players with the app can use **Copy address** instead.
+4. The link opens the guest setup with the room key filled in. Check the input, tap **Join room**, choose a character and tap **Ready up**. On a phone turn sideways. The browser needs WebGL 2. For one local player choose touch, mouse, keyboard or controller.
+5. The desktop organizer starts the game. Keep the host running and the browser in the foreground. Use **Link & QR** in the lobby to see the invitation again. **Stop sharing** disconnects linked devices and replaces the key. Direct desktop connections stay in the room. Leaving the room ends the game for everyone.
+
+The companion serves one table on one private IPv4 address. Anyone who can reach that address can load the game. The invitation lets someone take open seats. Keep it off streams and out of public chats. Streamer mode hides the code, URL and address. It still lets you copy the invitation privately.
+
+This is local HTTP and WebSocket traffic. There is no public relay, automatic port forwarding, encryption of LAN traffic or host migration. Avoid public Wi-Fi. A guest network that isolates devices can prevent a connection. Use a shared private network with permission to communicate. An organizational firewall can still block incoming connections.
+
+## Standalone launcher for a browser organizer
+
+The alternate launcher serves the same 3D game and runs the rules on a separate local Godot process. Each invitation is for one private room. One service can run up to twelve rooms, subject to machine capacity.
 
 In the server folder, open **Browser playtest.command** on macOS or **Browser playtest.cmd** on Windows. On Linux, run **Browser playtest.sh** in a terminal. Press Enter for this computer only. Choose a listed private address only to host on a trusted network. Anyone who can reach the selected address can load the game and create a new room. Keep the terminal open. Press Control+C in that terminal to end every room on the service.
 
 1. Choose **Host Online**, set your seats and open the room.
 2. Click **Copy invite**. Send the link privately. Friends on the same network can open it in a browser. Guests with the matching desktop game can also paste the link in **Join Room**. A guest on the same website can type the eight-character key.
-3. Let everyone choose their executives. The organizer starts the match and controls the return to the lobby. Leaving closes the room. A brief network interruption reserves the disconnected group's seats for 40 seconds after the service detects the drop. Keep the tab in front. Closing or reloading a page loses its in-memory credential.
-4. Select **Match report** at the end of a board game to download a JSON file. The browser can review instant replays. Use a desktop build for AVI export.
+3. Let everyone choose their executives. The organizer starts the match and controls the return to the lobby. Leaving closes the room. A brief network interruption reserves the disconnected group's seats for 40 seconds after the service detects the drop. Keep the tab in front. A same-tab reload can restore seats from a short-lived session receipt when the browser allows it. Leave explicitly when done. A new tab or a closed browser may lose the receipt.
+4. Select **Match report** at the end of a board game to download a JSON file. Use the replay shelf to watch or export a clip. Browser recording depends on local media support. The desktop game can export an AVI.
 
-The launcher needs Node.js 22 or newer and the matching native executable. Guests need a keyboard or gamepad and WebGL 2. There are no third-party runtime packages. Launching on loopback is a useful two-window test. A loopback URL cannot be shared with another computer.
+The launcher needs Node.js 22 or newer and the matching native executable. Guests need WebGL 2. Each player can use a keyboard or gamepad. One player per device can also use touch or mouse. There are no third-party runtime packages. Launching on loopback is a useful two-window test. A loopback URL cannot be shared with another computer.
 
 ## Run from source or a bundled playtest
 

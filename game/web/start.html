@@ -110,6 +110,7 @@ const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
 if(givenKey || !reload)forgetSeat();
 window.Party = {
   origin: location.origin,
+  guestOnly:document.documentElement.dataset.partyMode==='guest',
   touch:navigator.maxTouchPoints>0 && matchMedia('(pointer:coarse)').matches,
   canPaste:false,
   takeKey(){const result=roomFragment; roomFragment=''; return result},

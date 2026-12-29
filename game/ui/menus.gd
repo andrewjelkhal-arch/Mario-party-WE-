@@ -11,6 +11,7 @@ func home() -> void:
 	fade(Rect2(0,667,1600,233),Color("04162900"),Color("021427d6"),true)
 	_wordmark()
 	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
+	if app.guest_only:opts=[opts[2],opts[0],opts[3]]
 	var saved=app.saves.has_entries()
 	if saved: opts.push_front(["continue","SAVED GAMES" if app.saves.slots.is_empty() else "CONTINUE","gamepad"])
 	else:opts.append(["learn","GUIDED DUEL","tower"])
@@ -134,8 +135,12 @@ func options() -> void:
 	lift(Rect2(65,217,716,590))
 	lift(Rect2(815,217,710,590))
 	if is_join:
-		heading("Direct invitation",105,268,GOLD)
-		paragraph("Type the eight-character room key or paste the invitation link." if app.browser else "Paste the host’s full address and room key or a private browser link.",105,328,608,26,WHITE)
+		var entered=app.join_code.get_slice("#",1) if app.join_code.contains("#") else app.join_code
+		var linked=app.browser and entered.length()==8 and entered.is_valid_hex_number(false)
+		heading("Invitation loaded" if linked else "Direct invitation",105,268,COOL if linked else GOLD)
+		var hint="Type the eight-character room key or paste the invitation link." if app.browser else "Paste the host’s full address and room key or a private browser link."
+		if linked:hint="Your room key is filled in. Check your controls and choose Join room."
+		paragraph(hint,105,328,608,26,WHITE)
 		var box=Rect2(104,422,630,72)
 		var toggle=not app.prefs.hide_key and not app.join_code.is_empty()
 		var hot=hit("type",Rect2(104,422,463,72) if toggle else box)
@@ -156,7 +161,7 @@ func options() -> void:
 		button("paste",Rect2(106,517,237,54),"Paste invite",false,true,22)
 		button("clear",Rect2(361,517,127,54),"Clear",false,true,22)
 		button("keypad",Rect2(505,517,228,54),"Keypad",false,true,22)
-		paragraph("Join a room on this server. Desktop guests can paste the full browser invitation in Join Room." if app.browser else "Use a LAN or reachable host address for direct play. Browser invitations include the full link.",105,636,586,22,SILVER)
+		paragraph("Keep this tab open. Stay on the host’s network until the match ends." if app.guest_only else "Join a room on this server. Desktop guests can paste the full browser invitation in Join Room." if app.browser else "Use a LAN or reachable host address for direct play. Browser invitations include the full link.",105,636,586,22,SILVER)
 	else:
 		heading("Table size",103,269)
 		_stepper("count",102,323,633,"%d players"%app.count,app.count>(4 if app.duo else 2),app.count<C.MAX_PLAYERS)
@@ -174,7 +179,7 @@ func options() -> void:
 			heading("Course   /   %d of 4"%(variant+1),102,618)
 			_stepper("course",102,670,630,C.course(app.practice,variant%2==1,variant>=2))
 			button("practice_local",Rect2(103,728,303,51),"Local",not app.online,true,23,COOL)
-			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,true,23,COOL)
+			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,not app.guest_only,23,COOL)
 		else:
 			heading("Match length",102,622)
 			if not app.online:

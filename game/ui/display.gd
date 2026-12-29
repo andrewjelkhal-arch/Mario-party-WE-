@@ -57,6 +57,7 @@ func _draw() -> void:
 			"seating":seating()
 			"start_anyway":start_anyway()
 			"rules":room_rules()
+			"sharing","stop_link":sharing()
 			"summary":summary()
 			"remove":remove_confirm()
 			"save_confirm":save_confirm()

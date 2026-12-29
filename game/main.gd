@@ -129,6 +129,9 @@ var confirming_version=-1
 var test_mode=false
 var hub=null
 var browser=null
+const Link=preload("res://network/local_link.gd")
+var can_share=false
+var guest_only=false
 var tab_seat=preload("res://network/browser_seat.gd").new()
 var launching_room=false
 
@@ -150,8 +153,11 @@ func _ready() -> void:
 	test_mode=test_mode or verify or movie_mode
 	if OS.has_feature("web"):
 		browser=JavaScriptBridge.get_interface("Party")
-		if browser:surface.detected=bool(browser.touch)
+		if browser:
+			surface.detected=bool(browser.touch)
+			guest_only=bool(browser.guestOnly)
 		prefs.low=true
+	can_share=Link.installed()
 	get_window().size_changed.connect(_viewport_resized)
 	if not test_mode:
 		_load_prefs()
@@ -172,7 +178,7 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(ui)
 	ui.attach(self)
-	ui.focus="continue" if not saves.slots.is_empty() else "local"
+	ui.focus="join" if guest_only else "continue" if not saves.slots.is_empty() else "local"
 	if not saves.damage.is_empty():
 		toast("A save was damaged. Only verified matches are available.")
 	get_tree().auto_accept_quit=false
@@ -276,7 +282,13 @@ func prepare_exit() -> void:
 	set_physics_process(false)
 	set_process(false)
 	room.stop()
+	var started=Time.get_ticks_msec()
 	await audio.drain()
+	if not room.closing.is_empty():
+		# The normal physics loop is disabled during application shutdown.
+		var delay=Link.CLOSE_GRACE-0.001*(Time.get_ticks_msec()-started)
+		if delay>0.0:await get_tree().create_timer(delay).timeout
+		room.flush_closing(2.0)
 
 func shutdown(code: int=0) -> void:
 	if closing_app:return
@@ -468,7 +480,7 @@ func goto(next: String,focus: String="") -> void:
 		seats_chosen=false
 		resumed=false
 		if focus=="":
-			ui.focus="continue" if not saves.slots.is_empty() else "local"
+			ui.focus="join" if guest_only else "continue" if not saves.slots.is_empty() else "local"
 	elif next=="lobby":
 		resumed=false
 		if not room.seats.is_empty():
@@ -599,6 +611,7 @@ func _poll_room() -> void:
 		return
 	if room.mode=="off":
 		return
+	if modal=="stop_link" and not room.web_link:show_menu("sharing","open_link")
 	if room.table.notice!="":
 		toast(room.table.notice)
 		room.table.notice=""
@@ -902,6 +915,29 @@ func _swap_cast(i: int,dir: int) -> void:
 			return
 	toast("Each executive is already taken.")
 
+func _share(id: String) -> void:
+	var link=room.web_link
+	match id:
+		"share":
+			if modal=="":show_menu("sharing","copy_link" if link else "open_link")
+		"open_link":
+			if modal!="sharing" or link:return
+			var proposed=Link.new()
+			if proposed.start(room):_focus("copy_link")
+			else:toast(proposed.status)
+		"copy_link":
+			if modal=="sharing" and link and link.started:
+				DisplayServer.clipboard_set(link.invite(room))
+				toast("Link copied for this computer only." if room.address=="127.0.0.1" else "Link copied. Share it privately on this network.")
+		"end_link":
+			if modal=="sharing" and link:show_menu("stop_link","back")
+		"confirm_stop":
+			if modal=="stop_link" and link:
+				link.close(room)
+				show_menu("","share")
+				toast("Sharing stopped. Copy a fresh invite for new players.")
+	audio.play("tap")
+
 func _copy() -> void:
 	if room.manages() and room.invite!="":
 		if browser:
@@ -981,6 +1017,12 @@ func back() -> void:
 		return
 	if modal=="start_anyway":
 		show_menu("","launch")
+		return
+	if modal=="sharing":
+		show_menu("","share")
+		return
+	if modal=="stop_link":
+		show_menu("sharing","copy_link" if room.web_link else "open_link")
 		return
 	if modal=="rules":
 		proposal={}
@@ -1233,6 +1275,9 @@ func activate(id: String) -> void:
 		audio.play("tap")
 		return
 	if page=="lobby" and room.manages():
+		if can_share and Link.eligible(room) and id in ["share","open_link","copy_link","end_link","confirm_stop"]:
+			_share(id)
+			return
 		if id=="rules" and modal=="":
 			proposal=room.Options.current(room.lobby)
 			show_menu("rules","rule_board" if proposal.practice<0 else "rule_arena"+str(proposal.practice))
@@ -1341,6 +1386,7 @@ func activate(id: String) -> void:
 			_offer_quick(devices.front())
 			return
 		"local","host","join":
+			if guest_only and id=="host":return
 			practice=-1
 			online=id!="local"
 			goto("join" if id=="join" else "setup","paste" if id=="join" else "connect")
@@ -1381,7 +1427,7 @@ func activate(id: String) -> void:
 			_focus("next")
 		"arcade":goto("arcade","game0")
 		"course-","course+":course_choice=posmod(course_choice+step,4)
-		"practice_local","practice_online":online=id=="practice_online"
+		"practice_local","practice_online":online=id=="practice_online" and not guest_only
 		"skill-","skill+":skill=posmod(skill+step,C.DIFFICULTY.size())
 		"ffa","duo":
 			duo=id=="duo"
@@ -1928,7 +1974,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			# Keep personal cast changes on left/right. Vertical movement
 			# must reach the host tools even when no mouse is available.
-			var choices=["launch","ready","arrange","controls","rules","players","route","copy","back"].filter(
+			var choices=["launch","ready","arrange","controls","rules","players","route","copy","share","back"].filter(
 				func(id):return ui.cards.any(func(card):return card.id==id))
 			if not choices.is_empty():
 				var from=choices.find(ui.focus)
