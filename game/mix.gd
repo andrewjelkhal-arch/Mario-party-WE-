@@ -51,7 +51,7 @@ func _ready() -> void:
 		gains.append(0.0)
 	for key in ["dice","clash","coins","victory","crystal","pass","cheer"]:
 		sounds[key]=load("res://assets/audio/"+key+".wav")
-	for key in ["tap","select","slam","chip","start","buzz","boom","nitro","fire","brake","engine","tumble"]:
+	for key in ["tap","select","slam","chip","start","buzz","boom","nitro","fire","brake","engine","tumble","paper"]:
 		sounds[key]=_noise(key)
 	for i in VOICES:
 		var p=AudioStreamPlayer.new()
@@ -69,7 +69,7 @@ func _noise(key: String) -> AudioStreamWAV:
 	var hz=24000
 	var duration={"tap":0.046,"select":0.115,"slam":0.16,"chip":0.15,
 		"start":0.27,"buzz":0.14,"boom":0.61,"nitro":0.34,"tumble":0.519,
-		"fire":0.12,"brake":0.275,"engine":0.5}[key]
+		"fire":0.12,"brake":0.275,"engine":0.5,"paper":0.312}[key]
 	var n=roundi(duration*hz)
 	var pcm=PackedByteArray()
 	pcm.resize(n*2)
@@ -92,6 +92,12 @@ func _noise(key: String) -> AudioStreamWAV:
 			"buzz": dry=(tanh(3.0*sin(time*879.0))*0.46+l)*exp(-x*3.5)
 			"boom": dry=(l*3.1+mid*exp(-x*16)*1.3+0.48*sin(time*(447.0-x*190.0)))*exp(-x*4.1)
 			"nitro": dry=(mid*0.093+l*1.25+0.106*sin(time*(370.0+1300.0*x)))*sin(sqrt(x)*PI)
+			"paper":
+				# Dry paper brush, two bending creases, then the bundle lands.
+				var flutter=pow(0.5+0.5*sin(x*64.0+cos(x*13.0)),2)
+				var brush=(mid-l)*sin(PI*sqrt(x))*(0.47+0.48*flutter)
+				var folds=exp(-absf(x-0.17)*65.0)+exp(-absf(x-0.38)*43.0)
+				dry=brush+folds*(v*0.26+mid*0.66)+l*2.57*exp(-absf(x-0.68)*20.0)
 			"tumble":
 				# A quick slide whistle and air, with a falling pitch envelope.
 				cycle+=TAU*(1017.0*exp(-2.12*x)+164.0+31.0*sin(x*13.0))/hz
@@ -179,6 +185,8 @@ func cue(s: Dictionary,returning: bool=false) -> void:
 		"notice":
 			if s.notice_key in ["cash","deed"]:
 				play("coins")
+			elif s.notice_key=="card":
+				play("paper",0.90)
 			elif s.notice_key=="audit":
 				play("buzz")
 			else:

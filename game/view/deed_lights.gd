@@ -3,6 +3,8 @@ extends RefCounted
 ## 2D sparks so the cue never moves on to a different block under a spectator.
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
+const Ledger=preload("res://core/ledger.gd")
+const Col=Ledger.Field
 const GOLD=Color("ffca48")
 const MINT=Color("46e2c1")
 var inspect=-1
@@ -43,6 +45,17 @@ func refresh(board,s: Dictionary,t: float) -> void:
 func _update(board,s: Dictionary,t: float) -> void:
 	if inspect>=0:
 		_light(board,inspect,Color.WHITE,0.134)
+		return
+	if s.phase=="notice" and s.get("notice_key")=="card":
+		var entry=Ledger.latest(s)
+		if entry.is_empty() or entry[Col.KIND]!=Ledger.Kind.EVENT:return
+		var u=clampf((s.duration-s.timer)/1.1,0.0,1.0)
+		for field in [Col.LOT,Col.SECOND]:
+			var site=entry[field]
+			if site<0 or s.lots[site].owner<0:continue
+			var color=Color(C.INK[s.lots[site].owner])
+			_light(board,site,color.lightened(0.18),0.18)
+			if not board.reduced and u<1:sparks.append([site,u,sin(PI*u)])
 		return
 	var index=-1
 	var active=false

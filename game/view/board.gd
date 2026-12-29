@@ -15,6 +15,9 @@ const QUADRANT=[Vector2(0,9.65),Vector2(2.68,9.65),Vector2(5.36,9.65),
 const CIVIC=["34d8a1","fc564f","38aff2","d091fd"]
 const WATER=-1.44
 const Rivals=preload("res://view/rivals.gd")
+const PressProp=preload("res://view/press_prop.gd")
+const Ledger=preload("res://core/ledger.gd")
+var bulletin: PressProp
 var rivals: Rivals
 var high=true
 var camera: Camera3D
@@ -109,6 +112,7 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 func quality(enabled: bool) -> void:
 	high=enabled
 	if rivals:rivals.quality(high)
+	if bulletin:bulletin.quality(high)
 
 func _land(parent: Node3D, y: float, height: float, expand: float, col: String) -> void:
 	var top=SurfaceTool.new()
@@ -331,6 +335,19 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	elif rivals!=null:
 		rivals.free()
 		rivals=null
+	var card=-1
+	if s.phase=="notice" and s.notice_key=="card":
+		var line=Ledger.latest(s)
+		card=line[Ledger.Field.TAG] if not line.is_empty() and line[Ledger.Field.KIND]==Ledger.Kind.EVENT else C.EVENTS.find(s.title)
+	if card>=0:
+		if not bulletin:
+			bulletin=PressProp.new()
+			add_child(bulletin)
+			bulletin.setup(high)
+		bulletin.update_event(card,s.duration-s.timer,reduced)
+	elif bulletin:
+		bulletin.free()
+		bulletin=null
 	_light(s,dt)
 	dice.throw(s,reduced)
 	_set_deeds(s,dt)

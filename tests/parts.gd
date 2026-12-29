@@ -22,6 +22,7 @@ func _initialize() -> void:
 	geometry()
 	crowds()
 	districts()
+	headlines()
 	tile_lights()
 	for variant in [false,true,false]:
 		for who in 8:
@@ -55,6 +56,24 @@ func _initialize() -> void:
 		check(normalized,"unit normals after nonuniform scale")
 	if failures==0:print("PASS parts / ",successes," checks")
 	quit(1 if failures else 0)
+
+func headlines() -> void:
+	var prop=Board.PressProp.new()
+	prop.pivot=S.group(prop)
+	prop.shape=S.group(prop.pivot)
+	for loop in 2:
+		for j in C.EVENTS.size():
+			prop.update_event(j,0.12,false)
+			var node=prop.shape.get_child(0)
+			check(prop.shape.get_child_count()==1 and node.mesh==Rig.cache["headline-%d"%j],"one baked prop per headline")
+			var entry=prop.pivot.transform
+			prop.update_event(j,0.23,true)
+			check(prop.pivot.transform!=entry,"disable the bounce")
+			var still=prop.pivot.transform
+			prop.update_event(j,3.1,true)
+			check(prop.pivot.transform==still and prop.pivot.transform.is_finite(),"freeze rendered pose")
+			check((prop.shape.position+node.mesh.get_aabb().get_center()).length()<0.001,"recenter when swapping edition")
+	prop.free()
 
 func crowds() -> void:
 	var board=Board.new()
