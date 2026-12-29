@@ -1,0 +1,5 @@
+layout,pairs,owner_started_right,opposite_winners,owner_wins_if_right,owner_ties_if_right,owner_wins_if_left,owner_ties_if_left,owner_wins,owner_ties,right_credit_pct,se_points
+0,1500,756,630,694,29,742,37,713,36,48.27,0.85
+1,1500,756,637,745,16,724,7,733,15,50.85,0.85
+2,1500,756,625,673,57,719,72,701,65,48.22,0.85
+3,1500,756,610,659,94,715,69,689,100,48.55,0.85

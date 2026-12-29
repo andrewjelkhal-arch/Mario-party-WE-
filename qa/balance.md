@@ -8,7 +8,7 @@ For each game, 1,500 independent seeds set the same two seats, bot styles, hazar
 
 | Game | Owner wins, ordinary | Owner wins, rigged | Perk | Loss to win | Win to loss |
 |---|---:|---:|---|---:|---:|
-| Hostile Takeover | 746 (49.7%) | 994 (66.3%) | First fall becomes a parachute and landing shockwave. Counter on landing to absorb it. | 398 | 168 |
+| Hostile Takeover | 762 (50.8%) | 988 (65.9%) | First fall becomes a parachute and landing shockwave. Counter on landing to absorb it. | 377 | 162 |
 | Gem Rush | 738 (49.2%) | 1,014 (67.6%) | Two extra rows in a 31-row mine | 283 | 20 |
 | Two-Seater | 732 (48.8%) | 924 (61.6%) | Engine is 2% faster | 349 | 156 |
 
@@ -32,10 +32,10 @@ The [36,000-course trial](duel-courses.csv) uses the same 1,500 randomly drawn s
 
 | Duel | Owner advantage | Ordinary wins | Rigged wins | Ties |
 |---|---|---:|---:|---:|
-| Hostile Takeover | Parachute | 47.4% | 65.5% | 25 / 20 |
-| Wrecking Crew | Parachute | 49.6% | 67.7% | 14 / 14 |
-| Market Share | First 4 ring ticks count twice | 45.3% | 65.1% | 65 / 57 |
-| Market Share + crane | First 4 ring ticks count twice | 43.8% | 64.9% | 92 / 57 |
+| Hostile Takeover | Parachute | 47.5% | 66.7% | 36 / 19 |
+| Wrecking Crew | Parachute | 48.9% | 67.1% | 15 / 11 |
+| Market Share | First 4 ring ticks count twice | 46.7% | 65.9% | 65 / 68 |
+| Market Share + crane | First 4 ring ticks count twice | 45.9% | 67.1% | 100 / 60 |
 | Gem Rush | 2-row lead | 49.5% | 70.3% | 24 / 14 |
 | Vault Lockdown | 1-row lead and a spare blast | 48.6% | 65.7% | 10 / 9 |
 | Pay Dirt | 2 rows and 2 gold | 46.8% | 63.9% | 65 / 44 |
@@ -45,9 +45,19 @@ The [36,000-course trial](duel-courses.csv) uses the same 1,500 randomly drawn s
 | Express Lane | 1 gate credit | 50.7% | 65.9% | 0 / 0 |
 | Express Lane + traffic | 1 gate credit | 49.3% | 64.5% | 0 / 0 |
 
-Across these equally weighted layouts, landlords won 8,663 of 18,000 ordinary contests (48.1%) and 11,837 rigged ones (65.8%). Ties fell from 363 to 251. The same 1,500 worlds repeat across layouts. These are paired comparisons, not independent samples of 18,000 groups. First-time players will see the ordinary layouts more often than the combined ones.
+Across these equally weighted layouts, landlords won 8,708 of 18,000 ordinary contests (48.4%) and 11,891 rigged ones (66.1%). Ties fell from 383 to 261. The same 1,500 worlds repeat across layouts. The unit of comparison is one pair of seats and bot styles in a world. First-time players will see the ordinary layouts more often than the combined ones.
 
 In exploratory trials the two-row lead on Vault Lockdown won 73.1%. A one-row lead won 60.7%. A one-row lead with a single extra blast came out at 65.5%. The table shows the separate validation run. Gate credits and ring multipliers affect the score only. Drivers still need to approach the first gate and fighters have to enter the ring.
+
+### Starting positions
+
+The landlord used to start on the right in every rooftop duel. In [6,000 paired starts](spawns.csv) the same two fighters swapped positions without exchanging their styles, input order, hazards or starting timers. This reversed a decisive result in 630, 637, 625 and 610 of 1,500 pairs in course order. Giving a tie half a win, right-side credit across the two arms was 48.27%, 50.85%, 48.22% and 48.55%. The standard error in percentage points uses the sample standard deviation of each pair’s average divided by the square root of the pair count.
+
+Starting marks now rotate using a different part of the arena seed from the early hazards. The landlord started on the right in 756 of 1,500 worlds and on the left in 744. The same worlds repeat across the four courses. Replaying before and after the change reproduced the same margins for the same sides in every pair. In the new assignment the landlord won 2,836 of 5,784 decisive ordinary contests (49.0%), with 216 ties. The experiment isolates starting position with bots. People may have different preferences for movement direction.
+
+```sh
+python3 tools/spawns.py > qa/spawns.csv
+```
 
 ### Order independence
 
@@ -64,11 +74,11 @@ Each cell gives first-place percentages with two players, first for a simple str
 
 | Game | Standard | Hazard | New objective | Both |
 |---|---:|---:|---:|---:|
-| Hostile Takeover | 39.8 / 64.1 | 39.1 / 69.5 | 30.5 / 82.8 | 33.6 / 77.3 |
+| Hostile Takeover | 38.3 / 72.7 | 32.0 / 68.8 | 25.0 / 84.4 | 29.7 / 80.5 |
 | Gem Rush | 37.5 / 99.2 | 65.6 / 99.2 | 47.7 / 96.1 | 60.2 / 96.9 |
 | Two-Seater | 36.7 / 98.4 | 39.8 / 100.0 | 46.9 / 98.4 | 46.1 / 99.2 |
 
-The simple strategy samples every 15 frames and uses little anticipation. The deliberate one samples every nine frames, reads the game state precisely, and uses counters, explosives or pulses. The latter can exploit a very predictable driving line. It is a useful challenge for the higher bot levels. It overstates the ability of a new player to read cues. An idle strategy won zero of 1,536 games. Holding primary without steering only placed first on the plain and crane roofs and in the combined mine, at most 3.9% in any layout.
+The simple strategy samples every 15 frames and uses little anticipation. The deliberate one samples every nine frames, reads the game state precisely, and uses counters, explosives or pulses. The latter can exploit a very predictable driving line. It is a useful challenge for the higher bot levels. It overstates the ability of a new player to read cues. An idle strategy won zero of 1,536 games. Holding primary without steering only placed first on the plain and crane roofs and in the combined mine, peaking at 7.0% on Wrecking Crew.
 
 Express Lane initially rewarded bot steering too heavily. The simple strategy scored about 22 gates against the bot’s 30 in the first pass. After slowing Regular alignment, the simple strategy averaged 22.90 with a deficit of 0.24 against its opponent. This does not establish the right difficulty for friends on a couch or a remote connection.
 
