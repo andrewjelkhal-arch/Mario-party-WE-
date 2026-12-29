@@ -10,6 +10,8 @@ const B=Model.B
 const L=Model.Ledger
 const F=L.Field
 const K=L.Kind
+const Checkpoint=preload("res://core/checkpoint.gd")
+const Bills=B.Bills
 var checks=0
 var failures=0
 var most=0
@@ -17,6 +19,7 @@ var bytes=0
 var kinds={}
 var events={}
 var sessions=0
+var archived=0
 
 func check(ok: bool,why: String) -> void:
 	checks+=1
@@ -48,6 +51,7 @@ func run_game(count: int,duo: bool,key: int) -> void:
 	model.start(count,duo,C.MAX_ROUNDS,key)
 	var s=model.s
 	var books=L.capture(s)
+	var originals=[]
 	var cursor=0
 	var turns=0
 	while s.phase!="finish" and turns<1800:
@@ -61,8 +65,11 @@ func run_game(count: int,duo: bool,key: int) -> void:
 			cursor+=1
 		if not s.has("opening"):
 			check(books==L.capture(s),"balances "+str([key,turns,s.phase]))
+		if s.phase=="result":
+			originals.push_front(s.receipts[0].duplicate(true))
+			check(Bills.count(s)==originals.size(),"one bill per settled contest")
 		if s.phase in ["result","finish"]:
-			check(L.valid(s),"valid entire statement")
+			check(L.valid(s) and Checkpoint._receipts(s),"valid entire statement")
 			bytes=maxi(bytes,var_to_bytes(["match",17,turns,s]).size())
 		if s.phase=="result" and s.contest.finale:
 			for j in s.accounts.size():
@@ -70,6 +77,23 @@ func run_game(count: int,duo: bool,key: int) -> void:
 				check(worth==s.accounts[j].history[s.round][0],"reconcile at closing bell")
 	check(s.phase=="finish" and s.round==C.MAX_ROUNDS,"complete game")
 	check(s.ledger==bytes_to_var(var_to_bytes(s.ledger)) and s.ledger.size()<=L.LIMIT,"journal persists")
+	for j in originals.size():
+		var bill=Bills.get_bill(s,j)
+		check(bill==originals[j],"unchanged historical slip")
+		check(Bills.find(s,bill.round,bill.finale)==j,"ledger to receipt link")
+		if j>=Bills.RECENT:archived+=1
+	if not s.archive.is_empty():
+		var a=s.archive.front()
+		for cut in [0,1,11,a.size()-1]:
+			s.archive[0]=a.slice(0,cut)
+			check(not Checkpoint._receipts(s),"no partial claims")
+		for k in [Bills.Head.GAME,Bills.Head.SIDES,Bills.Head.WINNERS,Bills.Head.CLAIMS,Bills.Head.size()]:
+			var broken=a.duplicate()
+			broken[k]=2147483647
+			s.archive[0]=broken
+			check(not Checkpoint._receipts(s),"reject out of range archived fields")
+		s.archive[0]=a
+		check(Checkpoint._receipts(s),"restore intact archive")
 	most=maxi(most,s.ledger.size())
 	sessions+=1
 
@@ -153,5 +177,5 @@ func _initialize() -> void:
 	damaged_book()
 	check(bytes<Room.MAX_DOWN,"full statements fit on the wire")
 	check(kinds.size()==K.size() and events.size()==C.EVENTS.size(),"all transaction types")
-	if failures==0:print("PASS ledger / ",checks," checks / ",sessions," full schedules / ",most," postings max / ",bytes," B largest result")
+	if failures==0:print("PASS ledger / ",checks," checks / ",sessions," full schedules / ",archived," archived receipts / ",most," postings max / ",bytes," B largest result")
 	quit(int(failures>0))

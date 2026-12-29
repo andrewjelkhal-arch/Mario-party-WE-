@@ -493,8 +493,9 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 # Keep recent results compact enough to include even when a guest rejoins a
 # 15-round match. Each line records one player's contribution to the wallet.
 # A personal stake can be lost without reducing the shared balance.
-enum Entry {PICK,STAKE,PERSONAL,BET,INTEREST,HOUSE,PRIZE,RENT,BOUNTY,NET}
-const RECEIPT_LIMIT=8
+const Bills=preload("res://core/receipts.gd")
+const Entry=Bills.Entry
+const RECEIPT_LIMIT=Bills.RECENT
 
 static func record_receipt(s: Dictionary) -> void:
 	var c=s.contest
@@ -516,7 +517,9 @@ static func record_receipt(s: Dictionary) -> void:
 		row[Entry.BET]=pool_info.net.get(ticket.seat,0)
 		if ticket.loan and not pool_info.voided:
 			row[Entry.INTEREST]=C.LOAN-debt_due()
+	var claims=PackedInt32Array()
 	for deal in r.deals:
+		claims.append_array(PackedInt32Array([deal.guest,deal.owner,deal.lot,deal.base,deal.saved,deal.amount,deal.bounty,int(deal.tie)]))
 		rows[deal.owner][Entry.RENT]+=deal.amount
 		rows[deal.guest][Entry.RENT]-=deal.amount
 		rows[deal.guest][Entry.BOUNTY]+=deal.bounty
@@ -525,11 +528,10 @@ static func record_receipt(s: Dictionary) -> void:
 		row[Entry.NET]=maxi(0,wager) if row[Entry.PERSONAL] else wager
 		for offset in range(Entry.INTEREST,Entry.NET):
 			row[Entry.NET]+=row[offset]
-	s.receipts.push_front({"round":s.round,"game":c.game,"finale":c.finale,"proxy":c.proxy,
+	Bills.append(s,{"round":s.round,"claims":claims,"game":c.game,"finale":c.finale,"proxy":c.proxy,
 		"course":int(c.get("twist",false))+int(c.get("special",false))*2,
 		"rig":c.rig,"sides":c.sides,"winners":r.stats.winners,"rows":rows,
 		"total":pool_info.total,"fee":pool_info.fee,"voided":pool_info.voided})
-	if s.receipts.size()>RECEIPT_LIMIT:s.receipts.pop_back()
 
 # Show one change per local wallet in controller order. A partner may be
 # on a different machine or controlled by a bot, but both totals count.

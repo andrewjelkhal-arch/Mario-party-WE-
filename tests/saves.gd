@@ -22,6 +22,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	integrity()
+	archived()
 	permits()
 	for game in C.TITLES.size():
 		for course in 4: arena_checkpoint(game,course)
@@ -359,3 +360,33 @@ func through_menu() -> void:
 	app.queue_free()
 	await process_frame
 	cleanup()
+
+func archived() -> void:
+	for duo in [true,false]:
+		var room=Room.new()
+		var store=Saves.new()
+		store.setup(folder)
+		room.open(8,1,duo,C.MAX_ROUNDS,-1)
+		room.launch(802)
+		var s=room.state
+		var last={}
+		for tick in 1500:
+			if s.phase=="finish":break
+			if s.phase=="live":
+				for frame in 15:room.game.tick(C.TICK,[],{})
+				room.game._resolve()
+			elif s.phase=="result" and s.round==C.MAX_ROUNDS and s.contest.finale:
+				last=s.duplicate(true)
+				break
+			else:room.game.tick(s.timer,[],{})
+		if check(not last.is_empty() and not s.archive.is_empty(),"complete 15-round archive"):
+			var first=B.Bills.get_bill(s,B.Bills.count(s)-1)
+			var original=s.duplicate(true)
+			var old_size=B.Bills.count(s)
+			if restore(store,room,[-2]):
+				var restored=Room.new()
+				check(store.restore("auto",restored,[-2])==[-2],"recover deep history")
+				check(restored.state==original and B.Bills.count(restored.state)==old_size,"retain the last result")
+				check(B.Bills.get_bill(restored.state,old_size-1)==first and first.round==1,"read the opening round")
+				restored.stop()
+		room.stop()

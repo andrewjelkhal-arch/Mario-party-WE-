@@ -226,10 +226,46 @@ static func _tickets(s: Dictionary,tickets: Array,open: bool) -> bool:
 		seen.append(ticket.seat)
 	return true
 
+const Rent=B.Bills.Rent
+
+static func _claims(s: Dictionary,slip: Dictionary) -> bool:
+	# A format-2 save written before itemized claims has aggregate rent only.
+	if not slip.has("claims"):return true
+	var data=slip.claims
+	var n=s.seats.size()
+	if not data is PackedInt32Array or data.size()%Rent.size()!=0 or data.size()>n*Rent.size():return false
+	if data.is_empty():return true
+	var net=PackedInt32Array()
+	var bounties=PackedInt32Array()
+	net.resize(n)
+	bounties.resize(n)
+	for k in range(0,data.size(),Rent.size()):
+		var guest=data[k+Rent.GUEST]
+		var owner=data[k+Rent.OWNER]
+		var site=data[k+Rent.LOT]
+		var rent=data[k+Rent.BASE]
+		var paid=data[k+Rent.PAID]
+		var saved=data[k+Rent.SAVED]
+		var bonus=data[k+Rent.BOUNTY]
+		var tied=data[k+Rent.TIE]
+		if not _index(guest,n) or not _index(owner,n) or B.same(s,guest,owner):return false
+		if not _index(site,C.SPACES,-1) or site%4==0 or rent<=0 or tied not in [0,1]:return false
+		if saved not in [0,rent] or paid<0 or paid>rent*(1 if tied else C.CHALLENGE_MULT):return false
+		if bonus not in [0,C.BOUNTY] or (bonus and not saved) or (saved and (paid or tied)):return false
+		net[owner]+=paid
+		net[guest]-=paid
+		bounties[guest]+=bonus
+	for i in n:
+		if slip.rows[i][B.Entry.RENT]!=net[i] or slip.rows[i][B.Entry.BOUNTY]!=bounties[i]:return false
+	return true
+
 static func _receipts(s: Dictionary) -> bool:
 	if not s.get("receipts") is Array or s.receipts.size()>B.RECEIPT_LIMIT:return false
+	if not s.get("archive",[]) is Array or B.Bills.count(s)>B.Bills.MAX_ENTRIES:return false
+	if s.get("archive",[]).size()>0 and s.receipts.size()!=B.RECEIPT_LIMIT:return false
 	var n=s.seats.size()
-	for slip in s.receipts:
+	for idx in B.Bills.count(s):
+		var slip=B.Bills.get_bill(s,idx)
 		if not slip is Dictionary or not _index(slip.get("game"),C.TITLES.size()):return false
 		if not _ints(slip,["total","fee","round","proxy","rig"]):return false
 		if not _index(slip.get("course",0),4) or not _index(slip.round,s.round+1,1):return false
@@ -248,6 +284,7 @@ static func _receipts(s: Dictionary) -> bool:
 			for k in range(B.Entry.INTEREST,B.Entry.NET):net+=row[k]
 			if row[B.Entry.NET]!=net:return false
 		if staked!=slip.total or slip.fee<0 or slip.fee>slip.total:return false
+		if not _claims(s,slip):return false
 	return true
 
 # Compare the fields used by the arena with a fresh layout of the same
@@ -371,6 +408,7 @@ static func _settled(s: Dictionary) -> bool:
 	B.record_receipt(book)
 	var latest=book.receipts.front()
 	if not s.receipts.front().has("course"):latest.erase("course")
+	if not s.receipts.front().has("claims"):latest.erase("claims")
 	return latest==s.receipts.front()
 
 static func desk(d: Dictionary,n: int) -> bool:

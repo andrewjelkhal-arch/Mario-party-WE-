@@ -46,7 +46,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	s.merge({"epoch":0,"skill":clampi(skill,0,C.DIFFICULTY.size()-1),"round":1,"rounds":rounds,"turn":0,"number":0,"practice":practice,
 		"sale":{},"next_sale":1,"duels":0,"played":0,"spotlight":false,"overflow":[],"actor":-1,"winner":-1,
 		"from":0,"die":0,"title":"","body":"","flavor":"","log":[],"notice_key":"",
-		"contest":{},"arena":{},"settlement":{},"receipts":[],"ledger":[],"contract":{},"market":{},"passed":false,
+		"contest":{},"arena":{},"settlement":{},"receipts":[],"archive":[],"ledger":[],"contract":{},"market":{},"passed":false,
 		"desk":{},"built":-1,"projects":[],"phase":"","timer":0.0,"duration":0.0,"priority":[],"round_order":[],"finalists":[],"champions":[]})
 	if practice>=0:
 		venues[practice]=int(alternate)+int(special)*2

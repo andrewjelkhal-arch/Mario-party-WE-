@@ -172,7 +172,7 @@ func compare(s: Dictionary):
 	for g in guests:
 		var sub=g.state
 		check(g.connected and sub.get("epoch")==s.epoch,"same result epoch")
-		for key in ["accounts","lots","seats","settlement","receipts","ledger","sale","finalists","winner","contest","champions"]:
+		for key in ["accounts","lots","seats","settlement","receipts","ledger","archive","sale","finalists","winner","contest","champions"]:
 			check(s[key]==sub.get(key),"identical "+key)
 	if s.phase=="result":
 		var game=s.contest.game
