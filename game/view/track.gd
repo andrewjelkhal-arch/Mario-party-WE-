@@ -52,7 +52,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 				S.box(pad,Vector3((k-1)*0.567,0.04,0.345*sign_dir),Vector3(0.185,0.044,0.981),"6affa4",0,"neon").rotation.y=-sign_dir*0.548
 		pads.append(pad)
 	for item in s.arena.props:
-		obstacles.append(_crate(item.p))
+		obstacles.append(_van(item.p) if item.has("offset") else _crate(item.p))
 	for car in s.arena.cars:
 		cars.append(_car(car))
 	for i in 48:
@@ -257,6 +257,10 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		var remaining=a.props[i].cd
 		obstacles[i].visible=remaining<=0.47
 		obstacles[i].position.y=-remaining*2.55
+		if a.props[i].has("offset"):
+			var van=a.props[i]
+			obstacles[i].position=v(van.p,-remaining*3.4)
+			obstacles[i].rotation.y=yaw(-Road.tangent(van.offset-a.t*Road.VAN_RATE))
 	for i in shots.size():
 		var shot=shots[i]
 		shot.visible=i<a.shots.size()
@@ -266,3 +270,25 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	shake=maxf(0,shake-dt)
 	camera.position=CAM+shake*Vector3(0.43*sin(t*83),cos(t*50)*0.13,0.16)
 	sparks.step(dt)
+
+func _van(pos: Vector2) -> Node3D:
+	var root=S.group(self,v(pos))
+	S.shade(root,Vector3.UP*0.049,2.34,1.465,0.61)
+	S.box(root,Vector3(0,0.285,0),Vector3(2.01,0.394,1.23),S.INK,0.103)
+	S.box(root,Vector3(-0.32,0.819,0),Vector3(1.398,1.157,1.304),"f27428",0.093)
+	S.box(root,Vector3(-0.319,1.386,0),Vector3(1.443,0.093,1.32),"ffc343",0.04)
+	S.box(root,Vector3(0.666,0.68,0),Vector3(0.799,0.84,1.257),"fc9b16",0.082)
+	S.box(root,Vector3(0.695,0.999,0),Vector3(0.74,0.38,1.292),"1e2c41",0.092)
+	S.box(root,Vector3(0.673,1.216,0),Vector3(0.841,0.102,1.267),"ffb429",0.045)
+	S.box(root,Vector3(0.678,1.298,0),Vector3(0.264,0.14,0.91),"ff4334",0.041,"neon")
+	for side in [-1,1]:
+		S.box(root,Vector3(1.084,0.596,0.381*side),Vector3(0.146,0.156,0.319),"ffffa1",0.02,"neon")
+		S.box(root,Vector3(-0.32,0.729,side*0.665),Vector3(1.369,0.167,0.054),"fff3bc",0.02,"lit")
+		for axle in [-1,1]:
+			var wheel=Vector3(axle*0.637,0.326,side*0.612)
+			S.drum(root,wheel,0.304,0.304,0.22,S.EBONY,"cloth",14).rotation.x=PI*0.5
+			S.drum(root,wheel+Vector3.BACK*0.103*side,0.166,0.166,0.071,"8da1bb","satin",12).rotation.x=PI*0.5
+	S.drum(root,Vector3(-0.32,1.452,0),0.513,0.513,0.045,"231729")
+	S.batch(root)
+	S.text3(root,"$",Vector3(-0.32,1.482,0),0.73,"ffdd4f",9).rotation.x=-PI*0.5
+	return root

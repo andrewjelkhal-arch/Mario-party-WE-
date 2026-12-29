@@ -67,7 +67,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.radius = lerpf(RADIUS,FINAL_RADIUS,smoothstep(SHRINK_DELAY,s.duration-1.0,s.t))
 	var gust_age = fmod(s.t,9.0)
 	s.gust = Vector2.ZERO
-	if gust_age > 7.6:
+	if gust_age>7.6 and not s.get("twist",false):
 		var angle = floori(s.t/9.0)*1.85 + (s.seed%4)*PI*0.5
 		s.gust = Vector2.RIGHT.rotated(angle)*sin((gust_age-7.6)*PI/1.4)
 	var attacks = []
@@ -117,6 +117,8 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 		f.v += s.gust * (2.0 if f.guard > 0 else 12.0)*dt
 		f.p += f.v*dt
 	_contacts(s)
+	if s.get("twist",false):
+		_collision(s,swing(s))
 	for i in attacks:
 		_swing(s,i)
 	for i in s.actors:
@@ -223,3 +225,46 @@ static func ranking(s: Dictionary) -> Array:
 			return a.p.length() < b.p.length()
 		return i < j)
 	return order
+
+## An overhead safe on a crane swings across the tower. Use the same arc for
+## the model, its warning strip and collision. No new live network fields.
+const CABLE=23.0
+const ARC=0.69
+const SWEEP=6.0
+const PASS_TIME=2.85
+const WARNING=1.53
+const COLLISION_RADIUS=1.62
+const IMPACT=22.8
+
+static func alternate(s: Dictionary) -> void:
+	s.gust=Vector2.ZERO
+
+static func swing(s: Dictionary) -> Dictionary:
+	var time=fmod(s.t,SWEEP)
+	var sweep=floori(s.t/SWEEP)
+	var start=SWEEP-PASS_TIME-0.32
+	var dir=Vector2.RIGHT.rotated((s.seed%8+sweep*3)*PI/4.0)
+	var progress=clampf((time-start)/PASS_TIME,0,1)
+	var angle=-ARC*cos(PI*progress)
+	var x=CABLE*sin(angle)
+	var height=CABLE*(1.0-cos(angle))
+	return {"warning":time>=start-WARNING and progress<0.77,
+		"visible":time>=start and progress<1.0,
+		"p":dir*x,"direction":dir,"height":height,"angle":angle,
+		"moving":time>=start and progress<1.0 and height<1.92}
+
+static func _collision(s: Dictionary,ball: Dictionary) -> void:
+	if not ball.moving:return
+	for i in s.actors:
+		var f=s.actors[i]
+		if f.safe>0 or f.rescue>0 or f.out>0 or f.p.distance_to(ball.p)>COLLISION_RADIUS:
+			continue
+		f.safe=0.50
+		var guarded=f.guard>0
+		if guarded:
+			f.v=Vector2.ZERO
+		else:
+			f.v=ball.direction*IMPACT
+			f.charge=0.0
+			f.stun=0.42
+		s.event={"type":"brace" if guarded else "vault","i":i,"j":-1,"p":f.p,"t":s.t}

@@ -701,7 +701,7 @@ func launch(seed_value: int = -1) -> void:
 	game_number+=1
 	table.clear()
 	game=Match.new()
-	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice)
+	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,game_number%2==0)
 	state=game.s
 	last_epoch=-1
 	_full_state()

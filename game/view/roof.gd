@@ -44,6 +44,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 	var city=S.group(self)
 	_skyline(city)
 	_build_roof(s.contest.district)
+	if s.arena.get("twist",false):_construction()
 	S.batch(city)
 	add_child(effects)
 	effects.setup(72)
@@ -145,8 +146,9 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var scale_arena=a.radius/Arena.RADIUS
 	platform.scale=Vector3(scale_arena,1,scale_arena)
 	airship.position=Vector3(14.84*sin(t*0.198),-4.34+0.38*sin(t*0.48),-12.54)
-	var danger=fmod(a.t,9.0)>6.76
-	warning.material_override=S.paint("ff3f31" if danger and sin(t*14)>0 else "ffb642","lit")
+	if crane:_sweep(a)
+	var danger=strip.visible if strip else fmod(a.t,9.0)>6.76
+	warning.material_override=S.paint("ff3f31" if danger and (reduced or sin(t*9)>0) else "ffb642","lit")
 	if not a.event.is_empty() and a.event.t!=last_event:
 		last_event=a.event.t
 		var pos=a.event.p
@@ -217,3 +219,56 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 			bill.position=lane*(fposmod(t*17+i*1.734,23)-11.5)+Vector3(-lane.z,0,lane.x)*(i%19-9)*0.96+Vector3.UP*(0.49+absf(sin(i+t*6.5)))
 		bill.rotation=Vector3(i+t*4.6,t*2.5,i*4.75+t*1.4)
 	effects.step(dt)
+
+var crane: Node3D
+var safe: Node3D
+var strip: Node3D
+var shade: Node3D
+
+func _construction() -> void:
+	crane=S.group(self)
+	safe=S.group(crane)
+	S.box(safe,Vector3.ZERO,Vector3(2.15,2.1,1.88),"2a3243",0.19)
+	S.box(safe,Vector3(0,0,0.92),Vector3(1.89,1.78,0.17),"f47834",0.09)
+	S.box(safe,Vector3(0,0,1.02),Vector3(1.52,1.44,0.10),"493544",0.07)
+	for side in [-1,1]:
+		S.box(safe,Vector3(side*0.84,0,0),Vector3(0.19,2.15,1.92),"ffa52a",0.03,"gold")
+		S.box(safe,Vector3(0,side*0.79,1.041),Vector3(1.68,0.14,0.13),"ffb52c",0.03,"gold")
+	for j in 6:
+		S.box(safe,Vector3((j-2.5)*0.248,1.069,0),Vector3(0.124,0.04,1.58),"ffd22e",0.0,"lit").rotation.y=-0.13
+	for y in [-1,1]:
+		S.drum(safe,Vector3(-0.987,y*0.563,0.964),0.09,0.09,0.32,"ccd4df","gold")
+	var dial=S.group(safe,Vector3(0,0,1.10))
+	S.drum(dial,Vector3.ZERO,0.55,0.55,0.105,S.INK).rotation.x=PI*0.5
+	S.ring(dial,Vector3.BACK*0.138,0.418,0.048,"ffe88c","gold").rotation.x=PI*0.5
+	for j in 3:
+		S.box(dial,Vector3.BACK*0.145,Vector3(0.08,0.93,0.085),"ffd64c",0.03,"gold").rotation.z=PI*j/3
+	S.ball(dial,Vector3.BACK*0.17,Vector3.ONE*0.385,"e23224")
+	S.ring(safe,Vector3.UP*1.27,0.24,0.074,"8295af","gold").rotation.x=PI*0.5
+	S.bar(safe,Vector3.UP*1.47,Vector3.UP*Arena.CABLE,0.052,"24232d")
+	for j in 8:
+		S.ring(safe,Vector3.UP*(1.6+j*0.208),0.135,0.031,"c0d0dc","gold",18).rotation=Vector3(PI*0.5,PI*0.5*(j%2),0)
+	S.batch(safe)
+	shade=S.shade(self,Vector3.UP*0.076,2.8,2.02,0.58)
+	strip=S.group(self)
+	for side in [-1,1]:
+		S.box(strip,Vector3(0,0.095,side*1.54),Vector3(2.0,0.018,0.098),"ff4825",0,"neon")
+	for k in 7:
+		for side in [-1,1]:
+			S.box(strip,Vector3((k-3)*0.296,0.091,side*0.244),Vector3(0.035,0.015,0.57),"ffce54",0,"lit").rotation.y=side*-0.127
+	S.batch(strip)
+
+func _sweep(a: Dictionary) -> void:
+	var pass_info=Arena.swing(a)
+	var dir=pass_info.direction
+	var p=pass_info.p
+	var normal=Vector3(-dir.y,0,dir.x)
+	crane.visible=pass_info.visible
+	crane.position=Vector3(p.x,1.15+pass_info.height,p.y)
+	# Rotating the suspended body with its cable keeps the pivot fixed.
+	crane.quaternion=Quaternion(normal,pass_info.angle)
+	strip.visible=pass_info.warning
+	strip.rotation.y=-dir.angle()
+	strip.scale.x=maxf(1,a.radius-0.11)
+	shade.visible=pass_info.visible and p.length()<a.radius-0.5
+	shade.position=Vector3(p.x,0.076,p.y)

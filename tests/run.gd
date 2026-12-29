@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_economy()
 	test_permits()
 	test_tempo()
+	test_twists()
 	test_markets()
 	test_games()
 	test_rig_and_personalities()
@@ -328,6 +329,10 @@ func test_tempo() -> void:
 		B.settle(m.s,0,[],0)
 		m._finale(0)
 		m._brief()
+		verify(m.s.duration==C.BRIEF_SECONDS and m.s.arena.twist,"new hazards receive full briefing")
+		B.settle(m.s,0,[],0)
+		m._finale(0)
+		m._brief()
 		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if n>=C.LARGE_TABLE else C.BRIEF_SECONDS),"shorten only familiar large-table instructions")
 		B.settle(m.s,0,[],0)
 		m.s.round=3
@@ -336,9 +341,62 @@ func test_tempo() -> void:
 		m._news("Test","Headline","card","advance",true)
 		verify(m.s.duration==C.LONG_NOTICE,"headlines keep their full duration")
 	m.start(8,false,C.ROUNDS,719)
-	for n in [1,2,2]:
+	for n in [1,2,2,2]:
 		m.s.round=n
 		m._finale(2)
 		m._brief()
-		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if m.orientations.size()==2 and m.s.epoch>6 else C.BRIEF_SECONDS),"switching to shared driving gets a full brief")
+		verify(m.s.duration==(C.REPEAT_BRIEF_SECONDS if m.venues[2]==4 else C.BRIEF_SECONDS),"switching to shared driving gets a full brief")
 		B.settle(m.s,0,[],0)
+
+func test_twists() -> void:
+	var m=Match.new()
+	m.start(4,true,C.ROUNDS,778)
+	m._finale(1)
+	verify(not m.s.contest.twist,"first finale uses original rules")
+	B.settle(m.s,0,[],0)
+	m._finale(1)
+	verify(m.s.contest.twist,"next visit announces variation before bets")
+	B.settle(m.s,0,[],0)
+	m._prepare(1,[[0],[2]],false,2,-1,[],0,4)
+	verify(not m.s.contest.twist,"dedicated rent duels always keep regular rules")
+	for k in 3:
+		m.start(8,false,C.ROUNDS,4560,[],k,true)
+		var a=m.s.arena
+		verify(a.twist,"alternate practice arena")
+		var copy=a.duplicate(true)
+		for step in 3400:
+			var stop=Arena.step(a,{},C.TICK)
+			Arena.step(copy,{},C.TICK)
+			if stop: break
+		verify(a==copy,"replayable alternate rules "+str(k))
+		verify(a.t>=30 and a.t<=C.DURATION[k]+C.TICK,"alternate timing")
+		if k==1:verify(a.cleared,"gate navigation")
+		if k==2:
+			var vans=a.props.filter(func(o):return o.has("offset"))
+			verify(vans.size()==3,"three cash vans")
+			for van in vans: verify(van.p.is_finite(),"moving van finite")
+	m.start(2,false,C.ROUNDS,710,[],0,true)
+	var roof=m.s.arena
+	roof.t=Arena.Roof.SWEEP-Arena.Roof.PASS_TIME/2-0.32
+	roof.actors[0].p=Vector2.ZERO
+	roof.actors[1].p=Vector2.ZERO
+	roof.actors[1].guard=0.21
+	var swipe=Arena.Roof.swing(roof)
+	verify(swipe.moving and swipe.p.length()<0.001,"arc reaches painted center")
+	Arena.Roof._collision(roof,swipe)
+	verify(roof.actors[0].stun>0 and roof.actors[1].stun==0,"counter shields safe impact")
+	m.start(2,false,C.ROUNDS,710,[],1,true)
+	var dig=m.s.arena
+	var row=Arena.Mine.GATES[0]
+	var miner=dig.actors[0]
+	miner.rock=row
+	miner.z=row+1
+	var open=Arena.Mine.opening(dig,row)
+	miner.lane=(open+1)%3
+	miner.x=float(miner.lane)
+	var moves={0:{"dir":Vector2.ZERO,"a":true,"b":false}}
+	Arena.step(dig,moves,C.TICK)
+	verify(miner.rock==row,"pick cannot open steel door")
+	moves[0].b=true
+	Arena.step(dig,moves,C.TICK)
+	verify(miner.rock<0 and miner.blasts==Arena.Mine.START_BLASTS-1,"explosive shortcut")

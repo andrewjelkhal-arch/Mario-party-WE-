@@ -5,7 +5,11 @@ const Ride = preload("res://arenas/ride.gd")
 const MODES = [Roof,Mine,Ride]
 
 static func make(contest: Dictionary) -> Dictionary:
-	return MODES[contest.game].make(contest.roster,contest.sides,contest.rig,contest.seed)
+	var mode=MODES[contest.game]
+	var arena=mode.make(contest.roster,contest.sides,contest.rig,contest.seed)
+	arena.twist=contest.get("twist",false)
+	if arena.twist: mode.alternate(arena)
+	return arena
 
 static func step(arena: Dictionary, moves: Dictionary, dt: float) -> bool:
 	MODES[arena.game].step(arena,moves,dt)

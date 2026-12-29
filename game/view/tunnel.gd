@@ -199,6 +199,7 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	damp_x=lerpf(damp_x,a.x,1-exp(-31*dt))
 	terrain.position.z=fposmod(damp_z,2.0)*DEPTH
 	var nearest=a.rock if a.rock>=0 else floori(a.z)
+	for door in doors: door.root.visible=false
 	for depth in 4:
 		var row=nearest+depth
 		for k in 3:
@@ -207,6 +208,10 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 				wall.base.visible=false
 				continue
 			var kind=s.rows[row*3+k]
+			if kind==Mine.DOOR:
+				wall.base.visible=false
+				_gate(k,(damp_z-row-1)*DEPTH,Mine.opening(s,row)==k)
+				continue
 			var hp=a.hp[k] if a.rock==row else Mine.hp_for(kind)
 			wall.base.visible=hp>0
 			if hp==0:
@@ -266,3 +271,44 @@ func sync(s: Dictionary, i: int, t: float, dt: float) -> void:
 	for k in 3:
 		cross[k]=camera.unproject_position(Vector3((k-1)*SPAN,2.89,pos.z))/camera.get_viewport().get_visible_rect().size
 	target=cross[a.lane]
+
+# Only one bank of doors can be in the four visible rows at once.
+var doors=[]
+
+func _vault() -> void:
+	for k in 3:
+		var frame=S.group(self)
+		var entrance=S.group(frame)
+		for side in [-1,1]:
+			S.box(entrance,Vector3(1.215*side,1.66,0),Vector3(0.16,3.61,1.14),BAND,0.052)
+			S.box(entrance,Vector3(1.214*side,1.66,0.61),Vector3(0.056,3.24,0.12),"e7d194",0.02,"lit")
+		S.box(entrance,Vector3(0,3.25,0),Vector3(2.53,0.49,1.19),"24364e",0.07)
+		S.batch(entrance)
+		var shutter=S.group(frame)
+		S.box(shutter,Vector3(0,1.59,0),Vector3(2.39,3.18,0.72),"304562",0.094)
+		S.box(shutter,Vector3(0,1.58,0.323),Vector3(2.02,2.72,0.21),"152337",0.06)
+		for side in [-1,1]:
+			for j in 5:
+				S.box(shutter,Vector3(side*0.822,0.52+j*0.516,0.454),Vector3(0.176,0.253,0.125),"8698ac",0.036,"gold")
+			S.box(shutter,Vector3(0,1.64+side*0.94,0.528),Vector3(1.32,0.091,0.12),"fd5632",0.03,"neon")
+		S.drum(shutter,Vector3(0,1.628,0.502),0.70,0.72,0.23,S.BRASS,"gold").rotation.x=PI*0.5
+		S.drum(shutter,Vector3(0,1.628,0.633),0.61,0.61,0.096,S.INK).rotation.x=PI*0.5
+		for j in [-1,1]:
+			S.box(shutter,Vector3(0,1.625,0.747),Vector3(0.14,0.96,0.103),"ff4d34",0.048,"neon").rotation.z=PI*0.25*j
+		S.batch(shutter)
+		var free=S.group(frame)
+		for side in [-1,1]:
+			S.box(free,Vector3(1.11*side,1.482,0.495),Vector3(0.135,3.073,0.223),"3bffc2",0.035,"neon")
+			for j in 3:
+				S.box(free,Vector3(0.396*side,0.13,1.592-j*0.61),Vector3(0.92,0.064,0.156),"4fffc5",0.03,"neon").rotation.y=-side*0.475
+		S.box(free,Vector3(0,3.25,0.616),Vector3(2.13,0.432,0.061),"086457")
+		S.text3(free,"OPEN",Vector3(0,3.267,0.68),0.31,"94ffda",7)
+		doors.append({"root":frame,"shutter":shutter,"free":free})
+
+func _gate(k: int,distance: float,open: bool) -> void:
+	if doors.is_empty():_vault()
+	var door=doors[k]
+	door.root.position=Vector3((k-1)*SPAN,0,distance)
+	door.root.visible=true
+	door.free.visible=open
+	door.shutter.visible=not open

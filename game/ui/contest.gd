@@ -82,6 +82,8 @@ func brief(s: Dictionary) -> void:
 	fade(Rect2(0,291,1600,609),Color("05122100"),Color("031328f7"),true)
 	var type="PRACTICE" if s.practice>=0 else ("ROUND "+str(s.round)+" FINALE" if s.contest.finale else "RENT DUEL")
 	banner(type,54,61,249,accent)
+	if s.contest.get("twist",false):
+		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	text(C.LESSONS[game],55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
@@ -106,6 +108,8 @@ func brief(s: Dictionary) -> void:
 	var tip=TIP[game] if game!=0 else TIP[0]%[Roof.HIT,Roof.KO]
 	if game==2 and s.contest.sides[0].size()>1:
 		tip="Drive or aim using screen directions. Swap seats halfway. Pulse to hit nearby cars."
+	if s.contest.get("twist",false):
+		tip=C.TWIST_TIPS[game]+("    /    Swap roles halfway." if game==2 and s.contest.sides[0].size()>1 else "")
 	if s.contest.rig>=0:
 		tip+="    /    "+s.seats[s.contest.rig].name+" gets "+C.PERKS[game].to_lower()+"."
 	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
@@ -197,7 +201,7 @@ func roof(s: Dictionary) -> void:
 		if a.actors[i].out>0.01:
 			continue
 		_tag(app.stage.tags[i],i,"TEMP" if s.contest.proxy==i else "P"+str(i+1),i in local)
-	_ident(s,"BRAWL")
+	_ident(s,"CRANE" if a.get("twist",false) else "BRAWL")
 	_clock(s)
 	for k in stats.sides.size():
 		var idx=stats.sides[k]
@@ -219,18 +223,21 @@ func roof(s: Dictionary) -> void:
 		var e=a.event
 		if a.t-e.t<0.79 and e.type!="hit":
 			var call="SHOCKWAVE!" if e.type=="wave" else "COUNTER!" if e.type=="counter" else "SAVED!" if e.type=="rescue" else "KNOCKOUT!" if e.j>=0 else "OUT!"
+			if e.type=="vault": call="SLAMMED!"
+			if e.type=="brace": call="BLOCKED!"
 			var i=e.j if e.j>=0 else e.i
 			banner(call,1273,150,281,pc(i),BLACK,26)
 			text(s.seats[i].name,1290,202,254,29,WHITE,BOLD,M,5)
-	if a.gust.length_squared()>0.009:
+	var swing=Roof.swing(a) if a.get("twist",false) else {}
+	if a.gust.length_squared()>0.009 or swing.get("warning",false):
 		var source=Vector2(1444,396)
 		draw_circle(source,65,NAVY,true,-1,true)
-		var dir=a.gust.normalized()
+		var dir=swing.get("direction",a.gust.normalized())
 		draw_set_transform(source,dir.angle())
 		stroke(Vector2(-38,0),Vector2(40,0),GOLD,7)
 		chevron(Vector2(30,0),1,GOLD,26,7)
 		draw_set_transform(Vector2.ZERO)
-		text("GUST",1321,484,245,27,WHITE,BOLD,M,4)
+		text("GUST" if swing.is_empty() else "DODGE!",1321,484,245,27,WHITE,BOLD,M,4)
 	var span=minf(461.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
 		var i=local[k]
@@ -253,7 +260,7 @@ func ride(s: Dictionary) -> void:
 		elif car.driver==s.contest.proxy:
 			tag="TEMP"
 		_tag(app.stage.tags[i],car.crew[0],tag,focus,duos)
-	_ident(s,"RACE")
+	_ident(s,"RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
 	var lead=a.cars[order[0]]
 	var km=lead.dist
@@ -319,7 +326,12 @@ func mine(s: Dictionary) -> void:
 		draw_colored_polygon(tri,col)
 		draw_polyline(PackedVector2Array([tri[0],tri[1],tri[2],tri[0]]),BLACK,2.0,true)
 		var footer=bottom-68
-		if actor.stun>0.0:
+		if actor.rock>=0 and a.rows[actor.rock*3]==Dig.DOOR:
+			var open=Dig.opening(a,actor.rock)
+			var lane_x=clampf(p.x+w*feed.cross[open].x,p.x+137,box.end.x-137)
+			banner(["LEFT","CENTER","RIGHT"][open]+"   OPEN",lane_x-122,footer-62,244,COOL,BLACK,22)
+			valuebar(Rect2(lane_x-113,footer-36,226,7),1-fmod(a.t,Dig.GATE_TIME)/Dig.GATE_TIME,COOL)
+		elif actor.stun>0.0:
 			banner("CAVE-IN!",mid-156,footer-60,312,HOT,BLACK,25)
 		elif a.alarm>=0:
 			var target_x=clampf(p.x+w*feed.cross[a.alarm].x,p.x+101,box.end.x-101)
@@ -339,7 +351,7 @@ func mine(s: Dictionary) -> void:
 			text("Dig",mid-21,footer+25,54,18,WHITE,BOLD)
 			keycap(input_name(i,Pad.B),left+span-151,footer+26,47,30)
 			text("Blast ×"+str(actor.blasts),left+span-94,footer+25,88,18,GOLD if actor.blasts>0 else SILVER,BOLD)
-	_ident(s,"MINE")
+	_ident(s,"VAULT" if a.get("twist",false) else "MINE")
 	_clock(s)
 	var leader=order.order[0]
 	panel(Rect2(1024,17,469,54),NAVY,12,2,GOLD)
@@ -388,11 +400,13 @@ func _ledger(s: Dictionary) -> Array:
 	for d in r.deals:
 		var name_text=s.seats[d.guest].name
 		if d.saved>0:
-			rows.append([name_text+" dodged rent",amount(d.saved),COOL])
+			var what=name_text+" dodged "+amount(d.saved)+" rent"
+			if d.bounty>0:
+				rows.append([what+"   /   Bounty",plus(d.bounty),GOLD])
+			else:
+				rows.append([name_text+" dodged rent",amount(d.saved),COOL])
 		else:
 			rows.append([name_text+" paid "+s.seats[d.owner].name,amount(d.amount),HOT])
-		if d.bounty>0:
-			rows.append([name_text+" beat the leader",plus(d.bounty),GOLD])
 	if not r.pool.is_empty():
 		for i in r.pool.hosts:
 			if r.pool.hosts[i]>0:

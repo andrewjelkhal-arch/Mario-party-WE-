@@ -185,6 +185,8 @@ func game(s: Dictionary,local: Array) -> void:
 		match e.type:
 			"hit":play("clash",0.76*volume,rng.randf_range(0.9,1.2),0.14)
 			"counter":play("clash",0.92*volume,1.35)
+			"vault":play("slam",0.86*volume,0.72,0.25)
+			"brace":play("clash",0.80*volume,1.42,0.25)
 			"fall":play("tumble",0.48*volume,rng.randf_range(0.86,1.24),0.41)
 			"wave":play("boom",0.43,0.94,0.25)
 			"rescue":play("nitro",0.53,1.73,0.25)

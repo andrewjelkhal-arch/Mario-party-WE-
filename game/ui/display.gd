@@ -135,7 +135,9 @@ func finish(s: Dictionary) -> void:
 			button("moments",Rect2(156,839,428,46),"Highlight reel    /    "+str(count)+suffix,false,true,20,GOLD,true)
 	if app.session.closed:
 		button("summary",Rect2(369,839,293,46),"Match report",false,true,19)
-	var rematch="Play again" if practice else "Back to lobby"
+	var rematch="Back to lobby"
+	if practice:
+		rematch="Play standard rules" if s.contest.get("twist",false) else "Try "+C.TWISTS[s.contest.game]
 	button("again",Rect2(x,762,512,71),rematch if app.room.manages() else "Waiting for host…",true,app.room.manages(),26,GOLD,true)
 	var label="Practice menu" if practice and app.room.mode=="couch" else "Main menu"
 	button("exit",Rect2(x+531,762,311,71),label)

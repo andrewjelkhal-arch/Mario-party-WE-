@@ -366,6 +366,8 @@ func wagering(s: Dictionary) -> void:
 	var tag="MARKET FLOOR" if side else "ROUND FINALE" if s.contest.finale else "RENT DUEL"
 	draw_rect(ALL,Color("031428d9"))
 	banner(tag,66,64,218,HOT if not side and not s.contest.finale else GOLD)
+	if not side and s.contest.get("twist",false):
+		banner(C.TWISTS[s.contest.game].to_upper(),317,64,248,HOT)
 	text(title.to_upper(),62,145,781,82,WHITE,BIG)
 	var total=0
 	for bet in s.bets:
@@ -376,6 +378,8 @@ func wagering(s: Dictionary) -> void:
 	else:
 		audience=s.bets.size()
 	var body="The next %d dice. Stake %d to get %d back."%[C.PROP_DICE,C.PROP_COST,C.PROP_PAY] if side else C.LESSONS[s.contest.game]
+	if not side and s.contest.get("twist",false):
+		body=C.TWIST_TIPS[s.contest.game]
 	text(body,65,223,886,26,SILVER,BODY)
 	clock_arc(Vector2(1428,107),s,56)
 	menu_icon()

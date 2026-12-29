@@ -75,7 +75,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	var wave = floori(s.t/QUAKE_INTERVAL)
 	var fall = wave > floori(old_time/QUAKE_INTERVAL)
 	var warned = s.alarm
-	s.alarm = (s.seed + wave*5)%3 if fmod(s.t,QUAKE_INTERVAL) >= QUAKE_INTERVAL-ALERT else -1
+	s.alarm = (s.seed + wave*5)%3 if not s.get("twist",false) and fmod(s.t,QUAKE_INTERVAL) >= QUAKE_INTERVAL-ALERT else -1
 	for i in s.actors:
 		var a = s.actors[i]
 		for key in ["step_cd","pick","stun","blink","boom","crate"]:
@@ -106,9 +106,13 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 				a.rock=next-1
 				for lane in 3:
 					a.hp[lane]=hp_for(s.rows[a.rock*3+lane])
+		var gate=a.rock>=0 and s.rows[a.rock*3]==DOOR
+		if gate:
+			var free=opening(s,a.rock)
+			for k in 3: a.hp[k]=0 if free==k else DOOR
 		if a.rock>=0 and absf(a.x-a.lane)<0.06:
 			var lane = a.lane
-			if a.hp[lane]>0 and a.pick <= 0 and (m.a or (m.b and a.blasts>0)):
+			if a.hp[lane]>0 and a.pick <= 0 and ((not gate and m.a) or (m.b and a.blasts>0)):
 				var blast = m.b and a.blasts>0
 				a.pick = PICK
 				a.last_hit=s.t
@@ -142,3 +146,18 @@ static func ranking(s: Dictionary) -> Array:
 			return a.hits<b.hits
 		return i<j)
 	return order
+
+const DOOR=8
+const GATE_TIME=1.32
+const GATES=[5,12,19,26,33]
+
+static func alternate(s: Dictionary) -> void:
+	# A vault door row replaces the collapse event. Always leave one lane
+	# open, including when the player has spent all dynamite.
+	for row in GATES:
+		for lane in 3:
+			s.rows[row*3+lane]=DOOR
+
+static func opening(s: Dictionary,row: int) -> int:
+	var step=floori(s.t/GATE_TIME)
+	return [0,1,2,1][posmod(s.seed+row+step,4)]

@@ -6,9 +6,10 @@ const Match=preload("res://core/match.gd")
 
 func _initialize() -> void:
 	var checked=0
-	for g in 3:
+	for series in 6:
+		var g=series%3
 		var m=Match.new()
-		m.start(8,false,12,43532,[],g)
+		m.start(8,false,12,43532,[],g,series>=3)
 		var s=m.s
 		m._stage("live",s.arena.duration)
 		var baseline=s.arena.duplicate(true)
@@ -44,9 +45,12 @@ func _initialize() -> void:
 				if g==2:
 					assert(is_equal_approx(copy.cars[i].dist,s.arena.cars[i].dist))
 					assert(copy.cars[i].driver==s.arena.cars[i].driver and copy.shots.size()==s.arena.shots.size())
+			if g==2 and s.arena.twist:
+				for index in copy.props.size():
+					assert(copy.props[index].p.distance_to(s.arena.props[index].p)<0.001)
 			checked+=1
 		sizes.sort()
-		print(C.TITLES[g]," bytes raw ",raw_sizes.max()," max ",sizes.max()," p95 ",sizes[floori(sizes.size()*0.95)]," p50 ",sizes[sizes.size()/2]," mean packet µs ",microseconds(micros,sizes.size())," mean tick µs ",microseconds(Time.get_ticks_usec()-start,sizes.size()*3))
+		print(C.TWISTS[g] if series>=3 else C.TITLES[g]," bytes raw ",raw_sizes.max()," max ",sizes.max()," p95 ",sizes[floori(sizes.size()*0.95)]," p50 ",sizes[sizes.size()/2]," mean packet µs ",microseconds(micros,sizes.size())," mean tick µs ",microseconds(Time.get_ticks_usec()-start,sizes.size()*3))
 	print("PASS wire ",checked," random-access frames")
 	quit()
 

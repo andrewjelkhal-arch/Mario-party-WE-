@@ -136,5 +136,7 @@ static func unpack(a: Dictionary,payload: Array) -> bool:
 		_:
 			return false
 	a.t=data[0]
+	if a.game==2 and a.get("twist",false):
+		preload("res://arenas/ride.gd").traffic(a)
 	a.event=event
 	return true

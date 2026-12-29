@@ -104,6 +104,7 @@ static func _damage(s: Dictionary, a: Dictionary, attacker: int) -> void:
 static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 	s.t += dt
 	s.swap = s.t>=s.duration*0.5
+	if s.get("twist",false): traffic(s)
 	for prop in s.props:
 		prop.cd = maxf(0,prop.cd-dt)
 	for c in s.cars:
@@ -210,3 +211,23 @@ static func ranking(s: Dictionary) -> Array:
 			return a.dist > b.dist
 		return i<j)
 	return order
+
+const VAN_RATE=0.60
+const VAN_LANE=1.39
+
+static func alternate(s: Dictionary) -> void:
+	var slot=0
+	for k in range(0,s.props.size(),2):
+		var prop=s.props[k]
+		prop.offset=1.07+slot*TAU/3.0
+		prop.lane_shift=float((s.seed+k)%7)
+		slot+=1
+	traffic(s)
+
+## Vans approach from the opposite direction. Their position is a pure
+## function of match time, so the snapshot is also enough for the replay.
+static func traffic(s: Dictionary) -> void:
+	for prop in s.props:
+		if prop.has("offset"):
+			var theta=prop.offset-s.t*VAN_RATE
+			prop.p=point(theta,VAN_LANE*sin(2.0*theta+prop.lane_shift))

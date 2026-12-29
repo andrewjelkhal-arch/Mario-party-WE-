@@ -125,6 +125,12 @@ const PERKS = [
 	"Insider route • start %d rows ahead"%RIG_MINE_START,
 	"Illegal engine • %d%% extra speed"%RIG_SPEED_PERCENT
 ]
+const TWISTS=["Wrecking crew","Vault lockdown","Rush hour"]
+const TWIST_TIPS=[
+	"Dodge the swinging safe. Counter on impact to hold your ground.",
+	"Use the green gate or blast a locked door. A pick cannot open it.",
+	"Avoid oncoming cash vans. Shoot, boost or pulse to clear them."
+]
 const DURATION = [39.0, 48.0, 42.0]
 
 static func space(index: int) -> Dictionary:

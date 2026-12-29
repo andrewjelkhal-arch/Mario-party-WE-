@@ -56,6 +56,9 @@ func setup(mode: String):
 	app.goto("lobby")
 	if mode=="lobby":
 		return
+	if mode.begins_with("alt"):
+		app.room.game_number=1
+		mode=mode.trim_prefix("alt")
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
@@ -149,11 +152,21 @@ func setup(mode: String):
 		while app.reel.playhead<app.reel.clip.moment.moment_at-0.207:
 			app.reel.advance(C.TICK)
 		return
+	if mode=="gate":
+		m._stage("live",s.arena.duration)
+		for k in 315:m.tick(C.TICK,[],{})
+		for user in locals:
+			var avatar=s.arena.actors[user]
+			avatar.z=6
+			avatar.rock=5
+			avatar.hp=[8,8,8]
+			avatar.hp[preload("res://arenas/mine.gd").opening(s.arena,5)]=0
 	if mode in ["countdown","live","result","finish"]:
 		m._stage("countdown",C.COUNTDOWN)
 		if mode!="countdown":
 			m._stage("live",s.arena.duration)
-			for k in (300 if mode=="live" else 3600):
+			var live_frames=int(args[7]) if args.size()>7 else 300
+			for k in (live_frames if mode=="live" else 3600):
 				if s.phase!="live":
 					break
 				m.tick(C.TICK,[],{})
