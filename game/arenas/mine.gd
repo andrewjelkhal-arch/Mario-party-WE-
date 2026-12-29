@@ -10,6 +10,7 @@ const PICK = 0.335
 const START_BLASTS = 2
 const RELOAD = 4
 const LANE_TIME = 0.235
+const LANE_SPEED = 6.3
 const BLAST_BUFFER = 0.36
 const SUPPLY_FLASH = 0.86
 const QUAKE_INTERVAL = 6.5
@@ -135,7 +136,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			a.lane = clampi(a.lane+dir,0,2)
 			a.step_cd = LANE_TIME
 		a.dir = dir
-		a.x = move_toward(a.x,a.lane,dt*6.3)
+		a.x = move_toward(a.x,a.lane,dt*LANE_SPEED)
 		if a.stun>0:
 			continue
 		if a.rock<0:

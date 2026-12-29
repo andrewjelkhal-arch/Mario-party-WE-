@@ -13,6 +13,7 @@ const AIM_DOT = 0.04
 const BUFFER = 0.135
 const FALL_TIME = 1.35
 const RETURN_TIME = 1.14
+const RETURN_SPEED = 8.1
 const WAVE_TIME = 0.44
 const RESPAWN_SHIELD = 1.15
 const WIND_PERIOD = 9.0
@@ -135,7 +136,7 @@ static func step(s: Dictionary, moves: Dictionary, dt: float) -> void:
 			continue
 		if f.rescue > 0:
 			f.rescue = maxf(0.0,f.rescue-dt)
-			f.p = f.p.move_toward(Vector2.ZERO,dt*8.1)
+			f.p = f.p.move_toward(Vector2.ZERO,dt*RETURN_SPEED)
 			if f.rescue == 0:
 				f.safe = 0.8
 				reentries.append(i)
