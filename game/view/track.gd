@@ -12,6 +12,7 @@ const CAM=Vector3(0,32.0,16.4)
 var world: WorldEnvironment
 var camera: Camera3D
 var cars=[]
+var local=[]
 var obstacles=[]
 var shots=[]
 var pads=[]
@@ -230,8 +231,22 @@ func _car(data: Dictionary) -> Dictionary:
 		spark.rotation.x=k*1.07
 	muzzle.visible=false
 	var wave=S.ring(root,Vector3.UP*0.141,1.0,0.033,trim,"neon")
+	var guard=S.ring(root,Vector3.UP*0.138,1.154,0.052,"96eaff","lit",24)
+	var aim=S.group(root,Vector3.UP*1.209)
+	var dashes=[]
+	if data.crew.size()>1:
+		for i in 13:
+			var piece=S.box(aim,Vector3(1.539+i*0.5,0,0),Vector3(0.305,0.073,0.091),"fff5cd",0,"lit")
+			dashes.append(piece)
+	var reticle=S.group(aim)
+	if not dashes.is_empty():
+		S.ring(reticle,Vector3.ZERO,0.521,0.059,S.INK,"flat",24)
+		S.ring(reticle,Vector3.UP*0.052,0.521,0.033,"fff5cd","lit",24)
+		for i in 4:
+			var dir=Vector3.RIGHT.rotated(Vector3.UP,i*PI/2)
+			S.box(reticle,dir*0.547,Vector3(0.344,0.075,0.101),trim,0,"lit").rotation.y=i*PI/2
 	return {"muzzle":muzzle,"root":root,"hull":hull,"gun":gun,"barrel":barrel,"jets":jets,
-		"wave":wave,"init":false,"color":tint,"last":0.0,"recoil":0.0,"exhaust":0.0}
+		"wave":wave,"shield":guard,"beam":aim,"dots":dashes,"focus":reticle,"init":false,"color":tint,"last":0.0,"recoil":0.0,"exhaust":0.0}
 
 func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var a=s.arena
@@ -270,7 +285,15 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.muzzle.visible=n.recoil>0.045 and not reduced
 		n.muzzle.scale=Vector3.ONE*maxf(0.01,n.recoil/0.12)
 		n.wave.visible=c.wave>0
-		n.wave.scale=Vector3.ONE*(3.17-c.wave*4.17)
+		n.wave.scale=Vector3.ONE*lerpf(Road.PULSE_RADIUS,1.135,c.wave/Road.PULSE_WINDOW)
+		n.shield.visible=c.wave>0 or (c.safe>0 and c.crash<=0 and a.t>1.1)
+		n.beam.visible=c.gunner in local and c.driver!=c.gunner and c.stun<=0 and s.phase=="live"
+		if n.beam.visible:
+			n.beam.rotation.y=aim
+			var dist=Road.sight(a,c)
+			n.focus.position.x=dist
+			for dash in n.dots:
+				dash.visible=dash.position.x<dist-0.495
 		n.jets.visible=c.boost>0
 		n.jets.scale.x=0.93+sin(t*34.5)*0.17
 		n.exhaust=maxf(0.0,n.exhaust-dt)

@@ -9,7 +9,7 @@ const MINE_SCALAR=["z","x","lane","step_cd","pick","stun","blink","boom",
 	"rock","score","finish","blasts","last_hit","hits","crate","dir","supply","armed","was_b"]
 const RACE_VECTOR=["p","v","f","turret"]
 const RACE_SCALAR=["theta","dist","hits","stun","safe","cd","pcd","gcd","boost",
-	"pad","wave","crash"]
+	"pad","wave","crash","turbo_key","wave_key","fire_key"]
 const SHOT_WORDS=6
 const SHOT_CAP=48
 const C=preload("res://core/config.gd")

@@ -426,6 +426,8 @@ func _world(target: int) -> void:
 		stage.replay=review
 		stage.local=reel.lens_seats() if review else room.seats
 		stage.low=prefs.low
+	if scene==4:
+		stage.local=[] if review else room.seats
 	stage.build(reel.state if review else room.state,not prefs.low)
 
 func _sync() -> void:

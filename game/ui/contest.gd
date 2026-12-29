@@ -26,8 +26,6 @@ func contest(s: Dictionary) -> void:
 				countdown(s)
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
-			if s.phase=="countdown" and not app.movie_mode:
-				text("F8  /  Y     Mark a highlight",1055,851,469,19,WHITE,BOLD,R,5)
 			menu_icon(1519,16)
 			if s.contest.rig>=0 and (s.phase=="countdown" or s.arena.t<2.5):
 				_rig_label(s)
@@ -84,6 +82,8 @@ func brief(s: Dictionary) -> void:
 	banner(type,54,61,249,accent)
 	if s.contest.get("twist",false):
 		banner(C.TWISTS[game].to_upper(),335,61,283,HOT)
+	if not app.movie_mode:
+		text("F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
 	var goal="One car, two wallets. Swap jobs halfway and win together." if temporary else C.LESSONS[game]
@@ -111,7 +111,7 @@ func brief(s: Dictionary) -> void:
 			_brief_controls(s,active[k],807+(k-active.size()*0.5)*w,600,w-14)
 	var tip=TIP[game] if game!=0 else TIP[0]%[Roof.HIT,Roof.KO]
 	if game==2 and s.contest.sides[0].size()>1:
-		tip="Drive or aim using screen directions. Swap seats halfway. Pulse to hit nearby cars."
+		tip="Point to steer or aim. Aimed shots fire faster. Pulse to shield both seats. Swap halfway."
 	if s.contest.get("twist",false):
 		tip=C.TWIST_TIPS[game]+("    /    Swap roles halfway." if game==2 and s.contest.sides[0].size()>1 else "")
 	if s.contest.rig>=0:
@@ -139,24 +139,49 @@ func _ident(s: Dictionary,tag: String) -> void:
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
 	banner(tag,266,48,95,GOLD,BLACK,15)
 
-func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false) -> void:
-	var width=89.0 if wide else 57.0
-	var center=Vector2(clampf(pos.x,width*0.5+4,1596-width*0.5),clampf(pos.y-14,93,778))
-	var box=Rect2(center-Vector2(width/2,15),Vector2(width,29))
-	var initial=box
-	for k in 8:
-		var blocked=false
+# Keep placards clear of the clock, control panels and every actor's body.
+# Probe nearby positions before moving a label higher above a dense group.
+func _layout_tag(pos: Vector2,width: float) -> Rect2:
+	var start=Vector2(pos.x,pos.y-19)
+	var best=Rect2()
+	var cost=INF
+	var dx=width*0.5+39
+	for offset in [Vector2.ZERO,Vector2(0,-34),Vector2(-dx,-6),Vector2(dx,-6),Vector2(0,-68),
+		Vector2(-dx,37),Vector2(dx,37),Vector2(-dx,-44),Vector2(dx,-44),Vector2(0,-102),
+		Vector2(-dx,-79),Vector2(dx,-79),Vector2(-2*dx,5),Vector2(2*dx,5),Vector2(0,95),
+		Vector2(-dx,95),Vector2(dx,95),Vector2(0,-137),Vector2(-dx*2,-46),Vector2(dx*2,-46)]:
+		var center: Vector2=start+offset
+		center.x=clampf(center.x,width*0.5+6,1594-width*0.5)
+		center.y=clampf(center.y,103,746)
+		var box=Rect2(center-Vector2(width/2,15),Vector2(width,29))
+		var loss=0.0
 		for other in occupied_tags:
 			if box.intersects(other):
-				blocked=true
-				break
-		if not blocked:
-			break
-		box=initial
-		box.position.y-=31*(1.0+floorf(k/3.0))
-		box.position.x+=width*(k%3-1)*0.53
-		box.position.y=maxf(71,box.position.y)
-	occupied_tags.append(box)
+				loss+=box.intersection(other).get_area()
+		if loss==0:return box
+		if loss<cost:
+			best=box
+			cost=loss
+	return best
+
+func _plate(pos: Vector2,i: int,is_local: bool) -> void:
+	var p=pos+Vector2(0,27)
+	var tone=pc(i)
+	draw_circle(p,19.5,BLACK,true,-1,true)
+	if is_local:
+		draw_circle(p,18,WHITE,true,-1,true)
+	draw_circle(p,15.5,tone if is_local else NAVY,true,-1,true)
+	if not is_local:
+		draw_arc(p,14.8,0,TAU,28,tone,2.5,true)
+	text(str(i+1),p.x-15,p.y-1,30,21,BLACK if is_local else tone,BOLD,M)
+
+func _tag(pos: Vector2,i: int,caption: String,is_local: bool,wide: bool=false,plate: bool=false) -> void:
+	var width=94.0 if wide else 54.0
+	var box=_layout_tag(pos,width)
+	if plate and box.get_center().distance_to(pos)>55:
+		_plate(pos,i,is_local)
+		return
+	occupied_tags.append(box.grow(4))
 	if box.get_center().distance_to(pos)>22:
 		stroke(box.get_center(),pos,BLACK,4)
 		stroke(box.get_center(),pos,pc(i),2)
@@ -201,6 +226,9 @@ func roof(s: Dictionary) -> void:
 	var stats=Arena.standings(a)
 	var local=_locals(s)
 	occupied_tags.clear()
+	for i in app.stage.tags:
+		if a.actors[i].out<=0.01:
+			occupied_tags.append(Rect2(app.stage.tags[i]+Vector2(-30,-2),Vector2(60,92)))
 	for i in app.stage.tags:
 		if a.actors[i].out>0.01:
 			continue
@@ -268,6 +296,10 @@ func ride(s: Dictionary) -> void:
 	var local=_locals(s)
 	var duos=a.cars[0].crew.size()>1
 	occupied_tags.clear()
+	for anchor in app.stage.tags.values():
+		occupied_tags.append(Rect2(anchor+Vector2(-36,-1),Vector2(72,59)))
+	if duos and absf(a.duration/2.0-a.t)<3.1: occupied_tags.append(Rect2(677,374,246,110))
+	if s.phase=="countdown": occupied_tags.append(Rect2(710,335,180,180))
 	for i in app.stage.tags:
 		var car=a.cars[i]
 		var focus=car.driver in local or car.gunner in local
@@ -276,24 +308,30 @@ func ride(s: Dictionary) -> void:
 			tag+=" + P%d"%(car.gunner+1)
 		elif car.driver==s.contest.proxy:
 			tag="TEMP"
-		_tag(app.stage.tags[i],car.crew[0],tag,focus,duos)
+		var compact=not duos and tag!="TEMP"
+		if compact and a.cars.size()>=3 and a.t<0.9:
+			_plate(app.stage.tags[i],car.crew[0],focus)
+		else:
+			_tag(app.stage.tags[i],car.crew[0],tag,focus,duos,compact)
 	_ident(s,"RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
 	var lead=a.cars[order[0]]
 	var km=lead.dist
-	var txt=side_name(s,lead.side)
+	var txt=side_name(s,lead.side) if a.t>0 else "Starting grid"
 	panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
 	icon("crown",Vector2(1074,43),17,GOLD)
 	text(txt,1107,43,227,21,WHITE,BOLD)
-	text("%.2f laps"%km,1324,42,156,22,GOLD,BOLD,R)
+	text("%.2f laps"%km if a.t>0 else "Go right   > ",1324,42,156,22,GOLD,BOLD,R)
 	if duos:
 		var before=a.duration/2.0-a.t
-		if absf(before)<3.3:
-			var phrase="SWAP IN "+str(ceili(before)) if before>0 else "SWAP SEATS!"
-			slash(Rect2(528,366,545,128),BLACK,27)
-			text(phrase,548,420,509,65,GOLD,BIG,M)
-		else:
-			banner("SEATS SWAPPED" if a.swap else "SWAP IN "+str(ceili(before))+"s",691,109,219,COOL)
+		var phrase="SWAP IN "+str(ceili(before))+"s" if before>0 else "SEATS SWAPPED"
+		if absf(before)<3.1:
+			# Keep the handoff on the pit island instead of covering the road.
+			if before<=0: phrase="SWAP SEATS!"
+			panel(Rect2(682,379,236,100),BLACK,12,3,GOLD)
+			text(phrase,692,425,216,35,GOLD,BIG,M)
+		elif before>0:
+			banner(phrase,692,109,216,COOL)
 	var span=minf(500.0,1544.0/maxi(1,local.size()))
 	for k in local.size():
 		var i=local[k]
@@ -302,11 +340,27 @@ func ride(s: Dictionary) -> void:
 		var left=805+(k-local.size()*0.5)*span
 		var drive=c.driver==i
 		var first="Turbo" if drive else "Fire"
-		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/(Ride.FIRE_RATE*0.74)
+		var charge=1.0-c.cd/Ride.TURBO_CD if drive else 1.0-c.gcd/Ride.ASSIST_DELAY
 		_powers(i,charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
 		var role="DRIVE" if drive else "AIM"
+		var display="%s   /   #%d    •    %.2f laps"%[role,order.find(idx)+1,c.dist]
+		var accent=pc(i)
+		if c.stun>0:
+			display="HIT!     /     "+role
+			accent=GOLD
+		elif drive and c.f.dot(Ride.tangent(c.theta))< -0.42:
+			display="WRONG WAY    /    Release to steer"
+			accent=HOT
+		elif a.t<1.15:
+			display="DRIVE     /     Start right   >" if drive else "AIM     /     Hold fire"
+		elif duos and absf(a.duration/2.0-a.t)<3.1:
+			if not a.swap:
+				display=role+"   >   "+("AIM" if drive else "DRIVE")+"   IN "+str(ceili(a.duration/2.0-a.t))
+			else:
+				display="NOW    /    "+role
+			accent=GOLD
 		panel(Rect2(left+7,770,span-24,38),NAVY,9)
-		text("%s   /   #%d    •    %.2f laps"%[role,order.find(idx)+1,c.dist],left+18,788,span-47,19,pc(i),BOLD,M)
+		text(display,left+18,788,span-47,19,accent,BOLD,M)
 	_spectators(s)
 
 func _lane_keys(i: int) -> String:

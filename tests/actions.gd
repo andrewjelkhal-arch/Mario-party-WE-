@@ -21,6 +21,7 @@ func check(ok: bool,what: String) -> void:
 func _initialize() -> void:
 	miners()
 	fighters()
+	racers()
 	if failed==0: print("PASS actions / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -112,3 +113,43 @@ func fighters() -> void:
 		three.actors[2].p=Vector2.ZERO
 		Roof._resolve_attacks(three,pair)
 		check(three.actors[2].hit_by==1 and three.actors[2].damage==1,"nearest attacker gets one credit")
+
+func racers() -> void:
+	for side in [[0,1],[1,0]]:
+		var race=Ride.make([0,1],[[side[0]],[side[1]]],-1,970)
+		for c in race.cars:
+			c.safe=0.0
+			c.gcd=1.0
+		var base=race.duplicate(true)
+		Ride.step(race,{0:ALT,1:ALT},C.TICK)
+		check(race.cars[0].wave>0 and race.cars[1].wave>0,"simultaneous shields")
+		check(race.cars[0].stun==0 and race.cars[1].stun==0,"simultaneous pulses cancel")
+		race=base.duplicate(true)
+		race.cars[0].pcd=0.08
+		Ride.step(race,{side[0]:ALT,side[1]:IDLE},C.TICK)
+		for i in 6:Ride.step(race,{0:IDLE,1:IDLE},C.TICK)
+		check(race.cars[0].hits==1 and race.cars[1].stun>0,"tap buffered through pulse cooldown")
+		race=base.duplicate(true)
+		race.shots=[{"p":race.cars[0].p,"v":Vector2.ZERO,"side":1,"life":0.55}]
+		Ride.step(race,{side[0]:ALT,side[1]:IDLE},C.TICK)
+		check(race.cars[0].stun==0 and race.shots.is_empty(),"wave absorbs incoming fire")
+	var race=Ride.make([0,1,2,3],[[0,1],[2,3]],-1,888)
+	race.shots=[{"p":Vector2.ZERO,"v":Vector2.RIGHT,"side":1,"life":0.63}]
+	race.props=[]
+	var c=race.cars[0]
+	var target=race.cars[1]
+	target.p=c.p+Vector2(4,0.3)
+	target.v=Vector2.DOWN*4.0
+	target.safe=0.0
+	var manual=Ride.steer_gun(race,c,Vector2.RIGHT)
+	check(manual.y>0.1 and manual.is_normalized(),"manual shot leads moving rival")
+	check(Ride.steer_gun(race,c,Vector2.LEFT)==Vector2.LEFT,"manual gun never turns backwards")
+	var move={"dir":Vector2.RIGHT,"a":true,"b":false}
+	Ride.step(race,{0:IDLE,1:move,2:IDLE,3:IDLE},C.TICK)
+	check(race.shots.size()==1 and race.shots[0].side==0,"pit absorbs incoming shot")
+	check(c.gcd==Ride.MANUAL_DELAY and c.gcd<Ride.ASSIST_DELAY,"manual aim reward")
+	check(Ride.sight(race,c)<7.6,"gunner sight tracks nearest collision")
+	race.t=race.duration*0.5-0.01
+	c.cd=0.0
+	Ride.step(race,{0:IDLE,1:PRESS,2:IDLE,3:IDLE},C.TICK)
+	check(c.driver==1 and c.gunner==0 and c.boost>0,"new driver active exactly at swap")
