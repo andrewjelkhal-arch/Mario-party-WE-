@@ -188,7 +188,7 @@ func _ident(s: Dictionary,tag: String) -> void:
 	lift(Rect2(18,17,355,63),NAVY,13,STROKE,4)
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
 	if s.phase=="live" and app.pointer_mode()!=Surface.KEYS:
-		button("bookmark",Rect2(254,22,112,51),"Mark",true,true,22,COOL)
+		button("mark_play",Rect2(254,22,112,51),"Mark",true,true,22,COOL)
 	else:
 		banner(tag,266,48,95,GOLD,BLACK,15)
 

@@ -1028,7 +1028,7 @@ func activate(id: String) -> void:
 		_save()
 		audio.play("tap")
 		return
-	if id=="bookmark":
+	if id=="mark_play":
 		if page=="match" and modal=="" and room.state.get("phase")=="live" and room.seats.size()==1:
 			_mark_play(device(room.seats.front()))
 		return

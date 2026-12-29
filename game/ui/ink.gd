@@ -306,7 +306,7 @@ func touch_position(pos: Vector2) -> Vector2:
 	var nearest=pos
 	for card in cards:
 		var id=card.id
-		var step=card.get("knob",false) or id in ["pause","cheer","bookmark"] or id.begins_with("key_")
+		var step=card.get("knob",false) or id in ["pause","cheer","mark_play"] or id.begins_with("key_")
 		if not step and not (id.begins_with("order") and id.right(1) in ["2","3"]):continue
 		var r=card.rect
 		var center=r.get_center()

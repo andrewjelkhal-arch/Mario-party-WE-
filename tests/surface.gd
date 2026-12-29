@@ -171,7 +171,7 @@ func run() -> void:
 	contact(3,Surface.NONE,false)
 	step(6)
 	check(f.pressed(1) and not f.pressed(0),"independent release")
-	await tap("bookmark")
+	await tap("mark_play")
 	check(not app.reel.marked.is_empty() and f.stick==1,"mark while steering")
 	await tap("pause")
 	check(app.modal=="pause" and f.stick==-1 and not f.pressed(1),"menu cancels")

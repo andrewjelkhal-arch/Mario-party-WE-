@@ -300,7 +300,18 @@ func through_menu() -> void:
 		return
 	var earlier=app.room.state.duplicate(true)
 	app.show_menu("pause")
-	app.activate("bookmark")
+	await process_frame
+	await process_frame
+	var save_button=app.ui.cards.filter(func(card):return card.id=="bookmark")
+	check(save_button.size()==1,"manual slot visible in pause menu")
+	if save_button.size()==1:
+		var finger=InputEventScreenTouch.new()
+		finger.position=save_button.front().rect.get_center()
+		finger.pressed=true
+		app._input(finger)
+		finger.pressed=false
+		app._input(finger)
+	check(app.modal=="save_confirm" and app.save_target=="manual_write","Save a copy reaches the manual slot, separate from a highlight")
 	app.activate("save_approve")
 	app.back()
 	app.room.game._roll()
