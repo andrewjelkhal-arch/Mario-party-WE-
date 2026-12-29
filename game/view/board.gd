@@ -1,0 +1,329 @@
+extends Node3D
+## Bullion Bay. Four gentle arcs around an exchange with an interior taxi loop.
+const S=preload("res://view/sculpt.gd")
+const City=preload("res://view/city.gd")
+const Light=preload("res://view/light.gd")
+const Actor=preload("res://view/actor.gd")
+const C=preload("res://core/config.gd")
+const B=preload("res://core/bank.gd")
+const QUADRANT=[Vector2(0,9.65),Vector2(2.68,9.65),Vector2(5.36,9.65),
+	Vector2(8.04,9.59),Vector2(10.73,9.28),Vector2(13.03,7.98),
+	Vector2(14.38,5.65),Vector2(14.69,2.83),Vector2(14.70,0)]
+const CIVIC=["34d8a1","fc564f","38aff2","d091fd"]
+const WATER=-1.44
+var camera: Camera3D
+var world: WorldEnvironment
+var points=[]
+var blocks={}
+var players=[]
+var marker: Node3D
+var active_ring: Node3D
+var buses=[]
+var boats=[]
+var crowns=[]
+var coin: Node3D
+var focus_node: Node3D
+var age=0.0
+var last_turn=-1
+var rng=RandomNumberGenerator.new()
+const VIEW=Vector3(12.55,33.5,31.0)
+const LOOK=Vector3(5.12,0.4,-0.84)
+var reduced=false
+
+static func path(j: int) -> Vector3:
+	var k=posmod(j,32)
+	var q=k/8
+	var n=k%8
+	var p=QUADRANT[n if q%2==0 else 8-n]
+	return Vector3(-p.x if q>=2 else p.x,0,-p.y if q==1 or q==2 else p.y)
+
+static func axis(j: int) -> float:
+	var t=path(j+1)-path(j-1)
+	return atan2(-t.z,t.x)
+
+func build(s: Dictionary, shadows: bool=true) -> void:
+	rng.seed=182
+	world=Light.studio(self,"145874",false,shadows)
+	world.environment.ambient_light_color=Color("99ccff")
+	world.environment.ambient_light_energy=0.44
+	world.environment.tonemap_exposure=0.87
+	world.environment.tonemap_white=2.24
+	world.environment.adjustment_saturation=1.18
+	camera=Light.camera(self,VIEW,LOOK,26.65)
+	City.water(self,WATER)
+	for j in C.SPACES:
+		points.append(path(j))
+	_build_city()
+	_markers()
+	for i in s.seats.size():
+		var base=S.group(self)
+		var figure=Actor.new()
+		base.add_child(figure)
+		figure.build(s.seats[i].face)
+		figure.rotation.x=-0.23
+		var c=C.INK[i]
+		S.drum(base,Vector3(0,0.065,0),0.98,1.011,0.13,S.INK,"satin",20)
+		S.drum(base,Vector3(0,0.139,0),0.95,0.94,0.132,c,"lit",24)
+		figure.position.y=0.219
+		players.append({"base":base,"figure":figure,"init":false})
+	refresh(s,0.0,0.0)
+
+func _land(parent: Node3D, y: float, height: float, expand: float, col: String) -> void:
+	var top=SurfaceTool.new()
+	top.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in C.SPACES:
+		var a=points[j]+Vector3.UP*y+Vector3.BACK.rotated(Vector3.UP,axis(j))*expand
+		var b=points[(j+1)%C.SPACES]+Vector3.UP*y+Vector3.BACK.rotated(Vector3.UP,axis(j+1))*expand
+		var d=Vector3.UP*height
+		for vert in [Vector3.UP*y,b,a]:
+			top.set_normal(Vector3.UP)
+			top.add_vertex(vert)
+		var side=(b-a).cross(Vector3.UP).normalized()
+		for vert in [a,b,b-d,a,b-d,a-d]:
+			top.set_normal(side)
+			top.add_vertex(vert)
+	var n=S.item(parent,top.commit(),Vector3.ZERO,col)
+	n.material_override=n.material_override.duplicate()
+	n.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+
+func _build_city() -> void:
+	var backdrop=S.group(self)
+	_land(backdrop,-0.30,1.36,1.83,"12455a")
+	_land(backdrop,-0.205,0.21,1.86,"dfa14e")
+	_land(backdrop,-0.11,0.15,1.78,"fbe1ae")
+	_land(backdrop,-0.01,0.13,1.56,"466d74")
+	_land(backdrop,0.035,0.1,-1.21,"d5bc91")
+	_land(backdrop,0.085,0.055,-1.54,"67a66b")
+	# Granite quay with brass bollards and lit ferry landings.
+	for j in C.SPACES:
+		var post=S.group(backdrop,path(j))
+		post.rotation.y=axis(j)
+		S.box(post,Vector3(0,-0.98,1.803),Vector3(0.44,0.92,0.22),"103347",0.08)
+		for x in [-1.145,1.145]:
+			S.drum(post,Vector3(x,0.038,1.411),0.094,0.068,0.23,"19374c","satin",8)
+			S.drum(post,Vector3(x,0.18,1.411),0.101,0.101,0.074,"ffcd68","lit",8)
+		var a=path(j)*Vector3(0.792,1.0,0.687)
+		var b=path(j+1)*Vector3(0.792,1.0,0.687)
+		City.road(backdrop,(a+b)*0.5+Vector3.UP*0.13,a.distance_to(b)+0.147,atan2(a.z-b.z,b.x-a.x),1.59)
+		_tile(backdrop,j)
+	for angle in [0,PI/2]:
+		City.road(backdrop,Vector3.UP*0.173,22.2 if angle==0 else 13.4,angle)
+	# The bank and promenade never change ownership.
+	City.deco(backdrop,Vector3.UP*0.20,1.21)
+	coin=City.coin(self,Vector3(0,6.98,0),1.86)
+	for dir in [-1,1]:
+		for depth in [-1,1]:
+			S.box(backdrop,Vector3(dir*4.57,0.145,depth*3.152),Vector3(4.69,0.20,4.471),"f1d39e",0.09)
+			S.box(backdrop,Vector3(dir*4.57,0.257,depth*3.152),Vector3(4.56,0.052,4.30),"87bb68")
+			var group=S.group(backdrop,Vector3(dir*4.65,0.28,depth*3.16))
+			group.rotation.y=PI*(1-dir)/2
+			if depth<0:
+				City.tower(group,Vector3(-0.94,0,0),8,City.MASONRY[4 if dir>0 else 1],2,1.34)
+				City.tower(group,Vector3(0.95,0,-0.64),11 if dir<0 else 6,"e9ba78",0,1.33)
+				City.tower(group,Vector3(0.92,0,0.995),4,City.MASONRY[5],3,1.06)
+			elif dir<0:
+				City.tower(group,Vector3(-0.9,0,0),5,City.MASONRY[3],0,1.40)
+				City.tower(group,Vector3(0.973,0,0.586),3,"d65a4f",3,1.32)
+				City.tower(group,Vector3(1.053,0,-0.941),2,City.MASONRY[5],2)
+			else:
+				_fountain(group)
+			for k in 4:
+				City.tree(group,Vector3(-1.72+1.132*k,0.025,1.719),rng.randf_range(0.64,1.15),k)
+	for i in 2:
+		var side=i*2-1
+		for k in 5:
+			var node=City.tower(backdrop,Vector3(side*(8.09+0.37*sin(k*2.0)),0.133,(k-2)*1.82),
+				[5,10,7,4,3][k],City.MASONRY[(i*3+k)%7],k%4,1.26)
+			node.rotation.y=-side*0.184
+			City.tree(backdrop,Vector3(side*9.64,0.13,(k-2)*1.8+0.34),1.25,k+2+i)
+		for z in [-2.82,2.82]:
+			S.box(backdrop,Vector3(17.24*side,-0.639,z),Vector3(2.21,0.256,1.84),"294350")
+			for n in 8:
+				S.box(backdrop,Vector3((16.178+n*0.292)*side,-0.44,z),Vector3(0.247,0.12,1.88),"b87849")
+			City.cab(backdrop,"ffbe5d").position=Vector3(side*17.42,-0.344,z)
+	for k in 6:
+		buses.append(City.cab(self,["ffb427","e95841","32afa0","faf1ca","ff9961","ffb427"][k]))
+	for k in 4:
+		var ship=City.yacht(self,"ee5726" if k%2 else "328db6")
+		ship.scale=Vector3.ONE*(0.9+0.17*k)
+		boats.append(ship)
+	for k in 80:
+		var p=Vector3(rng.randf_range(-29,26),WATER-0.04,rng.randf_range(-22,23))
+		if absf(p.x)>17.4 or absf(p.z)>11.3:
+			S.ball(backdrop,p,Vector3(rng.randf_range(0.6,1.6),0.149,0.122),"659eaa","satin",8)
+	S.batch(backdrop)
+
+func _fountain(root: Node3D) -> void:
+	S.drum(root,Vector3.UP*0.11,1.42,1.42,0.206,"f4d59d")
+	S.drum(root,Vector3.UP*0.228,1.29,1.29,0.064,"45cfda","glass")
+	S.ring(root,Vector3.UP*0.242,1.348,0.096,"fff2cb")
+	S.drum(root,Vector3.UP*0.64,0.286,0.149,0.907,"f9cb83")
+	S.drum(root,Vector3.UP*0.988,0.26,0.791,0.405,"f9cb83")
+	S.drum(root,Vector3.UP*1.2,0.742,0.73,0.062,"75dbee","glass")
+	S.ball(root,Vector3.UP*1.662,Vector3(0.51,0.94,0.51),"81e8ef","glass")
+	for i in 8:
+		var a=Vector3.BACK.rotated(Vector3.UP,i*PI/4)
+		S.bar(root,a*0.692+Vector3.UP*1.211,a*0.993+Vector3.UP*0.225,0.048,"83e4ec","glass")
+
+func _tile(root: Node3D,j: int) -> void:
+	var node=S.group(root,points[j])
+	node.rotation.y=axis(j)
+	var space=C.space(j)
+	var tone = C.DISTRICTS[j/4][1]
+	var civil=j%4==0
+	if civil:
+		tone=CIVIC[j/8] if j%8==0 else "ffe795"
+	var w=2.47
+	if j%8 in [4,5,6]:
+		w=2.13
+	S.box(node,Vector3(0,0.147,0),Vector3(w,0.362,2.519),"123452",0.148)
+	S.box(node,Vector3(0,0.335,0),Vector3(w-0.042,0.252,2.407),tone,0.115)
+	S.box(node,Vector3(0,0.451,0),Vector3(w-0.153,0.129,2.265),Color(tone).lightened(0.35) if not civil else tone,0.063)
+	S.box(node,Vector3(0,0.531,0.016),Vector3(w-0.184,0.062,0.075),Color(tone).darkened(0.14))
+	if not civil:
+		var orient=1.0 if j<10 or j>22 else -1.0
+		var building_base=S.group(self,points[j])
+		building_base.rotation.y=axis(j)
+		var building=City.tower(building_base,Vector3(0,0.538,-0.52*orient),1,tone,j%4,0.81)
+		S.box(node,Vector3(0,0.559,0.583*orient),Vector3(w-0.28,0.075,0.903),"18374d",0.034)
+		var label=S.text3(node,str(space.cost),Vector3(0,0.604,0.62*orient),0.425,"fff1c3")
+		label.rotation=Vector3(-PI/2,0,0)
+		label.rotate_y(-axis(j)+0.237)
+		# Actual ownership adds one visible tier and a colored marker. Keep
+		# mutable nodes outside the static batch.
+		var deed=S.group(self,points[j])
+		deed.rotation.y=axis(j)
+		var strip=S.box(deed,Vector3(0,0.62,0.583*orient),Vector3(w-0.26,0.083,0.918),tone,0.041,"lit")
+		var crown=S.group(deed,Vector3(0,0.59,-0.526*orient))
+		for k in 4:
+			S.box(crown,Vector3(0,k*0.397+0.159,0),Vector3(1.001,0.322,0.859),"18405a",0.023,"glass")
+			S.box(crown,Vector3(0,k*0.397+0.34,0),Vector3(1.097,0.114,0.948),S.GOLD,0.027,"gold")
+			for col in [-1,0,1]:
+				S.box(crown,Vector3(col*0.29,k*0.397+0.16,0),Vector3(0.086,0.198,0.87),"ffda8a",0,"lit")
+		var chip=S.text3(deed,"P1",Vector3(0,0.668,0.626*orient),0.431,S.EBONY)
+		chip.rotation=Vector3(-PI/2,0,0)
+		chip.rotate_y(-axis(j)+0.237)
+		blocks[j]={"base":deed,"strip":strip,"crown":crown,"label":chip,"cost":label,
+			"owner":-2,"level":0,"pop":0.0,"building":building}
+	else:
+		var symbol=S.group(node,Vector3(0,0.653,-0.258))
+		symbol.rotation.y=-axis(j)
+		if j%8==0:
+			match j:
+				0: City.coin(symbol,Vector3.UP*0.363,1.188,true)
+				8:
+					S.box(symbol,Vector3.UP*0.16,Vector3(1.31,0.328,1.049),"73333d",0.115)
+					S.text3(symbol,"!",Vector3.UP*0.338,0.758,"ffe39d").rotation.x=-PI/2
+				16:
+					for k in 3:
+						var h=0.34+0.317*k
+						S.box(symbol,Vector3((k-1)*0.48,h/2,0),Vector3(0.402,h,0.492),"fff1be",0.045)
+				24:
+					S.ring(symbol,Vector3.UP*0.09,0.47,0.154,"fff6e2")
+					S.ball(symbol,Vector3.UP*0.09,Vector3.ONE*0.327,"e44d49")
+		else:
+			S.box(symbol,Vector3.ZERO,Vector3(1.115,0.166,1.224),S.INK,0.072).rotation.y=0.183
+			S.text3(symbol,"?",Vector3.UP*0.092,0.772,"ffda64").rotation.x=-PI/2
+
+func _markers() -> void:
+	marker=S.group(self)
+	S.drum(marker,Vector3.ZERO,0.012,0.276,0.418,"ffcd21","lit",4)
+	S.drum(marker,Vector3.UP*0.308,0.276,0.016,0.213,"fff4ca","lit",4)
+	active_ring=S.group(self)
+	S.ring(active_ring,Vector3.ZERO,0.812,0.071,"ffec8b","lit")
+	S.ring(active_ring,Vector3.UP*0.023,0.94,0.018,"fff7db","lit")
+
+func _set_deeds(s: Dictionary,dt: float) -> void:
+	for j in blocks:
+		var d=blocks[j]
+		var lot=s.lots[j]
+		if d.owner!=lot.owner or d.level!=lot.level:
+			d.pop=0.0 if d.owner==-2 or reduced else 1.0
+			d.owner=lot.owner
+			d.level=lot.level
+			d.base.visible=lot.owner>=0
+			d.building.visible=lot.owner<0
+			d.cost.visible=lot.owner<0
+			if lot.owner>=0:
+				d.strip.material_override=S.paint(C.INK[lot.owner],"lit")
+				d.label.text="P"+str(lot.owner+1)
+		if lot.owner>=0:
+			d.pop=maxf(0.0,d.pop-1.44*dt)
+			d.crown.scale.y=(0.61+0.21*lot.level)*(1.0+0.31*sin(d.pop*PI*2.7)*d.pop)
+			d.base.position.y=0.095*d.pop
+
+func _place(s: Dictionary, i: int) -> Vector3:
+	var seat=s.seats[i]
+	var index=seat.pos
+	var target=points[index]
+	var hop=0.0
+	var jump=s.phase=="move" and s.turn==i
+	if jump:
+		var num=clampf((s.duration-s.timer-C.MOVE_START+0.18)/C.MOVE_STEP,0.0,s.die)
+		var step=floori(num)
+		var offset=num-step
+		var prev=(s.from+step)%C.SPACES
+		var next=(prev+1)%C.SPACES
+		target=points[prev].lerp(points[next],smoothstep(0,1,offset))
+		hop=sin(offset*PI)*0.78 if not reduced else 0.0
+		index=prev
+	var occupants=[]
+	for j in s.seats.size():
+		if s.seats[j].pos==index:
+			occupants.append(j)
+	var local=Vector3(0,0.714,0.46)
+	if occupants.size()>1 and not jump:
+		var place=occupants.find(i)
+		var line=mini(4,occupants.size())
+		local.x=(place%line-(line-1)*0.5)*(0.54 if line>3 else 0.711)
+		local.z=0.283 if place<4 else 1.051
+		local.y+=0.036*(place%2)
+	if index>=10 and index<=22 and index%4!=0:
+		local.z*=-1.0
+	return target+local.rotated(Vector3.UP,axis(index))+Vector3.UP*hop
+
+func refresh(s: Dictionary, t: float, dt: float) -> void:
+	age+=dt
+	_set_deeds(s,dt)
+	for j in buses.size():
+		var k=fmod(j*5.3+t*0.985,32.0)
+		var n=floori(k)
+		var a=path(n)*Vector3(0.792,1,0.687)
+		var b=path(n+1)*Vector3(0.792,1,0.687)
+		buses[j].position=a.lerp(b,k-n)+Vector3.UP*0.221
+		buses[j].rotation.y=atan2(a.z-b.z,b.x-a.x)
+	for i in boats.size():
+		var boat=boats[i]
+		boat.position=Vector3(fposmod(t*(1.5+i*0.35)+i*16.14,54.0)-27.0,WATER+0.024,
+			[-13.6,13.42,15.8,-17.09][i])
+		boat.rotation.z=sin(t*1.69+i)*0.048
+	coin.rotation.y=sin(t*0.78)*0.748
+	coin.rotation.x=0.94
+	var selected=s.actor if s.actor>=0 else s.turn
+	for i in players.size():
+		var p=players[i]
+		var num=0
+		for rival in s.seats:
+			if rival.pos==s.seats[i].pos:
+				num+=1
+		var current=selected==i
+		var moving=current and s.phase=="move" and s.duration-s.timer>C.MOVE_START-0.12
+		var size=0.687 if current else 0.505
+		if num>2 and not moving:
+			size=0.548 if current else 0.317
+		p.base.position=_place(s,i)
+		p.base.scale=Vector3.ONE*size
+		p.base.rotation.y=0.12*cos(0.8*t+float(i))
+		p.figure.pose(t,1.0 if moving else 0.0,0,0,0.74 if current and s.phase=="notice" and s.notice_key=="deed" else 0)
+		if current:
+			marker.position=p.base.position+Vector3.UP*(size*2.99+0.385+0.096*sin(t*4.58))
+			active_ring.position=p.base.position+Vector3.UP*0.046
+			active_ring.scale=Vector3.ONE*(size*1.59)
+			active_ring.visible=not moving
+	var delta=Vector3.ZERO
+	if not reduced:
+		delta=players[selected].base.position*Vector3(0.036,0.0,0.034)
+	camera.position=camera.position.lerp(VIEW+delta,1.0-exp(-dt*4.12))
+
+func projected(point: Vector3) -> Vector2:
+	return camera.unproject_position(point)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size
