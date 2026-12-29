@@ -1,0 +1,14 @@
+**/.godot/
+.DS_Store
+build/
+artifacts/
+node_modules/
+*.log
+*.tmp
+*.bak
+*.pck
+*.zip
+*.dmg
+*.exe
+export_credentials.cfg
+__pycache__/

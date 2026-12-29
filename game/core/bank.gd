@@ -1,0 +1,268 @@
+extends RefCounted
+## No random draws or floating point currency. Every transfer happens here on
+## the authority. A market escrows stakes exactly once and closes atomically.
+const C = preload("res://core/config.gd")
+
+static func book(count: int, duo: bool, cast: Array = []) -> Dictionary:
+	assert(C.allowed(count, duo))
+	var s = {"duo":duo, "seats":[], "accounts":[], "lots":[], "bets":[], "market_open":false}
+	for i in count:
+		var face = cast[i] if i < cast.size() else i
+		var team = i / 2 if duo else i
+		s.seats.append({"name":C.CAST[face], "face":face, "team":team, "pos":0,
+			"slush": C.BETRAYAL_BUDGET if duo else 0, "dodged":0, "big_win":0,
+			"wins":0, "rent":0, "fees":0, "kos":0})
+		if team >= s.accounts.size():
+			s.accounts.append({"cash":C.PAIR_CASH if duo else C.START_CASH, "debt":0})
+	for i in C.SPACES:
+		s.lots.append({"owner":-1, "level":0})
+	return s
+
+static func account(s: Dictionary, i: int) -> Dictionary:
+	return s.accounts[s.seats[i].team]
+
+static func same(s: Dictionary, a: int, b: int) -> bool:
+	return a >= 0 and b >= 0 and s.seats[a].team == s.seats[b].team
+
+static func holder(s: Dictionary, team: int) -> int:
+	return team * (2 if s.duo else 1)
+
+static func value(s: Dictionary, index: int) -> int:
+	var lot = s.lots[index]
+	if lot.owner < 0:
+		return 0
+	var worth: int = C.space(index).cost
+	for k in lot.level:
+		worth += C.UPGRADE_COST[k]
+	return worth
+
+static func worth(s: Dictionary, seat: int) -> int:
+	var wallet = account(s, seat)
+	var total: int = wallet.cash - wallet.debt
+	for j in C.SPACES:
+		if same(s, s.lots[j].owner, seat):
+			total += value(s, j)
+	for bet in s.bets:
+		if not bet.private and same(s, bet.seat, seat):
+			total += bet.amount
+	return total
+
+static func standing(s: Dictionary) -> Array:
+	var rows = []
+	for t in s.accounts.size():
+		var i = holder(s,t)
+		rows.append({"seat":i, "worth":worth(s,i)})
+	rows.sort_custom(func(a,b): return a.worth > b.worth or (a.worth == b.worth and a.seat < b.seat))
+	return rows
+
+static func portfolio(s: Dictionary, seat: int) -> Array:
+	var indices = []
+	for j in C.SPACES:
+		if same(s, s.lots[j].owner, seat):
+			indices.append(j)
+	return indices
+
+static func set_owned(s: Dictionary, index: int) -> bool:
+	var owner = s.lots[index].owner
+	if owner < 0:
+		return false
+	var start = index - index % 4
+	for j in range(start+1, start+1+C.SET_SIZE):
+		if not same(s, s.lots[j].owner, owner):
+			return false
+	return true
+
+static func rent(s: Dictionary, index: int) -> int:
+	var lot = s.lots[index]
+	var base = C.space(index).rent + C.LEVEL_RENT[lot.level]
+	return base * (C.SET_MULTIPLIER if set_owned(s,index) else 1)
+
+static func cut(s: Dictionary, index: int) -> int:
+	if index < 0:
+		return C.HOUSE_BASE
+	var bonus = C.SET_CUT if set_owned(s,index) else 0
+	return mini(C.HOUSE_LIMIT,C.HOUSE_BASE + C.HOUSE_LEVEL * s.lots[index].level + bonus)
+
+static func buy(s: Dictionary, i: int, index: int) -> bool:
+	if index < 0 or index >= C.SPACES or index % 4 == 0 or s.lots[index].owner >= 0:
+		return false
+	var cost = C.space(index).cost
+	var a = account(s,i)
+	if a.cash < cost:
+		return false
+	a.cash -= cost
+	s.lots[index].owner = i
+	return true
+
+static func upgrade(s: Dictionary, i: int, index: int, grant: bool = false) -> bool:
+	if index < 0 or index >= C.SPACES:
+		return false
+	var lot = s.lots[index]
+	if not same(s,i,lot.owner) or lot.level >= C.MAX_LEVEL:
+		return false
+	var cost = 0 if grant else C.UPGRADE_COST[lot.level]
+	var a = account(s,i)
+	if a.cash < cost:
+		return false
+	a.cash -= cost
+	lot.level += 1
+	return true
+
+static func debit(s: Dictionary, i: int, amount: int) -> int:
+	var a = account(s, i)
+	var paid = clampi(amount,0,a.cash)
+	a.cash -= paid
+	return paid
+
+static func credit(s: Dictionary, i: int, amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var a = account(s,i)
+	var paid = mini(amount,a.debt)
+	a.debt -= paid
+	a.cash += amount - paid
+	return amount - paid
+
+static func transfer(s: Dictionary, i: int, j: int, amount: int) -> int:
+	if same(s,i,j):
+		return 0
+	var paid = debit(s,i,amount)
+	credit(s,j,paid)
+	return paid
+
+static func debt_due() -> int:
+	return C.LOAN + C.LOAN * C.INTEREST / 100
+
+static func loan_available(s: Dictionary, i: int) -> bool:
+	var a = account(s,i)
+	return a.debt == 0 and a.cash * C.MAX_STAKE_PCT / 100 < C.MIN_STAKE
+
+static func open_market(s: Dictionary) -> void:
+	assert(not s.market_open)
+	s.bets = []
+	s.market_open = true
+
+static func bet_of(s: Dictionary, i: int) -> Dictionary:
+	for b in s.bets:
+		if b.seat == i:
+			return b
+	return {}
+
+static func side_of(sides: Array, i: int) -> int:
+	for k in sides.size():
+		if i in sides[k]:
+			return k
+	return -1
+
+static func can_back(sides: Array, i: int, pick: int) -> bool:
+	var own = side_of(sides,i)
+	return pick >= 0 and pick < sides.size() and (own == -1 or own == pick)
+
+static func private_pick(s: Dictionary, sides: Array, i: int, pick: int) -> bool:
+	if not s.duo or side_of(sides,i) >= 0:
+		return false
+	var partner = side_of(sides,i ^ 1)
+	return partner >= 0 and partner != pick
+
+static func ceiling(s: Dictionary, sides: Array, i: int, pick: int) -> int:
+	if not s.market_open or not bet_of(s,i).is_empty() or not can_back(sides,i,pick):
+		return 0
+	if private_pick(s,sides,i,pick):
+		return s.seats[i].slush
+	var locked = 0
+	for b in s.bets:
+		if not b.private and same(s,i,b.seat):
+			locked += b.amount
+	var room: int = account(s,i).cash + locked
+	if locked == 0 and loan_available(s,i):
+		room += C.LOAN
+	return maxi(0,room * C.MAX_STAKE_PCT / 100 - locked)
+
+static func stake(s: Dictionary, sides: Array, i: int, pick: int, amount: int) -> bool:
+	if i < 0 or i >= s.seats.size() or not s.market_open or not bet_of(s,i).is_empty():
+		return false
+	if amount == 0:
+		s.bets.append({"seat":i, "pick":-1, "amount":0, "private":false, "loan":false})
+		return true
+	if amount < C.MIN_STAKE or amount > ceiling(s,sides,i,pick):
+		return false
+	var separate = private_pick(s,sides,i,pick)
+	var loan = not separate and loan_available(s,i)
+	if separate:
+		s.seats[i].slush -= amount
+	else:
+		var a = account(s,i)
+		if loan:
+			a.cash += C.LOAN
+			a.debt += debt_due()
+		a.cash -= amount
+	s.bets.append({"seat":i, "pick":pick, "amount":amount, "private":separate, "loan":loan})
+	return true
+
+## Largest-remainder allocation conserves every last chip. Equal remainders go
+## by lower seat number, independent of RPC arrival order.
+static func split(total: int, weights: Dictionary) -> Dictionary:
+	var result = {}
+	var sum = 0
+	for w in weights.values():
+		sum += w
+	if sum == 0:
+		return result
+	var fractions = []
+	var remainder = total
+	for i in weights:
+		var product: int = total * weights[i]
+		result[i] = product / sum
+		remainder -= result[i]
+		fractions.append([product % sum, i])
+	fractions.sort_custom(func(a,b): return a[0]>b[0] or (a[0]==b[0] and a[1]<b[1]))
+	for n in remainder:
+		result[fractions[n][1]] += 1
+	return result
+
+static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee: int = 0) -> Dictionary:
+	if not s.market_open:
+		return {}
+	s.market_open = false
+	var winners = {}
+	var losers = 0
+	var total = 0
+	for bet in s.bets:
+		total += bet.amount
+		if bet.pick == winner:
+			winners[bet.seat] = bet.amount
+		else:
+			losers += bet.amount
+	var voided = winners.is_empty() or losers == 0
+	var fee = 0 if voided or hosts.is_empty() else losers * clampi(pct,0,C.HOUSE_LIMIT) / 100
+	var bonus = split(losers-fee, winners) if not voided else {}
+	var net = {}
+	for b in s.bets:
+		var seat = b.seat
+		var backed = b.pick == winner
+		var profit = bonus.get(seat,0)
+		net[seat] = 0 if voided else (profit if backed else -b.amount)
+		if voided or backed:
+			if b.private:
+				s.seats[seat].slush += b.amount
+			else:
+				account(s,seat).cash += b.amount
+			if profit > 0:
+				credit(s,seat,profit)
+				s.seats[seat].big_win = maxi(s.seats[seat].big_win,profit)
+	# Reverse unused credit only after both partners have received refunds.
+	if voided:
+		for b in s.bets:
+			if b.loan:
+				var a = account(s,b.seat)
+				a.cash -= C.LOAN
+				a.debt -= debt_due()
+	var host_weights = {}
+	for seat in hosts:
+		host_weights[seat] = host_weights.get(seat,0)+1
+	var fees = split(maxi(fee,floor_fee),host_weights)
+	for seat in fees:
+		credit(s,seat,fees[seat])
+		s.seats[seat].fees += fees[seat]
+	s.bets = []
+	return {"total":total,"voided":voided,"fee":fee,"hosts":fees,"net":net}

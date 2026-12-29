@@ -1,0 +1,125 @@
+extends RefCounted
+## Shared by the host, the forecast UI and every automated match.
+## Integer chips only. Percentages below are whole percent.
+const MIN_PLAYERS = 2
+const MAX_PLAYERS = 8
+const MAX_LOCAL = 4
+const MIN_DUO = 4
+const ROUNDS = 12
+const QUICK = 4
+const MIN_ROUNDS = 8
+const MAX_ROUNDS = 15
+const START_CASH = 1500
+const PAIR_CASH = 2250
+const PAYDAY = 220
+const AUDIT = 85
+const BAILOUT = 170
+const SPACES = 32
+const SET_SIZE = 3
+const DIE = 6
+const MAX_LEVEL = 3
+const UPGRADE_COST = [90, 130, 180]
+const LEVEL_RENT = [0, 32, 83, 157]
+const SET_MULTIPLIER = 2
+const SET_CUT = 5
+const HOUSE_BASE = 10
+const HOUSE_LEVEL = 5
+const HOUSE_LIMIT = 30
+const HOST_GUARANTEE = 22
+const CHALLENGE_MULT = 2
+const OPENING_RENT = 65
+const BOUNTY = 85
+const FIRST_PRIZE = 155
+const SECOND_PRIZE = 60
+const MIN_STAKE = 10
+const MAX_STAKE_PCT = 25
+const STAKES = [10, 30, 60, 100, 150, 250, 400, 600]
+const LOAN = 100
+const INTEREST = 20
+const BETRAYAL_BUDGET = 30
+const PROP_COST = 20
+const PROP_PAY = 40
+const PROP_LINE = 11
+const PROP_DICE = 3
+const EVENT_CRASH_PCT = 10
+const EVENT_DIVIDEND = 25
+const EVENT_EXPENSE = 55
+const EVENT_GRANT = 95
+const EVENT_AWARD = 75
+const EVENT_TEAM = 65
+const EVENT_CHARITY = 35
+
+const ROLL_SECONDS = 6.0
+const DECISION_SECONDS = 10.0
+const BET_SECONDS = 10.0
+const SIDE_SECONDS = 7.0
+const MOVE_START = 0.8
+const MOVE_STEP = 0.19
+const NOTICE_SECONDS = 2.45
+const LONG_NOTICE = 3.5
+const BRIEF_SECONDS = 5.0
+const COUNTDOWN = 3.0
+const RESULTS_SECONDS = 6.5
+const BOT_TIME = 0.85
+const BOT_BUY = 0.91
+const BOT_CHALLENGE = 0.60
+const BOT_RIG = 0.53
+const BOT_BET = 0.83
+const BOT_RESERVE = 60
+const GUARANTEE_ROUND = 2
+const TICK = 1.0 / 60.0
+const INPUT_EXPIRY = 0.35
+const NET_HZ = 20
+const NET_PORT = 26142
+const PROTOCOL = 1
+
+const CAST = ["Hampton", "Vix", "Cash", "Pip", "Chomp", "Penny", "Rocco", "Gus"]
+const ROLES = ["Chief of Beef", "Risk & Reward", "Tax Evasion", "Growth Hacker",
+	"Loan Shark", "Cold Storage", "Waste Manager", "Liquid Assets"]
+const INK = ["ff6959", "33dcca", "ffcf47", "af91ff", "78c0ff", "ff84be", "9ce950", "ff993d"]
+# Each quarter of the loop contains one civic stop and one event.
+const DISTRICTS = [
+	["Brass Quay", "eca742", 150, 38, ["Trust Pier", "Union Wharf", "Gold Coast"]],
+	["Silicon Swamp", "38d0af", 175, 44, ["Cloud Nine", "Data Lake", "404 Plaza"]],
+	["Panic Park", "e87592", 205, 50, ["Flash Mall", "Margin Mart", "Debt Plaza"]],
+	["Velvet Row", "af93f5", 225, 56, ["Silk Street", "Fur Court", "VIP Lounge"]],
+	["Oil Slick", "6398ec", 250, 63, ["Gas Works", "Well Street", "Crude Club"]],
+	["Vanity Square", "fe8650", 270, 69, ["Billboard Bay", "Hype House", "Click Farm"]],
+	["Greenwash", "8fc85d", 300, 76, ["Carbon Copy", "Tax Haven", "Eco Spire"]],
+	["Old Money", "f3ca5a", 330, 85, ["Family Trust", "Silver Spoon", "Crown Vault"]]
+]
+const CIVIC = ["Payday", "Audit", "Market Floor", "Bailout"]
+const EVENTS = [
+	"Pump & Dump", "Expense Report", "Golden Hello", "Dividends",
+	"Tax the Rich", "Hostile Merger", "Insider Tip", "Renovation Grant",
+	"Take the Credit", "Pass the Blame"
+]
+const TITLES = ["Hostile Takeover","Gem Rush","Two-Seater"]
+const VERBS = ["Brawl", "Dig", "Drive"]
+const LESSONS = [
+	"Send rivals over the edge. Most knockouts wins.",
+	"Cut through the mine and steal the giant gem first.",
+	"Race the circuit. Blast traffic. Lead at the closing bell."
+]
+const PERKS = [
+	"Golden parachute • one free rescue",
+	"Demo permit • two extra charges",
+	"Hot start • free turbo off the line"
+]
+const DURATION = [39.0, 48.0, 42.0]
+
+static func space(index: int) -> Dictionary:
+	if index % 8 == 0:
+		return {"type": "civic", "name": CIVIC[index / 8]}
+	if index % 4 == 0:
+		return {"type": "event", "name": "Breaking News"}
+	var d = index / 4
+	var slot = index % 4 - 1
+	var group = DISTRICTS[d]
+	return {"type":"lot", "district":d, "name":group[4][slot], "cost":group[2], "rent":group[3]}
+
+static func rounds_valid(n: int) -> bool:
+	return n == QUICK or (n >= MIN_ROUNDS and n <= MAX_ROUNDS)
+
+static func allowed(n: int, duo: bool) -> bool:
+	return n >= MIN_PLAYERS and n <= MAX_PLAYERS and (not duo or (n >= MIN_DUO and n%2 == 0))

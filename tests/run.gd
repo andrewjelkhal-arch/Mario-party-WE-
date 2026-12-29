@@ -1,0 +1,104 @@
+extends SceneTree
+const C = preload("res://core/config.gd")
+const B = preload("res://core/bank.gd")
+var passed = 0
+var failed = 0
+
+func verify(ok: bool, why: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+		printerr("FAIL ",why)
+
+func _initialize() -> void:
+	test_economy()
+	test_markets()
+	if failed == 0:
+		print("PASS ",passed," checks")
+	else:
+		printerr(failed," failures")
+	quit(1 if failed else 0)
+
+func test_economy() -> void:
+	var lots = 0
+	for j in C.SPACES:
+		if C.space(j).type == "lot":
+			lots += 1
+	verify(lots == 24,"24 leasable lots")
+	var s = B.book(4,true)
+	verify(B.account(s,0).cash == C.PAIR_CASH,"starting bankroll")
+	verify(not B.buy(s,0,8),"cannot buy a corner")
+	for i in [1,2,3]:
+		verify(B.buy(s,i%2,i),"joint portfolio")
+		verify(not B.buy(s,2,i),"cannot steal")
+	verify(B.set_owned(s,1),"set includes partner")
+	verify(B.rent(s,1)==C.space(1).rent*2,"set doubles rent")
+	for k in C.MAX_LEVEL:
+		verify(B.upgrade(s,1,1),"can upgrade jointly")
+		verify(not B.upgrade(s,2,1),"rival cannot upgrade")
+	verify(not B.upgrade(s,1,1),"level cap")
+	verify(B.cut(s,1)<=C.HOUSE_LIMIT,"house cap")
+	verify(B.worth(s,1)==C.PAIR_CASH,"capital retained in property")
+	verify(B.transfer(s,1,0,45)==0,"partner transfer no-op")
+	verify(B.transfer(s,2,1,999999)==C.PAIR_CASH,"insufficient cash clipped")
+	verify(B.account(s,3).cash==0,"joint spend")
+	verify(not B.buy(s,3,7),"no overdraft")
+
+func test_markets() -> void:
+	var s = B.book(5,false)
+	var sides = [[0],[1]]
+	B.open_market(s)
+	verify(not B.stake(s,sides,0,1,10),"cannot back an opponent in own game")
+	verify(not B.stake(s,sides,2,1,376),"cap 25%")
+	verify(not B.stake(s,sides,2,0,9),"stake too small")
+	verify(not B.stake(s,sides,2,-1,-1),"invalid input")
+	verify(B.stake(s,sides,2,0,50),"50 in escrow")
+	verify(not B.stake(s,sides,2,0,20),"cannot double place")
+	verify(B.stake(s,sides,3,0,100),"100 in escrow")
+	verify(B.stake(s,sides,1,1,100),"own side")
+	verify(B.worth(s,2)==C.START_CASH,"escrow is an asset")
+	var result = B.settle(s,0,[4],10)
+	verify(result.fee==10 and result.net[2]==30 and result.net[3]==60,"proportional winnings")
+	verify(result.hosts[4]==10,"fee delivered")
+	verify(B.settle(s,0,[4],10).is_empty(),"cannot settle twice")
+	var total = 0
+	for a in s.accounts:
+		total += a.cash
+	verify(total == C.START_CASH*5,"conservation")
+	B.open_market(s)
+	B.stake(s,sides,2,0,300)
+	B.stake(s,sides,3,1,10)
+	verify(B.settle(s,0,[4],30).net[2]==7,"correct bet never loses principal")
+	B.open_market(s)
+	B.stake(s,sides,2,0,100)
+	verify(B.settle(s,1,[4],20).voided,"no winner refund")
+	B.account(s,2).cash = 0
+	B.open_market(s)
+	verify(B.stake(s,sides,2,0,20),"optional loan")
+	verify(B.account(s,2).debt==120,"interest accrual")
+	verify(B.settle(s,0,[4],20).voided,"one-sided refund")
+	verify(B.account(s,2).debt==0 and B.account(s,2).cash==0,"loan reversal")
+	B.open_market(s)
+	B.stake(s,sides,2,0,20)
+	B.stake(s,sides,0,0,20)
+	B.stake(s,sides,1,1,10)
+	B.settle(s,1,[],0)
+	verify(B.account(s,2).cash==80 and B.worth(s,2)==-40,"loan counted in net worth")
+	B.credit(s,2,140)
+	verify(B.account(s,2).debt==0 and B.account(s,2).cash==100,"loan repaid first")
+	var duo = B.book(4,true)
+	B.open_market(duo)
+	sides = [[0],[2]]
+	verify(B.stake(duo,sides,1,1,20),"partner betrayal")
+	verify(B.account(duo,0).cash==C.PAIR_CASH and duo.seats[1].slush==10,"uses own allowance")
+	B.stake(duo,sides,0,0,50)
+	B.settle(duo,1,[],0)
+	verify(duo.seats[1].slush==30,"pocket principal restored")
+	B.open_market(duo)
+	sides = [[0,1],[2,3]]
+	verify(B.stake(duo,sides,0,0,500),"pair stake")
+	verify(not B.stake(duo,sides,1,0,100),"pair cap atomic")
+	for amount in 120:
+		var parts = B.split(amount,{3:10,0:11,1:7})
+		verify(parts[3]+parts[0]+parts[1]==amount,"rounding")
