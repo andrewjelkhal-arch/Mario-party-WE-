@@ -182,10 +182,11 @@ func pause_menu() -> void:
 		list.insert(1,["players","Players"])
 	elif app.can_save():
 		list.insert(5,["bookmark","Save a copy"])
+	if app.can_speed_up(): list.insert(2,["speed","Bot turns    /    "+("2×" if app.prefs.fast_cpu else "1×")])
 	for k in list.size():
 		var row=list[k]
-		var step=68 if list.size()>6 else 79 if list.size()>5 else 89
-		button(row[0],Rect2(546,296+step*k,508,58 if list.size()>6 else 63),row[1],k==0)
+		var step=59 if list.size()>7 else 68 if list.size()>6 else 79 if list.size()>5 else 89
+		button(row[0],Rect2(546,296+step*k,508,51 if list.size()>7 else 58 if list.size()>6 else 63),row[1],k==0)
 
 func confirm() -> void:
 	draw_rect(ALL,Color("021021ce"))

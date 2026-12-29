@@ -202,6 +202,11 @@ func start() -> void:
 	await draw()
 	expect(app.page=="match" and app.room.state.phase=="roll","real match")
 	validate_menu()
+	mouse("speed")
+	await draw()
+	var original=app.room.state.timer
+	app._physics_process(C.TICK)
+	expect(app.prefs.fast_cpu and is_equal_approx(app.room.state.timer,original-C.TICK),"fast bots never accelerate my turn")
 	mouse("cheer")
 	await draw()
 	validate_menu()
@@ -241,6 +246,9 @@ func start() -> void:
 	var remaining=app.room.state.timer
 	app._physics_process(3.7)
 	expect(app.room.state.timer==remaining,"offline pause freezes timer")
+	mouse("speed")
+	expect(not app.prefs.fast_cpu,"can change bot speed from pause")
+	await draw()
 	mouse("controls")
 	await draw()
 	validate_menu()
@@ -282,7 +290,11 @@ func start() -> void:
 	app._physics_process(0.10)
 	expect(app.room.state.phase=="move","auto roll uses the regular choice")
 	app._setting("set_auto_roll")
+	await draw()
+	mouse("speed")
 	await run_match()
+	expect(app.session.book.get("fast_bots",false),"report marks fast bot turns")
+	app._setting("set_fast_cpu")
 	if app.room.state.get("phase")!="finish":
 		await finish()
 		return
@@ -418,6 +430,7 @@ func run_match() -> void:
 	var city=0
 	var returned=false
 	var elapsed=0.0
+	var paced=false
 	while not app.room.state.is_empty() and elapsed<1350.0:
 		var s=app.room.state
 		if s.epoch!=last_epoch:
@@ -484,7 +497,12 @@ func run_match() -> void:
 		if s.phase=="live" and s.arena.t>=5.0 and s.arena.t<5.0+C.TICK and s.practice<0 and s.played==0:
 			tap(KEY_F8)
 			expect(app.reel.marked.size()==1,"bookmark a live moment")
+		var test_speed=not paced and app.prefs.fast_cpu and s.phase=="move" and s.turn not in app.room.seats and s.timer>dt*3
+		var before=s.timer if test_speed else 0.0
 		app._physics_process(dt)
+		if test_speed:
+			paced=true
+			expect(is_equal_approx(s.timer,before-2*dt),"twice as fast on a bot move")
 		frames+=1
 		elapsed+=dt
 		if frames%tick_div==0:
@@ -492,6 +510,7 @@ func run_match() -> void:
 		if failed>12:
 			break
 	expect(elapsed<1350.0,"terminates")
+	expect(paced or not app.prefs.fast_cpu or app.room.state.practice>=0,"observed bot speed in a real local game")
 	print("Session ",plays," • ",roundi(elapsed),"s • ",app.room.state.get("played",0)," games")
 	plays+=1
 

@@ -161,22 +161,26 @@ func board_header(s: Dictionary) -> void:
 	text("BULLION BAY",100,52,145,28,WHITE,BIG)
 	stroke(Vector2(252,37),Vector2(252,74),STROKE,2)
 	text("Tutorial" if s.get("lesson",false) else "Round  %d / %d"%[s.round,s.rounds],269,54,145,22,GOLD,BOLD,M)
-	var start=454
+	var start=453
+	var pace=app.can_speed_up()
+	var gap=40 if pace else 47
 	if s.phase not in ["bet","market"]:
-		var box=Rect2(start,29,71+s.seats.size()*47,51)
+		var box=Rect2(start,29,71+s.seats.size()*gap,51)
 		panel(box,NAVY,15,1,STROKE)
 		text("TURN",start+13,54,52,16,SILVER,BOLD)
 		for j in s.seats.size():
 			var i=s.round_order[j]
-			var pos=Vector2(start+83+j*47,54)
+			var pos=Vector2(start+83+j*gap,54)
 			if j<s.number:
 				draw_circle(pos,13,TOP,true,-1,true)
 				text(str(i+1),pos.x-13,54,26,15,SILVER,BOLD,M)
 			else:
-				avatar(s.seats[i].face,i,pos,21 if j==s.number else 15,j==s.number)
+				avatar(s.seats[i].face,i,pos,(19 if j==s.number else 14) if pace else (21 if j==s.number else 15),j==s.number)
 		var claims=B.pending(s).size()
 		if claims>0:
-			button("claims",Rect2(box.end.x+12,27,154,53),"1 rent claim" if claims==1 else str(claims)+" claims",true,true,19,HOT)
+			button("claims",Rect2(box.end.x+10,27,102 if pace else 154,53),("1 claim" if pace else "1 rent claim") if claims==1 else str(claims)+" claims",true,true,19,HOT)
+	if pace:
+		button("speed",Rect2(966,27,106,53),"Bots 2×" if app.prefs.fast_cpu else "Bots 1×",app.prefs.fast_cpu,true,19,COOL)
 	button("details",Rect2(1284,27,208,53),"Standings",false,true,22)
 	menu_icon()
 

@@ -15,7 +15,7 @@ const PRIMARY={"roll":"roll","buy":"buy","upgrade":"upgrade","rent":"challenge",
 const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
-	"auto_roll":false,"reactions":true}
+	"auto_roll":false,"reactions":true,"fast_cpu":false}
 var thumbs=[preload("res://assets/previews/0.png"),preload("res://assets/previews/1.png"),preload("res://assets/previews/2.png")]
 var room=Room.new()
 var saves=preload("res://core/saves.gd").new()
@@ -534,6 +534,19 @@ func load_local(id: String) -> void:
 	show_menu("pause","resume")
 	toast("Match restored. Check Controls before resuming.")
 
+func can_speed_up() -> bool:
+	var s=room.state
+	return room.mode=="couch" and s.get("practice")==-1 and not s.get("lesson",false) and s.seats.size()>room.seats.size()
+
+func _bot_turn() -> bool:
+	if not prefs.fast_cpu or not can_speed_up():return false
+	var s=room.state
+	if s.actor<0 or s.actor in room.seats:return false
+	# Keep time for headlines, human landlords and bills involving a local seat.
+	if s.phase=="notice":
+		return s.duration<C.LONG_NOTICE and s.notice_key!="card" and s.contract.get("owner",-1) not in room.seats
+	return s.phase in ["roll","move","buy","rent","upgrade","owner"]
+
 func _physics_process(dt: float) -> void:
 	if hub:
 		hub.tick(dt)
@@ -549,7 +562,13 @@ func _physics_process(dt: float) -> void:
 		var s=room.state
 		if s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
 			automatic_sent=room.choose(s.actor,s.epoch,"roll")
+	var extra_tick=room.state.epoch if _bot_turn() else -1
 	room.tick(dt,moves)
+	# Never use spare time on the next person's window. Do not change the
+	# fixed step or RNG consumption of a turn, replay or money transfer.
+	if extra_tick>=0 and room.state.get("epoch")==extra_tick:
+		room.tick(dt,moves)
+		if not resumed and not session.book.is_empty(): session.book.fast_bots=true
 	_poll_room()
 	_sync()
 	if room.mode=="client" and room.connected:
@@ -945,6 +964,10 @@ func activate(id: String) -> void:
 				_focus("round+" if history_round==1 else "round-")
 		"whole","delta":
 			history_single=id=="delta"
+		"speed":
+			if can_speed_up():
+				_setting("set_fast_cpu")
+				toast("Bot board turns run twice as fast. Your timers stay the same." if prefs.fast_cpu else "Bot turns back to normal speed.")
 		"pause":show_menu("pause")
 		"back","cancel","resume":back()
 		"quit","leave":show_menu(id)

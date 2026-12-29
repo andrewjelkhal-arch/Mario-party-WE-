@@ -133,6 +133,13 @@ func _roll() -> void:
 		_log("%s passed Payday  +%d" % [s.seats[s.turn].name,C.PAYDAY])
 	_stage("move",C.MOVE_START+C.MOVE_STEP*s.die,s.turn)
 
+# Keep the opening round and the defining landlord choice at full length.
+# Budget for up to ninety-six moves in a standard table of eight.
+func _landing_time() -> float:
+	if s.seats.size()<C.LARGE_TABLE or s.round<C.FAST_ROLL_FROM_ROUND:
+		return C.DECISION_SECONDS
+	return C.FULL_DECISION_SECONDS if s.seats.size()==C.MAX_PLAYERS else C.LARGE_DECISION_SECONDS
+
 func _land() -> void:
 	var i = s.turn
 	var index = s.seats[i].pos
@@ -148,15 +155,15 @@ func _land() -> void:
 					_news("Credit declined","%s needs %d more to buy %s." % [
 						s.seats[i].name,space.cost-B.account(s,i).cash,space.name],"audit")
 				else:
-					_stage("buy",C.DECISION_SECONDS,i)
+					_stage("buy",_landing_time(),i)
 			elif B.same(s,lot.owner,i):
 				if lot.level<C.MAX_LEVEL and B.account(s,i).cash>=C.UPGRADE_COST[lot.level]:
-					_stage("upgrade",C.DECISION_SECONDS,i)
+					_stage("upgrade",_landing_time(),i)
 				else:
 					_news("Home turf","%s keeps the keys to %s." % [s.seats[i].name,space.name],"deed")
 			else:
 				_contract(lot.owner,index,B.rent(s,index),false)
-				_stage("rent",C.DECISION_SECONDS,i)
+				_stage("rent",_landing_time(),i)
 		"civic":
 			_civic(index)
 		"event":
@@ -525,7 +532,8 @@ func _resolve() -> void:
 		_log("Dead heat in "+C.TITLES[contest.game]+" • stakes returned")
 	else:
 		_log(" & ".join(names)+(" win " if names.size()>1 else " wins ")+C.TITLES[contest.game])
-	_stage("result",C.RESULTS_SECONDS)
+	var short=s.seats.size()>=C.LARGE_TABLE and s.played>C.FULL_RESULTS_COUNT
+	_stage("result",C.REPEAT_RESULTS_SECONDS if short else C.RESULTS_SECONDS)
 
 func _after_game() -> void:
 	if s.practice>=0 or (s.contest.finale and s.round==s.rounds):

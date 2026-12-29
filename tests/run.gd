@@ -321,12 +321,15 @@ func test_permits() -> void:
 
 func test_tempo() -> void:
 	var m=Match.new()
-	for n in [4,7,8]:
+	for n in [4,5,6,7,8]:
 		m.start(n,false,C.ROUNDS,7742)
 		verify(m.s.duration==C.ROLL_SECONDS,"everyone gets a regular first roll")
+		verify(m._landing_time()==C.DECISION_SECONDS,"first landing stays generous")
 		m.s.round=C.FAST_ROLL_FROM_ROUND
 		m._round()
 		verify(m.s.duration==(C.FAST_ROLL_SECONDS if n>=C.LARGE_TABLE else C.ROLL_SECONDS),"fast rolls at large tables")
+		var choice=C.DECISION_SECONDS if n<C.LARGE_TABLE else C.LARGE_DECISION_SECONDS if n<C.MAX_PLAYERS else C.FULL_DECISION_SECONDS
+		verify(m._landing_time()==choice,"cap repeated landing time by table size")
 		m.s.round=C.PERMIT_ROUNDS.front()
 		m._round()
 		verify(B.buy(m.s,m.s.turn,1),"permit fixture")

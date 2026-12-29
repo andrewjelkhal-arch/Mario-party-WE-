@@ -11,6 +11,15 @@ const ROUNDS = 12
 const QUICK = 4
 const MIN_ROUNDS = 8
 const MAX_ROUNDS = 15
+# Rounded planning ranges for the setup screen. Include time to read, but
+# exclude lobby, pauses and replays. Indexed by seats, based on 12 rounds.
+const PLAN_MINUTES = [[0,0],[0,0],[15,30],[18,35],[20,40],[25,45],[25,45],[25,45],[30,45]]
+
+static func planning_time(seats: int,rounds: int) -> String:
+	var bounds=PLAN_MINUTES[clampi(seats,MIN_PLAYERS,MAX_PLAYERS)]
+	var scale=rounds/float(ROUNDS)
+	return "About %d–%d min"%[maxi(5,floori(bounds[0]*scale/5)*5),ceili(bounds[1]*scale/5)*5]
+
 const START_CASH = 1500
 const PAIR_CASH = 2250
 const PAYDAY = 220
@@ -67,7 +76,7 @@ const EVENT_CHARITY = 35
 
 const ROLL_SECONDS = 6.0
 const AUTO_ROLL_SECONDS = 1.0
-const FAST_ROLL_SECONDS = 1.25
+const FAST_ROLL_SECONDS = 1.0
 const FAST_ROLL_FROM_ROUND = 2
 const MIN_MARKET_WINDOW = 1.6
 const BOT_TIME_VARIATION = 0.55
@@ -77,7 +86,11 @@ const SIDE_SECONDS = 7.0
 const MOVE_START = 0.8
 const MOVE_STEP = 0.19
 const NOTICE_SECONDS = 2.45
-const LARGE_TABLE = 7
+const LARGE_TABLE = 6
+const LARGE_DECISION_SECONDS = 8.0
+const FULL_DECISION_SECONDS = 6.0
+const REPEAT_RESULTS_SECONDS = 5.0
+const FULL_RESULTS_COUNT = 2
 const FAST_NOTICE_FROM_ROUND = 3
 const FAST_NOTICE_SECONDS = 1.9
 const REPEAT_BRIEF_SECONDS = 2.85
