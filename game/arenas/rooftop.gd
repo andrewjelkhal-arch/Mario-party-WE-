@@ -43,9 +43,13 @@ static func inside(s: Dictionary,f: Dictionary) -> bool:
 
 static func make(roster: Array, sides: Array, rig: int, seed_value: int) -> Dictionary:
 	var actors = {}
+	# Rotate the assignment independently of the low bits driving gusts,
+	# crane and ring movement. Neighbors still start next to each other.
+	var start=posmod(seed_value>>16,roster.size())
 	for n in roster.size():
 		var i = roster[n]
-		var p = Vector2.LEFT.rotated(TAU*n/roster.size()+float(seed_value%10)*0.05)*5.3
+		var slot=(n+start)%roster.size()
+		var p = Vector2.LEFT.rotated(TAU*slot/roster.size()+float(seed_value%10)*0.05)*5.3
 		actors[i] = {"p":p,"v":Vector2.ZERO,"face":-p.normalized(),"cd":0.0,
 			"guard":0.0,"gcd":0.0,"stun":0.0,"safe":0.0,"out":0.0,
 			"hit_by":-1,"recent":0.0,"damage":0,"shove":0.0,"block":0.0,"hits":0,"kos":0,"falls":0,"score":0,

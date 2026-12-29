@@ -22,6 +22,7 @@ func _initialize() -> void:
 	miners()
 	fighters()
 	rooftop_order()
+	starting_marks()
 	parachute()
 	racers()
 	handoff()
@@ -196,6 +197,24 @@ func rooftop_order() -> void:
 		Roof.step(b,{0:IDLE},C.TICK)
 		if s.actors[1].plan!=b.actors[1].plan:changed=true
 	check(not changed,"no same-tick reaction to a human attack")
+
+func starting_marks() -> void:
+	for count in range(2,C.MAX_PLAYERS+1):
+		var roster=range(count)
+		var sides=roster.map(func(i):return [i])
+		var positions={}
+		for rotation in count:
+			var seed_value=(rotation<<16)+37
+			var ordinary=Roof.make(roster,sides,-1,seed_value)
+			var rigged=Roof.make(roster,sides,1,seed_value)
+			for i in count:
+				var f=ordinary.actors[i]
+				check(f.p==rigged.actors[i].p and f.face==-f.p.normalized(),"no extra advantage from spawn selection")
+				check(is_equal_approx(f.p.length(),5.3),"equal travel to center")
+			var start=ordinary.actors[1].p.rotated(-float(seed_value%10)*0.05)
+			var mark=posmod(roundi((start.angle()-PI)*count/TAU),count)
+			positions[mark]=1
+		check(positions.size()==count,"every starting mark available to a fixed seat")
 
 func same_fight(setup: Dictionary) -> void:
 	var a=Arena.make(setup)
