@@ -90,6 +90,41 @@ func back_to_city():
 	trials.sort()
 	print("RETURN cached ",saved," / ",trials.size()," • median ",snappedf(trials[4],0.01)," ms / max ",snappedf(trials[-1],0.01)," ms")
 
+func visit(label: String,scene: int):
+	var began=Time.get_ticks_usec()
+	var game=prepare(scene,1,false)
+	var built=(Time.get_ticks_usec()-began)/1000.0
+	for j in 2:
+		game.tick(C.TICK,[],{})
+		app._process(C.TICK)
+		await process_frame
+	var first=(Time.get_ticks_usec()-began)/1000.0
+	print("VISIT,%s,%s,%.2f,%.2f"%[label,C.TITLES[scene],built,first])
+	for j in WARMUP:
+		game.tick(C.TICK,[],{})
+		app._process(C.TICK)
+		await process_frame
+
+func first_visits() -> void:
+	# Both arms have the same board models. The control forgets the
+	# prepared mine and car models, so it has to generate them during play.
+	var label="source" if "source" in OS.get_cmdline_user_args() else "prepared"
+	var shapes=preload("res://view/rigid_mesh.gd").cache
+	if not (shapes.has("gallery_9") and shapes.has("cash-truck") and shapes.has("barrel"+C.INK[0])):
+		printerr("Missing prepared models")
+		quit(1)
+		return
+	if label=="source":
+		var info=load(preload("res://view/table_art.gd").FILE)
+		for k in info.get_meta("arenas",[]):shapes.erase(k)
+		if shapes.has("gallery_9") or shapes.has("cash-truck") or not shapes.has("BullionBay"):
+			printerr("Geometry comparison could not isolate the arena meshes.")
+			quit(1)
+			return
+	print("VISIT,method,scene,build_ms,first_two_ms")
+	await visit(label,1)
+	await visit(label,2)
+
 func start():
 	app=Game.instantiate()
 	app.test_mode=true
@@ -106,6 +141,13 @@ func start():
 		app._process(C.TICK)
 		await process_frame
 	print("GPU ",RenderingServer.get_video_adapter_name()," / ",root.size," • v-sync ",DisplayServer.window_get_vsync_mode())
+	if "visits" in OS.get_cmdline_user_args():
+		await first_visits()
+		await app.prepare_exit()
+		app.queue_free()
+		await process_frame
+		quit()
+		return
 	print("PERF,scene,profile,local,build_ms,first_two_ms,median_draws,median_ms,p95_ms,p99_ms,max_ms,fps")
 	await capture("day",-1,2,false)
 	await capture("night",-1,2,true)

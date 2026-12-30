@@ -75,7 +75,7 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		object.setup(item)
 		obstacles.append(object)
 	for car in s.arena.cars:
-		cars.append(_car(car))
+		cars.append(car_model(self,car))
 	for i in 48:
 		var shot=S.group(self)
 		S.ball(shot,Vector3.ZERO,Vector3(0.414,0.314,0.314),"ffef82","neon",12)
@@ -278,8 +278,8 @@ func _road(root: Node3D) -> void:
 		for side in [-1,1]:
 			S.box(r,Vector3(0,0.004,side*0.134),Vector3(0.1,0.024,0.412),"ffce63",0,"lit").rotation.y=-side*0.732
 
-func _car(data: Dictionary) -> Dictionary:
-	var root=S.group(self)
+static func car_model(parent: Node3D,data: Dictionary) -> Dictionary:
+	var root=S.group(parent)
 	var hull=S.group(root,Vector3.UP*0.083)
 	var tint=C.INK[data.crew[0]]
 	var trim=C.INK[data.crew[-1]]

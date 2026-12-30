@@ -27,11 +27,30 @@ func _initialize() -> void:
 		var root_node=Node3D.new()
 		Parts.join(Board.City.cab(root_node,paint),"cab"+paint)
 		root_node.free()
+	var city=Parts.cache.duplicate()
+	# Ten trestle sections and the pick, lane, vault and warning meshes.
+	# They are independent of the competitor, route and number of cameras.
+	var tunnel=preload("res://view/tunnel.gd").new()
+	tunnel.setup(16.0/9.0)
+	tunnel._vault()
+	tunnel.free()
+	var garage=Node3D.new()
+	for i in C.MAX_PLAYERS:
+		for rig in [false,true]:
+			preload("res://view/track.gd").car_model(garage,{"crew":[i],"rig":rig})
+	for van in [false,true]:
+		var obstacle=preload("res://view/roadblock.gd").new()
+		var prop={"cd":0.0,"p":Vector2.ZERO}
+		if van:prop.offset=0.0
+		obstacle.setup(prop)
+		obstacle.free()
+	garage.free()
 	var target=Compiled.FILE
 	var pack=Resource.new()
 	pack.set_meta("format",Compiled.VERSION)
 	pack.set_meta("inputs",Compiled.stamps())
 	pack.set_meta("parts",Parts.cache.duplicate())
+	pack.set_meta("arenas",Parts.cache.keys().filter(func(key):return not city.has(key)))
 	var verify="--compare" in OS.get_cmdline_user_args()
 	if not verify and ResourceSaver.save(pack,target,ResourceSaver.FLAG_COMPRESS)!=OK:
 		printerr("Could not save table geometry.")
