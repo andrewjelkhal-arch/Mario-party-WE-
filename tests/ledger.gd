@@ -31,7 +31,7 @@ func check(ok: bool,why: String) -> void:
 
 func apply_line(s: Dictionary,books: PackedInt32Array,line: PackedInt32Array) -> void:
 	kinds[line[F.KIND]]=true
-	if line[F.KIND] not in [K.AUCTION,K.FORECAST,K.DUEL,K.FINALE]:
+	if line[F.KIND] not in [K.AUCTION,K.FORECAST,K.ROLL_OFF,K.DUEL,K.FINALE]:
 		var view=Inspection.new()
 		view._routes(s,line,0.0)
 		for j in s.accounts.size():
@@ -122,8 +122,12 @@ func forecasts() -> void:
 	var m=Model.new()
 	m.start(4,true,4,104)
 	var s=m.s
+	m._civic(16)
+	check(s.market.has("rival"),"first visit compares two pairs")
+	m._market_result()
 	s.accounts[0].debt=C.PROP_COST
 	m._civic(16)
+	check(not s.market.has("rival"),"second visit uses the classic forecast")
 	var before=B.worth(s,0)
 	for i in 4:
 		check(m.decide(i,s.epoch,"prop",i%2),"opposing predictions")
@@ -138,7 +142,7 @@ func forecasts() -> void:
 	m._civic(16)
 	for i in 4:m.decide(i,s.epoch,"prop",0 if i<2 else -1)
 	m._market_result()
-	var change=(C.PROP_PAY if not s.market.high else 0)-C.PROP_COST
+	var change=0 if m.DiceMarket.outcome(s.market.dice)==m.DiceMarket.TIE else (C.PROP_PAY if not s.market.high else 0)-C.PROP_COST
 	for locals in [[0],[1],[0,1],[0,1,2,3]]:
 		check(Bulletin.local_market(s,locals).value==change*2,"include both partners exactly once")
 	check(Bulletin.local_market(s,[2,3]).is_empty(),"no local tickets")

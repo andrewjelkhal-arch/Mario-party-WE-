@@ -201,6 +201,18 @@ func bids() -> void:
 			button(code+str(k),90)
 		tap(button(code+"5",90))
 		check(s.market.picks.get(0,-2)==-1,"skip forecast")
+		setup(pointer+"rolloff")
+		await frame()
+		s=app.room.state
+		balance=B.account(s,0).cash
+		for k in [1,0,1]:
+			tap(button("predict"+str(k),90))
+			check(orders.picks[0]==k and not s.market.picks.has(0),"back a rival without spending")
+		tap(button(code+"4",90))
+		check(s.market.picks[0]==1 and B.account(s,0).cash==balance-C.PROP_COST,"lock exactly once")
+		await frame()
+		for card in app.ui.cards:
+			check(not card.id.begins_with("predict"),"no change to a locked ticket")
 		setup(pointer+"bet")
 		await frame()
 		s=app.room.state

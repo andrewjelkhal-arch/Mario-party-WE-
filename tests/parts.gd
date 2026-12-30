@@ -87,8 +87,11 @@ func headlines() -> void:
 	prop.free()
 
 func dice_faces() -> void:
+	for n in [C.PROP_DICE,C.PAIR_DICE*2]:_tray(n)
+
+func _tray(n: int) -> void:
 	var tray=Board.Forecast.new()
-	for k in C.PROP_DICE:
+	for k in n:
 		var die=Board.Dice.new()
 		tray.add_child(die)
 		tray.dice.append(die)
@@ -96,7 +99,8 @@ func dice_faces() -> void:
 		check(die.body.get_child_count()==1,"one rigid die")
 	var first=tray.dice.front().body.get_child(0).mesh
 	for number in range(1,C.DIE+1):
-		var answers=[number,1+number%C.DIE,1+(number+1)%C.DIE]
+		var answers=[]
+		for k in n:answers.append(1+(number+k-1)%C.DIE)
 		tray.update_roll(answers,0.13,false)
 		check(not tray.stopped,"turn before results")
 		tray.update_roll(answers,0.11,true)

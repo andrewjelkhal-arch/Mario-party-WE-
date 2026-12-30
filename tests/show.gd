@@ -452,6 +452,7 @@ func setup(mode: String):
 					m._land()
 				else:
 					m._land()
+					s.market.erase("rival")
 					for j in count:m.decide(j,s.epoch,"prop",j%2 if mode in ["split_forecast","still_market","first_toss","book_market"] else 1 if mode=="missed_forecast" else -1)
 					if s.phase=="market":m._market_result()
 				s.timer-=0.28 if mode in ["first_toss","still_market"] else 0.85
@@ -459,7 +460,20 @@ func setup(mode: String):
 			"move":
 				m._roll()
 				s.timer-=C.MOVE_START*0.82
-			"market":m._civic(16)
+			"market":
+				m._civic(16)
+				s.market.erase("rival")
+			"rolloff","rollwin","rolltie","rollrival","rolltoss","rollbook","rollpass","rollmax","rollledger":
+				s.turn=0
+				s.seats[0].pos=16
+				m._land()
+				for i in count:
+					if mode in ["rolloff","rollmax"] and i<locals:continue
+					m.decide(i,s.epoch,"prop",-1 if mode=="rollpass" else 0 if mode=="rollmax" else i%2)
+				if mode not in ["rolloff","rollmax"]:
+					s.market.dice=[4,6,5,4] if mode=="rollwin" else [1,6,2,5] if mode in ["rolltie","rollledger"] else [3,5,6,6]
+					m._close_forecast()
+					s.timer-=0.24 if mode=="rolltoss" else 1.02
 			"housewin","debt_offer","funded","book","cutfloor","betrayal":
 				if mode=="book":
 					m._finale(0)
@@ -680,6 +694,10 @@ func setup(mode: String):
 		app.room.mode="client"
 		app.room.rtt=230
 		app._respond({"permit":"build","block":"pass","buy":"buy","owner":"rig","upgrade":"upgrade","rent":"challenge","start":"roll"}[mode])
+	if mode=="rollbook":app.inspection.pinned=16
+	if mode=="rollledger":
+		app.show_menu("details")
+		app.activate("ledger")
 	if mode=="react" or tray:
 		app.activate("cheer")
 	elif mode=="cheers":
