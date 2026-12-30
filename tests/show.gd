@@ -474,6 +474,13 @@ func setup(mode: String):
 					if i>=locals or mode=="hammer": m.decide(i,s.epoch,"bid",0,140+i*10)
 				if mode=="hammer":m._hammer()
 				s.timer-=1
+			"refunds","refund_bill":
+				m._finale(0)
+				for i in count:
+					m.decide(i,s.epoch,"bet",B.side_of(s.contest.sides,i),10 if i==0 else 100)
+				m._brief()
+				for i in count:s.arena.actors[i].score=(count-i)*10
+				m._resolve()
 			"claims","closing_bets","bill","rent_items":
 				for i in range(1,count):
 					if B.same(s,0,i): continue
@@ -499,17 +506,18 @@ func setup(mode: String):
 				m._resolve()
 				s.timer-=1.1
 			"notice":m._civic(8)
-	if mode in ["calls","call_result","mixed","both_call","progress_call","cheer_call"]:
-		var left=count-2 if mode in ["calls","call_result"] else 0
+	if mode in ["calls","fast_call","fast_run","call_result","mixed","both_call","progress_call","cheer_call"]:
+		var left=count-2 if mode in ["calls","call_result","fast_call","fast_run"] else 0
 		var right=1 if mode=="both_call" else count-1
 		m._prepare(game_id,[[left],[right]],false,right,-1,[],0,1)
 		m._stage("live",s.arena.duration)
-		for k in (840 if mode=="call_result" else 614 if mode=="progress_call" else 244):
+		for k in (840 if mode=="call_result" else 614 if mode in ["progress_call","fast_run"] else 244):
 			m.tick(C.TICK,[],{})
 			if k==201:
 				for j in locals:
 					if mode=="call_result" or j==1: m.decide(j,s.epoch,"call",j%2,0)
 		app.goto("match")
+		if mode in ["fast_call","fast_run"]:app.activate("watch_speed")
 		if mode=="cheer_call":
 			for k in 3:app.room.table.bubbles[k]={"code":k,"start":app.room.ticks-k}
 		return
@@ -664,7 +672,7 @@ func setup(mode: String):
 		app.ui.focus="sheet4"
 	if mode=="betrayal":app.orders.select(s,1,0)
 	if consent:app.orders.act(app.room,0,4)
-	if mode in ["bill","rent_items"]:app.activate("receipts")
+	if mode in ["bill","rent_items","refund_bill"]:app.activate("receipts")
 	if mode=="rent_items":app.activate("bill_items")
 	if mode=="claims":app.activate("claims")
 	if mode in ["pause","details","leave"]:

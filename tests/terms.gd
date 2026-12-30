@@ -434,7 +434,7 @@ func house_display() -> void:
 						var expected=0
 						if not c.hosts.is_empty() and backed and total>backed:
 							expected=floori(float(total-backed)*c.cut/100)
-						var projected=B.house_projection(c,total,backed)
+						var projected=B.house_now(s,winner)
 						var result=B.settle(s,winner,c.hosts,c.cut,B.guarantee(c))
 						check(result.fee==expected,"losing stakes only")
 						if c.proxy>=0:expected=maxi(C.HOST_GUARANTEE,expected)

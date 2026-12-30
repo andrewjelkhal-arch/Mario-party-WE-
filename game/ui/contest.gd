@@ -866,7 +866,9 @@ func _ledger(s: Dictionary) -> Array:
 						label="After interest"
 					elif row[B.Entry.PERSONAL]:
 						label="Personal stake" if net<0 else "Personal win"
-				if i in shown or (net==0 and label!="After interest"):
+					var back=B.returned(s.receipts.front(),i)
+					if back>0:label+="  •  "+amount(back)+" back"
+				if i in shown or (net==0 and label=="Bet"):
 					continue
 				shown.append(i)
 				rows.append([s.seats[i].name+"   /   "+label,plus(net),COOL if net>0 else HOT if net<0 else SILVER])
@@ -916,6 +918,9 @@ func result(s: Dictionary) -> void:
 	var y=271
 	lift(Rect2(865,y,666,515))
 	var title="Betting pool    "+amount(r.pool.total)
+	if not s.get("receipts",[]).is_empty():
+		var back=B.returned(s.receipts.front())
+		if back>0:title="Staked "+amount(r.pool.total)+"    /    "+amount(back)+" returned"
 	if r.pool.total==0: title="No bets placed"
 	elif r.tie: title="Dead heat    /    Stakes returned"
 	text(title,898,y+48,577,30,WHITE,BOLD)

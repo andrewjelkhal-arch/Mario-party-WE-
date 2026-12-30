@@ -142,7 +142,7 @@ const NET_HZ = 20
 const CLOCK_TICKS = 15 # 4 Hz for board and decision clocks
 const MAX_CLOCK_ALLOWANCE = 0.75 # avoid a stale latency sample erasing a whole choice
 const NET_PORT = 26142
-const PROTOCOL = 17
+const PROTOCOL = 18
 
 const WATCH_SPEED = 4
 const CALL_TIMES = [2.0, 16.0]

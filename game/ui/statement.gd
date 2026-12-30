@@ -155,6 +155,8 @@ func receipts(s: Dictionary) -> void:
 	var summary="Pool    "+amount(r.total)+"      /      Cut    "+amount(r.fee)
 	if r.total==0:summary="No bets placed"
 	elif r.voided:summary="Pool    "+amount(r.total)+"     /     All bets refunded"
+	var excess=B.returned(r)
+	if excess>0:summary+="     /     "+amount(excess)+" in unmatched chips returned"
 	if r.proxy>=0 and r.fee<C.HOST_GUARANTEE:summary+="     /     City paid "+amount(C.HOST_GUARANTEE-r.fee)+" toward the house minimum"
 	text(summary,70,217,1432,22,SILVER,BODY)
 	var claims=r.get("claims",PackedInt32Array())
@@ -192,7 +194,9 @@ func receipts(s: Dictionary) -> void:
 	if s.duo: note="Add teammates’ totals for the shared wallet."
 	if personal:note+="   * Personal losses stay out of the shared total."
 	text(note,67,808,1110,21,WHITE,BODY)
-	text("Bets show profit or loss after the cut. Rent combines every claim in this contest.",67,851,1110,21,SILVER,BODY)
+	var detail="Bets show profit or loss after the cut. Rent combines every claim in this contest."
+	if excess>0:detail="Stake shows your original ticket. Bet shows the profit or loss after refunds and the cut."
+	text(detail,67,851,1110,21,SILVER,BODY)
 
 const STATEMENT_ROWS=7
 

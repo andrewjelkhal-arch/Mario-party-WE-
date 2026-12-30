@@ -122,7 +122,7 @@ func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: 
 		elif quote.interest:
 			label=("Net if won " if quote.after_interest<=0 else "Win after interest ")+plus(quote.after_interest)
 			if quote.after_interest<0:shade=HOT
-		label+="     /     Risk "+amount(quote.risk)
+		label+=("     /     Max loss " if s.contest.get("matched",false) else "     /     Risk ")+amount(quote.risk)
 	text(label,x+11,y,w-22,27 if app.room.seats.size()==1 else 19,shade,BOLD,M)
 
 func _bid(s: Dictionary,i: int,x: float,w: float) -> void:

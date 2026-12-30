@@ -451,26 +451,44 @@ static func pool_fee(total: int, backed: int, hosts: Array, pct: int) -> int:
 static func guarantee(c: Dictionary) -> int:
 	return C.HOST_GUARANTEE if c.get("proxy",-1)>=0 else 0
 
-# A total for all deeds, based solely on confirmed tickets. This is
-# separate from an individual's editable order or their gross winnings.
-static func house_projection(c: Dictionary,total: int,backed: int) -> int:
-	if c.hosts.is_empty():return 0
-	return maxi(guarantee(c),pool_fee(total,backed,c.hosts,c.cut))
-
-static func pool(tickets: Array, winner: int, hosts: Array, pct: int) -> Dictionary:
-	var winners = {}
-	var losers = 0
-	var total = 0
+# When everyone must back their own side, pay only matching stakes.
+# Cap each opposing SIDE once. Two tickets sharing a side can never
+# collect twice the cap. Split its excess by the original stake weights.
+static func excess(tickets: Array,winner: int,backed: int) -> Dictionary:
+	var opponents={}
 	for bet in tickets:
-		total += bet.amount
-		if bet.pick == winner and bet.amount>0:
-			winners[bet.seat] = bet.amount
-		else:
-			losers += bet.amount
-	var voided = winners.is_empty() or losers == 0
-	var fee=pool_fee(total,total-losers,hosts,pct)
-	var bonus = split(losers-fee, winners) if not voided else {}
-	return {"total":total,"fee":fee,"voided":voided,"bonus":bonus}
+		if bet.pick==winner or bet.amount<=0:continue
+		if not opponents.has(bet.pick):opponents[bet.pick]={}
+		opponents[bet.pick][bet.seat]=bet.amount
+	var refunds={}
+	for stake in opponents.values():
+		var total=0
+		for value in stake.values():total+=value
+		if total>backed:refunds.merge(split(total-backed,stake))
+	return refunds
+
+static func pool(tickets: Array,winner: int,hosts: Array,pct: int,matched: bool=false) -> Dictionary:
+	var winners={}
+	var backed=0
+	var total=0
+	for bet in tickets:
+		total+=bet.amount
+		if bet.pick==winner and bet.amount>0:
+			winners[bet.seat]=bet.amount
+			backed+=bet.amount
+	var voided=backed==0 or backed==total
+	var refunds=excess(tickets,winner,backed) if matched and not voided else {}
+	var covered=total
+	for value in refunds.values():covered-=value
+	var fee=pool_fee(covered,backed,hosts,pct)
+	var bonus=split(covered-backed-fee,winners) if not voided else {}
+	return {"total":total,"fee":fee,"voided":voided,"bonus":bonus,"refunds":refunds}
+
+static func house_now(s: Dictionary,winner: int) -> int:
+	var c=s.contest
+	if c.hosts.is_empty():return 0
+	var estimate=pool(s.bets,winner,c.hosts,c.cut,c.get("matched",false))
+	return maxi(estimate.fee,guarantee(c))
 
 ## Preview exactly what this pick would pay if no more players locked in.
 ## Uses the same largest-remainder split as settlement and never moves chips.
@@ -485,7 +503,7 @@ static func quote(s: Dictionary, i: int, pick: int, value: int) -> Dictionary:
 		tickets.append({"seat":i,"amount":value,"pick":pick})
 	elif actual.amount!=value or actual.pick!=pick:
 		return {}
-	var estimate=pool(tickets,pick,s.contest.hosts,s.contest.cut)
+	var estimate=pool(tickets,pick,s.contest.hosts,s.contest.cut,s.contest.get("matched",false))
 	var loan=borrowing(s,s.contest.sides,i,pick) if actual.is_empty() else actual.loan
 	var interest=debt_due()-C.LOAN if loan and not estimate.voided else 0
 	var profit=estimate.bonus.get(i,0)
@@ -496,7 +514,7 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 	if not s.market_open:
 		return {}
 	s.market_open = false
-	var payments=pool(s.bets,winner,hosts,pct)
+	var payments=pool(s.bets,winner,hosts,pct,s.get("contest",{}).get("matched",false))
 	var total=payments.total
 	var voided=payments.voided
 	var fee=payments.fee
@@ -506,7 +524,11 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 		var seat = b.seat
 		var backed = b.pick == winner
 		var profit = bonus.get(seat,0)
-		net[seat] = 0 if voided else (profit if backed else -b.amount)
+		var refund=payments.refunds.get(seat,0)
+		net[seat] = 0 if voided else (profit if backed else refund-b.amount)
+		if refund>0:
+			if b.private:s.seats[seat].slush+=refund
+			else:account(s,seat).cash+=refund
 		if not voided:
 			# A betrayal stake risks a personal allowance, never the shared
 			# wallet. A winning bonus, like other income, reaches the wallet.
@@ -546,6 +568,18 @@ static func settle(s: Dictionary, winner: int, hosts: Array, pct: int, floor_fee
 const Bills=preload("res://core/receipts.gd")
 const Entry=Bills.Entry
 const RECEIPT_LIMIT=Bills.RECENT
+
+# Only count excess returned to losing bettors. Winning stakes and
+# whole-pool voids have their own labels. Works on compact old bills too.
+static func returned(slip: Dictionary,seat: int=-1) -> int:
+	if slip.is_empty() or slip.voided:return 0
+	var amount=0
+	for i in slip.rows.size():
+		if seat>=0 and i!=seat:continue
+		var row=slip.rows[i]
+		if row[Entry.PICK] not in slip.winners:
+			amount+=row[Entry.STAKE]+row[Entry.BET]
+	return amount
 
 static func record_receipt(s: Dictionary) -> void:
 	var c=s.contest

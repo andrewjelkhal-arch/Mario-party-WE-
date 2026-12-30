@@ -705,7 +705,7 @@ func wagering(s: Dictionary) -> void:
 			text("?",-30,-2,60,50,BLACK,BIG,M)
 			draw_set_transform(Vector2.ZERO)
 	else:
-		text("LOCKED POOL",967,73,340,19,COOL,BOLD)
+		text("TOTAL STAKED" if s.contest.get("matched",false) else "LOCKED POOL",967,73,340,19,COOL,BOLD)
 		if not s.contest.hosts.is_empty():
 			text("House by winner",1013,236,261,24,GOLD,BOLD)
 		coin(Vector2(994,132),25)
@@ -744,7 +744,7 @@ func wagering(s: Dictionary) -> void:
 			var picked=pickable and orders.picks[local[0]]==k
 			lift(box,TOP if hot or picked else NAVY,14,WHITE if hot or picked else accent)
 			if not c.finale:
-				_duel_card(s,k,box,on,picked,total)
+				_duel_card(s,k,box,on,picked)
 				continue
 			var center=x+width*0.5
 			var hosted=not c.hosts.is_empty()
@@ -756,7 +756,7 @@ func wagering(s: Dictionary) -> void:
 			text(name_text,x+8,350 if hosted else 372,width-16,26,WHITE,BOLD,M)
 			text(amount(on)+"  in",x+12,379 if hosted else 405,width-24,24,accent,BOLD,M)
 			if hosted:
-				var cash=B.house_projection(c,total,on)
+				var cash=B.house_now(s,k)
 				text("House +"+amount(cash) if cash>0 else "No cut",x+7,409,width-14,23,GOLD if cash>0 else SILVER,BOLD,M)
 			if num==2:
 				var fans=[]
@@ -787,9 +787,11 @@ func wagering(s: Dictionary) -> void:
 			for i in c.hosts:
 				if s.seats[i].name not in names:
 					names.append(s.seats[i].name)
-			note="House   /   "+", ".join(names)+"    •    "+str(c.cut)+"% of losing stakes"
+			note="House   /   "+", ".join(names)+"    •    "+str(c.cut)+"% of losses"
 		if c.proxy>=0:note+="   •   "+amount(C.HOST_GUARANTEE)+" minimum"
 		if c.finale:
+			if c.hosts.is_empty() and c.get("matched",false):
+				note="Back your side or pass. Unmatched chips come back."
 			note=C.DISTRICTS[c.district][0]+"    •    "+note
 		if not c.finale and s.contract.has("amount"):
 			text(note,69,472,957,24,GOLD,BOLD)
@@ -830,13 +832,17 @@ func wagering(s: Dictionary) -> void:
 	if n==1 and not side and B.temp_watches(s,local[0]) and not orders.chosen(s,local[0]):
 		var controls="Left / right   Pick     •     Up / down   Stake     •     " if app.pointer_mode()==Surface.KEYS else ""
 		help=controls+"Your temp plays. Back either side or pass. Your rent and cut settle separately."
+	if not side and s.contest.get("matched",false):
+		var keys="Up / down   Stake    •    " if app.pointer_mode()==Surface.KEYS else ""
+		help=keys+"Each rival risks up to the winning side’s stake. Extra chips come back."
 	if n==1 and orders.credit(s,local[0]):
 		help="Future earnings repay the loan. Pass to skip borrowing."
+		if not side and s.contest.get("matched",false):help+=" Unmatched chips come back."
 	if s.duo and local.any(func(i):return app.room.lobby.players[i^1].group==0):
 		help+="    •    Your bot leaves you the shared budget."
 	text(help,68,852,1465,26 if n==1 else 21,SILVER,BODY,M)
 
-func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool,total: int) -> void:
+func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
 	var c=s.contest
 	var i=c.sides[k][0]
 	var accent=pc(i)
@@ -859,7 +865,7 @@ func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool,total: int)
 		text(amount(on)+"  in",label,402,242,24,accent,BOLD,M)
 	else:
 		text(amount(on)+" in",label,402,102,21,accent,BOLD,R)
-		text("House +"+amount(B.house_projection(c,total,on)),label+115,402,132,21,GOLD,BOLD)
+		text("House +"+amount(B.house_now(s,k)),label+115,402,132,21,GOLD,BOLD)
 	var fans=[]
 	for ticket in s.bets:
 		if ticket.amount>0 and ticket.pick==k:fans.append(ticket.seat)

@@ -331,6 +331,8 @@ static func _contest(s: Dictionary) -> bool:
 	if not _index(c.get("game"),C.TITLES.size()) or not _ints(c,["rig","proxy","skill","district","seed","cut"]):return false
 	for flag in ["twist","special","finale"]:
 		if not c.get(flag) is bool:return false
+	# Prior saves retain the terms that were offered when the market opened.
+	if c.has("matched") and (not c.matched is bool or c.matched!=(c.finale or n==2)):return false
 	var roster=_members(c.get("sides"),n)
 	if roster.is_empty() or roster!=c.get("roster") or not c.get("hosts") is Array:return false
 	if c.finale and roster.size()!=n or not c.finale and roster.size()!=2:return false
@@ -414,11 +416,11 @@ static func _settled(s: Dictionary) -> bool:
 	# Compare the closed ticket book to the same integer arithmetic used
 	# to pay it. Loans have since been repaid or reversed, so we never
 	# compare old tickets against the new wallet's available balance.
-	var expected=B.pool(pool.tickets,-1 if r.tie else r.winner,c.hosts,c.cut)
+	var expected=B.pool(pool.tickets,-1 if r.tie else r.winner,c.hosts,c.cut,c.get("matched",false))
 	if pool.total!=expected.total or pool.fee!=expected.fee or pool.voided!=expected.voided:return false
 	if pool.net.size()!=pool.tickets.size():return false
 	for ticket in pool.tickets:
-		var gain=expected.bonus.get(ticket.seat,0) if ticket.pick==r.winner else -ticket.amount
+		var gain=expected.bonus.get(ticket.seat,0) if ticket.pick==r.winner else expected.refunds.get(ticket.seat,0)-ticket.amount
 		if pool.net.get(ticket.seat)!=(0 if pool.voided else gain):return false
 	var weights={}
 	for host in c.hosts:weights[host]=weights.get(host,0)+1

@@ -628,7 +628,8 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	var special=course>=2
 	if finale: venues[game]=venues.get(game,0)+1
 	s.contest = {"game":game,"skill":s.skill,"twist":twist,"special":special,"sides":sides,"roster":roster,"finale":finale,"rig":rig,
-		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi()}
+		"proxy":proxy,"hosts":hosts,"cut":pct,"district":district,"seed":rng.randi(),
+		"matched":finale or s.seats.size()==2}
 	s.settlement = {}
 	s.arena = {}
 	if s.practice>=0:
