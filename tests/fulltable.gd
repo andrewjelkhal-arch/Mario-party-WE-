@@ -33,6 +33,7 @@ var season=12
 var trials=[0,0,0]
 var finale_courses=[[],[],[]]
 var duel_courses=[[],[],[]]
+var previous_course=[-1,-1,-1]
 var objectives=[0,0,0]
 var previous_game=-1
 
@@ -184,7 +185,11 @@ func compare(s: Dictionary):
 		var course=int(s.contest.twist)+2*int(s.contest.special)
 		var track=finale_courses[game] if s.contest.finale else duel_courses[game]
 		check(game!=previous_game,"no immediate sport repeat")
-		check(course==track.size()%4,"advance courses independently by contest and game")
+		check(course!=previous_course[game],"different course on return to this sport")
+		previous_course[game]=course
+		if s.contest.finale and track.size()<4:
+			check(course not in track,"no all-player repeats")
+			if track.size()==1:check(course/2!=track[0]/2,"new objective by second finale")
 		track.append(course)
 		previous_game=game
 		if s.contest.special:objectives[game]+=1
@@ -237,7 +242,9 @@ func play():
 	# Specials in the report include duels. Only the three finale counts
 	# are fixed in advance. Check actual course order as well as totals.
 	for game in 3:
-		check(finale_courses[game].slice(0,4)==[0,1,2,3],"each finale objective alone and with hazards")
+		var set_played=finale_courses[game].slice(0,4)
+		set_played.sort()
+		check(set_played==[0,1,2,3],"each finale objective alone and with hazards")
 	check(owner.download_book.specials==objectives,"report includes alternate objectives in both formats")
 	print("Observed courses / finales ",finale_courses," / duels ",duel_courses," / special totals ",objectives)
 	for g in guests.slice(1):check(g.download_book.is_empty(),"guest privacy")

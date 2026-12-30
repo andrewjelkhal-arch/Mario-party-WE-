@@ -81,6 +81,9 @@ case "${1:-all}" in
         check_godot --script ../tests/snapshots.gd --quit-after 120
         cat "$out"
         grep -q '^PASS snapshots' "$out"
+        check_godot --script ../tests/course_order.gd
+        cat "$out"
+        grep -q '^PASS course order' "$out"
         check_godot --script ../tests/rotation.gd
         cat "$out"
         grep -q '^PASS rotation' "$out"

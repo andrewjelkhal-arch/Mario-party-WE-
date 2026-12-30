@@ -7,6 +7,7 @@ const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
 const Auction=preload("res://core/auction.gd")
 const Ledger=preload("res://core/ledger.gd")
+const Rotation=preload("res://core/rotation.gd")
 var seated=[]
 # A local preference. Never part of the guest protocol or a live simulation.
 var extra_time=false
@@ -546,9 +547,9 @@ func _challenge() -> void:
 				s.contract.representative=chosen
 				s.contract.owner=chosen
 		s.contract.game = _choose_game(false)
-		# Track duel courses separately so bystanders still get all four
-		# finales. Lock the terms before the landlord takes the decision.
-		s.contract.course=(duel_counts.get(s.contract.game,1)-1)%4
+		# Lock the objective and owner perk before either is shown.
+		var visits=duel_counts.get(s.contract.game,1)-1
+		s.contract.course=Rotation.course(s,s.contract.game,false,visits)
 		_stage("owner",C.DECISION_SECONDS,s.contract.owner)
 
 func _duel(rigged: bool) -> void:
@@ -588,7 +589,7 @@ func _pair_cars(roster: Array, avoid_previous: bool) -> Array:
 			return crews
 	return []
 
-func _groups(game: int) -> Array:
+func _groups(game: int,course_id: int=-1) -> Array:
 	var roster=range(s.seats.size())
 	var sides=[]
 	if s.duo:
@@ -596,8 +597,7 @@ func _groups(game: int) -> Array:
 			sides.append([i,i+1])
 		return sides
 	if game==2 and s.practice<0 and roster.size()>=C.MIN_DUO and roster.size()%2==0:
-		var index=venues.get(game,0)%C.SHARED_RACES.size()
-		if C.SHARED_RACES[index]:
+		if Rotation.share_cars(s,venues.get(game,0),course_id):
 			var draw=roster.duplicate()
 			_shuffle(draw)
 			sides=_pair_cars(draw,true)
@@ -615,15 +615,16 @@ func _groups(game: int) -> Array:
 func _finale(practice_game: int = -1) -> void:
 	var game = _choose_game(true) if practice_game<0 else practice_game
 	var venue = _venue()
-	var sides=_groups(game)
-	_prepare(game,sides,true,-1,-1,venue.owners,venue.cut,venue.district)
+	var course=Rotation.course(s,game,true,venues.get(game,0))
+	var sides=_groups(game,course)
+	_prepare(game,sides,true,-1,-1,venue.owners,venue.cut,venue.district,course)
 
-func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Array,pct: int,district: int) -> void:
+func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Array,pct: int,district: int,selected: int=-1) -> void:
 	var roster = []
 	for side in sides:
 		roster.append_array(side)
 	s.desk={}
-	var course=venues.get(game,0)%4 if finale else s.contract.get("course",0)
+	var course=selected if selected>=0 else venues.get(game,0)%4 if finale else s.contract.get("course",0)
 	var twist=course%2==1
 	var special=course>=2
 	if finale: venues[game]=venues.get(game,0)+1
