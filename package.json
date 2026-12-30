@@ -1,7 +1,7 @@
 {
   "name": "capitalist-party",
   "private": true,
-  "version": "0.4.9",
+  "version": "0.5.0",
   "description": "Development commands for the native Godot project. No JS dependencies.",
   "scripts": {
     "import": "./tools/verify.sh import",
