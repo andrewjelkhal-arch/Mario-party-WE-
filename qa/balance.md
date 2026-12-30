@@ -26,7 +26,7 @@ Each trial uses two bots. Selfish play, input latency and learning curves need o
 
 ## Twelve duel courses
 
-Repeat rent duels now draw their own sequence of the four courses in each game. The order is standard rules, new hazard, new scoring, then both. The all-player rotation is independent.
+[Course rotation](rotation.md) looks at both duels and finales to avoid replaying a layout. Each group of four finales in the same sport covers its full set.
 
 The [36,000-course trial](duel-courses.csv) uses the same 1,500 randomly drawn seat pairs and worlds in each row, once with the owner on even terms and once with the advertised perk. The seed is 71300941. The percentages use all 1,500 outcomes. The last column is the count of ties without and with a perk.
 
