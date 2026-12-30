@@ -308,6 +308,16 @@ func start() -> void:
 		mouse("set_extra_time")
 		await draw()
 		expect(app.ui.decision_style()==setting,"cycle local decision windows")
+		for seats in range(C.MIN_PLAYERS,C.MAX_PLAYERS+1):
+			for n in C.ROUND_OPTIONS:
+				var estimate=C.planning_time(seats,n)
+				var bounds=C.PLAN_MINUTES[n][seats-C.MIN_PLAYERS]
+				expect(estimate=="About %d–%d min"%bounds,"match planning range")
+				expect(app.ui.match_time(seats,n,false)==estimate,"online clocks ignore local preferences")
+				var local=app.ui.match_time(seats,n,true)
+				expect((local==estimate)==(setting=="Standard"),"custom decision clocks suppress standard estimate")
+				var note=app.ui.length_tip(seats,n,true)
+				expect(not note.is_empty() and (setting!="No limit" or not note.contains("Fast rolls")),"valid planning hint")
 	mouse("locals+")
 	await draw()
 	expect(app.locals==2 and app.devices==[-2,-1],"shared keyboard")

@@ -199,6 +199,10 @@ func setup(mode: String):
 		app.guest_only=true
 		app.open_invitation("ABCD1234")
 		return
+	if mode.begins_with("plan"):
+		app.rounds=int(mode.trim_prefix("plan"))
+		app.goto("setup")
+		return
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)
 		return
@@ -212,6 +216,10 @@ func setup(mode: String):
 	if mode.begins_with("star") and mode.length()==5 and mode[4] in "01234567":
 		app.room._face(0,int(mode[4]))
 		app._sync()
+		return
+	if mode.begins_with("length"):
+		app.activate("rules")
+		app.activate("rule_rounds"+mode.trim_prefix("length"))
 		return
 	if mode=="rules" or mode=="multirules":
 		app.activate("rules")

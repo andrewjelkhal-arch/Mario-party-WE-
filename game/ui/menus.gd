@@ -166,6 +166,25 @@ func _stepper(key: String,x: float,y: float,width: float,txt: String,before: boo
 func decision_style() -> String:
 	return "No limit" if app.prefs.untimed else "2× time" if app.prefs.extra_time else "Standard"
 
+# Use the same information in setup and when changing a live lobby.
+func match_time(count: int,rounds: int,local: bool) -> String:
+	if local and app.prefs.untimed:return "Untimed decisions"
+	if local and app.prefs.extra_time:return "2× decision time"
+	return C.planning_time(count,rounds)
+
+func length_tip(count: int,rounds: int,local: bool) -> String:
+	if rounds==C.QUICK:
+		if count>=C.QUICK:return "Try %d rounds for more chances to play landlord."%C.ROUNDS
+		return "One duel per round. Other claims go to the finale."
+	if local and app.prefs.untimed:return "Take your time. Minigames still have a clock."
+	if rounds==C.MAX_ROUNDS:
+		return "Get an extra building permit in round %d."%C.PERMIT_ROUNDS.back()
+	if rounds==C.MIN_ROUNDS:
+		return "Invest before rolling in rounds %d and %d."%C.PERMIT_ROUNDS.slice(0,2)
+	if count>=C.LARGE_TABLE:
+		return "Fast rolls from round %d. Permits give you longer."%C.FAST_ROLL_FROM_ROUND
+	return "More chances to play landlord and build a district."
+
 # Already holding a complete private invitation from the URL fragment.
 # Keep the room key hidden and keep joining an explicit user action.
 func invitation() -> void:
@@ -246,16 +265,12 @@ func options() -> void:
 			heading("Match length",102,622)
 			if not app.online:
 				button("set_extra_time",Rect2(409,597,326,44),"Decisions    /    "+decision_style(),false,true,20,COOL,true)
-			for k in 4:
-				var n=[4,8,12,15][k]
+			for k in C.ROUND_OPTIONS.size():
+				var n=C.ROUND_OPTIONS[k]
 				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
-			var pace="Fast turns from round %d"%C.FAST_ROLL_FROM_ROUND if app.count>=C.LARGE_TABLE else "Highest net worth wins"
-			var estimate=C.planning_time(app.count,app.rounds)+"    /    "+pace
-			if not app.online and app.prefs.untimed:
-				estimate="No time limit on local decisions"
-			elif not app.online and app.prefs.extra_time:
-				estimate="2× decision time    /    Allow longer for this match"
-			text(estimate,106,758,625,21,SILVER)
+			var estimate=match_time(app.count,app.rounds,not app.online)
+			text(estimate+"    /    Up to %d Rent Duels"%app.rounds,106,742,627,22,WHITE,BOLD)
+			text(length_tip(app.count,app.rounds,not app.online),106,778,627,22,SILVER)
 	heading("On this screen",854,269)
 	button("bindings",Rect2(1267,236,218,49),"Edit controls",false,true,21)
 	var limit=app.device_limit() if is_join else mini(app.count,app.device_limit())

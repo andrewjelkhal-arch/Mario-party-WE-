@@ -23,8 +23,8 @@ func room_rules() -> void:
 	button("rule_pairs",Rect2(1105,395,255,59),"Duos",p.duo,true,23,COOL)
 	heading("Match length" if p.practice<0 else "Course",237,516)
 	if p.practice<0:
-		for j in 4:
-			var n=[4,8,12,15][j]
+		for j in C.ROUND_OPTIONS.size():
+			var n=C.ROUND_OPTIONS[j]
 			button("rule_rounds%d"%n,Rect2(237+134*j,545,120,60),"%d rounds"%n,n==p.rounds,true,20,COOL)
 	else:
 		for j in 4:
@@ -35,8 +35,8 @@ func room_rules() -> void:
 			button("rule_"+choice,Rect2(237+268*(j%2),536+50*(j/2),255,43),label,p.twist==hazard and p.special==score_mode,true,20,COOL)
 	heading("Bot difficulty",834,516)
 	_stepper("rule_bots",834,575,526,C.DIFFICULTY[p.skill])
-	var info=C.planning_time(p.count,p.rounds) if p.practice<0 else C.TWIST_TIPS[p.practice] if p.twist else C.LESSONS[p.practice]
-	if p.practice<0:info+="    /    "+("Each pair shares a wallet." if p.duo else "Highest net worth wins.")
+	var info=match_time(p.count,p.rounds,room.mode=="couch") if p.practice<0 else C.TWIST_TIPS[p.practice] if p.twist else C.LESSONS[p.practice]
+	if p.practice<0:info+="    /    Up to %d Rent Duels    /    "%p.rounds+length_tip(p.count,p.rounds,room.mode=="couch")
 	if p.practice>=0 and p.special:
 		info=C.OBJECTIVES[p.practice]
 		if p.twist: info+="   "+C.TWIST_TIPS[p.practice].get_slice(".",0)+"."

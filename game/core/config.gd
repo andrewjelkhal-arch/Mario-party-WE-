@@ -14,14 +14,30 @@ const QUICK = 4
 const QUICK_TABLE = 4
 const MIN_ROUNDS = 8
 const MAX_ROUNDS = 15
-# Rounded planning ranges for the setup screen. Include time to read, but
-# exclude lobby, pauses and replays. Indexed by seats, based on 12 rounds.
-const PLAN_MINUTES = [[0,0],[0,0],[15,30],[18,35],[20,40],[25,45],[25,45],[25,45],[30,45]]
+const ROUND_OPTIONS = [QUICK, MIN_ROUNDS, ROUNDS, MAX_ROUNDS]
+# Minutes by round preset, then seats 2..8. Same board clocks in both
+# formats. See tools/planning.py for the measured range in qa/setup.md.
+const PLAN_MINUTES = {
+	4: [[5,10],[5,15],[5,15],[10,20],[10,15],[10,20],[10,20]],
+	8: [[10,20],[10,25],[15,25],[15,30],[15,30],[20,30],[20,30]],
+	12: [[15,30],[20,35],[20,40],[25,45],[25,45],[25,45],[25,45]],
+	15: [[20,35],[25,40],[25,50],[30,55],[30,55],[35,55],[35,55]],
+}
 
 static func planning_time(seats: int,rounds: int) -> String:
-	var bounds=PLAN_MINUTES[clampi(seats,MIN_PLAYERS,MAX_PLAYERS)]
-	var scale=rounds/float(ROUNDS)
-	return "About %d–%d min"%[maxi(5,floori(bounds[0]*scale/5)*5),ceili(bounds[1]*scale/5)*5]
+	var i=clampi(seats,MIN_PLAYERS,MAX_PLAYERS)-MIN_PLAYERS
+	# The host protocol also accepts intervening lengths. Round outward.
+	var shorter=QUICK
+	var longer=MAX_ROUNDS
+	for n in ROUND_OPTIONS:
+		if n<=rounds:shorter=n
+		if n>=rounds:longer=mini(longer,n)
+	var mix=clampf((rounds-shorter)/float(maxi(1,longer-shorter)),0.0,1.0)
+	var a=PLAN_MINUTES[shorter][i]
+	var b=PLAN_MINUTES[longer][i]
+	var low=floori(lerpf(a[0],b[0],mix)/5.0)*5
+	var high=ceili(lerpf(a[1],b[1],mix)/5.0)*5
+	return "About %d–%d min"%[low,high]
 
 const START_CASH = 1500
 const PAIR_CASH = 2250
