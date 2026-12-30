@@ -120,7 +120,7 @@ dialog.strip button{white-space:nowrap;font-size:14px;padding:12px 10px}
 <h1>Capitalist <span>Party</span></h1>
 <progress aria-label="Game download"></progress>
 <p role="status" id="status">Opening Bullion Bay…</p>
-<small>Play with touch, mouse, keyboard or gamepad. Turn phones sideways.</small>
+<small id="input-hint">Play with touch, mouse, keyboard or gamepad. Turn phones sideways.</small>
 <button type="button" id="retry" hidden>Reload</button>
 <noscript>Enable JavaScript to play.</noscript>
 </section>
@@ -190,7 +190,16 @@ const seatKey='bullion-bay-seat-v1';
 function forgetSeat(){try{sessionStorage.removeItem(seatKey)}catch{}}
 const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
 if(givenKey || !reload)forgetSeat();
+// A gamepad can be paired with the device but unavailable to this page.
+// Never ask for a permission change or mistake an empty list for a block.
+let padBlocked=false;
+try{
+  if(typeof navigator.getGamepads!=='function')padBlocked=true;
+  else navigator.getGamepads();
+}catch{padBlocked=true}
+if(padBlocked)document.getElementById('input-hint').textContent='Touch, mouse and keyboard are available. Use the app or a trusted HTTPS link for gamepads.';
 window.Party = {
+  padBlocked,
   origin: location.origin,
   guestOnly:document.documentElement.dataset.partyMode==='guest',
   touch:navigator.maxTouchPoints>0 && matchMedia('(pointer:coarse)').matches,

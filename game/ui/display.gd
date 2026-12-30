@@ -56,6 +56,7 @@ func _draw() -> void:
 		match app.modal:
 			"settings":settings()
 			"bindings":key_setup()
+			"pad_test":app.pad_test.draw(self)
 			"access":accessibility()
 			"keypad":invite_entry()
 			"controls":input_setup()
@@ -486,6 +487,9 @@ func cinema() -> void:
 	button("tempo_cut",Rect2(807,816,231,56),drive.SPEED_LABELS[drive.tempo],drive.tempo!=0,true,20,COOL)
 	if drive.speed()<1.0 and not stopped and not hot and not end:
 		banner("SLOW MOTION",631,56,196,COOL)
+	if app.tablet:
+		text("Use iPad Screen Recording to capture a replay.",1069,843,479,20,SILVER,BODY,R)
+		return
 	if app.browser:
 		var capture=app.web_clip
 		if capture.format_name.is_empty():
@@ -570,8 +574,8 @@ func summary() -> void:
 	for k in entries.size():
 		_pair(entries[k][0],str(entries[k][1]),966,462+k*39,526,GOLD if k<2 else WHITE)
 	paragraph("Gold marks the first landlord choice. Wait times are estimates. The local report saves totals without names or invitations.",65,793,841,22,SILVER)
-	if app.browser:
-		button("save_stats",Rect2(939,788,587,64),"Download report",true,true,24)
+	if app.browser or app.tablet:
+		button("save_stats",Rect2(939,788,587,64),"Copy report" if app.tablet else "Download report",true,true,24)
 		return
 	var saved=report.path!=""
 	button("save_stats",Rect2(939,788,302,64),"Saved" if saved else "Save report",true,not saved,24)

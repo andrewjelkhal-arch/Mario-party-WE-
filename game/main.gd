@@ -55,6 +55,9 @@ var surface=Surface.new()
 var last_touch=false
 var hover_point=Surface.NONE
 var pad=Pad.new()
+var pad_test=preload("res://ui/pad_test.gd").new()
+var pad_blocked=false
+var tablet=OS.has_feature("ios")
 var feedback=preload("res://feedback.gd").new()
 var keypad=preload("res://ui/keypad.gd").new()
 var editing=Pad.new()
@@ -166,15 +169,19 @@ func _ready() -> void:
 			push_warning("Using live geometry. Regenerate first_table.res with npm run build:models.")
 	var check_link="--verify-link" in args and not OS.has_feature("web")
 	var verify="--verify-local" in args
-	movie_mode=exporter.is_movie()
+	movie_mode=not tablet and exporter.is_movie()
 	test_mode=test_mode or verify or check_link or movie_mode
+	if tablet:
+		surface.detected=true
+		prefs.low=true
 	if OS.has_feature("web"):
 		browser=JavaScriptBridge.get_interface("Party")
 		if browser:
 			surface.detected=bool(browser.touch)
+			pad_blocked=bool(browser.padBlocked)
 			guest_only=bool(browser.guestOnly)
 		prefs.low=true
-	can_share=Link.installed()
+	can_share=not tablet and Link.installed()
 	get_window().size_changed.connect(_viewport_resized)
 	if not test_mode:
 		_load_prefs()
@@ -262,7 +269,7 @@ func _save() -> void:
 		toast("Settings changed for this session. Check storage to keep them.")
 
 func _window() -> void:
-	if DisplayServer.get_name()=="headless" or test_mode:
+	if tablet or DisplayServer.get_name()=="headless" or test_mode:
 		return
 	get_window().min_size=Vector2i(800,450)
 	var fullscreen=get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
@@ -299,6 +306,7 @@ func _notification(what: int) -> void:
 		reel.dragging=false
 		feedback.stop()
 		pad.release()
+		if modal=="pad_test":pad_test.reset(available_devices(),pad_test.current)
 		listen_key=""
 		if page=="match" and modal=="" and room.mode=="couch" and not test_mode and room.state.phase!="finish":
 			show_menu("pause")
@@ -340,10 +348,22 @@ func _exit_tree() -> void:
 
 func _joy_changed(id: int,connected: bool) -> void:
 	feedback.stop()
+	if modal=="pad_test":pad_test.reset(available_devices(),pad_test.current)
 	if connected:
 		toast(pad.title(id,true)+" connected")
 	elif id in devices:
 		pad.release()
+		if latest_device==id:latest_device=-2
+		# A tablet without a keyboard must remain playable after Bluetooth loss.
+		# Do not reshuffle a shared screen or take another player's controller.
+		if surface.detected and locals==1 and devices.size()==1 and surface.mode()!=Surface.MOUSE:
+			devices=[-2]
+			seats_chosen=false
+			surface.select_mode(-1)
+			if page=="match" and modal=="" and room.mode=="couch" and room.state.get("phase")!="finish":
+				show_menu("pause")
+			toast("Controller disconnected. Touch is ready. Press Menu to use a pad.")
+			return
 		if page in ["lobby","match","waiting"] and room.mode in ["client","host"]:
 			for free in available_devices():
 				if free not in devices:
@@ -363,7 +383,25 @@ func _joy_changed(id: int,connected: bool) -> void:
 
 func pointer_mode() -> int:
 	var alone=room.seats.size()==1 if page in ["lobby","match"] else locals==1
-	return surface.mode() if alone else Surface.KEYS
+	if not alone:return Surface.KEYS
+	# A tap on a gamepad player's menu should not bring the virtual stick back.
+	if surface.chosen<0 and devices.size()==1 and devices.front()>=0:return Surface.KEYS
+	return surface.mode()
+
+func _take_touch_seat(dev: int) -> bool:
+	if dev<0 or locals!=1 or pointer_mode()!=Surface.TOUCH or dev not in available_devices():return false
+	if page not in ["home","setup","join","lobby","match"] or modal not in ["","controls","pause"]:return false
+	if page=="match" and room.seats.size()!=1:return false
+	surface.detected=true
+	surface.select_mode(-1)
+	devices=[dev]
+	latest_device=dev
+	seats_chosen=true
+	pad.release()
+	_park_pointer()
+	ui.use_mouse=false
+	toast(pad.title(dev,true)+" connected to your seat.")
+	return true
 
 func player_input(i: int,short_name: bool=false) -> String:
 	var mode=pointer_mode()
@@ -394,7 +432,7 @@ func _menu_confirm(dev: int,id: String) -> void:
 	var opening=page=="lobby" and id in ["launch","ready"]
 	if modal=="" and (starting or opening):
 		if dev not in available_devices():return
-		if not seats_chosen and locals==1 and pointer_mode()==Surface.KEYS:
+		if not seats_chosen and locals==1 and (pointer_mode()==Surface.KEYS or (dev>=0 and surface.chosen<0)):
 			devices=[dev]
 		elif opening and dev>=0 and dev not in devices:
 			toast("Choose %s under Controls before starting."%pad.title(dev,true))
@@ -1075,6 +1113,11 @@ func back() -> void:
 		keypad.close()
 		show_menu("","keypad")
 		return
+	if modal=="pad_test":
+		pad_test.reset([])
+		show_menu("bindings","test_pad")
+		pad.release()
+		return
 	if modal=="bindings":
 		if listen_key!="":
 			_focus(listen_key)
@@ -1144,7 +1187,7 @@ func back() -> void:
 		return
 	match page:
 		"home":
-			if browser: goto("guide")
+			if browser or tablet: goto("guide")
 			else: show_menu("quit")
 		"saves":goto("home","continue" if not saves.slots.is_empty() else "local")
 		"challenges":goto("arcade","challenges")
@@ -1371,7 +1414,7 @@ func activate(id: String) -> void:
 		_exercise(id)
 		return
 	if id=="style" and (modal=="controls" or (modal=="" and page in ["setup","join"])):
-		surface.select_mode((surface.mode()+1)%Surface.STYLES.size())
+		surface.select_mode((pointer_mode()+1)%Surface.STYLES.size())
 		pad.clear()
 		_save()
 		audio.play("tap")
@@ -1422,8 +1465,15 @@ func activate(id: String) -> void:
 		listen_key=""
 		show_menu("bindings","map04")
 		return
+	if modal=="pad_test":
+		if id in ["test_done","cancel","back"]:back()
+		return
 	if modal=="bindings":
-		if id.begins_with("map"):
+		if id=="test_pad":
+			pad_test.reset(available_devices(),latest_device)
+			pad.release()
+			show_menu("pad_test","test_done")
+		elif id.begins_with("map"):
 			listen_key=id
 			binding_tip=""
 			_focus("cancel")
@@ -1644,7 +1694,7 @@ func activate(id: String) -> void:
 			else:reel.paused=true
 			return
 		"export_clip":
-			if browser:return
+			if browser or tablet:return
 			var fail=exporter.begin(reel,prefs)
 			if fail!="":
 				toast(fail)
@@ -1666,7 +1716,10 @@ func activate(id: String) -> void:
 			if session.closed:show_menu("summary")
 		"save_stats":
 			var copy=report_view()
-			if browser and copy.closed:
+			if tablet and copy.closed:
+				DisplayServer.clipboard_set(JSON.stringify(copy.book,"  ")+"\n")
+				toast("Copied report. Paste it into a text file to save it.")
+			elif browser and copy.closed:
 				JavaScriptBridge.download_buffer((JSON.stringify(copy.book,"  ")+"\n").to_utf8_buffer(),copy.filename(),"application/json")
 				toast("Report download requested.")
 			elif copy.write():
@@ -1893,7 +1946,7 @@ func _key_input(e: InputEventKey) -> bool:
 		var keyboard=latest_device if latest_device<0 and latest_device in devices else -2 if -2 in devices else -1
 		_mark_play(keyboard)
 		return true
-	if e.keycode==KEY_F11 and not e.echo:
+	if e.keycode==KEY_F11 and not e.echo and not tablet:
 		_setting("set_fullscreen")
 		return true
 	if modal=="keypad":
@@ -1959,7 +2012,7 @@ func _capture_binding(e: InputEvent) -> bool:
 
 func _playing_pointer() -> bool:
 	if page!="match" or modal!="" or not room.connected or not room.pending_seats.is_empty():return false
-	if room.seats.size()!=1 or surface.mode()==Surface.KEYS:return false
+	if room.seats.size()!=1 or pointer_mode()==Surface.KEYS:return false
 	var s=room.state
 	if s.get("phase") not in ["live","countdown"]:return false
 	var i=room.seats.front()
@@ -2055,6 +2108,12 @@ func _input(e: InputEvent) -> void:
 		_screen(e)
 		last_touch=true
 		return
+	if modal=="pad_test" and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
+		if e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_START:
+			back()
+		else:
+			pad_test.event(e,editing.deadzone)
+		return
 	if _capture_binding(e):return
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		last_touch=false
@@ -2123,6 +2182,9 @@ func _input(e: InputEvent) -> void:
 			inspection.cycle(room.state,1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1)
 		return
 	if e is InputEventJoypadButton and e.button_index==JOY_BUTTON_START and e.pressed:
+		# First press claims a touch seat only. Never spend, launch or roll
+		# as a side effect of connecting a controller.
+		if _take_touch_seat(e.device):return
 		if page in ["setup","join"] and modal=="":
 			_join_pad(e.device)
 		elif page=="lobby" and modal=="":

@@ -50,13 +50,13 @@ func home() -> void:
 		text(item[1],display.position.x+103,y+32,248,37,fg,BIG)
 		chevron(display.position+Vector2(389,34),1,fg if hot or primary else SILVER,10.5,4)
 	for item in [["guide","How to play",87,147],["settings","Settings",262,105],["quit","Quit",414,66]]:
-		if item[0]=="quit" and app.browser: continue
+		if item[0]=="quit" and (app.browser or app.tablet): continue
 		var hot=hit(item[0],Rect2(item[2]-11,769,item[3]+22,80))
 		text(item[1],item[2],807,item[3],25,GOLD if hot else WHITE,BOLD)
 		if hot:
 			stroke(Vector2(item[2],831),Vector2(item[2]+item[3]-13,831),GOLD,3)
 	for x in [239,386]:
-		if x==386 and app.browser: continue
+		if x==386 and (app.browser or app.tablet): continue
 		sparkle(Vector2(x,809),4)
 	var clips=app.library.count(app.last_clips)
 	_quick_match(clips)
@@ -297,14 +297,19 @@ func options() -> void:
 		var free_pad=app.available_devices().any(func(id):return id>=0 and id not in app.devices)
 		var can_add=app.locals<C.MAX_LOCAL and (is_join or app.locals<app.count)
 		if can_add and (free_pad or app.locals==1):
-			text("Press Start on another controller to join." if free_pad else "Connect a controller and press Start to join.",859,612,609,21,COOL,BOLD,M)
+			var hint="Press Menu / Start on another controller to join." if free_pad else "Connect a controller and press Menu / Start to join."
+			if app.pad_blocked:hint="This page can’t access gamepads. Use the app or HTTPS."
+			text(hint,859,612,609,21,COOL,BOLD,M)
 	var copy="Two people can share one keyboard."
 	if not is_join:
 		copy+=" Empty seats fill with bots."
 	if app.locals>2:
 		copy="Each player uses a different input." if is_join else "Each player uses a different input. Empty seats fill with bots."
 	if app.pointer_mode()==Surface.TOUCH:
-		copy="Play sideways. Use the left thumb to move and the right for actions. One touch player per screen."
+		copy="Play sideways. Left thumb moves, right thumb acts."
+		var hint="Press Menu / Start on a controller to play with it."
+		if app.pad_blocked:hint="For gamepads, use the app or a trusted HTTPS link."
+		text(hint,859,612,609,21,COOL,BOLD,M)
 	elif app.pointer_mode()==Surface.MOUSE:
 		copy="Point to move or pick a lane. Use left and right clicks for actions. One mouse player per screen."
 	paragraph(copy,855,657,616,20,SILVER)
@@ -399,6 +404,9 @@ func settings() -> void:
 			if key=="low":
 				value="Performance   /   Adaptive 3D" if app.budget.scaled else "Performance" if app.prefs.low else "Quality"
 			elif key=="fullscreen":
+				if app.tablet:
+					text("Landscape    /    iPad",x,y+48,597,25,WHITE,BOLD)
+					continue
 				value="Fullscreen" if app.prefs.fullscreen else "Windowed"
 			button("set_"+key,Rect2(x,y+21,604,54),value,false,true,24)
 	text("Auto roll waits one second. It always stops for a building permit, purchase, challenge or bet.",108,757,1376,21,SILVER)
@@ -561,6 +569,7 @@ func key_setup() -> void:
 	var waiting=not app.listen_key.is_empty()
 	buttons_alive=not waiting
 	bg("Keys & pads","INPUT SETTINGS",false)
+	button("test_pad",Rect2(829,48,330,56),"Test controller",true,true,23,COOL)
 	button("restore_keys",Rect2(1183,48,342,56),"Restore defaults",false,true,23)
 	lift(Rect2(63,207,870,531))
 	lift(Rect2(965,207,563,531))
@@ -582,7 +591,8 @@ func key_setup() -> void:
 	text("Raise it to reduce drift.",1012,583,460,21,SILVER,BODY)
 	stroke(Vector2(1012,608),Vector2(1480,608),STROKE)
 	if OS.has_feature("web"):
-		text("Vibration is available in the desktop game.",1012,674,460,22,SILVER,BODY)
+		var note_web="Gamepads need the app or HTTPS here." if app.pad_blocked else "Press a button to wake your controller."
+		text(note_web,1012,674,460,22,SILVER,BODY)
 	else:
 		button("pad_vibe",Rect2(1012,631,467,54),"Vibration    /    "+input.VIBRATION[input.vibration],false,true,25)
 		text("During play on supported controllers.",1012,714,460,21,SILVER,BODY)

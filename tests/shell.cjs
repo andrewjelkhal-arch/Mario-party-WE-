@@ -81,7 +81,17 @@ async function check(engine){
     await p.setContent(html.replace('getMissingFeatures(){return []}',"getMissingFeatures(){return ['WebGL 2']}"))
     assert.ok((await p.locator('#loading small').innerText()).includes('WebGL 2'))
     assert.ok(!await p.locator('#retry').isVisible())
-    console.log(engine.name(),errors.length?errors:'PASS '+layout.length+' sizes, startup, invite, replay & failure')
+    // A controller can be paired while a browser withholds the Gamepad API.
+    // An available API with no currently visible pads must stay eligible.
+    for(const [value,blocked] of [['undefined',true],['()=>{throw new Error("blocked")}',true],
+        ['()=>[]',false],['()=>[null,{connected:true}]',false]]){
+      await p.reload()
+      await p.setContent(html.replace('let padBlocked=false;',
+        "Object.defineProperty(navigator,'getGamepads',{value:"+value+"});let padBlocked=false;"))
+      assert.equal(await p.evaluate(()=>Party.padBlocked),blocked)
+      assert.equal((await p.locator('#input-hint').innerText()).includes('HTTPS'),blocked)
+    }
+    console.log(engine.name(),errors.length?errors:'PASS '+layout.length+' sizes, startup, invite, replay, failure & gamepad access')
     assert.deepStrictEqual(errors,[])
   }finally{await browser.close()}
 }
