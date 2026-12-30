@@ -5,7 +5,7 @@ Choosing a cut or a rig is the central decision. One featured duel per round lim
 ## What changed
 
 * A Duo's property belongs to both partners. A person takes precedence over a CPU on their team. When both partners are playing, the one who has yet to make a house decision gets a turn ahead of one who already has.
-* At six or more seats, a repeat landlord can wait up to two board turns while other people keep playing. This only happens when a first-time landlord could be reached from a public position with a legal roll. In a mixed lobby that person has to be present. The check never draws or inspects a future roll.
+* At six or more seats or in [mixed rooms](mixed.md), a repeat landlord can wait up to two board turns while other people keep playing. This only happens when a first-time landlord could be reached from a public position with a legal roll. In a mixed lobby that person has to be present. The check never draws or inspects a future roll.
 * The original tenant can still pay immediately. A held challenge keeps its property, opponents, rent, fee rate and bounty. If a newcomer gets challenged first, the held dispute is settled by ranks in the finale. Otherwise the original duel starts as soon as there are no remaining opportunities within the two-turn limit. An introductory sponsored duel always runs immediately.
 * The offer describes the choice before the player commits. On hold opens the list of pending rents. When a held duel resumes, the board points at the original tenant, even if someone else just rolled.
 

@@ -590,7 +590,7 @@ func _lease_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	text("VS",mid-24,y+272+drop,48,31,GOLD,BIG,M)
 	text("RENT    "+amount(d.amount)+"  ×"+str(C.CHALLENGE_MULT),x+18,y+395+drop*2,w-36,44 if touch else 39,WHITE,BIG,M)
 	var risk=amount(d.amount*C.CHALLENGE_MULT)
-	text(s.seats[d.guest].name+" pays "+risk+" if they lose.",x+18,y+438+drop*2,w-36,29 if touch else 22,HOT,BOLD,M)
+	text(s.seats[d.guest].name+" risks up to "+risk+".",x+18,y+438+drop*2,w-36,29 if touch else 22,HOT,BOLD,M)
 	text("One duel. Win to skip rent.",x+18,y+470+drop*2,w-36,26 if touch else 20,SILVER,BODY,M)
 	valuebar(Rect2(x+25,y+(562 if touch else 505),w-50,6),s.timer/s.duration,GOLD)
 
