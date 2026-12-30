@@ -12,6 +12,8 @@ Pointer play uses one local seat. A second person on the same screen switches th
 
 The dig toggle in Accessibility works with either input. Press **Mark** during play to bookmark a moment. Open the pause menu to switch inputs. Online clocks keep moving. A gameplay notice may briefly replace the Mark button.
 
+During a permit roll, tap an offered lot or its + flag to preview the price, the effect on rent and your remaining cash. Tap the selected price again for the full deed. Tap the deed to close it. Buy or add the floor with the separate confirmation. Rolling skips the offer. The portfolio in Standings can show all 24 deeds across pages.
+
 ## What gets checked
 
 - `npm test` runs [789 pointer checks](../tests/surface.gd) against live game scenes and input routing. Coverage includes all stick angles, a three-finger gesture, release and cancel, countdown into play, phase changes, pause, resize, changing seats in the car, tap-to-dig and picking a lane on a moving camera. Only adjustment and navigation targets gain extra space for a near miss. A visible control always has priority. Confirmations keep their visible boundaries.
@@ -34,6 +36,8 @@ Chromium simulates contacts and checks the two pressed button colors in the rend
 A complete, masked link on a single touch device opens the illustrated invitation. **Join room** connects. **Edit setup** keeps the key masked while you change seats, controls or the address. **Back** clears it. On a keyboard the full setup screen opens immediately.
 
 At 844 × 390 in landscape the original city choices were about 25 screen pixels high. They now have 39 pixels, the permit arrows have 36 and wager controls have 41–42. We pan and scale the 3D camera to give the choice more room. The local inspector tests the last visible price rectangles first, then the tile polygons. An early probe missed lower label corners even when the center worked.
+
+[Permit map](../tests/permit_map.gd) runs 197,724 checks. It inspects 3,072 flag positions across 32 camera stops, all 24 lots, purchase and upgrade offers and two control layouts. Each flag must stay in bounds, point to its price and leave all prices uncovered. The input checks include changing the selected property without spending any money.
 
 [Touch layout](../tests/touch_layout.gd) runs 16,015 checks, including 1,024 camera updates across all 32 positions, all four price corners, screen-pixel rounding, lobby privacy, auction and forecast selection and actual press and release through the game. A repeated tap at the same position used to take a loan in all four combinations of mouse or touch with or without an intervening frame. All four now leave the wallet untouched. Confirmation moves and requires its own action. Controller or keyboard players use a second distinct press. Adjusting the wager revokes the approval.
 
