@@ -6,6 +6,7 @@ const B=preload("res://core/bank.gd")
 const Match=preload("res://core/match.gd")
 const Auction=preload("res://core/auction.gd")
 var stress=false
+var rounds=C.ROUNDS
 
 func _initialize() -> void:
 	var repeats=4
@@ -15,6 +16,9 @@ func _initialize() -> void:
 	var size=int(args[1]) if args.size()>1 else 0
 	var first=int(args[2]) if args.size()>2 else 7331
 	stress="stress" in args
+	for arg in args:
+		if arg.begins_with("rounds="):rounds=int(arg.trim_prefix("rounds="))
+	assert(C.rounds_valid(rounds))
 	print("SEASON,seats,duo,seed,seconds,duels,queued,events,roof,mine,ride,rig,cut,matched,markets,mean_net,spread,rolls,choices,main_orders,prop_orders,fixed_seconds,action_seconds,permits,fast_rolls,fast_ms,paired_finishes,auctions,sold,commission,short_choices,choice_ms,fixed_ms,notices,motion_ms,brief_ms,result_ms,play_ms")
 	for seats in ([size] if size>0 else range(C.MIN_PLAYERS,C.MAX_PLAYERS+1)):
 		for duo in [false,true]:
@@ -26,7 +30,7 @@ func _initialize() -> void:
 
 func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var m=Match.new()
-	m.start(seats,duo,C.ROUNDS,rng_seed)
+	m.start(seats,duo,rounds,rng_seed)
 	var s=m.s
 	var simulated=range(seats) if stress else []
 	var seconds=0.0
@@ -95,7 +99,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 		for wallet in s.accounts:
 			assert(wallet.cash>=0 and wallet.debt>=0)
 		assert(s.round<=2 or s.duels>0)
-	assert(s.phase=="finish" and s.duels<=C.ROUNDS and s.played==s.duels+C.ROUNDS)
+	assert(s.phase=="finish" and s.duels<=rounds and s.played==s.duels+rounds)
 	var places=B.standing(s)
 	var worth=0
 	for place in places:
