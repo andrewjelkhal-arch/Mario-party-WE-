@@ -42,6 +42,23 @@ var blocks={}
 var players=[]
 var occupants={}
 var local_seats=[]
+const BASE_SIZE=26.65
+const TOUCH_SIZE=30.4
+const TOUCH_PAN=3.0
+var table_center=VIEW
+var touch_board=false
+
+# Fit the whole island alongside the larger one-player touch panel.
+# Shift the real camera so projections, inspection and the pawns agree.
+func fit_touch(enabled: bool) -> void:
+	if touch_board==enabled:return
+	touch_board=enabled
+	var target=VIEW+camera.basis.x*TOUCH_PAN if enabled else VIEW
+	camera.size=TOUCH_SIZE if enabled else BASE_SIZE
+	camera.position+=target-table_center
+	table_center=target
+	dice.position.x=-8.45 if enabled else -5.26
+
 var pointing=-1
 var marker: Node3D
 var dice: Dice
@@ -78,7 +95,7 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 	world.environment.tonemap_exposure=0.87
 	world.environment.tonemap_white=2.24
 	world.environment.adjustment_saturation=1.18
-	camera=Light.camera(self,VIEW,LOOK,26.65)
+	camera=Light.camera(self,VIEW,LOOK,BASE_SIZE)
 	dice=Dice.new()
 	camera.add_child(dice)
 	dice.position=Vector3(-5.26,0.35,-13.0)
@@ -409,7 +426,7 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 	var delta=Vector3.ZERO
 	if not reduced:
 		delta=players[selected].base.position*Vector3(0.036,0.0,0.034)
-	camera.position=VIEW if reduced else camera.position.lerp(VIEW+delta,1.0-exp(-dt*4.12))
+	camera.position=table_center if reduced else camera.position.lerp(table_center+delta,1.0-exp(-dt*4.12))
 
 func projected(point: Vector3) -> Vector2:
 	return camera.unproject_position(point)*Vector2(1600,900)/camera.get_viewport().get_visible_rect().size

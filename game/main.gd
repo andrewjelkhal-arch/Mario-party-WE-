@@ -875,6 +875,7 @@ func _process(delta: float) -> void:
 		stage.reduced=prefs.motion
 		var current=predictor.preview if not predictor.preview.is_empty() and room.state.get("phase")=="live" else room.state
 		if scene==1:
+			stage.fit_touch(pointer_mode()==Surface.TOUCH)
 			stage.local_seats=room.seats
 			stage.trim.inspect=inspection.visible_lot(current.phase,t,ui.use_mouse)
 			stage.trim.project=project_index

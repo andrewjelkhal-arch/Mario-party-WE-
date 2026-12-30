@@ -248,7 +248,7 @@ func knob(id: String,x: float,y: float,sign_dir: int,enabled: bool=true,side: in
 	var hot=hit(id,box,enabled)
 	if enabled and buttons_alive:cards.back().knob=true
 	panel(box,GOLD if hot else TOP if enabled else TILE,12,1,STROKE if enabled else TILE)
-	chevron(box.get_center(),sign_dir,BLACK if hot else WHITE if enabled else STROKE,8,3.5)
+	chevron(box.get_center(),sign_dir,BLACK if hot else WHITE if enabled else STROKE,13 if side>=70 else 8,4 if side>=70 else 3.5)
 
 func keycap(txt: String,x: float,y: float,width: float,height: float=32.0,fg: Color=WHITE) -> void:
 	panel(Rect2(x,y-height/2,width,height),Color("112439"),8,2,fg.darkened(0.24))

@@ -8,9 +8,10 @@ func reactions(s: Dictionary) -> void:
 	if not (on_board or s.phase=="live") or not app.prefs.reactions:
 		return
 	var tray=app.reaction_tray
-	var button_rect=Rect2(1083,27,182,53) if on_board else Strip.REACT
+	var roomy=on_board and app.stage.touch_board
+	var button_rect=Rect2(1083,14,182,80) if roomy else Rect2(1083,27,182,53) if on_board else Strip.REACT
 	if on_board or watching:
-		button("cheer",button_rect,"Close" if tray else "React" if app.pointer_mode()!=Surface.KEYS else "React   1–4",false,true,20)
+		button("cheer",button_rect,"Close" if tray else "React" if app.pointer_mode()!=Surface.KEYS else "React   1–4",false,true,26 if roomy else 20)
 	if not tray:
 		# In live play, spoken captions have priority in the same reserved gap.
 		if not on_board and not app.audio.booth.subtitle.is_empty():return
@@ -21,7 +22,7 @@ func reactions(s: Dictionary) -> void:
 			var info=table.bubbles[i]
 			var age=(room.ticks-info.start)*C.TICK
 			var y=123+57*k if on_board else 48
-			var x=869 if on_board else 399
+			var x=799 if roomy else 869 if on_board else 399
 			if not app.prefs.motion:
 				x+=roundi(31.0*exp(-age*17))
 			var txt=table.PHRASES[info.code]
@@ -35,19 +36,22 @@ func reactions(s: Dictionary) -> void:
 	var from=app.reaction_from
 	if from not in room.seats:
 		from=room.seats.front()
-	var x=755 if on_board else 27
+	var x=662 if roomy else 755 if on_board else 27
 	var y=102 if on_board else 337
-	lift(Rect2(x,y,410,291),BLACK,19,STROKE,5)
+	lift(Rect2(x,y,410,304 if roomy else 291),BLACK,19,STROKE,5)
 	avatar(s.seats[from].face,from,Vector2(x+45,y+45),24)
 	text(s.seats[from].name,x+90,y+43,157,23,pc(from),BOLD)
 	if room.seats.size()>1:
 		button("from",Rect2(x+252,y+20,135,46),"Switch",false,true,19)
 	for k in 4:
-		var rect=Rect2(x+21+189*(k%2),y+86+70*(k/2),179,56)
+		var rect=Rect2(x+21+189*(k%2),y+86+(92 if roomy else 70)*(k/2),179,80 if roomy else 56)
 		var enabled=table.allowed(from,k,room.ticks)
-		button("react"+str(k),rect,table.PHRASES[k],false,enabled,21)
-	var note="1–4  /  7–0   •   Pad X + direction" if table.allowed(from,0,room.ticks) else "Give the table a moment…"
-	text(note,x+22,y+251,366,19,SILVER,BODY,M)
+		button("react"+str(k),rect,table.PHRASES[k],false,enabled,25 if roomy else 21)
+	var note="Give the table a moment…"
+	if table.allowed(from,0,room.ticks):
+		if roomy:return
+		note="1–4  /  7–0   •   Pad X + direction"
+	text(note,x+22,y+(279 if roomy else 251),366,21 if roomy else 19,SILVER,BODY,M)
 
 func players() -> void:
 	var room=app.room

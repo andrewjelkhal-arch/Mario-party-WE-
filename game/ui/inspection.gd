@@ -15,6 +15,9 @@ const Ledger=preload("res://core/ledger.gd")
 const Kind=Ledger.Kind
 const F=Ledger.Field
 var in_board=false
+# Last drawn label rectangles, in canvas coordinates. Portions of the
+# price plates extend beyond the perspective quadrilateral of the tile.
+var plates={}
 
 func reset() -> void:
 	hover=-1
@@ -23,6 +26,7 @@ func reset() -> void:
 	changed=0.0
 	transfers.clear()
 	flights.clear()
+	plates.clear()
 	owed.clear()
 	last.clear()
 	in_board=false
@@ -93,8 +97,10 @@ static func corners(stage,j: int) -> PackedVector2Array:
 	return result
 
 func pick(stage,pos: Vector2) -> int:
-	if not in_board or stage==null or not Rect2(0,91,1201,689).has_point(pos):
+	if not in_board or stage==null or not Rect2(0,91,1096 if stage.touch_board else 1201,689).has_point(pos):
 		return -1
+	for j in plates:
+		if plates[j].has_point(pos):return j
 	for j in C.SPACES:
 		var p=stage.projected(stage.points[j]+Vector3.UP*0.62)
 		if p.distance_squared_to(pos)<4800 and Geometry2D.is_point_in_polygon(pos,corners(stage,j)):

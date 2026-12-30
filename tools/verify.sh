@@ -88,6 +88,9 @@ case "${1:-all}" in
         check_godot --script ../tests/sending.gd --quit-after 600
         cat "$out"
         grep -q '^PASS sending' "$out"
+        check_godot --script ../tests/touch_layout.gd --quit-after 600
+        cat "$out"
+        grep -q '^PASS touch layout' "$out"
         check_godot --script ../tests/network.gd --quit-after 240
         cat "$out"
         grep -q '^PASS network' "$out"

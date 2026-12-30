@@ -218,11 +218,11 @@ func waiting() -> void:
 	text(app.room.status,354,452,891,37,WHITE,BOLD,M)
 	button("cancel",Rect2(634,516,337,61),"Cancel",true)
 
-func menu_icon(x: float=1510,y: float=27) -> void:
-	var box=Rect2(x,y,61,56)
+func menu_icon(x: float=1510,y: float=27,roomy: bool=false) -> void:
+	var box=Rect2(1505,14,80,80) if roomy else Rect2(x,y,61,56)
 	var hot=hit("pause",box)
 	panel(box,GOLD if hot else NAVY,13,2,GOLD if hot else STROKE)
-	icon("pause",box.get_center(),17,BLACK if hot else WHITE)
+	icon("pause",box.get_center(),22 if roomy else 17,BLACK if hot else WHITE)
 
 func clock_arc(pos: Vector2,s: Dictionary,r: float=30.0) -> void:
 	if app.room.waits_for_players():
@@ -252,6 +252,9 @@ func board_header(s: Dictionary) -> void:
 	text("BULLION BAY",100,52,145,28,WHITE,BIG)
 	stroke(Vector2(252,37),Vector2(252,74),STROKE,2)
 	text("Tutorial" if s.get("lesson",false) else "Round  %d / %d"%[s.round,s.rounds],269,54,145,22,GOLD,BOLD,M)
+	var roomy=app.stage.touch_board
+	var bar_y=14 if roomy else 27
+	var bar_h=80 if roomy else 53
 	var start=453
 	var pace=app.can_speed_up()
 	var gap=40 if pace else 47
@@ -278,13 +281,14 @@ func board_header(s: Dictionary) -> void:
 		if claims>0:
 			var queued=Turns.waiting(s)
 			var tag=("1 claim" if pace else "1 rent claim") if claims==1 else str(claims)+" claims"
-			button("claims",Rect2(box.end.x+10,27,102 if pace else 154,53),"On hold" if queued else tag,true,true,19,GOLD if queued else HOT)
+			button("claims",Rect2(box.end.x+10,bar_y,102 if pace else 154,bar_h),"On hold" if queued else tag,true,true,23 if roomy else 19,GOLD if queued else HOT)
 	if pace:
-		button("speed",Rect2(966,27,106,53),"Bots 2×" if app.prefs.fast_cpu else "Bots 1×",app.prefs.fast_cpu,true,19,COOL)
-	button("details",Rect2(1284,27,208,53),"Standings",false,true,22)
-	menu_icon()
+		button("speed",Rect2(966,bar_y,106,bar_h),"Bots 2×" if app.prefs.fast_cpu else "Bots 1×",app.prefs.fast_cpu,true,23 if roomy else 19,COOL)
+	button("details",Rect2(1284,bar_y,208,bar_h),"Standings",false,true,27 if roomy else 22)
+	menu_icon(1510,27,roomy)
 
 func board_scores(s: Dictionary) -> void:
+	var touch=app.stage.touch_board
 	var n=s.seats.size()
 	var width=minf(278,1546.0/n)
 	var start=(1600.0-width*n)*0.5
@@ -302,23 +306,27 @@ func board_scores(s: Dictionary) -> void:
 		var hot=hit("sheet"+str(i),panel_rect)
 		panel(panel_rect,TOP if active or hot else NAVY,14,3 if active else 2,WHITE if active else col)
 		avatar(seat.face,i,Vector2(x+40,834),27)
-		panel(Rect2(x+21,854,38,23),col,7,2,BLACK)
-		text("P%d"%(1+i),x+22,864,36,16,BLACK,BOLD,M)
+		panel(Rect2(x+18,851,44,29) if touch else Rect2(x+21,854,38,23),col,7,2,BLACK)
+		text("P%d"%(1+i),x+22,864,36,21 if touch else 16,BLACK,BOLD,M)
 		var wallet=B.account(s,i)
-		text(seat.name,x+75,806,width-89,20,col,BOLD)
+		text(seat.name,x+75,806,width-89,24 if touch else 20,col,BOLD)
 		coin(Vector2(x+85,836),9)
-		text(amount(wallet.cash),x+101,835,width-114,23,WHITE,BOLD)
-		text("Worth  "+amount(worth[seat.team]),x+73,864,width-87,18,GOLD if B.same(s,top,i) else SILVER,BOLD)
+		text(amount(wallet.cash),x+101,835,width-114,26 if touch else 23,WHITE,BOLD)
+		text(("Net  " if touch else "Worth  ")+amount(worth[seat.team]),x+73,864,width-83,23 if touch else 18,GOLD if B.same(s,top,i) else SILVER,BOLD)
 		if i in app.room.seats or s.duo:
 			var tag=app.player_input(i,true) if i in app.room.seats else ""
 			if s.duo:
 				tag=("T%d "%(1+seat.team))+tag
-			panel(Rect2(x+11,768,86,24),col,6)
-			text(tag.strip_edges(),x+14,779,80,16,BLACK,BOLD,M)
+			panel(Rect2(x+11,759,96,31) if touch else Rect2(x+11,768,86,24),col,6)
+			text(tag.strip_edges(),x+14,773 if touch else 779,90 if touch else 80,21 if touch else 16,BLACK,BOLD,M)
 		if B.same(s,top,i):
 			icon("crown",Vector2(x+width-24,783),14,GOLD)
 
 func _plates(s: Dictionary) -> void:
+	var touch=app.stage.touch_board
+	var font=23 if touch else 19
+	var plates=app.inspection.plates
+	plates.clear()
 	# Anchor the print on the front edge of each parcel. Keep the same
 	# text size on the short ends, even in a crowded eight-player game.
 	for j in C.SPACES:
@@ -326,20 +334,22 @@ func _plates(s: Dictionary) -> void:
 			if j%8==0:
 				var stop=app.stage.projected(app.stage.points[j]+Vector3.UP*0.56).round()+Vector2(0,16)
 				var label=["PAYDAY","AUDIT","MARKET","BAILOUT"][j/8]
-				panel(Rect2(stop.x-32,stop.y-11,64,22),BLACK,5)
+				plates[j]=Rect2(stop.x-32,stop.y-11,64,22)
+				panel(plates[j],BLACK,5)
 				text(label,stop.x-30,stop.y-1,60,18,WHITE,BIG,M)
 			continue
 		var lot=s.lots[j]
 		var own=lot.owner
 		var p=app.stage.projected(app.stage.points[j]+Vector3.UP*0.56).round()+Vector2(0,16)
-		var w=43 if own<0 or lot.level==0 else 53
-		var box=Rect2(p.x-w*0.5,p.y-11,w,23)
+		var w=(43 if own<0 or lot.level==0 else 53)+(6 if touch else 0)
+		var box=Rect2(p.x-w*0.5,p.y-(14 if touch else 11),w,29 if touch else 23)
+		plates[j]=box
 		panel(box,BLACK,5,1,BLACK)
 		if own<0:
-			text(str(C.DISTRICTS[j/4][2]),box.position.x,p.y-1,w,19,WHITE,BOLD,M)
+			text(str(C.DISTRICTS[j/4][2]),box.position.x,p.y-1,w,font,WHITE,BOLD,M)
 		else:
 			panel(box.grow(-1.5),pc(own),4)
-			text("P"+str(own+1),box.position.x,p.y-1,34 if lot.level else w,19,BLACK,BOLD,M)
+			text("P"+str(own+1),box.position.x,p.y-1,(38 if touch else 34) if lot.level else w,font,BLACK,BOLD,M)
 			for level in lot.level:
 				var at=Vector2(box.end.x-11,p.y+4-level*4)
 				stroke(at-Vector2(5,0),at+Vector2(5,0),BLACK,2.5)
@@ -427,10 +437,11 @@ func board(s: Dictionary) -> void:
 	var seat=s.seats[i]
 	var index=(s.from+s.die)%C.SPACES if s.phase=="move" else s.seats[s.turn].pos
 	var space=C.space(index)
-	var h=531
-	var x=1211
-	var y=169
-	var w=359
+	var touch=app.stage.touch_board
+	var h=585 if touch else 531
+	var x=1096 if touch else 1211
+	var y=123 if touch else 169
+	var w=481 if touch else 359
 	var hero=Rect2(x,y,w,h)
 	lift(hero,NAVY,22,STROKE)
 	var device_group=app.room.lobby.players[i].group
@@ -444,18 +455,18 @@ func board(s: Dictionary) -> void:
 	elif s.phase=="move":
 		tag="ON THE MOVE"
 	var sent=app.room.waiting(i)
-	banner("SENDING…" if sent else tag,x+24,y-4,166,COOL if sent else col)
+	banner("SENDING…" if sent else tag,x+24,y-4,216 if touch else 166,COOL if sent else col,BLACK,24 if touch else 18)
 	avatar(seat.face,i,Vector2(x+61,y+64),39)
-	text(seat.name,x+117,y+46,156,28,WHITE,BOLD)
+	text(seat.name,x+117,y+46,w-222,36 if touch else 28,WHITE,BOLD)
 	var control="P"+str(i+1)
 	if s.phase in ["move","notice"]:
 		control+=("  /  T%d"%(1+seat.team) if s.duo else "")+"   •   "+amount(B.account(s,i).cash)
-		coin(Vector2(x+306,y+63),24)
+		coin(Vector2(x+w-53,y+63),30 if touch else 24)
 	else:
 		if i in app.room.seats:control+="   "+app.player_input(i,true)
 		if s.duo:control+="  /  Team "+str(1+seat.team)
-		clock_arc(Vector2(x+305,y+63),s)
-	text(control,x+118,y+81,164,18,col,BOLD)
+		clock_arc(Vector2(x+w-61 if touch else x+305,y+63),s,44 if touch else 30)
+	text(control,x+118,y+84 if touch else y+81,240 if touch else 164,26 if touch else 18,col,BOLD)
 	stroke(Vector2(x+22,y+119),Vector2(x+w-22,y+119),STROKE)
 	var a=x+25
 	var mid=x+w/2.0
@@ -488,7 +499,7 @@ func board(s: Dictionary) -> void:
 				if s.number==0 and not s.get("lesson",false):
 					caption="Turn order reversed" if s.round%2==0 else "New turn order"
 					if s.round==1:caption="You go first" if app.room.participants()==[s.turn] else "First roll drawn at random"
-				text(caption,a,y+384,bw,21,SILVER,BODY,M)
+				text(caption,a,y+384,bw,26 if touch else 21,SILVER,BODY,M)
 				_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
 			else:
 				var destination=C.space(s.from) if spin else space
@@ -512,7 +523,7 @@ func board(s: Dictionary) -> void:
 			var guest=s.seats[d.guest].name
 			var cost=amount(d.amount*C.CHALLENGE_MULT)
 			if s.phase=="rent":
-				text(("RENT   /   "+space.name).to_upper(),a,by,bw,18,HOT,BOLD)
+				text(("RENT   /   "+space.name).to_upper(),a,by,bw,25 if touch else 18,HOT,BOLD)
 				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
 				var terms="Beat "+owner+" to skip rent. Lose and pay up to "+cost+"."
 				if d.get("waiting",false):
@@ -523,21 +534,21 @@ func board(s: Dictionary) -> void:
 					terms="%s defends for %s. Win to skip rent. Lose up to %s."%[s.seats[d.representative].name,owner,cost]
 				elif Turns.waiting(s):
 					terms="First time for "+owner+". Take the duel now or pay rent. Risk "+cost+"."
-				paragraph(terms,a,by+91,bw,23,SILVER)
+				paragraph(terms,a,by+91,bw,28 if touch else 23,SILVER)
 				if d.bounty:
-					text("Leader bounty    +"+str(C.BOUNTY),a,by+190,bw,21,GOLD,BOLD)
+					text("Leader bounty    +"+str(C.BOUNTY),a,by+(200 if touch else 190),bw,25 if touch else 21,GOLD,BOLD)
 				var label="Claim duel" if d.featured and Turns.waiting(s) else "Challenge"
 				_pick(s,"challenge",label,x,y+377,w,true)
 				var due=mini(d.amount,B.account(s,d.guest).cash)
 				_pick(s,"pay",("Pay rent   " if due==d.amount else "Pay last   ")+amount(due),x,y+449,w,false)
 			else:
-				text((guest+"    •    RENT "+amount(d.amount)+"   ×2 = "+cost).to_upper(),a,by,bw,19,HOT,BOLD)
+				text((guest+"    •    RENT "+amount(d.amount)+"   ×2 = "+cost).to_upper(),a,by,bw,25 if touch else 19,HOT,BOLD)
 				var layout=d.get("course",0)
 				text(C.TITLES[d.game].to_upper(),a,by+(36 if layout else 45),bw,39 if layout else 44,WHITE,BIG)
-				if layout:text(C.course(d.game,layout%2==1,layout>=2),a,by+71,bw,21,GOLD,BOLD)
-				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+112 if layout else by+97,bw,21,SILVER)
+				if layout:text(C.course(d.game,layout%2==1,layout>=2),a,by+71,bw,26 if touch else 21,GOLD,BOLD)
+				paragraph("Cut   /   A temp plays. Collect %d%% of losses, at least %d."%[d.cut,C.HOST_GUARANTEE],a,by+112 if layout else by+97,bw,26 if touch else 21,SILVER)
 				var detail=C.perk(d.game,layout%2==1,layout>=2,layout>0)
-				paragraph("Rig   /   "+detail,a,by+174 if layout else by+164,bw,21,COOL)
+				paragraph("Rig   /   "+detail,a,by+(180 if touch else 174) if layout else by+164,bw,26 if touch else 21,COOL)
 				_pick(s,"cut","Take the cut",x,y+377,w,true)
 				_pick(s,"rig","Play rigged",x,y+449,w,false)
 		"notice":
@@ -555,7 +566,7 @@ func board(s: Dictionary) -> void:
 				var note={"audit":"AUDIT","card":"BREAKING NEWS","cash":"CASH FLOW","duel":"RENT DUEL","deed":"REAL ESTATE","home":"HOME TURF","market":"SIDE MARKET"}
 				banner(note[s.notice_key],a,by+12,205,accent)
 				text(s.title.to_upper(),a,by+74,bw,45,WHITE,BIG)
-				paragraph(s.body,a,by+128,bw,24,SILVER)
+				paragraph(s.body,a,by+128,bw,27 if touch else 24,SILVER)
 				if not _quick_result(s,line,a,y+385,bw):
 					if s.notice_key=="card" and app.stage.bulletin:
 						draw_texture_rect(app.stage.bulletin.get_texture(),Rect2(mid-58,y+378,116,116),false)
@@ -565,36 +576,41 @@ func board(s: Dictionary) -> void:
 			valuebar(Rect2(a,y+h-23,bw,6),s.timer/s.duration,accent)
 	if s.get("lesson",false) and s.actor==0 and s.phase in ["roll","buy","rent","owner"] and app.inspection.selected(t)<0:
 		_lesson_hint(s)
-	if s.phase in ["roll","rent","owner"] and i in app.room.seats and not sent and app.inspection.transfers.is_empty():
+	if s.phase in ["roll","rent","owner"] and i in app.room.seats and not sent and not touch and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.player_input(i),x-2,738,w+4,18,WHITE,BOLD,M,3)
 
 func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	var deal=s.contract
 	var held=deal.get("waiting",false)
+	var touch=app.stage.touch_board
+	var half=(w-18)*0.5
 	banner("DUEL ON HOLD" if held else "FINALE CLAIM",x+23,y+167,199,GOLD if held else HOT)
 	for j in 2:
 		var id=deal.guest if j==0 else deal.owner
-		var left=x+23+170*j
-		avatar(s.seats[id].face,id,Vector2(left+71,y+261),51)
-		text(s.seats[id].name,left,y+339,142,26,pc(id),BOLD,M)
-	text("VS",x+139,y+262,81,36,SILVER,BIG,M)
+		var left=x+23+half*j
+		avatar(s.seats[id].face,id,Vector2(left+(half-28)*0.5,y+261),60 if touch else 51)
+		text(s.seats[id].name,left,y+345 if touch else y+339,half-28,30 if touch else 26,pc(id),BOLD,M)
+	text("VS",x+(w-81)*0.5,y+262,81,36,SILVER,BIG,M)
 	text("RENT    "+amount(deal.amount)+"  ×"+str(C.CHALLENGE_MULT),x+24,y+398,w-48,40,GOLD,BIG,M)
 	if held:
-		text("First-time landlords get priority",x+17,y+443,w-34,20,GOLD,BOLD,M)
-		text("Up to %d turns or the finale"%C.MAX_DUEL_WAIT,x+17,y+472,w-34,19,WHITE,BODY,M)
-	else:text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,19,WHITE,BOLD,M)
-	valuebar(Rect2(x+25,y+502,w-50,6),s.timer/s.duration,HOT)
+		text("First-time landlords get priority",x+17,y+443,w-34,26 if touch else 20,GOLD,BOLD,M)
+		text("Up to %d turns or the finale"%C.MAX_DUEL_WAIT,x+17,y+472,w-34,24 if touch else 19,WHITE,BODY,M)
+	else:text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,24 if touch else 19,WHITE,BOLD,M)
+	valuebar(Rect2(x+25,y+(562 if touch else 502),w-50,6),s.timer/s.duration,HOT)
 
 func _pair(left: String,right: String,x: float,y: float,w: float,col: Color=WHITE) -> void:
-	text(left,x,y,w*0.51,21,SILVER,BODY)
-	text(right,x+w*0.48,y,w*0.52,23,col,BOLD,R)
+	text(left,x,y,w*0.51,28 if app.pointer_mode()==Surface.TOUCH else 21,SILVER,BODY)
+	text(right,x+w*0.48,y,w*0.52,29 if app.pointer_mode()==Surface.TOUCH else 23,col,BOLD,R)
 
 func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,primary: bool) -> void:
 	var mine=s.actor in app.room.seats
-	var box=Rect2(x+20,y,w-40,58)
+	var touch=app.stage.touch_board
+	if touch and not primary:y+=30.0
+	var box=Rect2(x+20,y,w-40,90 if touch else 58)
+	var mid=box.get_center().y-1
 	if not mine:
 		panel(box,TILE,12)
-		text(label,x+29,y+28,w-58,24,SILVER,BOLD,M)
+		text(label,x+29,mid,w-58,32 if touch else 24,SILVER,BOLD,M)
 		return
 	if app.room.waiting(s.actor):
 		var sent=app.room.submissions[s.actor].command
@@ -602,11 +618,11 @@ func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,pri
 		panel(box,TILE,12,2,COOL if chosen else STROKE)
 		if chosen:
 			var start=-PI*0.5 if app.prefs.motion else t*5.0
-			var center=Vector2(x+64,y+29)
+			var center=Vector2(x+64,mid+1)
 			draw_circle(center,13,STROKE,false,4,true)
 			draw_arc(center,13,start,start+PI*1.33,32,COOL,4,true)
-			text(label,x+106,y+28,w-145,24,WHITE,BOLD,M)
-		else:text(label,x+29,y+28,w-58,24,SILVER,BOLD,M)
+			text(label,x+106,mid,w-145,32 if touch else 24,WHITE,BOLD,M)
+		else:text(label,x+29,mid,w-58,32 if touch else 24,SILVER,BOLD,M)
 		return
 	var focus_now=hit("act_"+id,box)
 	var active=(focus_now if use_mouse else app.first==primary)
@@ -615,6 +631,9 @@ func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,pri
 	var fg=BLACK if selected else WHITE
 	panel(Rect2(box.position+Vector2(0,5),box.size),bg.darkened(0.51),13)
 	panel(box,bg,13,3,WHITE if active else GOLD if selected else STROKE)
+	if touch:
+		text(label,x+34,mid,w-68,35,fg,BOLD,M)
+		return
 	var cap=input_name(s.actor,Pad.A if primary or not app.first else Pad.B)
 	if primary and not app.first:
 		cap=input_name(s.actor,Pad.U)
@@ -928,7 +947,8 @@ func _deed(s: Dictionary) -> void:
 	var lot=s.lots[j]
 	var color=Color(C.DISTRICTS[space.district][1]) if space.type=="lot" else GOLD
 	var p=app.stage.projected(app.stage.points[j]+Vector3.UP*0.62)
-	var x=clampf(p.x+76 if p.x<610 else p.x-443,32,804)
+	var touch=app.stage.touch_board
+	var x=clampf(p.x+76 if p.x<610 else p.x-443,32,707 if touch else 804)
 	var group=app.stage.occupants.get(j,[])
 	var h=264 if group.size()>0 else 192
 	var y=clampf(p.y-97,105,749-h)
@@ -949,9 +969,9 @@ func _deed(s: Dictionary) -> void:
 			text("P%d"%(i+1),at-20,y+245,40,16,pc(i),BOLD,M)
 			at+=43
 	var heading=C.DISTRICTS[space.district][0] if space.type=="lot" else "City stop" if space.type=="civic" else "Event"
-	text(heading.to_upper(),x+20,y+26,220,18,color,BOLD)
+	text(heading.to_upper(),x+20,y+26,220,23 if touch else 18,color,BOLD)
 	var tag=("TAP TO PIN" if app.pointer_mode()==Surface.TOUCH else "CLICK TO PIN") if lens.pinned<0 else "PINNED"
-	text(tag,x+238,y+26,108,15,SILVER,BOLD,R)
+	text(tag,x+238,y+26,108,20 if touch else 15,SILVER,BOLD,R)
 	text(space.name.to_upper(),x+20,y+64,325,41,WHITE,BIG)
 	if space.type!="lot":
 		paragraph(lens.civic(j),x+20,y+112,323,22,SILVER)
@@ -959,10 +979,10 @@ func _deed(s: Dictionary) -> void:
 	var desc="Vacant   /   Buy for "+amount(space.cost)
 	if lot.owner>=0:
 		desc=team(s,lot.owner)+"   /   "+("Full set" if B.set_owned(s,j) else "Level "+str(lot.level))
-	text(desc,x+20,y+107,327,21,pc(lot.owner) if lot.owner>=0 else SILVER,BOLD)
+	text(desc,x+20,y+107,327,26 if touch else 21,pc(lot.owner) if lot.owner>=0 else SILVER,BOLD)
 	stroke(Vector2(x+20,y+133),Vector2(x+347,y+133),STROKE)
-	text("Rent   "+amount(B.rent(s,j)),x+20,y+160,136,21,WHITE,BOLD)
-	text("House cut   "+str(B.cut(s,j))+"%",x+144,y+160,202,21,GOLD,BOLD,R)
+	text("Rent   "+amount(B.rent(s,j)),x+20,y+160,136,25 if touch else 21,WHITE,BOLD)
+	text("House cut   "+str(B.cut(s,j))+"%",x+144,y+160,202,25 if touch else 21,GOLD,BOLD,R)
 
 func _money(s: Dictionary) -> void:
 	var lens=app.inspection
@@ -1027,16 +1047,21 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 	elif plan.vacant and permit:label="FIRST DEED" if plan.owned==1 else "EXPAND"
 	var count=s.projects.size() if permit else 0
 	var switches=count>1
+	var touch=app.stage.touch_board
+	var gap=114 if touch else 69
 	if switches:
 		var pitch=minf(16,210.0/count)
 		for k in count:
 			var px=x+w/2+(k-0.5*(count-1))*pitch
 			draw_circle(Vector2(px,y+229),minf(4.5,pitch*0.36),GOLD if k==app.project_index else STROKE,true,-1,true)
 		var editing=not app.room.waiting(s.actor)
-		knob("property-",x+45,y+201,-1,editing,43)
-		knob("property+",x+w-45,y+201,1,editing,43)
-	text(label+"   •   "+district[0].to_upper(),margin,y+151,inner,18,Color(district[1]),BOLD)
-	text(space.name.to_upper(),x+69 if switches else margin,y+(191 if switches else 200),w-138 if switches else inner,36 if switches else 45,WHITE,BIG,M if switches else L)
+		var inset=63 if touch else 45
+		var side=82 if touch else 43
+		knob("property-",x+inset,y+189 if touch else y+201,-1,editing,side)
+		knob("property+",x+w-inset,y+189 if touch else y+201,1,editing,side)
+	var centered=touch and switches
+	text(label+"   •   "+district[0].to_upper(),x+gap if centered else margin,y+151,w-2*gap if centered else inner,24 if touch else 18,Color(district[1]),BOLD,M if centered else L)
+	text(space.name.to_upper(),x+gap if switches else margin,y+(191 if switches else 200),w-2*gap if switches else inner,36 if switches else 45,WHITE,BIG,M if switches else L)
 	var income=str(plan.rent)
 	var fee=str(plan.cut)+"%"
 	if not plan.vacant or plan.complete:
@@ -1050,22 +1075,22 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 	# The prospective deed has a white outline. The current turn is the
 	# only change considered when forecasting who hosts the finale.
 	var i=s.turn
-	var foot=y+568
+	var foot=y+(621 if touch else 568)
 	panel(Rect2(x,foot-25,w,50),NAVY,14,1,STROKE)
 	var first=space.district*4+1
 	for n in C.SET_SIZE:
 		var j=first+n
 		var owner=s.lots[j].owner
 		if j==index and plan.vacant:owner=i
-		var box=Rect2(x+11+n*44,foot-15,39,30)
+		var box=Rect2(x+11+n*59,foot-18,54,36) if touch else Rect2(x+11+n*44,foot-15,39,30)
 		var c=pc(owner) if owner>=0 else TILE
 		panel(box,c,6,3 if j==index else 1,WHITE if j==index else STROKE)
 		var stamp="P%d"%(owner+1) if owner>=0 else "–"
 		if j==index and plan.vacant:stamp="+"+stamp
-		text(stamp,box.position.x+2,foot-1,35,18,BLACK if owner>=0 else SILVER,BOLD,M)
+		text(stamp,box.position.x+2,foot-1,box.size.x-4,23 if touch else 18,BLACK if owner>=0 else SILVER,BOLD,M)
 	var front=B.venue(s,index,i).district==space.district
 	var prospect="Would host finale" if front else "1 rival in range" if plan.rivals==1 else "%d rivals in range"%plan.rivals
-	text(prospect,x+151,foot-1,w-166,19,GOLD if front else SILVER,BOLD,M)
+	text(prospect,x+196 if touch else x+151,foot-1,w-(211 if touch else 166),25 if touch else 19,GOLD if front else SILVER,BOLD,M)
 
 func _permit(s: Dictionary,x: float,y: float,w: float) -> void:
 	var local=s.actor in app.room.seats
