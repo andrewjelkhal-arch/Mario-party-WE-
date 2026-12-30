@@ -1,4 +1,4 @@
-extends "res://ui/coach.gd"
+extends "res://ui/briefing.gd"
 const Strip=preload("res://ui/duel_strip.gd")
 const Press=preload("res://core/press.gd")
 const Arena=preload("res://arenas/contest.gd")
@@ -7,11 +7,6 @@ const Pace=preload("res://ui/mine_pace.gd")
 const Verdict=preload("res://ui/verdict.gd")
 const Roof=preload("res://arenas/rooftop.gd")
 const Ride=preload("res://arenas/ride.gd")
-const TIP=[
-	"Shove for %d points. Knock a rival off for %d. Counter when their gold arc appears.",
-	"Hold to dig. Pick low numbers or open tracks. Striped crates refill dynamite. Dodge red lanes.",
-	"Point where you want to go. Turbo smashes crates. A pulse hits nearby cars."
-]
 const Placards=preload("res://ui/placards.gd")
 var placards=Placards.new()
 
@@ -105,11 +100,7 @@ func brief(s: Dictionary) -> void:
 		else:
 			text("Use Mark to bookmark a play" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
-	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
-	var goal="One car, two wallets. Finish together to both win." if temporary else C.LESSONS[game]
-	if game==1 and s.contest.sides.front().size()>1:
-		goal="First partner to the gem wins. Striped crates supply both miners."
-	if s.contest.get("special",false):goal=C.OBJECTIVES[game]
+	var goal=brief_goal(s.contest,s.duo)
 	text(goal,55,226,1355,32,WHITE,BOLD,L,4)
 	menu_icon()
 	if s.get("lesson",false):
@@ -132,39 +123,7 @@ func brief(s: Dictionary) -> void:
 		var w=minf(567,1498.0/active.size())
 		for k in active.size():
 			_brief_controls(s,active[k],807+(k-active.size()*0.5)*w,600,w-14)
-	var tip=TIP[game] if game!=0 else TIP[0]%[Roof.HIT,Roof.KO]
-	if game==2 and s.contest.sides[0].size()>1:
-		tip="Point to steer or aim. Pulse shields both seats. Roles switch automatically halfway."
-	if s.contest.get("twist",false):
-		tip=C.TWIST_TIPS[game]+("    /    Roles switch automatically halfway." if game==2 and s.contest.sides[0].size()>1 else "")
-	if s.contest.get("special",false) and game==0:
-		tip="Hold the ring. Shoves move rivals out. Only time in the ring scores."
-		if s.contest.twist:tip+="    /    Dodge the swinging safe!"
-	if s.contest.get("special",false) and game==1:
-		tip="+%d per row. Dig a star for +%d extra. Blasts lose the bonus. First to the gem gets +%d."%[Dig.ROW_GOLD,Dig.SEAM_BONUS,Dig.EXIT_BONUS]
-		if s.duo:tip+=" Team gold adds up."
-	if s.contest.get("special",false) and game==2:
-		tip="Drive through gold gates to score and boost. One point per gate each lap."
-		if s.contest.sides[0].size()>1:tip+=" Roles switch automatically halfway."
-	if s.contest.rig>=0:
-		var rig=s.contest.rig
-		var playing_rig=active==[rig]
-		if s.contest.special:
-			var owner=s.seats[rig].name
-			tip=["Score inside the moving ring." if not s.contest.twist else "Score inside the ring. Dodge the safe.",
-				"Dig stars. Blasts lose the bonus. Gem +%d."%Dig.EXIT_BONUS if not s.contest.twist else "Dig stars. Blast locked doors. Gem +%d."%Dig.EXIT_BONUS,
-				"Gates boost you. Laps break ties." if not s.contest.twist else "Hit gates. Dodge vans. Laps break ties."][game]
-			tip+="    /    "+owner+"    •    "+C.perk(game,s.contest.twist,true,true)
-		elif game==0:
-			var hint="Your first fall triggers a parachute. Landing sends a shockwave."
-			if not playing_rig:
-				hint="Counter the shockwave when %s lands."%s.seats[rig].name
-			tip=("Dodge the swinging safe. " if s.contest.twist else "Shove for %d. Knockouts score %d. "%[Roof.HIT,Roof.KO])+hint
-		else:
-			tip+="    /    "+s.seats[rig].name+"    •    "+C.perk(game,s.contest.twist,false,true)
-	if game==1 and app.prefs.dig_toggle:
-		tip=tip.replace("Hold to dig.","Tap once to dig, again to stop.")
-	text(tip,62,832,1478,25,WHITE,BOLD,M,3)
+	_brief_strip(s,active)
 
 func countdown(s: Dictionary) -> void:
 	var v=ceili(s.timer)

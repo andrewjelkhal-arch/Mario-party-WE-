@@ -40,6 +40,19 @@ func _initialize() -> void:
 			for variant in 4:
 				var model=Match.new()
 				model.start(8,duo,12,438252,[],game,variant%2==1,C.NORMAL,variant>=2)
+				var info=model.s.contest.duplicate(true)
+				var hazard=[["wind","safe"],["unsafe","lock"],["crate","van"]][game][variant%2]
+				var tips=hud.cues(info)
+				check(tips.size()==3 and tips[1][0]==hazard,"brief each course hazard")
+				var goal=hud.brief_goal(info,duo)
+				var objectives=[["points","ring"],["gem","gold"],["bell","gates"]]
+				check(objectives[game][1 if info.special else 0] in goal.to_lower(),"brief the active scoring rule")
+				if game==2:check((tips[2][0]=="swap")==(info.sides.front().size()>1),"only crews swap")
+				info.sides=[[0],[1]]
+				info.rig=1
+				tips=hud.cues(info)
+				check(tips[1][0]==hazard and tips[2]==["rig",C.perk(game,info.twist,info.special,true)],"owner perk keeps hazard visible")
+				if game==1 and info.special:check("Star" in tips[0][1] and "Gem" in tips[0][1],"retain both pay dirt bonuses")
 				model._stage("live",model.s.arena.duration)
 				for tick in 386:model.tick(C.TICK,[],{})
 				model._resolve()

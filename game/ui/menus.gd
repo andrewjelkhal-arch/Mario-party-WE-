@@ -319,12 +319,12 @@ static func course_goal(game: int,layout: int,duo: bool) -> String:
 	match game:
 		0:
 			if layout>=2:
-				return "Hold the ring. Dodge the crane." if layout==3 else "Stay inside the moving ring to score."
+				return "Hold the ring. Dodge the swinging safe." if layout==3 else "Stay inside the moving ring to score."
 			return "Score knockouts. Dodge the swinging safe." if layout==1 else "Score with hits and knockouts."
 		1:
 			if layout>=2:
 				return "Dig up stars. Blast locks. Most gold wins." if layout==3 else "Mine stars by hand for gold. Most gold wins."
-			if layout==1:return "Blast locks or dig through the green gate."
+			if layout==1:return "Blast locks or follow the green gate."
 			return "Either partner can claim the gem for the team." if duo else "Dig through the softest rock. Reach the gem first."
 		_:
 			if duo:return ("Hit gold gates." if layout>=2 else "Lead the race.")+" Swap jobs halfway."
