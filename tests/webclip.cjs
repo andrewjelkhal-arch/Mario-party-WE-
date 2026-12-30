@@ -10,10 +10,11 @@ assert(process.env.CAPTURES,'Choose a test output folder')
 const out=resolve(process.env.CAPTURES)
 mkdirSync(out,{recursive:true})
 const kit=process.argv.includes('--webkit')
+const metal=process.argv.includes('--metal')
 const game=process.argv.includes('--mine')?1:process.argv.includes('--ride')?2:0
 const failures=[]
 async function run(){
-  const b=await (kit?webkit:chromium).launch(kit?{}:{args:['--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
+  const b=await (kit?webkit:chromium).launch(kit?{}:{args:[metal?'--use-angle=metal':'--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']})
   try{
     const p=await b.newPage({viewport:{width:960,height:540},acceptDownloads:true})
     const shot=id=>p.screenshot({path:resolve(out,id+'.png'),timeout:20000})
@@ -23,6 +24,7 @@ async function run(){
     p.on('console',m=>{if(m.type()==='error'){failures.push(m.text());console.error(m.text().slice(0,260))}})
     p.on('websocket',()=>failures.push('unexpected online session'))
     p.on('request',r=>{if(!r.url().startsWith(base.origin+'/')&&!r.url().startsWith('blob:'))failures.push('external request')})
+    p.on('console',m=>{if(m.text().includes('Renderer')||m.text().includes('Device #'))console.log(m.text().slice(0,140))})
     await p.goto(base.href)
     await p.waitForSelector('#loading',{state:'detached'})
     await p.waitForTimeout(1800)
@@ -143,6 +145,24 @@ async function run(){
       return v.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-v.duration*0.62)<0.3
     },null,{timeout:11000})
     console.log('download seek OK, duration',duration,'s')
+    // A file can seek normally while containing very few distinct pictures.
+    // Inspect the whole recording on a muted player without recording the screen.
+    const playback=await player.evaluate(async()=>{
+      const v=document.querySelector('video')
+      v.currentTime=0
+      const sample=()=>v.getVideoPlaybackQuality?.()
+      const before=sample()
+      await new Promise((resolve,reject)=>{
+        const stop=setTimeout(()=>reject(new Error('playback stalled')),55000)
+        v.onended=()=>{clearTimeout(stop);resolve()}
+        v.onerror=()=>reject(new Error('video failed to play'))
+        v.play().catch(reject)
+      })
+      const after=sample()
+      if(!before||!after)return null
+      return {frames:after.totalVideoFrames-before.totalVideoFrames,dropped:after.droppedVideoFrames-before.droppedVideoFrames}
+    })
+    console.log('full playback',playback)
     assert.deepEqual(failures,[])
     console.log('PASS browser clip / practice, keep, reload, review, cancel, download and seek',suffix,size,'bytes')
   }finally{await b.close()}

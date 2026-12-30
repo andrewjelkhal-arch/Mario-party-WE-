@@ -39,3 +39,24 @@ The file contains seat portraits, a course recipe, a selected moment, the observ
 - [Input tests](../tests/library.gd) cover one to sixteen clips, controller navigation, touch, window closure, unavailable storage, cancel and remove, returning to the same match and keeping the current reel distinct from older saves. The full run exercised 208 controls, 14,252 text draws and 634 checks. Both tests use dedicated temporary directories.
 - [Desktop render checks](../tests/export.gd) exercise the native movie writer. On the test Mac, three advanced-course clips exported at 1280 × 720 and 30 fps. They lasted 7.83, 7.27 and 13.13 seconds at automatic, normal and half speed. Decoding each entire file found audio and no black interval of at least 140 ms.
 - [Browser test](../tests/webclip.cjs) runs a practice game, bookmarks live action, keeps it, reloads the page, chooses it in Browse, cancels a first recording and downloads a second. A separate player opens the resulting file and seeks 62% into it. Browser recording uses wall time and can slow down under load.
+
+## Recording quality in the 0.5.0 browser build
+
+The exported Web player was served on loopback and tested in temporary browser profiles on the M5 Mac. Each 960 × 540 recording below came from a separate practice session. A seek test alone can pass even on a very choppy recording. The accelerated Chromium runs therefore also measured playback through the end in a second muted player.
+
+| Renderer and sport | Seconds | Decoded frames | During playback |
+|---|---:|---:|---|
+| Chromium with Metal, Hostile Takeover | 8.504 | 254 | 0 dropped |
+| Chromium with Metal, Gem Rush | 8.501 | 254 | 3 dropped |
+| Chromium with Metal, Two-Seater | 8.504 | 253 | 0 dropped |
+| Chromium software, Hostile Takeover | 8.502 | 52 | Seek checked |
+| Chromium software, Gem Rush | 8.501 | 135 | Seek checked |
+| WebKit, Two-Seater | 8.473 | 250 | Seek checked |
+
+FFmpeg decoded all six WebMs with VP8 video and stereo Opus audio. No black interval lasting at least 140 ms was detected at the tested thresholds. Dropped frames in the table refer to the second player, separate from frames missing at capture time. These are single observations. The browser asks for 30 fps, but a slow renderer may supply far fewer pictures. For reliable 30 fps footage, play on desktop and use the fixed-step AVI exporter. A browser bookmark is local to the browser that kept it.
+
+Use [the package commands](README.md#private-package-checks) to repeat. For example, check the downloaded file with
+
+```sh
+ffmpeg -xerror -hide_banner -nostats -i clip.webm -vf blackdetect=d=0.14:pix_th=0.06:pic_th=0.98 -af volumedetect -f null -
+```

@@ -2,7 +2,34 @@
 
 The first release gate requires a room of people. No automated check establishes willingness to replay, a clip-worthy moment or a review score. Use [the local scorecard](../design/playtest.html) with five actual group sessions. Count only the first match in each session. Record an unsolicited request before asking for feedback.
 
-## Measured in 0.4.0
+## 0.5.0 private package
+
+Read [the audit and playtest priorities](audit.md) for the changes and risks. The run below used Godot 4.8, one Apple M5 Mac, local network endpoints and temporary browser profiles on 30 December 2026 UTC. These are scripted exercises. All clients need protocol 20. Older previews have different network rules.
+
+| Area | Observed result |
+|---|---|
+| Import and models | The type check loaded 108 game scripts. A new graphics build compared all 166 stored meshes with their source arrays. |
+| Money and decisions | 87,387 [matched ticket checks](pools.md), 11,816 terms checks and 60,549 auction checks. [The ledger](ledger.md) passed 42,879 checks in a suite including 20 full schedules and 490 archived receipts. |
+| Learning and practice | [Guided Duel](../tests/lesson.gd) checked 93 quotes against the live outcome. Scripts earned all 12 golds. All 24 passive runs stayed below bronze. The visible [challenge checks](challenges.md) covered 37,570 steps. |
+| Restore and replay | 129 deterministic restores, 1,943 guest copies and 64 incomplete updates. 69 kept cuts compared across 9,074 frames. A separate export test decoded three 720p movies of 235, 218 and 394 frames with sound. |
+| Metal UI | 7,758 checks passed across 48,947 input steps and 1,770 rendered states. 153,833 label measurements, zero overflows. The navigation sweep reached 526 controls in 56 layouts. |
+| Sightlines | The regular tracking run covered 175,706 marker positions, 103,576 rooftop fighter projections, 49,920 vehicle samples and 4,200 treasure views. The larger [marker comparison](tracking.md) records residual leader-line crossings. |
+| [Frame time](renderer-0.5.csv) | In 27 scenes the highest warm p95 was 9.37 ms. [First visits](geometry.md) took longer. The warm measurements exclude the first 60 frames per scene. |
+| ENet, four endpoints | Eight Duo seats. 249 checks, eight results and 3,931 simulated packet drops. |
+| ENet, eight endpoints | Eight individual seats. 493 checks, eight results and 8,931 simulated packet drops. Guest frame age was 100 ms median and 150 ms p95 in both runs. |
+| WebSocket free-for-all | Eight clients agreed on 24 settlements. 12 rounds, 192 positive tickets, five auctions, 35 bids, two rejoined guests, 38,008 bytes at the largest result, 3,787 checks. |
+| WebSocket Duos | Eight clients agreed on 30 settlements. 15 rounds, 240 positive tickets, six auctions, 18 bids, two rejoined guests, 40,332 bytes at the largest result, 4,630 checks. |
+| [Desktop host and guest browsers](sharing.md) | 47 mixed-room checks. The packaged native host accepted desktop Chromium, touch Chromium and touch WebKit guests. The separate Node launcher passed cancellation, invalid input, loopback, file serving, reload, guest reassignment and a desktop gateway test. |
+| [Web presentation](pointer.md) | Both engines passed the HTML shell suite at 13 sizes with five simulated on-screen keyboards. The real exported game passed ten viewport transitions per engine and mid-game rotation in all three sports. |
+| [Web recordings](replays.md#recording-quality-in-the-050-browser-build) | Six seekable downloads. The three accelerated Chromium trials yielded 253–254 frames in 8.5 seconds. The slowest software recording had only 52. |
+| Distribution | The Mac archive contained 24 files and the Linux and Windows archives contained 19 each. Every file matched the local export and required executable bits. Both Mac binaries contained arm64 and x86_64 slices and passed local signature checks. |
+| Offline tools | The extracted guide passed six viewports. Chromium and WebKit exercised duplicate and invalid report handling and all 60 [timing profiles](../design/pacing.html) at seven widths. The fixtures were isolated from the real scorecard. |
+
+The packaged Mac application played a two-seat Duo test through all three sports, settlement and rematch. Its own movie check exported a 27,751,632-byte AVI. The Windows, Linux and Web data packs passed the built-in game exercise using a headless Mac Godot runtime. That checks the packaged game data. It leaves controller drivers, graphics, platform executables, system dialogs and networking on other operating systems to be tested there.
+
+The [edited game preview](../tools/reel.gd) uses real decisions from seed 15484. The two branches check a payment of 76 for double rent and a fee of 31 when rent is waived. The [encoder](../tools/preview.sh) decoded every audio and video frame and extracted the embedded captions for comparison. The 1080p result was 1,326 frames at 30 fps with eight English announcer cues, integrated level −16.4 LUFS and a measured true peak of −1.3 dBTP. This is scripted game footage.
+
+## Historical baseline from 0.4.0
 
 The checks below ran on 29 December 2026. These are scripted results, all on one Apple M5 Mac.
 
@@ -34,7 +61,9 @@ Run these from the repository root. Use Godot 4.8 with compatible templates. The
 | `npm run test:graphics` | Exercises actual app menus and input with the visible native renderer and a silent audio driver |
 | `npm run test:network` | Real ENet loopback endpoints with delayed and dropped game packets. Tests four devices sharing eight Duo seats, then eight individual devices. |
 | `npm run test:table` | Full 12- and 15-round games over eight WebSockets with forced disconnects and payout comparisons |
-| `./tools/export.sh` | Mac, Windows, Linux and Web exports plus notices for the engine, its dependencies and both font families |
+| `npm run test:tracking` | Project actor bounds and badge positions, check cars, labels, treasure, dual cameras and replay angles |
+| `./tools/export.sh --with-link` | Build Web, verify the optional helper, export matching Mac, Windows and Linux games and compile license notices |
+| `npm run test:link` | Compare the local Web files against the host and open a mixed desktop and browser room |
 | `python3 tools/package.py` | Validates Mac signature on macOS, export version and age, archives, hashes and distribution layout |
 
 [Rotation test](../tests/rotation.gd) enumerates all 3,072 possible patterns of rounds with a separate duel across 12 rounds, given one must occur within two rounds. It uses one deterministic shuffle seed per pattern. In an earlier implementation 751 of these schedules omitted a game from the first four **all-player** slots. The current schedule reserves a set of three for the whole table. Each trace had four finales of each type and zero immediate repeats. All 64 possible conflict graphs on four players were checked for the crew race. In 27 cases every possible pairing would put at least one active pair of rent rivals in the same car, so the game assigns solo vehicles.
@@ -51,7 +80,9 @@ To inspect performance on a display, run once per profile. These tests draw 60 w
 
 ### Private package checks
 
-All three 0.4.0 archives survived extraction. Each matching desktop and Web data pack compared byte-for-byte with its export. A second build with a clean import cache and the fixed main node ID produced identical game data on all four targets. This comparison covers PCK data files, excluding archive metadata and signatures. The universal Mac executable passed ad hoc signature verification on macOS. On Apple silicon the packaged game ran the two-seat local exercise and exported a 254-frame AVI. The other desktop data packs and the Web data pack passed the same game exercise in the local engine without movie export.
+To check 0.5.0 after packaging, use `python3 -B tests/bundles.py build/packages`. The [browser host instructions](sharing.md) include the direct native-host tests. For a second check of another target's data with a local editor runtime, run `./tools/godot.sh --headless --main-pack "$PWD/build/Windows/Capitalist Party.pck" -- --verify-local`, substituting the appropriate PCK file.
+
+For the earlier 0.4.0 comparison, all three archives survived extraction. Each matching desktop and Web data pack compared byte-for-byte with its export. A second build with a clean import cache and the fixed main node ID produced identical game data on all four targets. This comparison covers PCK data files, excluding archive metadata and signatures. The universal Mac executable passed ad hoc signature verification on macOS. On Apple silicon the packaged game ran the two-seat local exercise and exported a 254-frame AVI. The other desktop data packs and the Web data pack passed the same game exercise in the local engine without movie export.
 
 Extract the full archive in a new folder. The Mac smoke test exercises a two-seat local game with bots, every action game, a return to the lobby and a separate AVI export by the actual packaged app. The movie check validates the file header and removes only its test file. Use a spare display and a writable user data directory.
 
@@ -61,16 +92,32 @@ codesign --verify --deep --strict "Capitalist Party.app"
 node server/start.mjs --port 8787
 ```
 
-Leave the private launcher open for the following tests. From a second terminal at the repository root, with Playwright and Chromium available outside the production checkout, run
+Leave the private launcher open for the following tests. From a second terminal at the repository root, with Playwright, Chromium and WebKit available outside the production checkout, run
 
 ```sh
 ./tools/godot.sh --headless --path game --script ../tests/gateway.gd -- http://127.0.0.1:8787
+node tests/shell.cjs
 node tests/browser.cjs --full
+node tests/screen.cjs retina sizes
+node tests/screen.cjs webkit retina sizes
+node tests/screen.cjs mouse
+CAPTURES=/tmp/party-roof node tests/webclip.cjs
+CAPTURES=/tmp/party-mine node tests/webclip.cjs --mine
+CAPTURES=/tmp/party-ride node tests/webclip.cjs --webkit --ride
 node tests/guide.cjs "/path/to/extracted/Start Here.html"
 node tests/scorecard.cjs
+node tests/scorecard.cjs --webkit
+BOTH=1 node tests/pacing.cjs
 ```
 
-The Mac launcher on loopback, two browser pages, a desktop client using the browser service, the WebGL guided lesson, each online practice game and the two offline HTML pages passed the checks below.
+Use separate empty recording folders. On a Mac, also pass `--metal` to each Chromium recording test for accelerated graphics. The playback check seeks a downloaded file in another page and plays it to the end with sound muted. See [recording quality](replays.md) for the observed difference.
+
+The optional [founder's review](../tools/review.py) lives outside the downloads. It needs the extracted guide, timing planner, scorecard and both private films in one directory. The [test](../tests/review.cjs) checked six pairs of policies against the source CSV, seven widths, local links, chapter seeking and English captions in Chromium and WebKit. To reproduce with FFmpeg on the path or `FFMPEG_BIN` set, run
+
+```sh
+python3 -B tools/review.py "/path/to/Release"
+node tests/review.cjs "/path/to/Release/Audit.html"
+```
 
 Run `node tests/launcher.mjs /path/to/extracted/server/start.mjs` on a Mac to check the chooser, cancellation, loopback default and static responses in a separate temporary process. The browser suite uses desktop Chromium with software WebGL. It opens two pages, copies an invitation inside the test, moves a guest, launches the board and rolls. It follows the offline guided duel through buying, the substitute choice and wagering, then exercises real-time input on all three Web games. The isolated scorecard test uses synthetic fixtures and removes them when the temporary browser context closes. The guide test checks six viewport sizes, fonts, images and local links. Neither uploads data. Stop the launcher with Control+C.
 
