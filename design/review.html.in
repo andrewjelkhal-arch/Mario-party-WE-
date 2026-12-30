@@ -100,7 +100,7 @@ footer{margin-top:10px;padding-bottom:42px;font-size:16px}
 <main>
 <header>
  <section>
-  <p class="eyebrow">Bullion Bay &nbsp; / &nbsp; Playtest @VERSION@ &nbsp; / &nbsp; Footage and simulations from 0.5.0</p>
+  <p class="eyebrow">Bullion Bay &nbsp; / &nbsp; Playtest @VERSION@ &nbsp; / &nbsp; Footage from 0.5.0 &nbsp; / &nbsp; Timing from 0.5.2</p>
   <h1>Who's really <br><em>the house?</em></h1>
   <p>Play with a perk and risk the rent, or hire a temp for a guaranteed fee. Watch the same dispute go both ways. The next test is whether everyone gets to make that choice.</p>
   <div><a class="ticket" href="Start%20Here.html">Start playing ↗</a><a href="#numbers">See the evidence ↓</a></div>
@@ -171,7 +171,7 @@ footer{margin-top:10px;padding-bottom:42px;font-size:16px}
  <div class="grid">
   <article><p class="number">100 vs 30</p><h3>Who paid whom?</h3><p>In a two-seat duel the loser who staked 100 against 30 gets 70 back. A spectator pool can pay differently. Ask a player to explain the result, then open Standings → Ledger.</p></article>
   <article><p class="number">3 sports · 12 courses</p><h3>What wins this time?</h3><p>A rooftop fight turns into a scramble for the ring. A mine becomes a gold hunt. A race rewards gates. Watch whether the group notices the new goal and changes tactics.</p></article>
-  <article><p class="number" id="longest"></p><h3>Can eight stay under 45?</h3><p>The longest of 192 last-tick simulations at eight seats and 12 rounds. Loading, pauses and real reactions add time. Check a full table against the clock.</p><a href="Match%20Timing.html">Explore match lengths ↗</a></article>
+  <article><p class="number" id="longest"></p><h3>How long if everyone waits?</h3><p>This is the longest of 192 simulations with eight players, 12 rounds and every 30-second decision taken to the deadline. All exceeded 45 minutes. Try fewer rounds if the group likes to take its time.</p><a href="Match%20Timing.html">Explore match lengths ↗</a></article>
  </div>
 </section>
 <section class="call panel">

@@ -7,6 +7,9 @@ const assert=require('node:assert/strict')
 const file=pathToFileURL(resolve(process.argv[2])).href
 const data=readFileSync('qa/opportunities.csv','utf8').trim().split(/\r?\n/).slice(1).map(l=>l.split(','))
 const sizes=[1440,1080,920,768,544,390,320]
+const durations=readFileSync('qa/clock-stress.csv','utf8').trim().split(/\r?\n/).slice(1).map(line=>Number(line.split(',')[3]))
+assert.equal(durations.length,192)
+const longest=Math.max(...durations)
 
 async function check(engine){
   const errors=[]
@@ -33,7 +36,7 @@ async function check(engine){
       const ratio=await p.evaluate(()=>document.querySelector('#newBar').getBoundingClientRect().width/document.querySelector('.rail').getBoundingClientRect().width)
       assert.ok(Math.abs(ratio-4*Number(row[5])/total)<.002)
     }
-    assert.equal(await p.textContent('#longest'),'44m 02s')
+    assert.equal(await p.textContent('#longest'),Math.floor(longest/60)+'m '+String(longest%60).padStart(2,'0')+'s')
     await p.click('#numbers summary')
     await p.click('figure summary')
     for(const width of sizes){

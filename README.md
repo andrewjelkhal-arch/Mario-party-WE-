@@ -6,7 +6,7 @@ Buy the hottest buildings in Bullion Bay. When a friend refuses to pay rent, dec
 
 ![Bullion Bay title illustration](game/assets/opening.png)
 
-**0.5.1 • Private playtest.** One city, eight executives, three sports with four courses each, nine Learn exercises and twelve Solo challenges. Play alone against bots or with 2–8 people. All chips stay in the match. There are no purchases, accounts, public queues or cash prizes.
+**0.5.2 • Private playtest.** One city, eight executives, three sports with four courses each, nine Learn exercises and twelve Solo challenges. Play alone against bots or with 2–8 people. All chips stay in the match. There are no purchases, accounts, public queues or cash prizes.
 
 [Player guide](design/start.html) · [What changed in the audit](qa/audit.md) · [Test record](qa/README.md) · [Plan a match](design/pacing.html) · [Record a session](design/playtest.html)
 
@@ -50,7 +50,11 @@ Menus support pointer and directional navigation. Pick a side with left or right
 
 In the lobby, left and right change your character. Up and down reach the room controls. Use **Controls** there or in the pause menu to rebind keys, replace a controller, switch pointer mode or adjust stick response. Touch and mouse play use one local seat. Turn a phone sideways. Use brackets for deeds, Tab for standings, Esc or Start for the menu and F11 for fullscreen. Settings include captions, reduced motion, vibration, independent audio levels and performance mode. Couch menus pause the action. Online clocks keep running.
 
-For a local game, choose **No limit** to remove decision deadlines. The sports still have clocks. On desktop, **Save a copy** keeps a manual checkpoint alongside the autosave. Choose **Continue** from the title screen. Online rooms have live reconnects and no save slots.
+**Decision timer.** Each roll, purchase, upgrade, rent decision, landlord choice, bid and bet gets **30 seconds** by default. In **Play Local** or **Host Online**, tap **Timer** next to **Match length** to cycle through 15, 30 or 60 seconds. The host can also use **Rules → Timer → Apply rules** in the lobby. Guests see the same setting. A group that locks in early can move on early. Automatic rolls are optional in **Settings**.
+
+Local games also offer **No limit**. Use **Settings → Accessibility → Decision timer** to set a preference. The 60-second setting gives more time to read the instructions. Contests keep their own clocks. When a local player with No limit creates an online room, the timer starts at 30 seconds.
+
+On desktop, **Save a copy** keeps a manual checkpoint alongside the autosave. Choose **Continue** from the title screen. Online rooms have live reconnects and no save slots.
 
 | Sport | First objective | Another way to win | Primary / secondary | Hazard |
 |---|---|---|---|---|
@@ -67,7 +71,7 @@ Every group of three finales covers all three games. A Rent Duel uses a differen
 - **Back a side.** Main bets start at 10 and use at most 25% of the wallet per market, shared across partners. A participant who cannot meet the minimum can opt into a 100-chip loan and owe 120. A spectator in Duos can bet against a partner with a separate 30-chip allowance. At Market Floor the two-player dice roll-off alternates with a three-dice forecast. A pick costs 20, returns 40 if correct and refunds a tied roll-off.
 - **Collect.** Winning stakes return first. Losing stakes fund the fee and proportional profits. Tied or one-sided markets refund. [Matched stakes](qa/pools.md) in finales and two-seat duels limit what a side can lose against a smaller ticket. A losing 100 against a winning 30 gets 70 back. The city funds any shortfall in a landlord's guaranteed fee. The rate starts at 10%, adds five percentage points per floor and five for a set, capped at 30%. Finale venues prioritize floors, then occupied lots, rotating ties. Each owned lot gets one share of that venue's fee.
 - **Check the books.** Open **Standings → Ledger** for an itemized history by wallet. Select a contest to review stakes, cut, bounties, credits and individual rent claims. The [ledger notes](qa/ledger.md) cover repayment and simultaneous claims.
-- **Finish.** Cash plus lot and floor value less outstanding debt determines the winner. No one is eliminated. The opening player rotates. At seven or eight seats, ordinary rolls speed up from round two. Permit and spending decisions retain their timers.
+- **Finish.** Cash plus lot and floor value less outstanding debt determines the winner. No one is eliminated. The opening player rotates. Every table keeps the selected decision time across all rounds.
 
 ## Record a playtest
 

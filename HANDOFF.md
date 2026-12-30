@@ -11,7 +11,7 @@
 
 ## 0. TL;DR for the incoming agent
 
-**Current state · 30 December 2026.** The private 0.5.1 build adds [controller testing and iPad support](design/ipad.md) to the [critical audit](qa/audit.md). Use matching versions across a group. This update keeps the 0.5.0 room protocol. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
+**Current state · 30 December 2026.** Private build 0.5.2 sets all board decisions to 30 seconds by default. The host can adjust the timer in setup and Room Rules. See [timer checks](qa/setup.md), [controller testing and iPad support](design/ipad.md) and the [critical audit](qa/audit.md). Use matching versions across a group. This update keeps the 0.5.0 room protocol. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
 
 - **Research completed.** [Closest competitor](research/were-all-in.md), [comparison table](research/comparables.md), [other entrants](research/new-entrants.md), [40 pitches](design/minigame-backlog.md) and [technical options](research/tech-options.md) cover R1–R5. Refresh time-sensitive claims before making market decisions.
 - **Phase 1 implemented.** One Godot project runs the 3D desktop and browser clients and the headless authority. Bolster reliability and testability in this branch. Keep the early concept, AI-assisted asset provenance and observed limits clear.
@@ -50,14 +50,14 @@ From the user, close to their own words:
 | D7 | Betting presented as **sports book / stock market / bookie**, not casino slots or roulette | Simulated casino gambling = a [rating risk](https://pegi.info/index.php/what-do-the-labels-mean) | Recommended |
 | D8 | **In-game currency only. Never sell randomized items for real money** | Legal and ratings (PEGI 16+ for paid loot boxes from mid-2026) | Firm |
 | D9 | Launch price around **$7.99**, possibly with a 4-pack | Matches the price band of 2024–26 social hits | Recommended |
-| D10 | One main bet per minigame (10-second UI); dice prop bets are occasional "side market" events | Avoid overloading new players with betting choices | Recommended |
+| D10 | One main bet per minigame and occasional dice predictions | Keep betting choices manageable | Adopted |
 | D11 | One native 3D Godot project exported to desktop and Web | Common rules for couch, direct and hosted play | Lead decision under delegation |
 | D12 | Prioritize real changes in genre, viewpoint, tempo and skills | Founder requested genuinely different games and gave the lead creative freedom | [USER] |
 | D13 | One dedicated duel per round at most, guaranteed by round two. Settle other disputes by finish order. | [Timing study](qa/pacing.md) | Playtest |
 | D14 | Return winning stakes before splitting losses. Refund unmatched markets. City guarantees a 22-chip minimum when the owner takes the cut. | A winning ticket never loses principal | Playtest |
 | D15 | One build permit per wallet on rounds 3, 8 and 13. Keep the ordinary land-on-your-own-lot upgrade. | [Investment comparison](qa/holdings.md) | Playtest |
 | D16 | Up to four local seats per device. Private parties on direct UDP or the self-hosted browser service. | Couch and remote friends can mix. No outside account required. | Playtest |
-| D17 | Four, eight, twelve or fifteen rounds. At 7–8 seats, shorten routine rolls after the first round. | Preserve every spending window and control downtime. | Playtest |
+| D17 | Four, eight, twelve or fifteen rounds. Only use automatic rolls by player choice. | Give all table sizes the same decision time. | [USER] Updated in 0.5.2 |
 | D18 | Every set of three finales uses the full slate. Rotate hazards. Allow temporary driving crews even in free-for-all. | Spectators get the same variety. Unsettled rent rivals must race separately. | Playtest |
 | D19 | Guided Rent Duel, spectator predictions, closed reactions, streamer mode, highlights and opt-in reports | Teach the conflict early and make human testing practical. | Playtest |
 | D20 | Match contributions for finales and two-seat duels. Keep pari-mutuel betting for spectator duels. | Larger stakes need a corresponding upside. Show risk and require approval for credit. | Audit, [pool rules](qa/pools.md) |
@@ -68,6 +68,7 @@ From the user, close to their own words:
 | D25 | Add sealed offers on eligible passes and alternate the two dice markets. Preserve a hard round cap and no elimination. | Make a pass and a trip to Market Floor real decisions. | Audit, [timing](qa/pacing.md) |
 | D26 | Support standard Xbox-style controls on touch devices, a live controller test and a native iPad project. | Give iPad players a direct path when local browser gamepads are unavailable. | Founder request, [verification](qa/controllers.md) |
 | D27 | [Netlify game](https://capitalist-party.netlify.app/) with the authoritative room hub over secure WebSockets. | Allow private invites across networks with no install. | Founder approved a new site. [Operations](server/netlify/README.md) |
+| D28 | **30 seconds per board decision** at every table size. Choose 15, 30 or 60 in setup or Room Rules. Local games can also wait indefinitely. | The founder requested more thinking time and a menu control. Early choices still advance play. | [USER] Default and adjustability confirmed. Presets chosen by the developer. |
 
 ---
 
@@ -90,14 +91,14 @@ This is the original design target. [Current playtest rules](README.md#read-the-
 ### 3.3 Turn flow
 1. **Roll and move.** Fast animation (≤3 s). Players who aren't moving can place side bets during it.
 2. **Resolve the landing:**
-   - **Empty lot:** buy it (10 s timer) or pass. A pass can trigger a quick auction (optional, behind a config flag).
+   - **Empty lot:** buy it (30 s by default) or pass. A pass can trigger a quick auction (optional, behind a config flag).
    - **Own lot:** upgrade it.
    - **Someone else's lot → RENT DUEL:**
      - The lander chooses **pay rent**, or **challenge**: a 1v1 minigame, **double or nothing** on the rent.
      - If challenged, the **landlord chooses:**
        - 🏦 **TAKE THE HOUSE CUT:** a substitute (bot or random player) plays the duel for them. The landlord sits out and earns X% of lost stakes (default 10%, +5% per upgrade level, charged only on losing stakes).
        - 🎯 **PLAY RIGGED:** the landlord plays the duel with an advantage (head start, extra life, bigger hitbox for the opponent…).
-     - **Everyone else bets** on the winner (pari-mutuel pool, 10 s betting window).
+     - **Everyone else bets** on the winner in a pari-mutuel pool. The host sets the betting window, starting at 30 seconds.
    - **Event space:** a quirky random event card (market crash, tax audit, bribe, swap two lots, lightning sale, bounty on the leader).
 3. **End of round: an all-player minigame** (free-for-all, or 2v2 in Duo mode). It's held in the district with the most upgrades, and **that district's owner(s) take the house cut** on the bets for it.
 
@@ -194,7 +195,7 @@ Note: earlier in this project, fetches to `store.steampowered.com` and some news
 Implemented in the private test build. See the [verification limits](qa/README.md).
 - [x] Lobby with room code, 2–8 players, bots to fill seats, Duo toggle.
 - [x] Board with ~32 spaces, dice, movement, buy/pass, upgrades, rent.
-- [x] **Rent Duel** flow: pay or challenge → landlord picks House Cut or Rigged → 10 s betting window → minigame → pari-mutuel payout.
+- [x] **Rent Duel** flow: pay or challenge → landlord picks House Cut or Rigged → adjustable betting window (30 s by default) → minigame → pari-mutuel payout.
 - [x] End-of-round all-player minigame with the district owner taking the house cut.
 - [x] Event deck (6–10 cards) and the 4 corners.
 - [x] 3 minigames (§4), networked and server-validated.
@@ -235,6 +236,7 @@ Exit criteria (**Gate G1**, judged by the [USER] with real playtests):
 - AI development. No spend, contracted artists, account creation or public release assumed. The founder later approved hosting the browser game on a new Netlify project. Steam credentials remain open.
 - The founder asked for a high visual quality bar and a wide variety of games. Under that direction, the lead selected stylized 3D satire, couch and private online play, and the rooftop fight, excavation race and co-op vehicle escape. Both desktop and browser builds share the same engine.
 - The founder requested a critical review and fixes throughout the game, from small conveniences to major systems. The development choices marked Audit in §2 remain open to feedback from actual players.
+- The founder asked for longer, adjustable timers with a 30-second default. All eight board decisions follow the same rule. Minigame lengths stay independent. See D28.
 - The founder requested Xbox controller support including iPad. Apple hardware pairing, vibration and in-person play remain unverified. The iPad project requires the owner’s signing team.
 - Real replay demand remains the first gate. Automated results cannot establish it. Price, storefront accounts, team budget and dates remain undecided.
 

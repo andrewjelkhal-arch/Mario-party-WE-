@@ -1,5 +1,7 @@
 # Capitalist Party 0.5.0 audit
 
+**Timing update in 0.5.2.** The original results here used shorter clocks. See the [updated timing study](pacing.md) for the new 30-second default.
+
 **Decision for the next playtest.** Put the private build in front of groups now. A player has a better chance of making the landlord decision, the size of a ticket matters, and the same sport can ask players to win a different way. The highest remaining risk is losing the thread of a rent dispute while another player gets the spotlight. Watch the tenant when the claim comes due.
 
 Start with [the guide](../design/start.html), [match planning](../design/pacing.html) and [the scorecard](../design/playtest.html). [Verification](README.md) records the hardware and commands. Counts below come from scripted play or rendered frames on one Mac. A “player” in a simulation means a seat with that policy. No requests for a rematch or positive reviews have been inferred.

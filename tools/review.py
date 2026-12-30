@@ -38,8 +38,8 @@ def stress():
     with (ROOT / "qa/clock-stress.csv").open(newline="") as stream:
         for row in csv.DictReader(stream):
             samples[int(row["duo"])].append(int(row["seconds"]))
-    if any(len(s) != 96 or max(s) > 2700 for s in samples):
-        raise ValueError("Review the 45-minute finding")
+    if any(len(s) != 96 or min(s) <= 2700 for s in samples):
+        raise ValueError("Recheck the conclusion that every last-tick match exceeded 45 minutes.")
     return [max(s) for s in samples]
 
 
@@ -57,7 +57,7 @@ def captions(movie: Path):
 
 def render(folder: Path):
     page = (ROOT / "design/review.html.in").read_text()
-    if VERSION not in ("0.5.0", "0.5.1"):
+    if VERSION not in ("0.5.0", "0.5.1", "0.5.2"):
         raise ValueError("Refresh the measured results for the new release.")
     page = page.replace("@VERSION@", VERSION)
     page = page.replace("@LANDLORDS@", json.dumps(opportunities(), separators=(",", ":")))

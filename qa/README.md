@@ -2,6 +2,16 @@
 
 The first release gate requires a room of people. No automated check establishes willingness to replay, a clip-worthy moment or a review score. Use [the local scorecard](../design/playtest.html) with five actual group sessions. Count only the first match in each session. Record an unsolicited request before asking for feedback.
 
+## 0.5.2 decision timers
+
+Board choices now start at 30 seconds. The [match-length table](setup.md) and [pacing report](pacing.md) replace earlier timing estimates. A match can exceed the 45-minute playtest target when players use most of their time. At the start of a group test, record the selected timer, round count and whether players turned on Auto roll.
+
+- The headless suite passed 6,126 rule checks, 2,032 deadline checks, 2,641 local no-limit checks and 154 hosted checks. The latency tests made 95,274 clock observations without showing actionable time past the modeled deadline.
+- Eight-seat socket tests completed a 12-round free-for-all and a 15-round Duo game. Each rejoined two seats. Separate loss simulations completed at four and eight endpoints. The rendered app test checked 528 controls across 56 menu layouts without label overflow.
+- A separate HTTPS preview accepted 60 seconds from touch setup and 15 seconds through Room Rules. A second browser saw the chosen clock. The production site opened at 30. With a 1024 × 768 WebKit touch host and Chromium guest, the roll was accepted after 22 seconds and the next purchase showed 30. Independent reloads restored a guest in the lobby and the organizer on the board. A separate WebKit session started at 30 seconds, changed setup to 15 and retained that preference after a refresh.
+- The unsigned project compiled for arm64 iPad devices and the simulator. The browser exercise used touch emulation. A physical iPad and a hardware Xbox controller still need a hands-on check.
+- Mac, Windows and Linux packages passed file and version comparisons. The Mac app completed a local Duo match with all three sports, settlement and rematch. The offline calculator matched 70 profiles across Chromium and WebKit, and the extracted guide and audit passed their layout checks.
+
 ## 0.5.1 controller and iPad update
 
 [Controller, browser and iPad checks](controllers.md) cover the new input path and the unsigned iPad project. The 0.5.0 results below remain the gameplay baseline.
