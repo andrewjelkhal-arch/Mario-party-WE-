@@ -13,19 +13,19 @@ We measured what the player gets to do. A table can be busy and still let two bo
 
 ## Before and after
 
-These [53,800 simulated matches](mixed.csv) span 19 table compositions with the same start seeds in each comparison. They used the board rules at revision `264d8ff`, before the [matched stakes adjustment](pools.md). The one-player row uses 6,500 games per rule set. The two-player rows use 3,400 each. Other rows use 850. Misses count player seats that never got the cut or rig decision. Neither means the seat was never a featured guest or landlord. Those players still took their board turns and played every finale.
+These [53,800 simulated matches](mixed.csv) span 19 table compositions. Both sides of each comparison use the same start seeds, [matched stakes](pools.md), [current turn order](turn-draw.md) and [priority for first-time landlords](landlords.md). The difference is whether the game takes human presence into account when arranging a duel. Solo Quick Match uses 6,500 games per rule set. The two rows with two people use 3,400 each. Other rows use 850. Misses count player seats that never got the cut or rig decision. Neither means the seat was never a featured guest or landlord. Those players still took their board turns and played every finale.
 
 | People / seats | Rounds | Missed the house choice | Neither role | Bot-only share of featured duels |
 |---|---:|---:|---:|---:|
-| 1 / 4 | 4 | 51.5% → 5.8% | 26.2% → 0% | 50.5% → 19.4% |
-| 2 / 4 | 4 | 53.7% → 14.4% | 25.0% → 3.5% | 16.6% → 6.0% |
-| 2 / 4 | 12 | 16.7% → 0% | 1.2% → 0% | 16.8% → 11.4% |
-| 1 / 8 | 12 | 18.2% → 0.1% | 4.1% → 0% | 74.6% → 48.5% |
-| 4 / 8 | 12 | 20.4% → 6.6% | 3.0% → 0.8% | 20.9% → 14.5% |
+| 1 / 4 | 4 | 50.3% → 5.6% | 25.2% → 0% | 50.1% → 19.8% |
+| 2 / 4 | 4 | 52.8% → 14.3% | 24.8% → 4.0% | 16.9% → 5.9% |
+| 2 / 4 | 12 | 11.0% → 0.03% | 0.9% → 0% | 16.3% → 11.5% |
+| 1 / 8 | 12 | 7.6% → 0% | 2.2% → 0% | 74.3% → 49.2% |
+| 4 / 8 | 12 | 8.5% → 1.7% | 1.4% → 0.3% | 20.2% → 14.0% |
 
-All rows above are free-for-all. In a four-round, eight-seat free-for-all with four people, **43.1%** still missed the house choice. There are only four possible featured spots. The guided duel gives each person a way to try the role immediately. The 12-round game is better for sharing the role.
+All rows above are free-for-all. In a four-round, eight-seat free-for-all with four people, **42.1%** still missed the house choice. There are only four possible featured spots. The guided duel gives each person a way to try the role immediately. The 12-round game is better for sharing the role.
 
-The tradeoff for solo Quick Match was roughly 26 seconds of additional simulated play at full decision clocks. The seat backed by a person won 25.7% → 25.9% under the script. The share with no opportunity to back either side went from 24.2% to 25.2%. Every opener in the new sample involved a person. No two successive rounds featured only bots.
+The tradeoff for solo Quick Match was roughly 25 seconds of additional simulated play at full decision clocks. The seat backed by a person won 25.7% → 25.8% under the script. The share with no opportunity to back either side went from 24.1% to 25.4%. Every opener in the new sample involved a person. No two successive rounds featured only bots.
 
 ## How to read the data
 

@@ -16,16 +16,16 @@ A miss means a seat never got the choice. For each policy and format we used the
 
 | Seats | Format | Seats per policy | Prior rule | New permits alone | Current rules | Current miss rate |
 |---|---|---:|---:|---:|---:|---:|
-| 4 | Free-for-all | 1,200 | 221 | 201 | 151 | 12.6% |
+| 4 | Free-for-all | 1,200 | 193 | 173 | 119 | 9.9% |
 | 4 | Duo | 1,200 | 168 | 164 | 117 | 9.8% |
-| 6 | Free-for-all | 1,800 | 303 | 217 | 166 | 9.2% |
-| 6 | Duo | 1,800 | 162 | 141 | 96 | 5.3% |
-| 8 | Free-for-all | 3,600 | 705 | 546 | 311 | 8.6% |
-| 8 | Duo | 3,600 | 430 | 384 | 242 | 6.7% |
+| 6 | Free-for-all | 1,800 | 303 | 217 | 171 | 9.5% |
+| 6 | Duo | 1,800 | 162 | 141 | 95 | 5.3% |
+| 8 | Free-for-all | 3,600 | 761 | 575 | 320 | 8.9% |
+| 8 | Duo | 3,600 | 430 | 384 | 200 | 5.6% |
 
-At eight individual seats, 28 of the 311 missed landlords had no visit, 123 had a visit without a challenge and 160 had a challenge without a host choice. The last group previously numbered 482. In Duos the two players share visits and challenges while choices are counted individually.
+At eight individual seats, 18 of the 320 missed landlords had no visit, 122 had a visit without a challenge and 180 had a challenge without a host choice. The last group previously numbered 525. In Duos the two players share visits and challenges while choices are counted individually.
 
-The cost is a longer gap before some rent outcomes. Of 5,087 eight-seat free-for-all duels, 2,037 were held for an average of 3.36 board turns, up from 1.66. A new landlord took 825 slots. In Duos, 1,464 of 4,895 were held for 3.42 turns and a newcomer took 549. Allowing a whole round from the opening bell reduced those miss counts to 297 and 199 but stretched waits early, when the players are learning the rules.
+The cost is a longer gap before some rent outcomes. Of 5,094 eight-seat free-for-all duels, 2,171 were held for an average of 3.71 board turns, up from 1.68. A new landlord took 912 slots. In Duos, 1,489 of 4,895 were held for 3.69 turns and a newcomer took 632. Allowing a whole round from the opening bell reduced those miss counts to 306 and 199 but stretched waits early, when the players are learning the rules.
 
 During a live test, check if the tenant can identify their opponent after a hold, whether the fall-back settlement is understood and whether someone who missed their first chance still wants another game. See [pacing](pacing.md) for 60 Hz timing with actual sports and the [ledger](ledger.md) for simultaneous claims.
 

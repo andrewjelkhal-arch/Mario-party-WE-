@@ -5,12 +5,12 @@ Three lots in one wallet double the rent on that district and add five percentag
 | Mode | Made a set | Mean first round | Visited | Paid rent | Paid fee | Extra income | Rent above normal | Extra fees |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 2 FFA | 776 | 6.9 | 470 | 351 | 525 | 562 | 30,576 | 2,689 |
-| 4 FFA | 670 | 6.3 | 566 | 506 | 295 | 514 | 87,452 | 1,681 |
+| 4 FFA | 669 | 6.3 | 565 | 500 | 284 | 513 | 86,431 | 1,642 |
 | 4 Duo | 850 | 5.4 | 687 | 599 | 574 | 688 | 96,549 | 5,180 |
-| 6 FFA | 422 | 6.2 | 379 | 347 | 161 | 352 | 78,713 | 680 |
-| 6 Duo | 758 | 5.0 | 683 | 640 | 435 | 654 | 191,928 | 5,913 |
-| 8 FFA | 221 | 6.4 | 184 | 173 | 48 | 173 | 47,070 | 406 |
-| 8 Duo | 569 | 5.3 | 515 | 493 | 268 | 497 | 179,213 | 4,029 |
+| 6 FFA | 425 | 6.2 | 381 | 347 | 157 | 353 | 78,817 | 652 |
+| 6 Duo | 756 | 5.0 | 683 | 641 | 435 | 655 | 189,234 | 5,870 |
+| 8 FFA | 232 | 6.5 | 208 | 194 | 59 | 195 | 52,910 | 350 |
+| 8 Duo | 572 | 5.3 | 519 | 499 | 256 | 504 | 181,956 | 3,759 |
 
 Counts are games with at least one occurrence, including a set broken later. The third column averages the first completion round only among games with a set. The two rightmost columns total chips. A wallet can be visited, earn rent and take a fee in the same game. Extra income counts games with a payment above the normal rate.
 
