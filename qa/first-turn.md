@@ -4,6 +4,8 @@ Quick Match opens a local four-round free-for-all with one human and three bots 
 
 In solo setup the initiating device follows the player into the game. A selected seat takes priority. Start on another pad adds it during setup if space is available. After assignment an unseated controller cannot start the lobby. Replacing an unplugged input during setup now fills its slot instead of moving the following player. Input style, Edit controls and seat selection are separate controls.
 
+The game pitch stays below the title even with a save or a pending highlight reel. The die uses the same model as the board and follows a fixed six-face animation. It consumes no match draws. The menu stops redrawing the 3D surface between rolls, shows a static five with reduced motion, and releases the surface when setup opens. [Image readbacks](../tests/rivals.gd) sampled 240 title frames across both quality settings. The measured die stayed inside the clear space between the letters and tagline.
+
 ## Decision time
 
 Choose Standard, 2× time or No limit under Local Party or Settings → Accessibility. No limit waits for manual choices, auctions, betting, forecasts and the minigame briefing. The ring shows an infinity sign. A ballot fills as seats answer. Briefings show which primary keys can start the game. A short delay keeps the key that placed a bet from skipping the instructions. Explicit auto-roll still takes simple rolls. Turn on No limit and switch auto-roll off for fully manual rolls.

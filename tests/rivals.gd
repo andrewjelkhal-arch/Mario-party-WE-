@@ -37,7 +37,38 @@ func inspect_call(frame: Image,tag: String) -> void:
 			if failed<8:printerr("FAIL ",tag," side ",k," bounds ",box)
 			failed+=1
 
+func opening() -> void:
+	var count=0
+	var limits=Rect2()
+	for low in [false,true]:
+		var emblem=preload("res://view/emblem.gd").new()
+		root.add_child(emblem)
+		emblem.setup(low)
+		for face in 6:
+			for j in 20:
+				emblem.present(face*emblem.PERIOD+float(j)*emblem.TOSS/18.0,false)
+				await RenderingServer.frame_post_draw
+				var region=emblem.get_texture().get_image().get_used_rect()
+				var scale=emblem.frame.size.x/emblem.size.x
+				var box=Rect2(emblem.frame.position+Vector2(region.position)*scale,Vector2(region.size)*scale)
+				limits=limits.merge(box) if limits.has_area() else box
+				if box.size.x<60 or box.size.y<60 or box.end.y>351 or box.intersects(Rect2(0,0,640,183)) or box.position.x<547:
+					if failed<8:printerr("FAIL title die ",box)
+					failed+=1
+				count+=1
+		emblem.present(1.5,true)
+		await RenderingServer.frame_post_draw
+		var pose=emblem.die.body.transform
+		var source=emblem.frame
+		emblem.present(17.2,true)
+		if not emblem.parked or source!=emblem.frame or not pose.is_equal_approx(emblem.die.body.transform):
+			printerr("FAIL reduced motion")
+			failed+=1
+		emblem.free()
+	print("Title frames ",count," • bounds ",limits)
+
 func start():
+	await opening()
 	var s={"phase":"bet","actor":1,"epoch":0,"contest":{"sides":[[0],[1]],"proxy":-1},"bets":[],"seats":[{},{}]}
 	for high in [false,true]:
 		var pair=Rivals.new()

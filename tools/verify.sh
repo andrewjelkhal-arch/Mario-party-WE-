@@ -209,7 +209,7 @@ case "${1:-all}" in
         grep -q '^PASS challenges' "$out"
         check_graphics --resolution 1280x720 --script ../tests/app.gd -- step=45 readability
         grep -q '^PASS app' "$out"
-        check_graphics --resolution 576x326 --script ../tests/rivals.gd --quit-after 1400
+        check_graphics --resolution 576x326 --script ../tests/rivals.gd --quit-after 3000
         grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;

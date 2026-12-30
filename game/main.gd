@@ -958,6 +958,7 @@ func _process(delta: float) -> void:
 		if not room.waits_for_players():audio.game(room.state,room.still_choosing() if room.state.phase in room.CHOICES else room.seats,room.choice_left(room.state))
 	ui.t=t
 	ui.step=dt
+	ui.update_title(dt)
 	ui.queue_redraw()
 	if ui.use_mouse and not last_touch:
 		ui.hover=ui.point_id(hover_point)

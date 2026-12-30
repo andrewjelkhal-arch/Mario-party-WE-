@@ -78,7 +78,9 @@ func setup(mode: String):
 		return
 	if mode=="studying":
 		mode="brief"
-	if mode=="home":
+	if mode=="home" or mode=="parked":
+		app.prefs.motion=mode=="parked"
+		app.ui.opening_age=0.0
 		return
 	if mode.begins_with("trial"):
 		var k=clampi(int(args[6]) if args.size()>6 else 0,0,11)

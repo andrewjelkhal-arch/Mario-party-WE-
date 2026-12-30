@@ -46,8 +46,15 @@ func run() -> void:
 	app.set_physics_process(false)
 	for device in [3,-1,-2,7]:
 		await draw()
+		var spin=app.ui.emblem
+		check(is_instance_valid(spin),"die on the menu")
+		for card in app.ui.cards:
+			check(card.rect.size.y>=72 and card.rect.size.x>=80,"title hit area "+card.id)
+			for other in app.ui.cards:
+				if card.id<other.id:check(not card.rect.intersects(other.rect),"title gap "+card.id+"/"+other.id)
 		press(device)
 		await draw()
+		check(not is_instance_valid(spin),"release the menu viewport")
 		check(app.page=="setup" and app.devices==[device],"start with one input")
 		press(device)
 		await draw()

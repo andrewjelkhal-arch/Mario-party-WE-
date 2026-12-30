@@ -1,6 +1,24 @@
 extends "res://ui/ink.gd"
 ## Front end and room setup.
 const Surface=preload("res://surface.gd")
+const Emblem=preload("res://view/emblem.gd")
+var emblem: Emblem
+var opening_age=0.0
+
+func update_title(dt: float) -> void:
+	if app.page!="home" or app.movie_mode:
+		if emblem:
+			emblem.free()
+			emblem=null
+		opening_age=0.0
+		return
+	if not emblem:
+		emblem=Emblem.new()
+		add_child(emblem)
+		emblem.setup(app.prefs.low)
+	opening_age+=minf(dt,0.12)
+	emblem.present(opening_age,app.prefs.motion)
+
 
 func input_style(x: float,y: float,w: float) -> void:
 	var mode=app.pointer_mode()
@@ -9,7 +27,8 @@ func home() -> void:
 	draw_texture_rect(ART,ALL,false)
 	fade(Rect2(0,0,840,900),Color("031a30b2"),Color("031a3000"))
 	fade(Rect2(0,667,1600,233),Color("04162900"),Color("021427d6"),true)
-	_wordmark()
+	_wordmark(true)
+	_pitch()
 	var opts=[["local","PLAY LOCAL","gamepad"],["host","HOST ONLINE","host"],["join","JOIN ROOM","join"],["arcade","PRACTICE","practice"]]
 	if app.guest_only:opts=[opts[2],opts[0],opts[3]]
 	var saved=app.saves.has_entries()
@@ -19,7 +38,7 @@ func home() -> void:
 		var x=84.0
 		var y=395.0+k*74
 		var item=opts[k]
-		var hot=hit(item[0],Rect2(x,y,435,72))
+		var hot=hit(item[0],Rect2(x,y,444,72))
 		var display=Rect2(x+(9.0 if hot else 0.0),y,435,63)
 		var primary=hot or (k==0 and (hover if use_mouse else focus).is_empty())
 		var fg=BLACK if primary else WHITE
@@ -32,7 +51,7 @@ func home() -> void:
 		chevron(display.position+Vector2(389,34),1,fg if hot or primary else SILVER,10.5,4)
 	for item in [["guide","How to play",87,147],["settings","Settings",262,105],["quit","Quit",414,66]]:
 		if item[0]=="quit" and app.browser: continue
-		var hot=hit(item[0],Rect2(item[2]-5,783,item[3]+9,53))
+		var hot=hit(item[0],Rect2(item[2]-11,769,item[3]+22,80))
 		text(item[1],item[2],807,item[3],25,GOLD if hot else WHITE,BOLD)
 		if hot:
 			stroke(Vector2(item[2],831),Vector2(item[2]+item[3]-13,831),GOLD,3)
@@ -77,7 +96,16 @@ func _quick_match() -> void:
 	var detail="%d rounds   •   You vs. %d bots"%[C.QUICK,C.QUICK_TABLE-1]
 	text(detail,1224,y+69,280,21,accent,BOLD)
 
-func _wordmark() -> void:
+func _pitch() -> void:
+	var x=84.0
+	for pair in [["Own the block.",WHITE],["Rig the game.",WHITE],["Take the house cut.",GOLD]]:
+		var w=BOLD.get_string_size(pair[0],L,-1,22).x
+		text(pair[0],x,353,w+1,22,pair[1],BOLD,L,4)
+		x+=w+7
+
+func _wordmark(main: bool=false) -> void:
+	var factor=0.944 if main else 1.0
+	var offset_xy=Vector2(4,-15) if main else Vector2.ZERO
 	# Four ink layers give the original display type a chunky physical edge.
 	for layer in 5:
 		var x=74.0
@@ -85,23 +113,36 @@ func _wordmark() -> void:
 		var offset=[14,10,6,1,0][layer]
 		var col=[BLACK,Color("b24a22"),Color("f2992c"),Color("fff5bd"),WHITE][layer]
 		var outline=[16,10,8,7,0][layer]
-		draw_set_transform(Vector2(x,y+offset),-0.068)
+		draw_set_transform(offset_xy+Vector2(x,y+offset)*factor,-0.068,Vector2.ONE*factor)
 		if outline>0:
 			draw_string_outline(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,outline,col)
 			draw_string_outline(BIG,Vector2(3,250),"PARTY",L,-1,186,outline,col if layer!=3 else Color("ffe894"))
 		draw_string(BIG,Vector2(0,108),"CAPITALIST",L,-1,133,col)
 		draw_string(BIG,Vector2(3,250),"PARTY",L,-1,186,GOLD if layer==4 else col)
 		draw_set_transform(Vector2.ZERO)
-	die(Vector2(623,249),5,73,WHITE,BLACK,0.275)
-	sparkle(Vector2(560,163),16,WHITE)
-	sparkle(Vector2(678,218),9,GOLD)
-	sparkle(Vector2(596,312),12,GOLD)
+	draw_set_transform(offset_xy,0.0,Vector2.ONE*factor)
+	var motion=main and not app.prefs.motion
+	var beat=sin(opening_age*2.7) if motion else 0.0
+	if main and emblem:
+		draw_texture_rect(emblem.get_texture(),emblem.frame,false)
+	else:
+		draw_set_transform(Vector2.ZERO)
+		die(offset_xy+Vector2(623,249)*factor,5,73*factor,WHITE,BLACK,0.275)
+		draw_set_transform(offset_xy,0.0,Vector2.ONE*factor)
+	sparkle(Vector2(560,163),16+3*beat,WHITE)
+	sparkle(Vector2(686,153) if main else Vector2(678,218),9-3*beat,GOLD)
+	sparkle(Vector2(575,315) if main else Vector2(596,312),12+4*beat,GOLD)
 	# Sunburst and horizontal ticks above the title.
 	stroke(Vector2(91,90),Vector2(259,79),GOLD,3.5)
 	stroke(Vector2(99,81),Vector2(245,71),GOLD,1.7)
 	stroke(Vector2(348,73),Vector2(515,62),GOLD,3.5)
 	stroke(Vector2(361,64),Vector2(506,54),GOLD,1.7)
-	icon("crown",Vector2(305,67),24,GOLD)
+	draw_set_transform(Vector2.ZERO)
+	icon("crown",offset_xy+Vector2(305,67)*factor,24*factor,GOLD)
+	if motion:
+		for spot in [[1186,163,1.41],[695,320,3.39],[295,36,5.6]]:
+			var size_px=1.0-absf(fposmod(opening_age,7.6)-spot[2])*3.5
+			if size_px>0.23:sparkle(Vector2(spot[0],spot[1]),16*size_px*size_px,WHITE)
 
 func bg(title: String, eyebrow: String="CAPITALIST PARTY", back: bool=true) -> void:
 	draw_texture_rect(ART,ALL,false)
