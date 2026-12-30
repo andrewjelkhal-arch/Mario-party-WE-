@@ -9,6 +9,7 @@ func _initialize():
 	crews()
 	turns()
 	paired_turns()
+	smaller_turns()
 	var repeated_finales=0
 	var seen=[0,0,0]
 	var largest_gap=0
@@ -197,3 +198,32 @@ func paired_turns() -> void:
 				tested+=1
 	assert(starts[0].size()==3 and starts[1].size()==6)
 	print("Paired opening / ",tested," orders across four durations / exact research, legacy and RNG checks")
+
+func smaller_turns() -> void:
+	var tested=0
+	for count in range(4,8):
+		for rounds in [C.QUICK,C.MIN_ROUNDS,C.ROUNDS,C.MAX_ROUNDS]:
+			for run in 48:
+				var live=Match.new()
+				var study=preload("res://../tests/pairs.gd").Trial.new()
+				study.rule="flip" if count%2==0 else "reverse"
+				if rounds!=C.QUICK and count in [5,6]:study.rule="old"
+				for game in [live,study]:
+					game.start(count,false,rounds,71051+run)
+				var starts=[]
+				var prior=[]
+				for n in rounds:
+					for game in [live,study]:
+						game.s.round=n+1
+						game._round()
+					assert(live.s.round_order==study.s.round_order)
+					assert(live.rng.state==study.rng.state)
+					if n%count==0:starts.clear()
+					assert(live.s.turn not in starts)
+					starts.append(live.s.turn)
+					if n%2:
+						prior.reverse()
+						assert(live.s.round_order==prior)
+					prior=live.s.round_order.duplicate()
+					tested+=1
+	print("Smaller tables / ",tested," orders / distinct openings and independent checks")

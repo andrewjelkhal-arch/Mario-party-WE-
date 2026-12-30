@@ -37,13 +37,36 @@ static func _full_table(pair: int,quick: bool,seed_value: int) -> Array:
 	_shuffle(indices,1,seed_value^(0x5343231c+pair*48371))
 	return indices
 
+# Keep all the remaining openers distinct. In a four-seat game, rotate
+# the four roles on each lap. In an odd group use a reversed interior
+# for the first permit. Both ends always get one opening per cycle.
+static func _small_table(count: int,pair: int,seed_value: int) -> Array:
+	var order=range(count)
+	if pair==0:return order
+	var remaining=range(count-2,0,-1)
+	_shuffle(remaining,0,seed_value^0x792012e6)
+	var leads=[0,count-1]+remaining
+	var shift=pair*2/count if count%2==0 else 0
+	var front=(leads[(pair*2)%count]+shift)%count
+	var back=(leads[(pair*2+1)%count]+shift)%count
+	order.erase(front)
+	order.erase(back)
+	if pair==1 and count%2:order.reverse()
+	else:_shuffle(order,0,seed_value^(0x28dcd4cf+pair*34133))
+	return [front]+order+[back]
+
 static func for_round(s: Dictionary,seed_value: int,balanced: bool=true) -> Array:
 	var count=s.seats.size()
 	var turn=s.round-1
 	var full=not s.duo and count==C.FULL_OPENERS.size()
 	var order=[]
-	if full and balanced:
-		for index in _full_table(turn/2,s.rounds==C.QUICK,seed_value):
+	var quick=s.rounds==C.QUICK
+	# On the middle-size boards the longer matches retain the original
+	# rotation. The new openings helped most with only four rounds to play.
+	var small=not s.duo and count>=4 and count<8 and (quick or count in [4,7])
+	if balanced and (full or small):
+		var positions=_full_table(turn/2,quick,seed_value) if full else _small_table(count,turn/2,seed_value)
+		for index in positions:
 			order.append(s.priority[index])
 		if turn%2:order.reverse()
 		return order
