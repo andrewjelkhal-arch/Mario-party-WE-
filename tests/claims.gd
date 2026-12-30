@@ -42,13 +42,7 @@ func season(duo: bool,key: int) -> void:
 			var tmp=scores[k]
 			scores[k]=scores[j]
 			scores[j]=tmp
-		for i in s.contest.roster:
-			var f=s.arena.actors[i]
-			f.score=scores[f.side]
-			if s.arena.game==1:
-				f.z=float(f.score)
-				f.gold=f.score
-			elif s.arena.game==2:s.arena.cars[f.side].dist=f.score
+		preload("res://../tests/judged.gd").finish(s,scores)
 		var flip
 		if s.contest.finale:
 			for d in s.overflow:
