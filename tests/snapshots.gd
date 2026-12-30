@@ -30,6 +30,9 @@ func session(count: int,duo: bool,seed_value: int,game: int=-1,course: int=0) ->
 	var steps=0
 	while steps<100000:
 		steps+=1
+		if s.number<0 or s.number>s.seats.size():
+			check(false,"turn cursor in range")
+			break
 		if last!=s.epoch or s.phase=="live" and steps%300==0:
 			last=s.epoch
 			var snapshot=bytes_to_var(var_to_bytes(s))
