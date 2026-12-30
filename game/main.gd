@@ -129,6 +129,8 @@ var shown_epoch=-1
 var automatic_sent=false
 var fast_duel=false
 var reaction_tray=false
+var house_view=false
+var recent_press={}
 var reaction_from=-1
 var subject=0
 var confirming_group=0
@@ -473,6 +475,7 @@ func _focus(key: String) -> void:
 	ui.queue_redraw()
 
 func goto(next: String,focus: String="") -> void:
+	recent_press.clear()
 	surface.clear()
 	web_clip.clear()
 	_discard_city()
@@ -703,6 +706,7 @@ func _world(target: int,rebuild: bool=false) -> void:
 func _sync(returning: bool=false) -> void:
 	var s=room.state
 	if page!="match" or s.is_empty():
+		house_view=false
 		if page=="lobby" and not room.lobby.is_empty() and not room.seats.is_empty():
 			if room.manages():
 				count=room.lobby.count
@@ -741,6 +745,9 @@ func _sync(returning: bool=false) -> void:
 		return
 	shown_game=room.game_number
 	shown_epoch=s.epoch
+	# A full call for human landlords, a compact board update for the
+	# bot that answers in under a second. Keep that framing until reply.
+	house_view=s.phase=="owner" and (s.actor in room.seats or (not room.lobby.is_empty() and s.actor in room.participants()))
 	fast_duel=false
 	surface.start_phase(s.phase,s.epoch)
 	automatic_sent=false
@@ -767,7 +774,7 @@ func _sync(returning: bool=false) -> void:
 		_world(2+s.contest.game,room.training() and s.phase=="live")
 	else:
 		_world(1)
-	inspection.phase(s,t,scene==1 and s.phase not in ["bet","market","sale","hammer"])
+	inspection.phase(s,t,scene==1 and not house_view and s.phase not in ["bet","market","sale","hammer"])
 	if modal=="" and s.phase!="finish":
 		_focus(drill_focus() if room.training() and s.phase=="brief" else "")
 	if s.phase in ["live","bet","market","sale","roll","buy","rent","owner","upgrade"] and modal=="details" and room.mode!="couch":
@@ -938,6 +945,7 @@ func _process(delta: float) -> void:
 		if scene==1:
 			stage.fit_touch(pointer_mode()==Surface.TOUCH)
 			stage.local_seats=room.seats
+			stage.presenter=house_view
 			stage.trim.inspect=inspection.visible_lot(current.phase,t,ui.use_mouse)
 			stage.trim.project=project_index
 			var card=ui.hover if ui.use_mouse else ui.focus
@@ -955,7 +963,7 @@ func _process(delta: float) -> void:
 		ui.hover=ui.point_id(hover_point)
 		if inspection.in_board and modal=="":
 			inspection.aim(stage,hover_point if ui.hover=="" else Surface.NONE,t)
-		var pointing=ui.hover!="" or (inspection.hover>=0 and modal=="")
+		var pointing=ui.hover not in ["",ui.TRAY_SPACE] or (inspection.hover>=0 and modal=="")
 		var cursor=Input.CURSOR_POINTING_HAND if pointing else Input.CURSOR_ARROW
 		if Input.get_current_cursor_shape()!=cursor:
 			Input.set_default_cursor_shape(cursor)
@@ -1966,6 +1974,21 @@ func _mouse_play(e: InputEvent) -> bool:
 	if surface.click(action,e.pressed):_press_dig()
 	return true
 
+# A second tap can arrive after the tenant has handed their seat to the
+# landlord, or after an owner has opened the market. Ignore only a repeat
+# on top of the previous commitment. Steppers and other targets stay live.
+func _repeat_press(id: String,pos: Vector2) -> bool:
+	if page!="match" or modal!="" or room.state.is_empty():return false
+	var act=id.begins_with("act_")
+	var market=id.begins_with("order") or id.begins_with("confirm_order") or id.begins_with("predict")
+	if not act and not market:return false
+	var now=Time.get_ticks_msec()
+	var epoch=room.state.epoch
+	if not recent_press.is_empty() and recent_press.epoch!=epoch and now-recent_press.at<=320 and room.ticks-recent_press.tick<20 and pos.distance_squared_to(recent_press.pos)<=28*28:
+		return true
+	if act:recent_press={"epoch":epoch,"pos":pos,"at":now,"tick":room.ticks}
+	return false
+
 func _input(e: InputEvent) -> void:
 	if web_clip.busy:
 		if (e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE and not e.echo) or \
@@ -2003,7 +2026,7 @@ func _input(e: InputEvent) -> void:
 		if e.relative.length()>0.4:
 			ui.use_mouse=true
 			var h=ui.point_id(e.position)
-			if h!="" and h!=ui.hover:
+			if h not in ["",ui.TRAY_SPACE] and h!=ui.hover:
 				audio.play("tap",0.24,1.37,0.09)
 			ui.hover=h
 		return
@@ -2011,6 +2034,7 @@ func _input(e: InputEvent) -> void:
 		ui.use_mouse=true
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			var selected=ui.point_id(e.position)
+			if selected==ui.TRAY_SPACE or _repeat_press(selected,e.position):return
 			if selected=="" and modal=="" and inspection.in_board:
 				if inspection.toggle(stage,e.position):
 					audio.play("tap")
@@ -2218,7 +2242,7 @@ func _project(delta: float) -> void:
 
 func _cheer(i: int,code: int) -> void:
 	if room.training():return
-	if not prefs.reactions or not (inspection.in_board or room.state.get("phase")=="live"):
+	if not prefs.reactions or not (inspection.in_board or house_view or room.state.get("phase")=="live"):
 		return
 	if room.react(i,code):
 		if reaction_tray:_park_pointer()

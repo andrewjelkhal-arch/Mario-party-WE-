@@ -22,6 +22,7 @@ const Forecast=preload("res://view/forecast.gd")
 var market_close: Forecast
 var bulletin: PressProp
 var rivals: Rivals
+var presenter=false
 var high=true
 var camera: Camera3D
 var world: WorldEnvironment
@@ -347,7 +348,7 @@ func _place(s: Dictionary, i: int, group: Array) -> Vector3:
 
 func refresh(s: Dictionary, t: float, dt: float) -> void:
 	age+=dt
-	if s.phase=="bet" and not s.contest.finale:
+	if (s.phase=="bet" and not s.contest.finale) or (s.phase=="owner" and presenter):
 		if rivals==null:
 			rivals=Rivals.new()
 			add_child(rivals)

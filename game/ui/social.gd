@@ -3,7 +3,7 @@ extends "res://ui/trials.gd"
 func reactions(s: Dictionary) -> void:
 	var room=app.room
 	var table=room.table
-	var on_board=app.inspection.in_board
+	var on_board=app.inspection.in_board or app.house_view
 	var watching=s.phase=="live" and _locals(s).is_empty()
 	if not (on_board or s.phase=="live") or not app.prefs.reactions:
 		return
@@ -17,7 +17,7 @@ func reactions(s: Dictionary) -> void:
 		button("cheer",button_rect,"Close" if tray else "React" if app.pointer_mode()!=Surface.KEYS else "React   1–4",false,true,26 if roomy else 20)
 	if not tray:
 		# In live play, spoken captions have priority in the same reserved gap.
-		if not on_board and not app.audio.booth.subtitle.is_empty():return
+		if (not on_board or app.house_view) and not app.audio.booth.subtitle.is_empty():return
 		var active=table.bubbles.keys().filter(func(i):return (room.ticks-table.bubbles[i].start)*C.TICK<table.DURATION)
 		active.sort_custom(func(x,y):return table.bubbles[x].start>table.bubbles[y].start)
 		for k in mini(3 if on_board else 1,active.size()):
@@ -26,7 +26,10 @@ func reactions(s: Dictionary) -> void:
 			var age=(room.ticks-info.start)*C.TICK
 			var y=123+57*k if on_board else 48
 			var x=799 if roomy else 869 if on_board else 399
-			if not app.prefs.motion:
+			if app.house_view:
+				x=743
+				y+=14
+			elif not app.prefs.motion:
 				x+=roundi(31.0*exp(-age*17))
 			var txt=table.PHRASES[info.code]
 			var w=278
@@ -39,9 +42,14 @@ func reactions(s: Dictionary) -> void:
 	var from=app.reaction_from
 	if from not in room.seats:
 		from=room.seats.front()
+	tray_first=cards.size()
+	if app.house_view:
+		_call_reactions(s,from)
+		return
 	var x=662 if roomy else 755 if on_board else 27
 	var y=102 if on_board else 337
-	lift(Rect2(x,y,410,304 if roomy else 291),BLACK,19,STROKE,5)
+	tray_bounds=Rect2(x,y,410,304 if roomy else 291)
+	lift(tray_bounds,BLACK,19,STROKE,5)
 	avatar(s.seats[from].face,from,Vector2(x+45,y+45),24)
 	text(s.seats[from].name,x+90,y+43,157,23,pc(from),BOLD)
 	if room.seats.size()>1:
@@ -55,6 +63,23 @@ func reactions(s: Dictionary) -> void:
 		if roomy:return
 		note="1–4  /  7–0   •   Pad X + direction"
 	text(note,x+22,y+(279 if roomy else 251),366,21 if roomy else 19,SILVER,BODY,M)
+
+func _call_reactions(s: Dictionary,from: int) -> void:
+	# Replace just the course picture. Both actions and all amounts stay visible.
+	var room=app.room
+	tray_bounds=Rect2(723,104,317,202)
+	lift(tray_bounds,BLACK,15,STROKE,3)
+	var line=app.audio.booth.subtitle
+	if room.seats.size()>1:
+		button("from",Rect2(733,113,90,50),"Swap P%d"%(from+1),false,true,19,pc(from))
+	else:
+		avatar(s.seats[from].face,from,Vector2(775,137),23)
+	if not line.is_empty():text(line,831,137,197,21,GOLD,BOLD,M)
+	elif not room.table.allowed(from,0,room.ticks):text("One moment…",829,137,201,22,SILVER,BOLD,M)
+	else:text(s.seats[from].name,829,137,201,23,pc(from),BOLD,M)
+	for k in 4:
+		var rect=Rect2(733+153*(k%2),171+66*(k/2),144,58)
+		button("react"+str(k),rect,room.table.PHRASES[k],false,room.table.allowed(from,k,room.ticks),21)
 
 func players() -> void:
 	var room=app.room

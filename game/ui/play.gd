@@ -1,4 +1,4 @@
-extends "res://ui/tickets.gd"
+extends "res://ui/house.gd"
 ## Cast selection, city turns, portfolio and markets.
 const Turns=preload("res://core/match.gd")
 
@@ -421,6 +421,12 @@ func _district_glow() -> void:
 			sparkle(at,size,WHITE if k%2 else GOLD)
 
 func board(s: Dictionary) -> void:
+	if app.house_view:
+		house_call(s)
+		board_header(s)
+		board_scores(s)
+		clock_arc(Vector2(1465,189),s,56)
+		return
 	_district_glow()
 	_groups(_turn_flag(s))
 	_plates(s)

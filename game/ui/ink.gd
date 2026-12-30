@@ -30,6 +30,9 @@ var contrast=false
 var large=false
 var measure=Callable()
 var cards=[]
+const TRAY_SPACE="tray_space"
+var tray_bounds=Rect2()
+var tray_first=0
 var hover=""
 var focus=""
 var use_mouse=false
@@ -293,10 +296,13 @@ func icon(kind: String,pos: Vector2,r: float,color: Color) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func point_id(pos: Vector2) -> String:
-	for j in range(cards.size()-1,-1,-1):
+	# The tray is opaque even between controls or during a cooldown.
+	# Do not fall through to a card, a deed, or live steering underneath.
+	var shield=tray_bounds.has_point(pos)
+	for j in range(cards.size()-1,tray_first-1 if shield else -1,-1):
 		if cards[j].rect.has_point(pos):
 			return cards[j].id
-	return ""
+	return TRAY_SPACE if shield else ""
 
 func touch_position(pos: Vector2) -> Vector2:
 	# Enlarge small adjustment controls, never a spend, confirmation or exit.

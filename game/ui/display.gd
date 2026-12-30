@@ -4,6 +4,7 @@ func _draw() -> void:
 	if not app:
 		return
 	cards.clear()
+	tray_bounds=Rect2()
 	contrast=app.prefs.contrast
 	large=app.prefs.large
 	if app.modal=="reel":
@@ -570,7 +571,7 @@ func _lesson_end(s: Dictionary) -> void:
 
 func _caption(s: Dictionary) -> void:
 	var line=app.audio.booth.subtitle
-	if line.is_empty():
+	if line.is_empty() or (app.house_view and app.reaction_tray):
 		return
 	# The center of the track already spells out this exact line.
 	if app.audio.booth.key in ["swap","crew"] and s.phase=="live" and s.contest.game==2 and s.arena.swap and absf(s.arena.t-s.arena.duration*0.5)<=3.0:
@@ -578,6 +579,8 @@ func _caption(s: Dictionary) -> void:
 	# These anchors keep the spoken copy clear of wagers, timers and local controls.
 	var center=Vector2(671,112)
 	match s.phase:
+		"owner":
+			if app.house_view:center=Vector2(881,157)
 		"bet","market": center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
 		"sale","hammer": center=Vector2(1118,32)
 		"brief": center=Vector2(800,307)
@@ -586,5 +589,6 @@ func _caption(s: Dictionary) -> void:
 		"finish": center=Vector2(355,218)
 	var w=BOLD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x+58
 	if s.phase in ["live","countdown"]:w=minf(w,334)
+	if app.house_view:w=minf(w,283)
 	panel(Rect2(center.x-w/2,center.y-24,w,48),BLACK,12,2,GOLD)
 	text(line,center.x-w/2+8,center.y-1,w-16,26,WHITE,BOLD,M)
