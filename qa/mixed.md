@@ -13,7 +13,7 @@ We measured what the player gets to do. A table can be busy and still let two bo
 
 ## Before and after
 
-These [53,800 simulated matches](mixed.csv) at revision `1afad2a` span 19 table compositions, with the same start seeds in each comparison. The one-player row uses 6,500 games per rule set. The two-player rows use 3,400 each. Other rows use 850. Misses count player seats that never got the cut or rig decision. Neither means the seat was never a featured guest or landlord. Those players still took their board turns and played every finale.
+These [53,800 simulated matches](mixed.csv) with the board rules at revision `264d8ff`, before the [matched stakes adjustment](pools.md), span 19 table compositions, with the same start seeds in each comparison. The one-player row uses 6,500 games per rule set. The two-player rows use 3,400 each. Other rows use 850. Misses count player seats that never got the cut or rig decision. Neither means the seat was never a featured guest or landlord. Those players still took their board turns and played every finale.
 
 | People / seats | Rounds | Missed the house choice | Neither role | Bot-only share of featured duels |
 |---|---:|---:|---:|---:|
