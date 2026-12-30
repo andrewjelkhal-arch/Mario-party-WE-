@@ -5,11 +5,11 @@ const {resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {readFileSync}=require('node:fs')
 
-const profiles={'Bot clocks':'bot','2 / 5 / 7':'quick','3 / 6 / 8':'regular','4 / 7 / 10':'slow','6 / 10 / 10':'max'}
+const profiles={'Bot clocks':'bot','2 / 5 / 7':'quick','3 / 6 / 8':'regular','4 / 7 / 10':'slow','6 / 10 / 10':'max','30 / 30 / 30':'limit'}
 const report=readFileSync(resolve(__dirname,'../qa/pacing.md'),'utf8')
 const ref=report.split('\n').filter(line=>/^\| [2-8] /.test(line))
 const stress=report.split('\n').filter(line=>/^\| (FFA|Duos) \|/.test(line)).flatMap(line=>line.split('|').slice(3,5).map(c=>c.trim()))
-const excess=Number(report.match(/every time would go over 45 minutes in (\d+) cases?\./)[1])
+const excess=Number(report.match(/Auto roll on every device brings that figure to (\d+)\./)[1])
 const file=pathToFileURL(resolve(process.argv[2]||'design/pacing.html')).href
 const problems=[]
 async function audit(engine){
@@ -61,19 +61,20 @@ async function audit(engine){
       assert.ok(barsOk,'all bars start at zero and grow upward in duration order')
       count++
     }
-    assert.equal(count,60)
+    assert.equal(count,70)
     let extra=0
     for(const key of ['8-0','8-1']){
       await page.selectOption('#mode',key)
       await page.locator('[data-profile=slow]').click()
-      await page.uncheck('#fast')
+      await page.check('#fast')
+      assert.equal(await page.locator('#roll').isDisabled(),true)
       extra+=parseInt((await page.locator('#stats strong').allTextContents()).at(-1))
     }
     assert.equal(extra,excess)
     await page.locator('[data-profile=bot]').click()
     assert.equal(await page.locator('#bets').isDisabled(),true)
     assert.deepEqual(problems,[])
-    console.log(engine.name(),'PASS all 60 profiles, 7 widths, stress rows, counterfactual, keyboard navigation, offline')
+    console.log(engine.name(),'PASS all 70 profiles, 7 widths, stress rows, counterfactual, keyboard navigation, offline')
   }finally{await browser.close()}
 }
 ;(async()=>{

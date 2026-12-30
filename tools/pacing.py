@@ -13,23 +13,18 @@ PROFILES = {
     "4 / 7 / 10": (4, 7, 10),
     "Auto / 7 / 10": (1.0, 7, 10),
     "6 / 10 / 10": (6, 10, 10),
+    "30 / 30 / 30": (30, 30, 30),
 }
 
 
-def seconds(row, profile, express=True):
+def seconds(row, profile):
     if profile is None:
         return row["seconds"]
     roll, choice, order = profile
-    permits = row['permits']
-    short = row["fast_rolls"] if express else 0
-    automatic = min(row['fast_ms'] / 1000.0, roll)
-    repeated = row["short_choices"]
-    return (row["fixed_ms"] / 1000 + (row["rolls"] - permits - short) * roll
-            + short * automatic + permits * min(choice, 6)
-            + (row["choices"] - repeated) * choice
-            + repeated * min(choice, row["choice_ms"] / 1000)
-            + row["main_orders"] * order + row["auctions"] * min(8, order)
-            + row["prop_orders"] * min(7, order))
+    # Each permit is a choice made in lieu of the ordinary roll.
+    return (row["fixed_ms"] / 1000 + (row["rolls"] - row["permits"]) * roll
+            + (row["permits"] + row["choices"]) * choice
+            + (row["main_orders"] + row["auctions"] + row["prop_orders"]) * order)
 
 
 def clock(sec):
@@ -44,7 +39,8 @@ def read(path):
     assert len(set((r["seats"], r["duo"], r["seed"]) for r in rows)) == len(rows)
     for r in rows:
         assert r["rolls"] == 12 * r["seats"]
-        assert r["fast_rolls"] == (11 * r["seats"] - r["permits"] if r["seats"] >= 6 else 0)
+        assert r["fast_rolls"] == r["short_choices"] == 0
+        assert r["choice_ms"] == 30000
         assert r["paired_finishes"] <= 4
         assert 0 <= r["sold"] <= r["auctions"] <= 6
         assert 0 <= r["short_choices"] <= r["choices"]
@@ -66,14 +62,10 @@ def main():
           "Match time excludes loading, lobby, pauses and postgame replays.\n")
     print("Each row after the bot baseline substitutes a fixed number of seconds to roll, "
           "make one buying, rent or owner decision and close a betting window. "
-          "Auction windows last up to eight seconds. A dice prediction lasts up to seven. Simultaneous "
-          "bets count once. Permit rolls use the decision time, capped at six seconds. "
-          "After round one, tables of six or more use a one-second cap on rolls without a permit. "
-          "Repeat landings allow eight seconds at six or seven seats and six at eight. "
-          "Landlords still have ten seconds to select a house cut or a perk. "
-          "Auto assumes one second on ordinary rolls. The last row per group tests the effect "
-          "of taking every timer to the limit with otherwise unchanged behavior. The orders of choices, "
-          "rolls, contests and outcomes stay fixed. These are sensitivity estimates. "
+          "All decisions now allow 30 seconds by default, including bids, dice predictions and permits. "
+          "Simultaneous bets count once. Auto assumes one second for each ordinary roll. "
+          "The last row each time models taking every timer to its limit. "
+          "These estimates keep the same rolls, choices, contests and results. "
           "No people took part.\n")
     print("| Seats | Roll / decision / market | Matches | Mean | P95 | Max | Over 45 min |")
     print("|---|---|---:|---:|---:|---:|---:|")
@@ -87,13 +79,12 @@ def main():
                   f"| {clock(mean(values))} | {clock(p95)} | {clock(values[-1])} | {over} |")
     full = [r for r in rows if r['seats'] == 8]
     profile = PROFILES["4 / 7 / 10"]
-    before = [seconds(r, profile, False) for r in full]
-    after = [seconds(r, profile) for r in full]
+    before = [seconds(r, profile) for r in full]
+    after = [seconds(r, PROFILES["Auto / 7 / 10"]) for r in full]
     count = sum(t > 2700 for t in before)
-    print(f"\nAt 4 / 7 / 10, the same {len(full)} eight-seat matches with a manual roll every time "
-          f"would go over 45 minutes in {count} {'case' if count == 1 else 'cases'}. "
-          f"Fast rolls bring that figure to {sum(t>2700 for t in after)}. "
-          f"The average saving is {clock(mean(before)-mean(after))}.")
+    print(f"\nAt 4 / 7 / 10, {count} of {len(full)} eight-seat matches with manual rolls "
+          f"would go over 45 minutes. Switching on Auto roll on every device brings that figure "
+          f"to {sum(t>2700 for t in after)}. The average saving is {clock(mean(before)-mean(after))}.")
     paired = [r for r in full if not r["duo"]]
     print(f"\nThe eight-seat free-for-all games included {sum(r['paired_finishes'] for r in paired)} "
           f"temporary crew races in {len(paired)*4} race finales. "
@@ -137,8 +128,7 @@ def render_dashboard():
     import json
     path = SOURCE.parents[1] / "design" / "pacing.html"
     keys = ("seats", "duo", "seed", "seconds", "duels", "queued", "matched", "rolls",
-            "choices", "main_orders", "prop_orders", "permits", "fast_rolls", "fast_ms",
-            "auctions", "short_choices", "choice_ms", "fixed_ms", "play_ms")
+            "choices", "main_orders", "prop_orders", "permits", "auctions", "fixed_ms", "play_ms")
     normal = read(SOURCE)
     stress = read(SOURCE.with_name("clock-stress.csv"))
     assert len(normal) == 480 and len(stress) == 192

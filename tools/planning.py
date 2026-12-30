@@ -26,7 +26,9 @@ def plans():
         assert len(set((r["duo"], r["seed"]) for r in rows)) == len(rows)
         assert all(r["duo"] in formats and r["rolls"] == rounds * size for r in rows)
         assert all(r["markets"] == r["duels"] + rounds == r["main_orders"] for r in rows)
-        fast = mean(r["seconds"] for r in rows)
+        # The menu offers one range that covers both formats. Combine
+        # their intervals, keeping the faster bot baseline for the low end.
+        fast = min(mean(r["seconds"] for r in rows if r["duo"] == d) for d in formats)
         medium = mean(seconds(r, (3, 6, 8)) for r in rows)
         late = max(seconds(r, (6, 10, 10)) for r in rows)
         low, high = matrix[rounds][size - 2]
@@ -36,7 +38,7 @@ def plans():
 
 
 if __name__ == "__main__":
-    print("| Rounds | Seats | Matches | Mean bot time | Mean at 3 / 6 / 8 | Longest at full clocks | Menu minutes |")
+    print("| Rounds | Seats | Matches | Faster bot mean | Mean at 3 / 6 / 8 | Longest at 6 / 10 / 10 | Menu minutes |")
     print("|---:|---:|---:|---:|---:|---:|---:|")
     for values in plans():
         print("| " + " | ".join(map(str, values)) + " |")
