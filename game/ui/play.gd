@@ -538,6 +538,9 @@ func board(s: Dictionary) -> void:
 				_pick(s,"cut","Take the cut",x,y+377,w,true)
 				_pick(s,"rig","Play rigged",x,y+449,w,false)
 		"notice":
+			if s.notice_key=="duel" and s.contract.get("sponsored",false):
+				_lease_notice(s,x,y,w)
+				return
 			if s.notice_key=="duel" and not s.contract.get("featured",true):
 				_claim_notice(s,x,y,w)
 				return
@@ -564,6 +567,32 @@ func board(s: Dictionary) -> void:
 		_lesson_hint(s)
 	if s.phase in ["roll","rent","owner"] and i in app.room.seats and not sent and not touch and app.inspection.transfers.is_empty():
 		text("P%d    •    "%(i+1)+app.player_input(i),x-2,738,w+4,18,WHITE,BOLD,M,3)
+
+func _lease_notice(s: Dictionary,x: float,y: float,w: float) -> void:
+	var d=s.contract
+	var touch=app.stage.touch_board
+	var mid=x+w*0.5
+	var width=(w-34)*0.5
+	var drop=16 if touch else 0
+	var height=171 if touch else 158
+	var opening=0.0 if app.prefs.motion else pow(1.0-clampf((s.duration-s.timer)/0.25,0,1),3)
+	text("NEW LANDLORD" if s.duels>0 else "CITY RENT DUEL",x+18,y+163,w-36,38 if touch else 35,GOLD,BIG,M)
+	for k in 2:
+		var id=d.guest if k==0 else d.owner
+		var col=pc(id)
+		var center=Vector2(x+17+(k+0.5)*width+(2*k-1)*opening*13,y+273+drop)
+		var box=Rect2(center-Vector2(width*0.44,height*0.5),Vector2(width*0.88,height))
+		panel(box,TOP,15,2,col)
+		text("GUEST" if k==0 else "HOUSE",box.position.x,box.position.y+22,box.size.x,23 if touch else 18,col,BOLD,M)
+		avatar(s.seats[id].face,id,center,46 if touch else 41)
+		text(s.seats[id].name,box.position.x+3,box.end.y-22,box.size.x-6,30 if touch else 24,WHITE,BOLD,M)
+	draw_circle(Vector2(mid,y+273+drop),25,NAVY,true,-1,true)
+	text("VS",mid-24,y+272+drop,48,31,GOLD,BIG,M)
+	text("RENT    "+amount(d.amount)+"  ×"+str(C.CHALLENGE_MULT),x+18,y+395+drop*2,w-36,44 if touch else 39,WHITE,BIG,M)
+	var risk=amount(d.amount*C.CHALLENGE_MULT)
+	text(s.seats[d.guest].name+" pays "+risk+" if they lose.",x+18,y+438+drop*2,w-36,29 if touch else 22,HOT,BOLD,M)
+	text("One duel. Win to skip rent.",x+18,y+470+drop*2,w-36,26 if touch else 20,SILVER,BODY,M)
+	valuebar(Rect2(x+25,y+(562 if touch else 505),w-50,6),s.timer/s.duration,GOLD)
 
 func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	var deal=s.contract
