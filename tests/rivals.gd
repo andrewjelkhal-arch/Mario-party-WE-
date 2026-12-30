@@ -22,12 +22,28 @@ func inspect(frame: Image,tag: String):
 			if failed<8:printerr("FAIL ",tag," side ",k," bounds ",box)
 			failed+=1
 
+var portraits=[Rect2(),Rect2()]
+var owner_frames=0
+func inspect_call(frame: Image,tag: String) -> void:
+	var width=frame.get_width()/2
+	var scale=263.0/frame.get_height()
+	for k in 2:
+		var area=frame.get_region(Rect2i(k*width,0,width,frame.get_height())).get_used_rect()
+		var origin=Vector2(205 if k==0 else 1395,309)-Vector2(width*scale/2,0)
+		var box=Rect2(origin+Vector2(area.position)*scale,Vector2(area.size)*scale)
+		portraits[k]=portraits[k].merge(box) if portraits[k].has_area() else box
+		var inset=Rect2(67 if k==0 else 1262,325,271,248)
+		if not inset.encloses(box) or box.size.x<78 or box.size.y<153:
+			if failed<8:printerr("FAIL ",tag," side ",k," bounds ",box)
+			failed+=1
+
 func start():
-	var s={"epoch":0,"contest":{"sides":[[0],[1]],"proxy":-1},"bets":[],"seats":[{},{}]}
+	var s={"phase":"bet","actor":1,"epoch":0,"contest":{"sides":[[0],[1]],"proxy":-1},"bets":[],"seats":[{},{}]}
 	for high in [false,true]:
 		var pair=Rivals.new()
 		root.add_child(pair)
 		pair.setup(high)
+		s.phase="bet"
 		for guest in 8:
 			for owner in 8:
 				if guest==owner:continue
@@ -44,7 +60,17 @@ func start():
 						await RenderingServer.frame_post_draw
 						inspect(pair.get_texture().get_image(),"%d/%d temp=%s high=%s sample=%d"%[guest,owner,temp,high,j])
 						seen+=1
+		s.phase="owner"
+		for face in 8:
+			s.seats[1].face=face
+			s.epoch+=1
+			for j in 12:
+				pair.update_cast(s,2.21*face+[0.0,0.08,0.16,0.26,0.39,0.55,0.68,0.95,1.38,2.02,4.85,7.6][j],j==11)
+				await RenderingServer.frame_post_draw
+				inspect_call(pair.get_texture().get_image(),"face %d high=%s sample=%d"%[face,high,j])
+				owner_frames+=1
 		pair.free()
+	print("Landlord frames ",owner_frames," • bounds ",portraits)
 	print("Rival frames ",seen," • bounds ",bounds," • failures ",failed)
 	print("PASS rivals" if failed==0 else "FAIL rivals")
 	quit(int(failed>0))

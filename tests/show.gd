@@ -39,6 +39,8 @@ func setup(mode: String):
 	else:app.pad.reset()
 	var consent=mode=="consent"
 	if consent:mode="debt_offer"
+	var tray=mode.begins_with("tray")
+	mode=mode.trim_prefix("tray")
 	var sending=mode.begins_with("sending")
 	mode=mode.trim_prefix("sending")
 	var wanted=-1
@@ -676,7 +678,7 @@ func setup(mode: String):
 		app.room.mode="client"
 		app.room.rtt=230
 		app._respond({"permit":"build","block":"pass","buy":"buy","owner":"rig","upgrade":"upgrade","rent":"challenge","start":"roll"}[mode])
-	if mode=="react":
+	if mode=="react" or tray:
 		app.activate("cheer")
 	elif mode=="cheers":
 		app._cheer(0,2)
