@@ -120,6 +120,9 @@ case "${1:-all}" in
         check_godot --script ../tests/touch_layout.gd --quit-after 600
         cat "$out"
         grep -q '^PASS touch layout' "$out"
+        check_godot --script ../tests/permit_map.gd --quit-after 600
+        cat "$out"
+        grep -q '^PASS permit map' "$out"
         check_godot --script ../tests/network.gd --quit-after 240
         cat "$out"
         grep -q '^PASS network' "$out"

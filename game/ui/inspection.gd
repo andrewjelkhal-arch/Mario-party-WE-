@@ -18,6 +18,7 @@ var in_board=false
 # Last drawn label rectangles, in canvas coordinates. Portions of the
 # price plates extend beyond the perspective quadrilateral of the tile.
 var plates={}
+var popup=Rect2()
 
 func reset() -> void:
 	hover=-1
@@ -27,6 +28,7 @@ func reset() -> void:
 	transfers.clear()
 	flights.clear()
 	plates.clear()
+	popup=Rect2()
 	owed.clear()
 	last.clear()
 	in_board=false
@@ -96,6 +98,36 @@ static func corners(stage,j: int) -> PackedVector2Array:
 		result.append(stage.projected(point+edge.rotated(Vector3.UP,a)))
 	return result
 
+# A fixed vertical offset can cover the next deed on the short sides.
+# Follow the local normal of the road. Measure against the actual price
+# plates so touch, crowded upgrade labels and camera drift stay in bounds.
+func permit_flag(stage,j: int,built: bool) -> Dictionary:
+	var plate: Rect2=plates[j]
+	var origin=plate.get_center()
+	var inward=(stage.projected(Vector3.ZERO)-origin).normalized()
+	var road=stage.projected(stage.points[(j+1)%C.SPACES])-stage.projected(stage.points[posmod(j-1,C.SPACES)])
+	var normal=road.orthogonal().normalized()
+	if normal.dot(inward)<0:normal=-normal
+	var half=Vector2(71 if built else 53,21)
+	var bounds=Rect2(12,101,1078 if stage.touch_board else 1182,647)
+	var fallback={}
+	for v in [normal,normal.lerp(inward,0.5).normalized(),inward,normal.rotated(0.53),normal.rotated(-0.53)]:
+		var span=v.abs().dot(plate.size*0.5+half)
+		var reach=minf(plate.size.x/maxf(absf(v.x),0.001),plate.size.y/maxf(absf(v.y),0.001))*0.5
+		var tip=origin+v*(reach+6)
+		for gap in [42,69,95]:
+			var box=Rect2((origin+v*(span+gap)).round()-half,half*2)
+			if not bounds.encloses(box):continue
+			var clear=true
+			for site in plates:
+				var other: Rect2=plates[site]
+				if box.intersects(other.grow(12)) or (site!=j and other.grow(8).intersects(Rect2(tip,box.get_center()-tip).abs())):
+					clear=false
+					break
+			if clear:return {"area":box,"tip":tip}
+			if fallback.is_empty():fallback={"area":box,"tip":tip}
+	return fallback if not fallback.is_empty() else {"area":Rect2(stage.projected(Vector3.ZERO)-half,half*2),"tip":origin}
+
 func pick(stage,pos: Vector2) -> int:
 	if not in_board or stage==null or not Rect2(0,91,1096 if stage.touch_board else 1201,689).has_point(pos):
 		return -1
@@ -108,7 +140,8 @@ func pick(stage,pos: Vector2) -> int:
 	return -1
 
 func toggle(stage,pos: Vector2) -> bool:
-	var chosen=pick(stage,pos)
+	# A pinned card consumes its own taps. Never pick a hidden deed through it.
+	var chosen=-1 if pinned>=0 and popup.has_point(pos) else pick(stage,pos)
 	var previous=pinned
 	pinned=chosen if chosen!=pinned else -1
 	hover=-1

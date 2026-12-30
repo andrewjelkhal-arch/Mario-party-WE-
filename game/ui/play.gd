@@ -337,6 +337,8 @@ func _plates(s: Dictionary) -> void:
 	var font=23 if touch else 19
 	var plates=app.inspection.plates
 	plates.clear()
+	app.inspection.popup=Rect2()
+	var selecting=s.phase=="roll" and s.actor in app.room.seats and s.projects.size()>1 and not app.room.waiting(s.actor)
 	# Anchor the print on the front edge of each parcel. Keep the same
 	# text size on the short ends, even in a crowded eight-player game.
 	for j in C.SPACES:
@@ -363,6 +365,17 @@ func _plates(s: Dictionary) -> void:
 			for level in lot.level:
 				var at=Vector2(box.end.x-11,p.y+4-level*4)
 				stroke(at-Vector2(5,0),at+Vector2(5,0),BLACK,2.5)
+
+		if selecting and j in s.projects:
+			var focus=j==s.projects[app.project_index%s.projects.size()]
+			var ink=GOLD if focus else COOL
+			var mark=Vector2(box.get_center().x,box.position.y)
+			draw_rect(box.grow(1),BLACK,false,6)
+			draw_rect(box.grow(1),ink,false,3)
+			if not focus:
+				panel(Rect2(mark.x-10,mark.y-17,20,17),BLACK,4)
+				stroke(mark+Vector2(-6,-9),mark+Vector2(6,-9),ink,3)
+				stroke(mark+Vector2(0,-15),mark+Vector2(0,-3),ink,3)
 
 func _groups(flagged: int) -> void:
 	var stage=app.stage
@@ -954,7 +967,8 @@ func _deed(s: Dictionary) -> void:
 	stroke(origin,edge,color,3)
 	draw_circle(origin,7,BLACK)
 	draw_circle(origin,4,color)
-	lift(Rect2(x,y,367,h),BLACK,16,color,6)
+	lens.popup=Rect2(x,y,367,h)
+	lift(lens.popup,BLACK,16,color,6)
 	if not group.is_empty():
 		stroke(Vector2(x+20,y+191),Vector2(x+347,y+191),STROKE)
 		var ordered=group.duplicate()
@@ -967,7 +981,16 @@ func _deed(s: Dictionary) -> void:
 	var heading=C.DISTRICTS[space.district][0] if space.type=="lot" else "City stop" if space.type=="civic" else "Event"
 	text(heading.to_upper(),x+20,y+26,220,23 if touch else 18,color,BOLD)
 	var tag=("TAP TO PIN" if app.pointer_mode()==Surface.TOUCH else "CLICK TO PIN") if lens.pinned<0 else "PINNED"
-	text(tag,x+238,y+26,108,20 if touch else 15,SILVER,BOLD,R)
+	var ink=SILVER
+	if s.phase=="roll" and not s.projects.is_empty() and s.actor in app.room.seats:
+		if j==s.projects[app.project_index%s.projects.size()]:
+			tag="SELECTED"
+			ink=GOLD
+		elif lens.pinned<0 and j in s.projects and not app.room.waiting(s.actor):
+			tag="PICK LOT"
+			ink=COOL
+		else:tag="VIEW ONLY"
+	text(tag,x+238,y+26,108,20 if touch else 15,ink,BOLD,R)
 	text(space.name.to_upper(),x+20,y+64,325,41,WHITE,BIG)
 	if space.type!="lot":
 		paragraph(lens.civic(s,j),x+20,y+112,323,22,SILVER)
@@ -1102,19 +1125,23 @@ func _permit(s: Dictionary,x: float,y: float,w: float) -> void:
 	_pick(s,"build",("Buy & roll" if plan.vacant else "Build & roll")+"   −"+amount(plan.price),x,y+449,w,false)
 
 func _build_mark(index: int,built: bool,vacant: bool) -> void:
-	if not app.stage or app.stage.trim.inspect>=0:
-		return
-	var pts=app.inspection.corners(app.stage,index)
-	var center=(pts[0]+pts[2])*0.5
+	var lens=app.inspection
+	if not app.stage or app.stage.trim.inspect>=0 or not lens.plates.has(index):return
 	var color=COOL if built else GOLD
-	var loc=Vector2(clampf(center.x,100,1105),center.y+(77 if center.y<205 else -77))
-	var extent=142 if built else 106
-	var area=Rect2(loc.x-extent/2,loc.y-21,extent,42)
-	stroke(center.lerp(loc,0.593),loc,color,4)
+	var mark=lens.permit_flag(app.stage,index,built)
+	var area=mark.area
+	var plate: Rect2=lens.plates[index]
+	# Connect to the exact deed, even on the two short sides of town.
+	stroke(mark.tip,area.get_center(),BLACK,11)
+	stroke(mark.tip,area.get_center(),color,5)
+	draw_rect(plate.grow(2),BLACK,false,7)
+	draw_rect(plate.grow(2),color,false,4)
+	draw_circle(mark.tip,8,BLACK)
+	draw_circle(mark.tip,5,color)
 	panel(area,BLACK,11,2,color)
 	var caption=("BOUGHT" if built else "BUY") if vacant else ("+1 FLOOR" if built else "BUILD")
 	if vacant and built and B.set_owned(app.room.state,index):caption="FULL SET"
-	text(caption,area.position.x,loc.y-1,extent,21,color,BOLD,M)
+	text(caption,area.position.x,area.get_center().y-1,area.size.x,23,color,BOLD,M)
 
 func seating() -> void:
 	var room=app.room

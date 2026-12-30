@@ -1212,6 +1212,23 @@ func _setting(key: String) -> void:
 	audio.settings(prefs)
 	_save()
 
+# Selection is local. Only the separate Build or Buy & roll command
+# submits a lot to the host. Looking at any other deed keeps this choice.
+func _select_permit(index: int) -> void:
+	project_index=index
+	inspection.pinned=-1
+	inspection.hover=-1
+	inspection.dismissed=room.state.projects[index]
+
+func _inspect(pos: Vector2) -> void:
+	if not inspection.toggle(stage,pos):return
+	var s=room.state
+	if inspection.pinned>=0 and s.get("phase")=="roll" and s.actor in room.seats and not room.waiting(s.actor):
+		var next=s.projects.find(inspection.pinned)
+		if next>=0 and next!=project_index:
+			_select_permit(next)
+	audio.play("tap")
+
 func _respond(which: String) -> void:
 	var s=room.state
 	if s.is_empty() or not PRIMARY.has(s.phase) or s.actor not in room.seats:
@@ -1468,7 +1485,7 @@ func activate(id: String) -> void:
 	if id in ["property-","property+"]:
 		var s=room.state
 		if s.get("phase")=="roll" and s.actor in room.seats and not room.waiting(s.actor) and s.projects.size()>1:
-			project_index=posmod(project_index+step,s.projects.size())
+			_select_permit(posmod(project_index+step,s.projects.size()))
 			audio.play("tap")
 		return
 	if id.begins_with("act_"):
@@ -2056,8 +2073,7 @@ func _input(e: InputEvent) -> void:
 			var selected=ui.point_id(e.position)
 			if selected==ui.TRAY_SPACE or _repeat_press(selected,e.position):return
 			if selected=="" and modal=="" and inspection.in_board:
-				if inspection.toggle(stage,e.position):
-					audio.play("tap")
+				_inspect(e.position)
 				return
 			ui.focus=selected
 			activate(selected)
