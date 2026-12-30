@@ -18,7 +18,23 @@ The baseline is commit `abbc965`. The optimized sample follows the character and
 
 ## Loading cost
 
-Building a city with cold geometry rose from 65 ms to 157 ms during implementation. The menu now prepares at most one executive every four frames. Index offsets for identical parts are reused. Measured city construction after 42 menu frames took 75 ms, and the first two frames including construction took 132 ms versus 122 ms in the baseline. Re-entering a parked city cost a median of 3.15 ms of CPU time for nine returns. These are individual observations and exclude first shader compilation on a new device.
+The merged models lowered the number of draws but made the first city expensive to build. Preparing faces every four menu frames helped on the early board. The more detailed districts, dice and clothing increased the work again. We [compared three strategies](loading.csv) on an Apple M5 at 1280 × 720. These figures are medians of six fresh Godot runs per row.
+
+| Method | Menu p95 | Build | Setup through the first two frames |
+|---|---:|---:|---:|
+| Generate characters gradually, city on demand | 11.8 ms | 149.7 ms | 186.8 ms |
+| Also prepare one site or lot every other frame | 16.8 ms | 85.6 ms | 124.4 ms |
+| Load the prepared meshes | 9.4 ms | 37.9 ms | 85.8 ms |
+
+The opening includes an eight-seat room, an ordinary first round and one local player. The menu runs 42 or 80 frames before opening the room, with two additional lead-in frames omitted from the statistics. The staggered experiment used 80 to finish the queue. The 35.7 ms median of the slowest menu frames in the prepared case includes an early window hitch. Timing starts after the game node loads. It excludes program startup, the initial file read, Web downloads and shader compilation on other devices.
+
+The [1,267,342 byte resource](../game/assets/first_table.res) stores 118 meshes from the original model builders. It contains no match state or animated transforms. Use `npm run build:models` with a visible graphics device after changing a builder. The editor falls back to live construction with stale input stamps. The type and export checks reject stale stamps and the graphics suite rebuilds and compares every stored surface array. The headless party service skips the library.
+
+Repeat one opening with the [loading test](../tests/loading.gd). Run the command again with `source` after the frame count for the first row. This empties the model cache before the first menu frame. Use a fresh process each time.
+
+```sh
+./tools/godot.sh --path game --resolution 1280x720 --disable-vsync --audio-driver Dummy --script ../tests/loading.gd -- 80
+```
 
 ## What changed
 

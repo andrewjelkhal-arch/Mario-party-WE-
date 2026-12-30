@@ -99,6 +99,8 @@ func start():
 	app.set_process_input(false)
 	app.set_process(false)
 	app.ui.use_mouse=false
+	if "cold" in OS.get_cmdline_user_args():
+		preload("res://view/rigid_mesh.gd").cache.clear()
 	for i in 42:
 		if "cold" not in OS.get_cmdline_user_args():app._prepare_cast()
 		app._process(C.TICK)
