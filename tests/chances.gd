@@ -28,9 +28,11 @@ class Trial:
 	# both choices. "Before" uses the old two-turn rule and vacancy.
 	func _wait_limit() -> int:
 		if plan=="current":return super._wait_limit()
+		if plan in ["prior_order","capped"] and s.round>=4:
+			return s.seats.size()-1 if s.rounds-s.round<4 else mini(s.seats.size()-1,4)
 		if plan=="open":return s.seats.size()-1
 		if plan=="four":return mini(4,s.seats.size()-1)
-		if plan=="late" and s.rounds-s.round<C.CLOSING_ROUNDS:return s.seats.size()-1
+		if plan=="late" and s.rounds-s.round<4:return s.seats.size()-1
 		return 2 if s.seats.size()>=6 else 0
 
 	func _turn() -> void:
@@ -82,6 +84,7 @@ func run(n: int,duo: bool,key: int,policy: String):
 	var m=Trial.new()
 	m.plan=policy
 	m.start(n,duo,C.ROUNDS,key)
+	if policy=="prior_order":m.balanced_turns=false
 	var s=m.s
 	while s.phase!="finish":
 		if s.phase!="brief":
@@ -111,7 +114,9 @@ func _initialize() -> void:
 	var first=int(args[2]) if args.size()>2 else 291000
 	var options=args.slice(3) if args.size()>3 else ["before","traffic","four","late","open","current"]
 	print("STUDY,seats,duo,first,games,policy,misses,unvisited,unchallenged,overflow,openings,waits,replaced,turns,longest,vacant,traffic,switched,extras")
-	for duo in [false,true]:
+	var singles="singles" in options
+	options.erase("singles")
+	for duo in [false] if singles else [false,true]:
 		for id in options:
 			var row=[0,0,0,0,0,0,0,0,0,0,0,0,0]
 			for k in n:

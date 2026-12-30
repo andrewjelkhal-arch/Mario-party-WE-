@@ -108,8 +108,6 @@ const LARGE_TABLE = 6
 # Only wait when an unserved landlord is actually in reach at a busy table.
 const MAX_DUEL_WAIT = 2
 const ROTATE_FROM_ROUND = 4
-const MIDGAME_HOLD = 4
-const CLOSING_ROUNDS = 4
 const TRAFFIC_PERMIT_FROM = 8
 const BUSY_MIN_PLAYERS = 4
 
@@ -117,8 +115,7 @@ const BUSY_MIN_PLAYERS = 4
 # Keep the short opening rule throughout Quick Match.
 static func standby(count: int,round_no: int,rounds: int,mixed: bool) -> int:
 	if count>=BUSY_MIN_PLAYERS and rounds>=MIN_ROUNDS and round_no>=ROTATE_FROM_ROUND:
-		if rounds-round_no<CLOSING_ROUNDS:return count-1
-		return mini(count-1,MIDGAME_HOLD)
+		return count-1
 	return MAX_DUEL_WAIT if count>=LARGE_TABLE or mixed else 0
 
 const LARGE_DECISION_SECONDS = 8.0

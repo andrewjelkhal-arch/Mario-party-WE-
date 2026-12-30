@@ -24,7 +24,7 @@ func _initialize() -> void:
 					var cap=C.standby(count,level,rounds,mixed)
 					var wanted=2 if count>=6 or mixed else 0
 					if count>=4 and rounds>=8 and level>=4:
-						wanted=count-1 if rounds-level<4 else mini(count-1,4)
+						wanted=count-1
 					check(cap==wanted,"standby bound")
 	for round_num in [3,4,8,9,12]:
 		for start in [0,1,3,6]:
