@@ -11,7 +11,7 @@
 
 ## 0. TL;DR for the incoming agent
 
-**Current state · 29 December 2026.** The private 0.4.0 build is playable. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
+**Current state · 30 December 2026.** The private 0.5.0 build includes the [critical audit](qa/audit.md). Use version 0.5.0 on every device in a group. Earlier preview builds use a different room protocol. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
 
 - **Research completed.** [Closest competitor](research/were-all-in.md), [comparison table](research/comparables.md), [other entrants](research/new-entrants.md), [40 pitches](design/minigame-backlog.md) and [technical options](research/tech-options.md) cover R1–R5. Refresh time-sensitive claims before making market decisions.
 - **Phase 1 implemented.** One Godot project runs the 3D desktop and browser clients and the headless authority. Bolster reliability and testability in this branch. Keep the early concept, AI-assisted asset provenance and observed limits clear.
@@ -60,6 +60,12 @@ From the user, close to their own words:
 | D17 | Four, eight, twelve or fifteen rounds. At 7–8 seats, shorten routine rolls after the first round. | Preserve every spending window and control downtime. | Playtest |
 | D18 | Every set of three finales uses the full slate. Rotate hazards. Allow temporary driving crews even in free-for-all. | Spectators get the same variety. Unsettled rent rivals must race separately. | Playtest |
 | D19 | Guided Rent Duel, spectator predictions, closed reactions, streamer mode, highlights and opt-in reports | Teach the conflict early and make human testing practical. | Playtest |
+| D20 | Match contributions for finales and two-seat duels. Keep pari-mutuel betting for spectator duels. | Larger stakes need a corresponding upside. Show risk and require approval for credit. | Audit, [pool rules](qa/pools.md) |
+| D21 | Give first-time landlords priority, show the hold deadline, use eligible arrivals and busy permits. | In an eight-seat room more people should make the signature decision. Track waiting time in human tests. | Audit, [holds](qa/landlords.md) |
+| D22 | Use two objectives and two hazard settings per sport. Include nine Learn exercises and twelve optional Solo challenges. | Early variety and independent ways to practice the skills without touching the party wallet. | Audit, [courses](qa/rotation.md) |
+| D23 | Offer a browser link and QR from a desktop host on a trusted network. Support touch and mouse as well as shared keyboard and pads. | Friends can join a private test without a new account or installation. | Audit, [sharing](qa/sharing.md) |
+| D24 | Record wallet history and rent receipts, support local desktop saves and store up to eight selected replays per device. | A player should be able to explain what changed and keep the moment that caused it. | Audit, [ledger](qa/ledger.md) |
+| D25 | Add sealed offers on eligible passes and alternate the two dice markets. Preserve a hard round cap and no elimination. | Make a pass and a trip to Market Floor real decisions. | Audit, [timing](qa/pacing.md) |
 
 ---
 
@@ -221,11 +227,12 @@ Exit criteria (**Gate G1**, judged by the [USER] with real playtests):
 
 ---
 
-## 10. Founder answers · Dec 29
+## 10. Founder answers and current scope · Dec 29–30
 
 - Preserve the property, betting, house choice, chaotic games, Duos and online 2–8-player core. Lead developer has creative authority including naming. Capitalist Party remains the working title.
 - AI development. No spend, contracted artists, account creation or public release assumed. Hosting provider and Steam app credentials remain open for later.
 - The founder asked for a high visual quality bar and a wide variety of games. Under that direction, the lead selected stylized 3D satire, couch and private online play, and the rooftop fight, excavation race and co-op vehicle escape. Both desktop and browser builds share the same engine.
+- The founder requested a critical review and fixes throughout the game, from small conveniences to major systems. The development choices marked Audit in §2 remain open to feedback from actual players.
 - Real replay demand remains the first gate. Automated results cannot establish it. Public hosting, price, storefront accounts, team budget and dates remain undecided.
 
 ---

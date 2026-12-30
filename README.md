@@ -6,11 +6,13 @@ Buy the hottest buildings in Bullion Bay. When a friend refuses to pay rent, dec
 
 ![Bullion Bay title illustration](game/assets/opening.png)
 
-This branch contains the playable **0.4.0 private test build**. It has one 3D board, eight original executives, three different action games, variants for repeat appearances, single-contest practice and a guided Rent Duel. There are no purchases, redeemable chips, accounts or public matchmaking.
+**0.5.0 • Private playtest.** One city, eight executives, three sports with four courses each, nine Learn exercises and twelve Solo challenges. Play alone against bots or with 2–8 people. All chips stay in the match. There are no purchases, accounts, public queues or cash prizes.
+
+[Player guide](design/start.html) · [What changed in the audit](qa/audit.md) · [Test record](qa/README.md) · [Plan a match](design/pacing.html) · [Record a session](design/playtest.html)
 
 ## Play
 
-**From a package**, unzip the whole folder and open **Capitalist Party**. Keep the matching data pack next to the executable on Linux and Windows. On Linux, restore the executable bit if the extraction tool removed it. The Mac build is ad hoc signed and the Windows build is unsigned. These are private builds. No Steam installation is required.
+**From a package**, extract the whole folder and open **Capitalist Party**. Leave `server` next to the game if friends will join from a browser. On Windows and Linux keep the matching `.pck` beside the executable. On Linux, check the executable bits on both `Capitalist Party.x86_64` and `server/Party Link` after extraction. These private builds use an ad hoc signature on Mac and an unsigned executable on Windows. You can play without a Steam installation.
 
 **From source**, open [game/project.godot](game/project.godot) in standard Godot 4.8 and press F5. Shell commands below use the repository root. The wrappers look for `GODOT_BIN`, then `godot4`, `godot` and the usual macOS app location. The Node package only provides command shortcuts. There is nothing to install with npm.
 
@@ -19,13 +21,16 @@ npm run import
 npm start
 ```
 
-1. Try **How to play → Try a guided Rent Duel**. Buy to act as landlord. Pass to challenge Vix. The practice decisions wait for you.
-2. Choose **Play Local**, four players, four rounds and one local seat. Bots take the other seats. The 12-round game is the playtest standard. The other options are 4, 8 and 15.
-3. For couch play, select up to four local players and assign a distinct input to each. For **Duos**, choose 4, 6 or 8 total players. Each row shares one wallet. Use **Edit teams** to separate friends or put them together.
-4. For a private online game, the desktop host selects **Host Online → Open room → Copy invite**. If a **Network** button appears, cycle through local addresses until the invite shows the network your guests can reach. Copy the new invite. Each guest pastes the full invitation into **Join Room**. Keep the same build on every device. The host starts when everyone has arrived. Use **Move players** to change the seat order in free-for-all.
-5. For a browser group, open **Browser playtest** in the server folder. For instructions, see [private browser setup](server/README.md). Desktop builds can also join a browser organizer's link.
+### Choose your table
 
-Direct desktop play requires a trusted LAN or reachable private network on UDP 26142. The optional browser server runs a separate Godot authority on the host machine. Its Node.js 22+ launcher binds to loopback by default. There is no automatic port forwarding, relay, persistent account or host migration. Invitations are private. Use **Streamer mode** before showing the lobby. Reconnect keeps seats for 40 seconds after a detected interruption. Keep the same client open. Closing the host intentionally ends the room.
+1. **Guided Duel.** Buy to play landlord or pass to challenge Vix. The lesson waits while you read. **Quick Match** goes straight to four rounds with three bots.
+2. **Play Local.** Pick 4, 8, 12 or 15 rounds. Choose up to four local seats and assign each a distinct input. Bots fill remaining seats. In **Duos**, use 4, 6 or 8 total players. Choose **Edit teams** to swap two seats. Each row shares a wallet. A regular playtest lasts 12 rounds.
+3. **Host Online → Open room.** On a trusted private network choose the right interface using **Network**. For desktop guests use **Copy address** or **Copy invite**. Have them paste it into **Join Room** in the same version. Use **Move players** or **Edit teams** to arrange seats. Adjust **Room rules** before starting.
+4. **Invite browsers → Start sharing.** Guests on the same private network scan the QR code or open the copied link, select their seats and choose **Ready up**. The packaged helper runs locally with the desktop host. It needs no account or Node installation. Use [the optional browser service](server/README.md) for a browser organizer or several rooms on a host with Node.js 22+.
+5. **Practice.** Learn the two actions for each sport, try a Solo challenge or open a course with friends. The [twelve medals](qa/challenges.md) track personal bests on this device.
+
+Direct desktop play uses UDP 26142 by default. Network traffic is unencrypted. Turn on **Streamer mode** before showing the lobby, and share invitations privately. Reconnecting guests have a 40-second reservation after a detected interruption. Return from the same app or refresh the same browser tab. The host must stay in the room. No public relay, port forwarding or host migration is included.
+
 
 ### Controls
 
@@ -34,25 +39,30 @@ Direct desktop play requires a trusted LAN or reachable private network on UDP 2
 | Keyboard 1 | WASD | Space | F |
 | Keyboard 2 | Arrow keys | Enter | / |
 | Gamepad | Left stick or D-pad | South / A | East / B |
+| Mouse | Point | Left click | Right click |
+| Touch | Drag or tap a lane | A | B |
 
 Menus support pointer and directional navigation. Pick a side with left or right, size a stake with up or down, then lock with primary or pass with secondary. Active competitors can only back their own side. With three or more seats, a landlord who hired a temp can back either side. The projected wager excludes rent and the house cut. Spectators get an extra prediction during the action with no money at stake. Use 1–4 or 7–0 for reactions. **Players** provides mute, block and private guest reports to the host. The game has no free-text or voice chat.
 
-In the lobby, left and right change your own character. Up and down reach the room controls. Choose **Controls** in the lobby or pause menu to replace a disconnected controller without moving seats. Use the brackets to inspect deeds, Tab for standings, Esc or Start for the menu and F11 for fullscreen. Settings include reduced motion, independent audio levels, announcer captions and performance mode. Couch menus pause the action. Online clocks keep running.
+In the lobby, left and right change your character. Up and down reach the room controls. Use **Controls** there or in the pause menu to rebind keys, replace a controller, switch pointer mode or adjust stick response. Touch and mouse play use one local seat. Turn a phone sideways. Use brackets for deeds, Tab for standings, Esc or Start for the menu and F11 for fullscreen. Settings include captions, reduced motion, vibration, independent audio levels and performance mode. Couch menus pause the action. Online clocks keep running.
 
-| Game | What wins | Primary / secondary | Repeat hazard |
-|---|---|---|---|
-| **Hostile Takeover** | Score hits and knock rivals off the roof. Counter the incoming shove. | Shove / counter | A swinging safe crosses the roof |
-| **Gem Rush** | Reach the gem first. Dig the lowest-numbered lane and pick up explosives. | Dig / blast | Moving gates require timing or a blast |
-| **Two-Seater** | Drive farthest around the circuit. Point in a screen direction. Crews switch jobs automatically halfway. | Turbo or fire / pulse | Oncoming armored vans |
+For a local game, choose **No limit** to remove decision deadlines. The sports still have clocks. On desktop, **Save a copy** keeps a manual checkpoint alongside the autosave. Choose **Continue** from the title screen. Online rooms have live reconnects and no save slots.
+
+| Sport | First objective | Another way to win | Primary / secondary | Hazard |
+|---|---|---|---|---|
+| **Hostile Takeover** | Land hits and knock rivals off the roof. Counter a windup. | Stay in the moving gold ring. | Shove / counter | Swinging safe |
+| **Gem Rush** | Reach the gem first. Dig small numbers and grab dynamite. | Collect gold, especially from starred blocks. | Dig / blast | Vault doors |
+| **Two-Seater** | Drive farthest. Point in a screen direction. Crews switch jobs halfway. | Pass the most gold gates. | Turbo or fire / pulse | Armored vans |
 
 Every group of three finales covers all three games. A Rent Duel uses a different game from the finales on either side. Even free-for-all groups of at least four can form temporary car crews without combining wallets. A pending rent dispute always puts the opponents in different cars.
 
 ## Read the table
 
 - **Build.** The 32 stops comprise 24 lots in eight districts, four civic stops and four event stops. Add up to three floors. Revisit a holding or use a permit on rounds 3, 8 and 13. Completing a district doubles rent. Each player starts with 1,500 chips or each Duo with 2,250.
-- **Challenge.** Pay or risk double rent. Take the cut for a substitute and at least 22 chips, or play with a visible perk. The first dedicated duel comes by round two. Further challenges in a round settle by the all-player finish order. A bounty rewards beating the leader.
-- **Back a side.** Main bets start at 10 and use at most 25% of the wallet per market, shared across partners. A participant who cannot meet the minimum can opt into a 100-chip loan and owe 120. A spectator in Duos can bet against a partner with a separate 30-chip allowance. The three-dice forecast is a separate Market Floor event.
-- **Collect.** Winning stakes return first. Losing stakes fund the fee and proportional profits. Unmatched pools refund. The city funds any shortfall in a landlord's guaranteed fee. The rate starts at 10%, adds five percentage points per floor and five for a set, capped at 30%. Finale venues prioritize floors, then occupied lots, rotating ties. Each owned lot gets one share of that venue's fee.
+- **Challenge.** Pay or risk double rent. The owner can hire a temp for a guaranteed fee of at least 22 or compete with a visible perk. A tie costs normal rent. The first dedicated duel comes by round two. Watch **On hold** for challenges queued to give a new landlord a turn. There is at most one dedicated duel per round. Other claims settle by finish position in the finale. A bounty rewards beating the leader.
+- **Back a side.** Main bets start at 10 and use at most 25% of the wallet per market, shared across partners. A participant who cannot meet the minimum can opt into a 100-chip loan and owe 120. A spectator in Duos can bet against a partner with a separate 30-chip allowance. At Market Floor the two-player dice roll-off alternates with a three-dice forecast. A pick costs 20, returns 40 if correct and refunds a tied roll-off.
+- **Collect.** Winning stakes return first. Losing stakes fund the fee and proportional profits. Tied or one-sided markets refund. [Matched stakes](qa/pools.md) in finales and two-seat duels limit what a side can lose against a smaller ticket. A losing 100 against a winning 30 gets 70 back. The city funds any shortfall in a landlord's guaranteed fee. The rate starts at 10%, adds five percentage points per floor and five for a set, capped at 30%. Finale venues prioritize floors, then occupied lots, rotating ties. Each owned lot gets one share of that venue's fee.
+- **Check the books.** Open **Standings → Ledger** for an itemized history by wallet. Select a contest to review stakes, cut, bounties, credits and individual rent claims. The [ledger notes](qa/ledger.md) cover repayment and simultaneous claims.
 - **Finish.** Cash plus lot and floor value less outstanding debt determines the winner. No one is eliminated. The opening player rotates. At seven or eight seats, ordinary rolls speed up from round two. Permit and spending decisions retain their timers.
 
 ## Record a playtest
@@ -69,13 +79,15 @@ At the end of a board game the organizer can save a **Match report**. Open [the 
 npm run typecheck
 npm test
 npm run test:graphics
+npm run test:tracking
 npm run test:network
 npm run test:table
-./tools/export.sh
+./tools/export.sh --with-link
+npm run test:link
 python3 tools/package.py
 ```
 
-Exports require matching 4.8 templates and a macOS host for the ad hoc signature. The packaging tool uses Python 3.9+ and the standard library. It checks versions and stale outputs, assembles platform ZIPs with an illustrated offline guide, notices, scorecard and optional browser server, tests the archives and writes SHA-256 sums under `build/packages`. No command publishes anything. The optional [film script](tools/preview.sh) uses FFmpeg to build an edited gameplay preview from staged game inputs.
+Exports require matching 4.8 templates and a macOS host for the ad hoc signature. The first build with browser invitations also needs Go 1.25+ as described in the [helper instructions](qa/sharing.md). Use `npm run build:models` after editing the procedural model definitions. The packaging tool uses Python 3.9+ and the standard library. It checks versions and stale outputs, assembles platform ZIPs with an illustrated offline guide, notices, scorecard and optional browser server, tests the archives and writes SHA-256 sums under `build/packages`. No command publishes anything. The optional [film script](tools/preview.sh) uses FFmpeg to build an edited gameplay preview from staged game inputs, with optional English subtitles.
 
 [Testing notes](qa/README.md) include platform coverage and limitations. The [timing audit](qa/pacing.md), [permit comparison](qa/holdings.md) and [duel calibration](qa/balance.md) use automated simulations. None measure human replay demand.
 
