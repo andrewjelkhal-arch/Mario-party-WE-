@@ -186,7 +186,7 @@ async function guided(browser) {
   await goldButton('cut',65,301)
   await h.shot('landlord')
   await h.page.keyboard.press('Space')
-  await goldButton('bet',246,374)
+  await goldButton('bet',585,286) // Lock bet. A watching landlord can back either side.
   await sleep(1300)
   await h.shot('duel')
   await h.page.keyboard.press('Space')
