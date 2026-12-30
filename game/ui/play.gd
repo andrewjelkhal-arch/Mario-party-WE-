@@ -3,10 +3,10 @@ extends "res://ui/tickets.gd"
 const Turns=preload("res://core/match.gd")
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
-	fade(Rect2(530,0,170,900),Color("02132700"),Color("021327f5"))
+	fade(Rect2(637,0,63,900),Color("02132700"),Color("021327f5"))
 	draw_rect(Rect2(700,0,900,900),Color("021327f5"))
 	fade(Rect2(0,0,1600,233),Color("021429ed"),Color("01122700"),true)
-	fade(Rect2(0,584,1600,316),Color("05152c00"),Color("011526ef"),true)
+	fade(Rect2(0,649,1600,251),Color("05152c00"),Color("011526ef"),true)
 	banner(sub,55,55,221,accent)
 	text(head.to_upper(),54,130,603,72,WHITE,BIG,L,5)
 

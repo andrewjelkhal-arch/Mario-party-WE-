@@ -4,6 +4,7 @@ const S=preload("res://view/sculpt.gd")
 const Light=preload("res://view/light.gd")
 const Actor=preload("res://view/actor.gd")
 const C=preload("res://core/config.gd")
+const Show=preload("res://view/showtime.gd")
 const X=-2.47
 var reduced=false
 var figures=[]
@@ -13,6 +14,7 @@ var carousel: Node3D
 var dial: Node3D
 var celebration=false
 var age=0.0
+var foil=MultiMesh.new()
 var loot=[]
 var rng=RandomNumberGenerator.new()
 
@@ -53,23 +55,63 @@ func build(_s: Dictionary, shadows: bool=true) -> void:
 	S.shade(vault,Vector3(X,0.01,0.31),1.75,0.85,0.50)
 	S.batch(vault)
 	carousel=S.group(self,Vector3(X,0.0,0.32))
-	riser=S.group(carousel,Vector3(0,1.322,-0.48))
-	S.box(riser,Vector3.ZERO,Vector3(3.51,0.14,0.86),"103147",0.05)
-	S.box(riser,Vector3.UP*0.085,Vector3(3.55,0.043,0.89),"ffbd3c",0.017,"gold")
-	for dx in [-1.34,1.34]:
-		S.box(riser,Vector3(dx,-0.69,-0.27),Vector3(0.15,1.35,0.18),"b98135",0.02,"gold")
-	riser.visible=false
-	for k in 52:
-		var col=["ffb638","ffe17d","ff6959","4cdec7","eff5fa"][k%5]
-		var confetti=S.box(self,Vector3.ZERO,Vector3(0.082,0.138,0.01),col,0,"lit")
-		confetti.visible=false
-		loot.append([confetti,rng.randf_range(-2.31,2.31),rng.randf_range(0.0,7.0),rng.randf_range(0.84,1.39)])
+	riser=S.group(carousel)
+	S.batch(dial)
+	foil.transform_format=MultiMesh.TRANSFORM_3D
+	foil.use_colors=true
+	foil.mesh=BoxMesh.new()
+	foil.instance_count=78
+	foil.visible_instance_count=0
+	var rain=MultiMeshInstance3D.new()
+	rain.multimesh=foil
+	rain.material_override=ShaderMaterial.new()
+	rain.material_override.shader=preload("res://view/fragments.gdshader")
+	rain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain)
+	for k in foil.instance_count:
+		foil.set_instance_color(k,Color(["ffba3a","ffdf83","ff7061","5dedcf","f7ecbc"][k%5]))
+		loot.append(Vector3(rng.randf_range(-2.30,2.30),rng.randf_range(0.0,7.0),rng.randf_range(0.84,1.39)))
+
+# All winners in a row share a single height. The rows are shallow enough
+# to expose the front figures and wide enough for every foot.
+func _pedestal(n: int,back: bool,w: float,top: float,z: float) -> void:
+	var tier=S.group(riser)
+	var key="tier%d-%s"%[n,str(back)]
+	if not Actor.MeshPart.cache.has(key):
+		var d=0.914 if n>4 else 1.176
+		var base=-0.36
+		var h=top-base
+		S.box(tier,Vector3(0,top-h*0.5,z),Vector3(w,h,d),"0c3049",0.074)
+		S.box(tier,Vector3(0,top-0.102,z),Vector3(w+0.02,0.109,d+0.02),"bf6d27",0.038,"gold")
+		S.box(tier,Vector3(0,top-0.084,z),Vector3(w+0.027,0.031,d+0.027),"ffce67",0.012,"lit")
+		S.box(tier,Vector3(0,top-0.029,z),Vector3(w,0.058,d),"2b566c",0.023,"glass")
+		for j in 11:
+			var x=w*(j-5)/12.0
+			S.box(tier,Vector3(x,top-0.225,z+d*0.5),Vector3(0.062,0.062,0.015),"ffd276",0.008,"gold").rotation.z=PI/4
+	Actor.MeshPart.join(tier,key)
+
+func _arrange(n: int) -> void:
+	for child in riser.get_children():child.free()
+	var rows=2 if n>4 else 1
+	var columns=ceili(float(n)/rows)
+	var step=1.407 if n==2 else 3.482/columns
+	var size=[0.0,1.0,0.78,0.572,0.454,0.472,0.472,0.425,0.425][n]
+	for row in rows:
+		var first=row*columns
+		var here=mini(columns,n-first)
+		var y=[0.0,0.011,0.22,0.331,0.43,0.085,0.085,0.085,0.085][n] if row==0 else (1.492 if n<7 else 1.397)
+		var z=0.0 if n<=4 else 0.56 if row==0 else -0.534
+		if n>1:_pedestal(n,row>0,3.51 if n>2 else 2.912,y,z)
+		for j in here:
+			var figure=figures[first+j]
+			figure.scale=Vector3.ONE*size
+			figure.position=Vector3((j-(here-1)*0.5)*step,y,z)
 
 func show_cast(ids: Array,cheer: bool) -> void:
 	if displaying==ids and celebration==cheer:
 		return
 	displaying=ids.duplicate()
-	riser.visible=ids.size()>4
+	riser.visible=ids.size()>1
 	celebration=cheer
 	age=0.0
 	for figure in figures:
@@ -78,35 +120,28 @@ func show_cast(ids: Array,cheer: bool) -> void:
 	for k in ids.size():
 		var figure=Actor.new()
 		carousel.add_child(figure)
-		figure.build(ids[k],true)
-		if ids.size()>2:
-			var columns=ceili(ids.size()/2.0) if ids.size()>4 else ids.size()
-			var back=k>=columns
-			var n=ids.size()-columns if back else columns
-			var size=minf(0.57,1.74/columns)
-			var left=(k%columns-(n-1)*0.5)*size*1.82
-			figure.scale=Vector3.ONE*size
-			figure.position=Vector3(left,1.43 if back else (0.03 if ids.size()>4 else 0.34),-0.48 if back else 0.44)
-		elif ids.size()>1:
-			figure.scale=Vector3.ONE*0.79
-			figure.position=Vector3((k-0.5)*1.294,0.18,0.04 if k==0 else -0.22)
+		figure.build(ids[k],true,false,true)
 		figures.append(figure)
+	_arrange(figures.size())
 
 func refresh(_s: Dictionary,t: float,dt: float) -> void:
 	age+=dt
 	var wave=0.0 if reduced else sin(t*0.83)
-	carousel.rotation.y=0.06*wave if figures.size()>2 else 0.13+0.309*wave-(0.0 if reduced else 1.08*exp(-age*11))
+	carousel.rotation.y=0.057*wave if figures.size()>1 else 0.13+0.309*wave-(0.0 if reduced else 1.08*exp(-age*11))
 	dial.rotation.z=0.0 if reduced else 0.2*sin(t*0.217)
 	for k in figures.size():
 		var figure=figures[k]
-		figure.rotation.y=-figure.position.x*0.21 if figures.size()>2 else 0.16-k*0.47
-		var cheer=0.0 if reduced else (0.77 if celebration else 0.54*exp(-age*1.815))
-		figure.pose((0.0 if reduced else t)+0.31*k,0.0,0.0,0.0,cheer)
-	for k in loot.size():
+		figure.rotation.y=-figure.position.x*0.208 if figures.size()>1 else 0.09
+		Show.show(figure,maxf(0,age-0.05*k),celebration,reduced,figures.size()>1)
+	foil.visible_instance_count=foil.instance_count if celebration and not reduced else 0
+	for k in foil.visible_instance_count:
 		var row=loot[k]
-		var p=row[0]
-		p.visible=celebration and not reduced
-		if p.visible:
-			var w=t*row[3]
-			p.position=Vector3(X+row[1]+0.18*cos(w*3.0+k),4.84-fposmod(w*1.36+row[2],6.0),1.69 if k%4==0 else -1.19)
-			p.rotation=Vector3(w*5.1+k,k*2.541,w*2.94+k)
+		var w=t*row.z
+		var x=row.x+0.21*cos(w*3.0+k)
+		var y=4.84-fposmod(w*1.36+row.y,6.0)
+		# Keep the central faces unobstructed. The small foreground ribbon
+		# is confined to the two sides of the vault.
+		var z=1.635 if k%3==0 and absf(row.x)>1.671 else -1.282
+		var pose=Basis.from_euler(Vector3(w*5.1+k,k*2.541,w*2.94+k))
+		var pos=Vector3(X+x,y,z)
+		foil.set_instance_transform(k,Transform3D(pose*Basis.from_scale(Vector3(0.08,0.139,0.011)),pos))

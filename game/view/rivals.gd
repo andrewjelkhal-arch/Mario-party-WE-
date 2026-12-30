@@ -38,7 +38,7 @@ func update_cast(s: Dictionary,t: float,still: bool) -> void:
 			seats.append(player)
 			var actor=Actor.new()
 			add_child(actor)
-			actor.build(s.seats[player].face,false,player==s.contest.proxy)
+			actor.build(s.seats[player].face,false,player==s.contest.proxy,true)
 			# Keep the rabbit's ears, dorsal fin and hard hats in the frame.
 			if actor.face_id==3:actor.scale=Vector3.ONE*0.868
 			elif actor.face_id in [1,4]:actor.scale=Vector3.ONE*0.946
@@ -61,6 +61,7 @@ func update_cast(s: Dictionary,t: float,still: bool) -> void:
 		v.position=Vector3(-dir*(1.66+0.236*land-0.064*vote),0,0)
 		v.rotation.y=dir*(0.50+0.05*sin(p*1.75)+0.11*vote-0.15*land)
 		v.pose(p,0,0,0.81+0.14*sin(p*3.83))
+		v.expression(p,0.438+0.227*sin(p*2.6),vote*0.8)
 		v.head.rotation.z+=dir*(0.11+0.08*vote)
 		v.head.rotation.y+=dir*0.16
 		v.body.rotation.x+=0.15+0.115*vote
