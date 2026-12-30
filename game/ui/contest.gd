@@ -239,6 +239,11 @@ func _spectators(s: Dictionary) -> void:
 	if watchers.is_empty():return
 	var active=_locals(s).size()
 	var desk=Strip.calls(active,watchers.size())
+	if app.can_fast_duel():
+		var key=input_name(watchers.front(),Pad.A)+"   " if app.pointer_mode()==Surface.KEYS else ""
+		var speed="Watch at 1×" if app.fast_duel else "Fast forward %d×"%C.WATCH_SPEED
+		if app.fast_duel and app._watching_call():speed="Cancel %d× after call"%C.WATCH_SPEED
+		button("watch_speed",Strip.SPEED,key+speed,app.fast_duel,true,27,COOL)
 	if s.phase=="live" and s.desk.get("phase") in ["open","watch","reveal"]:
 		_calls(s,watchers,desk)
 		return

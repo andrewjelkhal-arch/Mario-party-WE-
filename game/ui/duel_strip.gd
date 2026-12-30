@@ -3,6 +3,7 @@ extends RefCounted
 ## keep the same controls throughout. Split tunnels keep theirs on their side.
 const FOOT=Rect2(0,770,1600,130)
 const REACT=Rect2(27,826,183,53)
+const SPEED=Rect2(1204,795,369,85)
 
 static func controls(active: int,index: int) -> Rect2:
 	if active==1:return Rect2(24,FOOT.position.y,476,115)

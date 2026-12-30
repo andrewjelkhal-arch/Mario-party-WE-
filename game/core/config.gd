@@ -144,6 +144,7 @@ const MAX_CLOCK_ALLOWANCE = 0.75 # avoid a stale latency sample erasing a whole 
 const NET_PORT = 26142
 const PROTOCOL = 17
 
+const WATCH_SPEED = 4
 const CALL_TIMES = [2.0, 16.0]
 const CALL_PICK = 5.0
 const CALL_LENGTH = 6.0

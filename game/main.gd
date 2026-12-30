@@ -123,6 +123,7 @@ var scene=-1
 var shown_game=-1
 var shown_epoch=-1
 var automatic_sent=false
+var fast_duel=false
 var reaction_tray=false
 var reaction_from=-1
 var subject=0
@@ -515,6 +516,7 @@ func _keep_report() -> void:
 	if reports.size()>session.ARCHIVE_LIMIT:reports.pop_back()
 
 func show_menu(which: String,focus: String="") -> void:
+	fast_duel=false
 	surface.clear()
 	if which in ["guide","settings","leave","quit","details","players","controls"] and which!=modal:
 		origin=modal
@@ -714,6 +716,7 @@ func _sync(returning: bool=false) -> void:
 		return
 	shown_game=room.game_number
 	shown_epoch=s.epoch
+	fast_duel=false
 	surface.start_phase(s.phase,s.epoch)
 	automatic_sent=false
 	reaction_tray=false
@@ -786,6 +789,17 @@ func can_speed_up() -> bool:
 	var s=room.state
 	return room.mode=="couch" and s.get("practice")==-1 and not s.get("lesson",false) and s.seats.size()>room.seats.size()
 
+# Only the spectator at a one-person couch table can advance a live
+# duel. A call they have not answered keeps all five seconds.
+func can_fast_duel() -> bool:
+	return page=="match" and modal=="" and room.mode=="couch" and room.seats.size()==1 \
+		and room.state.get("phase")=="live" and can_speed_up() and Press.watches(room.state,room.seats.front())
+
+func _watching_call() -> bool:
+	var s=room.state
+	if Press.eligible(s,room.seats.front()):return true
+	return s.desk.get("phase")=="reveal" and s.desk.picks.has(room.seats.front())
+
 func _bot_turn() -> bool:
 	if not prefs.fast_cpu or not can_speed_up():return false
 	var s=room.state
@@ -823,13 +837,19 @@ func _physics_process(dt: float) -> void:
 		var send_roll=room.mode!="client" or (s.duration>C.AUTO_ROLL_SECONDS and room.choice_left(s)>0.0)
 		if send_roll and s.projects.is_empty() and s.actor in room.seats and s.duration-s.timer+dt>=C.AUTO_ROLL_SECONDS:
 			automatic_sent=room.choose(s.actor,s.epoch,"roll")
-	var extra_tick=room.state.epoch if _bot_turn() else -1
+	if fast_duel and not can_fast_duel():fast_duel=false
+	var extra=1 if _bot_turn() else C.WATCH_SPEED-1 if fast_duel and not _watching_call() else 0
+	var prior=room.state.get("epoch",-1)
 	room.tick(dt,moves)
-	# Never use spare time on the next person's window. Do not change the
-	# fixed step or RNG consumption of a turn, replay or money transfer.
-	if extra_tick>=0 and room.state.get("epoch")==extra_tick:
+	# Advance the same fixed simulation, recording between substeps. Stop
+	# *before* spending a tick of a new phase, result or unanswered call.
+	for k in extra:
+		if room.state.get("epoch")!=prior:break
+		if fast_duel:
+			if not can_fast_duel() or _watching_call():break
+			reel.record(room.state,room.game_number,room.seats)
 		room.tick(dt,moves)
-		if not resumed and not session.book.is_empty(): session.book.fast_bots=true
+		if not resumed and not session.book.is_empty():session.book.fast_bots=true
 	_poll_room()
 	if browser and not test_mode: tab_seat.remember(browser,room,devices,dt)
 	_sync()
@@ -1225,6 +1245,11 @@ func activate(id: String) -> void:
 		pad.clear()
 		_save()
 		audio.play("tap")
+		return
+	if id=="watch_speed":
+		if can_fast_duel():
+			fast_duel=not fast_duel
+			audio.play("tap")
 		return
 	if id=="mark_play":
 		if page=="match" and modal=="" and room.state.get("phase")=="live" and room.seats.size()==1:
@@ -1962,6 +1987,8 @@ func _input(e: InputEvent) -> void:
 			activate("lesson_ready")
 		elif s.phase=="brief" and action==Pad.A and room.practice_skip():
 			activate("practice_ready")
+		elif action==Pad.A and can_fast_duel():
+			activate("watch_speed")
 		elif s.phase=="live" and action==Pad.A and prefs.dig_toggle and s.contest.game==1:
 			if room.connected and i!=s.contest.proxy and i in s.contest.roster:
 				pad.digging[dev]=not pad.digging.get(dev,false)
