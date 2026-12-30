@@ -28,6 +28,8 @@ var endpoint=""
 var opening=[]
 var idle_seconds=0.0
 var closing=[]
+const Report=preload("res://core/report.gd")
+var participation=Report.Participation.new()
 var host_report=null
 var download_book={}
 var mode = "off" # off / couch / host / client
@@ -166,6 +168,7 @@ func stop() -> void:
 	mode="off"
 	deliver=Callable()
 	host_report=null
+	participation=Report.Participation.new()
 	download_book={}
 	endpoint=""
 	opening=[]
@@ -469,7 +472,9 @@ func _release(who: int) -> void:
 	_lobby_changed()
 
 func _lobby_changed() -> void:
-	if game and not state.is_empty() and mode=="host":game.seated=participants()
+	if game and not state.is_empty() and authority():
+		if mode=="host":game.seated=participants()
+		participation.opportunity(state,participants())
 	lobby_version+=1
 	serial+=1
 	if mode=="host":
@@ -658,6 +663,7 @@ func _host_packet(id: int,p: Array) -> void:
 			if game and p.size()==7 and p[1] is int and p[1]==game_number and p[2] is int and _owns(id,p[2]) and p[3] is int and p[4] is String and p[5] is int and p[6] is int:
 				var verdict=CLOSED if p[3]!=state.epoch else REFUSED
 				if game.decide(p[2],p[3],p[4],p[5],p[6]):
+					participation.accepted(p[2],p[3],p[4])
 					verdict=ACCEPTED
 					if p[4]=="call": _crowd()
 					else: _full_state()
@@ -1097,6 +1103,7 @@ func launch(seed_value: int = -1) -> void:
 	if seed_value==-1:
 		seed_value=randi()
 	game_number+=1
+	participation=Report.Participation.new()
 	table.clear()
 	game=Match.new()
 	game.extra_time=mode=="couch" and extra_time
@@ -1106,6 +1113,7 @@ func launch(seed_value: int = -1) -> void:
 	_full_state()
 
 func _full_state() -> void:
+	if state.get("phase") in ["owner","live"]:participation.opportunity(state,participants())
 	if mode=="host":
 		_broadcast(["match",game_number,ticks,state])
 		if host_report:
@@ -1126,6 +1134,7 @@ func choose(i: int,epoch: int,command: String,option: int=0,amount: int=0) -> bo
 	if authority():
 		var accepted=game.decide(i,epoch,command,option,amount)
 		if accepted:
+			participation.accepted(i,epoch,command)
 			if command=="call": _crowd()
 			else: _full_state()
 		return accepted

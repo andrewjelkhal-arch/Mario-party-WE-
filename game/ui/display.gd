@@ -444,7 +444,7 @@ func cinema() -> void:
 func summary() -> void:
 	var report=app.report_view()
 	var b=report.book
-	draw_rect(ALL,Color("021322f5"))
+	draw_rect(ALL,Color("021322fc"))
 	banner("AUTOMATED TEST" if b.automated else "HOST COPY",67,57,214)
 	text("MATCH REPORT",63,136,609,74,WHITE,BIG)
 	if app.page=="home":
@@ -454,11 +454,12 @@ func summary() -> void:
 		knob("report-",741,129,-1,total>1,56)
 		text("%d of %d     •     %s"%[slot+1,total,b.day],780,128,391,26,WHITE,BOLD,M)
 		knob("report+",1213,129,1,total>1,56)
+	var people=b.get("participation",{})
 	var bots=b.seats-b.human_seats
 	var seats="1 human seat" if b.human_seats==1 else "%d human seats"%b.human_seats
 	var ai="1 bot" if bots==1 else "%d bots"%bots
 	var headline="%d rounds    •    %s at launch    •    %s"%[b.rounds,seats,ai]
-	if b.get("fast_bots",false):headline+="    •    2× bot turns"
+	if b.get("fast_bots",false):headline+="    •    Fast play"
 	if b.get("extra_time",false):headline+="    •    Extra time"
 	text(headline,65,204,875,25,SILVER,BODY)
 	var attendance=""
@@ -470,6 +471,7 @@ func summary() -> void:
 		attendance="Extended time   /   Excluded from the time check"
 	elif b.human_seats==8 and b.rounds==12:
 		attendance="Full table    /    12 rounds with 8 people"
+		if people.get("responded",8)<8:attendance="Time check needs choices from all 8 seats"
 	elif b.human_seats==1:
 		attendance="Solo run    /    For reference"
 	text(attendance,956,204,568,21,COOL if not b.get("seat_interruptions",0) else GOLD,BOLD,R)
@@ -479,11 +481,20 @@ func summary() -> void:
 		lift(Rect2(x,265,354,134),NAVY,15,STROKE,4)
 		var label=["Elapsed time","Paused","Longest wait","Rent duels"][k]
 		var value=[report.clock(b.wall_s),report.clock(b.pause_s),report.clock(b.longest_gap_s),str(b.duels)][k]
-		text(label.to_upper(),x+25,296,298,19,SILVER,BOLD)
-		text(value,x+25,347,293,51,GOLD if k==0 else WHITE,BIG)
+		var note=["Includes pauses",report.clock(b.active_s)+" in play","Between chances to act","Includes bots"][k]
+		if k==3 and not people.is_empty():
+			label="Landlord seats"
+			value="%d / %d"%[people.decided,people.offered]
+			note="Chose / offered the role"
+			if people.offered==0:
+				value="—"
+				note="No player was offered it"
+		text(label.to_upper(),x+25,291,302,19,SILVER,BOLD)
+		text(value,x+25,336,301,48,GOLD if k==0 else COOL if k==3 else WHITE,BIG)
+		text(note,x+25,378,301,19,SILVER,BODY)
 	lift(Rect2(66,431,846,300))
 	text("ROUND LENGTH",93,470,423,27,WHITE,BIG)
-	text("Minutes played",603,470,276,19,SILVER,BODY,R)
+	text("%d DUELS    •    %d FINALES"%[b.duels,b.rounds],516,470,363,19,SILVER,BOLD,R)
 	var span=793.0/b.rounds
 	var high=maxf(1.0,b.round_times.max())
 	for j in b.rounds:
@@ -496,9 +507,12 @@ func summary() -> void:
 	lift(Rect2(938,431,589,300))
 	var entries=[["Took the cut",b.cut],["Played rigged",b.rig],["Rent claims in finales",b.queued],
 		["Sold at auction",str(b.get("sold",0))+" / "+str(b.get("auctions",0))],["Matched pools",str(b.matched)+" / "+str(b.rounds+b.duels)],["Betting slips",b.orders],["Correct spectator calls",str(b.correct)+" / "+str(b.calls)]]
+	if not people.is_empty():
+		entries[0]=["Took the cut","%d by hand  /  %d total"%[people.cut,b.cut]]
+		entries[1]=["Played rigged","%d by hand  /  %d total"%[people.rig,b.rig]]
 	for k in entries.size():
 		_pair(entries[k][0],str(entries[k][1]),966,462+k*39,526,GOLD if k<2 else WHITE)
-	paragraph("Longest wait estimates time between chances to act. A gold bar marks the first landlord choice. Saving writes a local JSON file without names or invitations.",65,793,841,21,SILVER)
+	paragraph("Gold marks the first landlord choice. Wait times are estimates. The local report saves totals without names or invitations.",65,793,841,22,SILVER)
 	if app.browser:
 		button("save_stats",Rect2(939,788,587,64),"Download report",true,true,24)
 		return

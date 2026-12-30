@@ -25,6 +25,7 @@ func _initialize() -> void:
 	dead_heats()
 	receipts()
 	report_wait()
+	participation()
 	if failed==0: print("PASS terms / ",passed," checks")
 	quit(1 if failed else 0)
 
@@ -314,13 +315,17 @@ func report_wait() -> void:
 	report.clock_override=3.0
 	report.observe(room,true)
 	check(report.gap[2]<0 and report.best==3.0,"free call closes a gap in the same phase")
+	s.desk.picks[2]=1
+	report.clock_override=4.0
+	report.observe(room,true)
+	check(report.gap[2]==4,"locking the free call starts the wait for the next opening")
 	s.desk.phase="watch"
 	report.clock_override=8.0
 	report.observe(room,true)
 	room.game._stage("finish",0.0)
 	report.clock_override=30.0
 	report.observe(room,true)
-	check(report.book.longest_gap_s==22 and report.book.round_times==[30.0],"count each opportunity without duplicating time")
+	check(report.book.longest_gap_s==26 and report.book.round_times==[30.0],"count each opportunity without duplicating time")
 	room.stop()
 
 class Mailbox extends Room:
@@ -441,3 +446,58 @@ func house_display() -> void:
 						var paid=0
 						for value in result.hosts.values():paid+=value
 						check(paid==expected and projected==paid,"visible total includes city guarantee and all hosts")
+
+func participation() -> void:
+	var Report=preload("res://core/report.gd")
+	var room=Room.new()
+	room.open(4,3,false,4,-1)
+	room.launch(21)
+	var report=Report.new()
+	report.clock_override=0.0
+	report.observe(room,true)
+	var s=room.state
+	var epoch=0
+	check(room.choose(s.actor,s.epoch,"roll"),"automatic roll accepted")
+	check(room.participation.totals().responded==0,"an automatic roll never proves participation")
+	for who in [1,1,2,3]:
+		s.turn=0
+		s.spotlight=false
+		room.game._contract(who,1,40,true)
+		room.game._challenge()
+		room._full_state()
+		room._full_state()
+		report.observe(room,true)
+		check(not room.choose(0,s.epoch,"cut"),"another player cannot answer")
+		check(not room.choose(who,s.epoch,"pass"),"a refusal does not count")
+		if who==1:
+			var previous=s.epoch
+			check(room.choose(who,s.epoch,"cut" if epoch==0 else "rig"),"accepted at the authority")
+			check(not room.choose(who,previous,"rig"),"no double counting")
+		else:
+			room.tick(s.duration+0.01)
+		epoch+=1
+		check(s.phase=="bet","each contract settles")
+		room.game._brief()
+		room.game._stage("live",s.arena.duration)
+		room._full_state()
+		report.observe(room,true)
+		if epoch==1:check(room.participation.totals().played==1,"proxy is not a player")
+		room.game._resolve()
+		room._full_state()
+		report.observe(room,true)
+	room.game._stage("finish",0.0)
+	report.observe(room,true)
+	var p=report.book.participation
+	check(p=={"responded":1,"offered":2,"decided":1,"played":2,"offers":3,"cut":1,"rig":1},"count people, timeouts and temp appearances independently "+str(p))
+	check(Report.participation(p,report.book)==p,"valid anonymous subset")
+	for field in p:
+		for value in [null,23,-1,1.0,"1"]:
+			var invalid=p.duplicate()
+			invalid[field]=value
+			check(Report.participation(invalid,report.book).is_empty(),"reject "+field)
+	var extra=p.duplicate()
+	extra.who=1
+	check(Report.participation(extra,report.book)==p,"drop unknown fields at the boundary")
+	room.launch(55)
+	check(room.participation.totals().offered==0 and room.participation.totals().responded==0,"fresh rematch")
+	room.stop()

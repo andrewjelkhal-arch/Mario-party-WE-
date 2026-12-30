@@ -32,7 +32,56 @@ var elapsed=0.0
 var active=0.0
 var roster_version=-1
 var spectator_window=""
+var replies=-1
 var clock_override=-1.0
+
+# The authority sees accepted choices before they become indistinguishable
+# from timeouts on the public board. Keep only bounded sets of seat numbers
+# in memory, reset on launch, and export counts without per-player histories.
+class Participation:
+	var responses={}
+	var offers={}
+	var owners={}
+	var decisions={}
+	var players={}
+	var rig=0
+	var cut=0
+
+	func opportunity(s: Dictionary,people: Array) -> void:
+		if s.get("phase")=="owner" and s.actor in people:
+			offers[s.epoch]=true
+			owners[s.actor]=true
+		elif s.get("phase")=="live" and not s.contest.finale:
+			for i in people:
+				if i!=s.contest.proxy and i in s.contest.roster:players[i]=true
+
+	func accepted(i: int,epoch: int,cmd: String) -> void:
+		# Auto-roll uses the normal roll command. Only explicit choices
+		# beyond rolling establish that a seat answered a prompt.
+		if cmd!="roll":responses[i]=true
+		if cmd in ["cut","rig"]:
+			offers[epoch]=true
+			owners[i]=true
+			decisions[i]=true
+			cut+=int(cmd=="cut")
+			rig+=int(cmd=="rig")
+
+	func totals() -> Dictionary:
+		return {"responded":responses.size(),"offered":owners.size(),"decided":decisions.size(),
+			"played":players.size(),"offers":offers.size(),"cut":cut,"rig":rig}
+
+static func participation(data,report: Dictionary) -> Dictionary:
+	if not data is Dictionary:return {}
+	var counts={}
+	for key in ["responded","offered","decided","played","offers","cut","rig"]:
+		var limit=report.duels if key in ["offers","cut","rig"] else report.seats
+		if not data.get(key) is int or data[key]<0 or data[key]>limit:return {}
+		counts[key]=data[key]
+	var made=counts.cut+counts.rig
+	if counts.offered>counts.offers or counts.decided>mini(counts.offered,counts.responded):return {}
+	if made>counts.offers or counts.decided>made or counts.cut>report.cut or counts.rig>report.rig:return {}
+	if (counts.offers==0)!=(counts.offered==0) or (made==0)!=(counts.decided==0):return {}
+	return counts
 
 func now() -> float:
 	return clock_override if clock_override>=0 else Time.get_ticks_msec()*0.001
@@ -62,6 +111,7 @@ func _begin(room,test: bool) -> void:
 	last_round=-1
 	last_phase=""
 	spectator_window=""
+	replies=-1
 	active=0.0
 	elapsed=0.0
 	var s=room.state
@@ -97,6 +147,7 @@ func attendance(room) -> void:
 		for i in observed:
 			if i not in current:book.seat_interruptions+=1
 	observed=current
+	replies=-1
 	book.human_min=mini(book.human_min,observed.size())
 	for seat in gap.size():
 		if seat not in observed:gap[seat]=-1.0
@@ -107,9 +158,11 @@ func _opportunities(s: Dictionary) -> void:
 	# This measures opportunities, never actual attention or button presses.
 	for seat in observed:
 		var prompt=s.actor==seat and s.phase in ["roll","buy","rent","upgrade","owner"]
-		var wager=s.phase in ["bet","market"] or (s.phase=="sale" and seat in s.sale.bidders)
+		var wager=s.phase=="bet" and B.bet_of(s,seat).is_empty()
+		if s.phase=="market":wager=not s.market.picks.has(seat)
+		if s.phase=="sale":wager=seat in s.sale.bidders and seat not in s.sale.ready
 		var playing=s.phase=="live" and seat in s.contest.roster and seat!=s.contest.proxy
-		var calling=s.phase=="live" and s.desk.get("phase")=="open" and Press.watches(s,seat)
+		var calling=Press.eligible(s,seat)
 		if prompt or wager or playing or calling or s.phase=="finish":
 			if gap[seat]>=0:
 				best=maxf(best,active-gap[seat])
@@ -132,9 +185,18 @@ func observe(room,test: bool=false) -> void:
 	# Calls open during the same live epoch. Don't record extra time
 	# against the round or add the same settlement a second time.
 	var window=s.desk.get("phase","") if s.phase=="live" else ""
-	if s.epoch!=last or spectator_window!=window:
+	# Once a ticket is locked, waiting starts immediately, including
+	# the time spent watching the rest of the table decide.
+	var answered=0
+	match s.phase:
+		"bet":answered=s.bets.size()
+		"market":answered=s.market.picks.size()
+		"sale":answered=s.sale.ready.size()
+		"live":answered=s.desk.get("picks",{}).size()
+	if s.epoch!=last or spectator_window!=window or answered!=replies:
 		_opportunities(s)
 		spectator_window=window
+		replies=answered
 	if s.epoch==last:
 		return
 	if last_phase!="":
@@ -159,10 +221,11 @@ func observe(room,test: bool=false) -> void:
 	if s.phase=="finish":
 		closed=true
 		book.wall_s=ceili(elapsed)
-		book.active_s=roundi(active)
 		book.pause_s=roundi(paused)
+		book.active_s=book.wall_s-book.pause_s
 		book.longest_gap_s=roundi(best)
 		book.human_finish=room.participants().size()
+		book.participation=room.participation.totals()
 		for item in B.standing(s):
 			book.closing_worth.append(item.worth)
 		for k in book.phase_times:
@@ -217,6 +280,9 @@ static func receive(data: Dictionary,s: Dictionary) -> Dictionary:
 	if not clean.online or clean.extra_time or clean.fast_bots or clean.duo!=s.duo or clean.seats!=s.seats.size() or clean.rounds!=s.rounds:return {}
 	if clean.human_seats>clean.seats or clean.human_finish>clean.seats or clean.human_min>mini(clean.human_seats,clean.human_finish):return {}
 	if clean.cut+clean.rig!=clean.duels or clean.sold>clean.auctions or clean.correct>clean.calls:return {}
+	if data.has("participation"):
+		clean.participation=participation(data.participation,clean)
+		if clean.participation.is_empty():return {}
 	for key in ["games","specials","round_times","closing_worth"]:
 		var size_wanted=clean.rounds if key=="round_times" else s.accounts.size() if key=="closing_worth" else 3
 		if not data.get(key) is Array or data[key].size()!=size_wanted:return {}
