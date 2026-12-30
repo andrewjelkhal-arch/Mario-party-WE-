@@ -10,6 +10,8 @@ var side_market=false
 var pending={}
 var passing={}
 var review={}
+# A reviewed change still needs its own positive action. A repeated
+# pointer event on the original control never supplies that consent.
 var approved={}
 var terms={}
 
@@ -125,6 +127,14 @@ func bid(room,i: int,button: int) -> bool:
 	amounts[i]=target
 	return true
 
+func click(room,i: int,button: int,confirm: bool=false) -> bool:
+	# Two touches can land in one render frame. Do not rely on the button
+	# already having moved, or accept an old confirmation after an edit.
+	if room.state.get("phase")=="bet" and button==4:
+		if confirm!=approved.has(i):return false
+	elif confirm:return false
+	return act(room,i,button)
+
 func act(room,i: int,button: int) -> bool:
 	var s=room.state
 	if s.phase=="sale":return bid(room,i,button)
@@ -155,7 +165,7 @@ func act(room,i: int,button: int) -> bool:
 			var loan=place and credit(s,i)
 			if place and (review.has(i) or (loan and not approved.has(i))):
 				review.erase(i)
-				if loan: approved[i]=true
+				approved[i]=loan
 				return true
 			var command="prop" if side_market else ("borrow" if loan else "bet")
 			var success=room.choose(i,s.epoch,command,picks[i] if place else -1,amounts[i] if place else 0)

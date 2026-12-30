@@ -887,7 +887,11 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	if movable:
 		knob(code+"0",x+42,y+73,-1)
 		knob(code+"1",x+w-42,y+73,1)
-	text(title if movable else "Back "+title,x+68,y+71,w-136,26,WHITE,BOLD,M)
+	var confirm=order.approved.has(i)
+	if confirm:
+		var label="Confirm loan" if order.credit(s,i) else "Accept change"
+		button("confirm_order"+str(i),Rect2(x+68,y+47,w-136,50),input_name(i,Pad.A)+"   "+label,true,true,21)
+	else:text(title if movable else "Back "+title,x+68,y+71,w-136,26,WHITE,BOLD,M)
 	var choices=order.values(s,i)
 	if not side:
 		button(code+"3",Rect2(x+20,y+107,48,41),"−",false,choices.size()>1 and value>choices.front(),23)
@@ -923,7 +927,10 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 		tone=GOLD
 	text(line,x+12,y+193,w-24,18,tone,BODY,M)
 	var span=(w-54)*0.5
-	button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   "+title_lock,true,not choices.is_empty(),20)
+	if confirm:
+		text("Back "+title,x+21,y+239,span,21,WHITE,BOLD,M)
+	else:
+		button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   "+title_lock,true,not choices.is_empty(),20)
 	button(code+"5",Rect2(middle+6,y+214,span,50),input_name(i,Pad.B)+"   Pass",false,true,20)
 
 func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: float) -> void:

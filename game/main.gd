@@ -1349,9 +1349,13 @@ func activate(id: String) -> void:
 		if orders.select(room.state,i,pick):
 			audio.play("tap")
 		return
+	if id.begins_with("confirm_order"):
+		if orders.click(room,int(id.trim_prefix("confirm_order")),4,true):
+			audio.play("select")
+		return
 	if id.begins_with("order"):
 		var data=id.trim_prefix("order").split("_")
-		if room.state.get("phase","") in ["market","bet","sale"] and orders.act(room,int(data[0]),int(data[1])):
+		if room.state.get("phase","") in ["market","bet","sale"] and orders.click(room,int(data[0]),int(data[1])):
 			audio.play("select" if int(data[1])>=4 else "tap")
 		return
 	match id:

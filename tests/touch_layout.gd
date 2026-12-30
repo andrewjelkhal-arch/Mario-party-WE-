@@ -126,6 +126,26 @@ func invite() -> void:
 		button("cast0+",56)
 	duo=false
 
+func consent() -> void:
+	count=8
+	for pointer in ["touch","mouse"]:
+		for repaint in [false,true]:
+			setup(pointer+"debt_offer")
+			await frame()
+			var s=app.room.state
+			var initial=B.account(s,0).cash
+			var offer=button("order0_4",45)
+			tap(offer)
+			check(app.orders.approved.has(0) and B.account(s,0).debt==0,"review before credit")
+			if repaint:await frame()
+			tap(offer)
+			check(B.account(s,0).cash==initial and B.account(s,0).debt==0 and B.bet_of(s,0).is_empty(),"repeated "+pointer+" at the same position cannot borrow • redraw "+str(repaint))
+			await frame()
+			var approved=button("confirm_order0",48)
+			check(approved.distance_to(offer)>100,"consent has a distinct target")
+			tap(approved)
+			check(B.account(s,0).debt==B.debt_due() and B.bet_of(s,0).loan,"explicit confirmation locks credit once")
+
 func run() -> void:
 	app=Game.instantiate()
 	app.test_mode=true
@@ -133,6 +153,7 @@ func run() -> void:
 	app.set_physics_process(false)
 	app.set_process_input(false)
 	await invite()
+	await consent()
 	for n in [2,4,8]:
 		count=n
 		duo=n==4

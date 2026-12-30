@@ -44,7 +44,8 @@ func tickets() -> void:
 		if redraw: orders.refresh(s,0)
 		check(orders.act(room,0,4),"review revised ticket")
 		check(B.bet_of(s,0).is_empty() and orders.amounts[0]==15,"no silent bet resize")
-		check(orders.act(room,0,4) and wallet.cash==135,"confirmed new amount")
+		check(not orders.click(room,0,4) and wallet.cash==150,"repeat cannot confirm smaller partner budget")
+		check(orders.click(room,0,4,true) and wallet.cash==135,"confirmed new amount")
 		check(B.settle(s,0,[],0).voided and wallet.cash==180,"both refunded")
 	wallet.cash=0
 	room.game._prepare(0,sides,true,-1,-1,[],0,0)
@@ -52,6 +53,7 @@ func tickets() -> void:
 	check(not room.choose(0,s.epoch,"bet",0,10),"authority checks loan permission")
 	check(orders.act(room,0,4) and wallet.debt==0,"first press borrows nothing")
 	check(orders.act(room,0,3) and not orders.approved.has(0),"edited terms revoke confirmation")
+	check(not orders.click(room,0,4,true) and wallet.debt==0,"obsolete credit button ignored")
 	check(orders.act(room,0,4) and wallet.debt==0,"review after edit")
 	check(orders.act(room,0,4) and wallet.debt==B.debt_due(),"explicit credit")
 	check(not room.choose(1,s.epoch,"borrow",0,10),"stale request cannot borrow twice")
@@ -67,6 +69,7 @@ func tickets() -> void:
 	room.game._civic(16)
 	wallet.cash=C.PROP_COST
 	orders.reset(s,room.seats)
+	check(not orders.click(room,1,4,true),"old approval cannot submit a forecast")
 	check(orders.select(s,1,1) and orders.act(room,1,4),"forecast card selection")
 	check(not orders.act(room,0,4) and wallet.cash==0 and orders.act(room,0,5),"cannot spend same chips twice")
 	room.stop()
