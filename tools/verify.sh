@@ -135,6 +135,9 @@ case "${1:-all}" in
         check_godot --script ../tests/highlights.gd
         cat "$out"
         grep -q '^PASS highlights' "$out"
+        check_godot --script ../tests/kept.gd --quit-after 360
+        cat "$out"
+        grep -q '^PASS kept' "$out"
         check_godot --script ../tests/announcer.gd
         cat "$out"
         grep -q '^PASS booth' "$out"

@@ -26,7 +26,7 @@ static func _distinct(entries,limit: int,full: bool=false) -> bool:
 	return true
 
 static func _members(sides,count: int) -> Array:
-	if not sides is Array or sides.size()<2:return []
+	if not sides is Array or sides.size()<2 or sides.size()>count:return []
 	var all=[]
 	for team in sides:
 		if not team is Array or team.size()<1 or team.size()>2:return []
@@ -355,22 +355,21 @@ static func _shape(base,value) -> bool:
 static func snapshot(s: Dictionary) -> bool:
 	return header(s) and _public(s)
 
-static func _contest(s: Dictionary) -> bool:
-	if s.phase not in ["bet","brief","countdown","live","result","finish"]:return true
-	var c=s.contest
-	var n=s.seats.size()
+# Exactly the same course and participant rules for snapshots, local
+# checkpoints and kept replays. A replay has no economic or turn state.
+static func playable(c: Dictionary,n: int,duo: bool) -> bool:
 	if not _index(c.get("game"),C.TITLES.size()) or not _ints(c,["rig","proxy","skill","district","seed","cut"]):return false
 	for flag in ["twist","special","finale"]:
 		if not c.get(flag) is bool:return false
 	# Prior saves retain the terms that were offered when the market opened.
 	if c.has("matched") and (not c.matched is bool or c.matched!=(c.finale or n==2)):return false
 	var roster=_members(c.get("sides"),n)
-	if roster.is_empty() or roster!=c.get("roster") or not c.get("hosts") is Array:return false
+	if roster.is_empty() or not c.get("roster") is Array or roster!=c.get("roster") or not c.get("hosts") is Array:return false
 	if c.finale and roster.size()!=n or not c.finale and roster.size()!=2:return false
 	var size=c.sides[0].size()
 	for pair in c.sides:
 		if pair.size()!=size:return false
-		if c.finale and s.duo:
+		if c.finale and duo:
 			if pair!=[2*(pair[0]/2),2*(pair[0]/2)+1]:return false
 		elif size==2 and c.game!=2:return false
 	if c.hosts.size()>3 or not _index(c.cut,C.HOUSE_LIMIT+1):return false
@@ -378,18 +377,26 @@ static func _contest(s: Dictionary) -> bool:
 		if not _index(owner,n):return false
 	for actor in [c.rig,c.proxy]:
 		if actor!=-1 and actor not in roster:return false
-	if not _index(c.district,C.DISTRICTS.size()) or c.skill!=s.skill:return false
+	if not _index(c.district,C.DISTRICTS.size()) or not _index(c.skill,C.DIFFICULTY.size()):return false
+	if c.finale:return c.rig==-1 and c.proxy==-1
+	if (c.rig==roster[1])==(c.proxy==roster[1]):return false
+	if c.proxy!=-1 and c.rig!=-1:return false
+	if c.proxy>=0:return c.hosts==[c.proxy]
+	return c.hosts.is_empty() and c.cut==0
+
+static func _contest(s: Dictionary) -> bool:
+	if s.phase not in ["bet","brief","countdown","live","result","finish"]:return true
+	var c=s.contest
+	var n=s.seats.size()
+	if not playable(c,n,s.duo) or c.skill!=s.skill:return false
+	var roster=c.roster
 	if c.finale:
-		if c.rig!=-1 or c.proxy!=-1 or not s.desk.is_empty():return false
+		if not s.desk.is_empty():return false
 		if s.phase=="finish" and s.practice<0 and s.round!=s.rounds:return false
 	else:
 		if s.phase=="finish":return false
 		if roster!=[s.contract.get("guest"),s.contract.get("owner")]:return false
-		if (c.rig==s.contract.owner)==(c.proxy==s.contract.owner):return false
-		if c.proxy!=-1 and c.rig!=-1:return false
-		if c.proxy>=0:
-			if c.hosts!=[c.proxy] or c.cut!=s.contract.get("cut",-1):return false
-		elif not c.hosts.is_empty() or c.cut!=0:return false
+		if c.proxy>=0 and c.cut!=s.contract.get("cut",-1):return false
 		if s.contract.get("course",0)!=int(c.twist)+int(c.special)*2:return false
 		if not s.desk.is_empty() and not desk(s.desk,n):return false
 	if s.phase=="bet":return s.arena.is_empty()
@@ -414,7 +421,7 @@ static func _contest(s: Dictionary) -> bool:
 			if car.crew!=base.cars[k].crew or car.side!=k:return false
 			if car.driver!=car.crew[-1 if a.swap else 0] or car.gunner!=car.crew[0 if a.swap else -1]:return false
 			if car.has("hold_aim") or car.has("hold_fire"):
-				if size!=2 or not car.get("hold_fire") is bool or not car.get("hold_aim") is Vector2:return false
+				if car.crew.size()!=2 or not car.get("hold_fire") is bool or not car.get("hold_aim") is Vector2:return false
 		for shot in a.shots:
 			if not _shape({"p":Vector2.ZERO,"v":Vector2.ZERO,"side":0,"life":0.0},shot) or not _index(shot.side,a.cars.size()):return false
 	var packed=Wire.pack(a)

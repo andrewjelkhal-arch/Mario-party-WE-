@@ -1,6 +1,7 @@
 extends RefCounted
 ## A separate native movie-writer pass keeps the live room responsive and the
 ## output deterministic. No external program, OS capture or microphone is used.
+const Clip=preload("res://replay/clip.gd")
 const DIR="user://highlights"
 const FLAG="--render-highlight"
 const MAX_BYTES=1024*1024*3
@@ -35,7 +36,7 @@ func begin(reel,prefs: Dictionary) -> String:
 	var file=FileAccess.open(cache(name_text),FileAccess.WRITE)
 	if not file:
 		return "Could not create a temporary clip."
-	file.store_var({"clip":reel.clip,"wide":reel.wide,"tempo":reel.tempo,"motion":prefs.motion,"music":prefs.music,"fx":prefs.fx})
+	file.store_var({"replay":Clip.record(reel.clip),"wide":reel.wide,"tempo":reel.tempo,"motion":prefs.motion,"music":prefs.music,"fx":prefs.fx})
 	file.close()
 	var checksum=FileAccess.get_sha256(cache(name_text))
 	var cmd=[]
@@ -67,13 +68,13 @@ func load_pass() -> Dictionary:
 	var data=file.get_var(false)
 	file.close()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	if not data is Dictionary or not data.has_all(["clip","wide","motion","music","fx"]):
-		return {}
-	if not data.clip is Dictionary or not data.clip.has_all(["moment","info","data","game","start","end"]):
-		return {}
-	if data.clip.game not in [0,1,2] or not data.clip.data is Array or data.clip.data.size()<2:
-		return {}
-	if data.get("tempo",0) not in [0,1,2]:return {}
+	if not data is Dictionary or not data.has_all(["replay","wide","motion","music","fx","tempo"]):return {}
+	if not data.wide is bool or not data.motion is bool:return {}
+	for key in ["music","fx","tempo"]:
+		if not data[key] is int or data[key]<0 or data[key]>(2 if key=="tempo" else 100):return {}
+	data.clip=Clip.decode(data.replay)
+	if data.clip.is_empty():return {}
+	data.erase("replay")
 	name_text=stem
 	return data
 
