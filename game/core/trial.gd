@@ -13,7 +13,7 @@ const TITLES=[
 ]
 const UNITS=[
 	"Knockouts","Counters","Ring points","Best streak",
-	"Walls","Locks","Gold","Stars",
+	"Rows","Locks","Gold","Stars",
 	"Laps","Clean laps","Gates","Pairs"
 ]
 const GOALS=[
@@ -21,14 +21,14 @@ const GOALS=[
 	"Reflect shoves with Counter. Blocking the safe keeps you up but earns no points.",
 	"Collect points in the moving gold ring. Each half second inside is worth one.",
 	"Chain ring points. Missing a scoring beat breaks the streak. Watch the safe!",
-	"Clear walls and reach the gem before your rival. Beat your best time to the gem.",
+	"Clear rows, then race for the gem. Your run ends when either miner reaches it.",
 	"Blast red vault locks. Mine striped crates for extra dynamite. Open lanes don’t count.",
 	"Earn gold for clearing rows. Dig the stars by hand and sprint for the exit bonus.",
 	"Dig as many gold stars as you can. Blasting a star destroys it.",
-	"Put the most laps you can on the clock. Take the inside line and use Turbo.",
+	"Drive as far as you can. Take the inside line and use Turbo.",
 	"Drive the longest stretch without getting stunned. Turbo through vans or pulse to protect yourself.",
 	"Pass through gold gates. Alternate between the inside and outside lanes.",
-	"Pair each gate with a hit on a rival. Both crew members contribute. Take the gun halfway."
+	"Pair each gate with a hit on a rival. Both crew members score. You switch seats halfway."
 ]
 const TIPS=[
 	"Let your rival come close to the edge, then turn and shove.",

@@ -1,4 +1,4 @@
-extends "res://ui/contest.gd"
+extends "res://ui/trials.gd"
 ## Reactions never occupy the decision panel. At most three are on screen.
 func reactions(s: Dictionary) -> void:
 	var room=app.room

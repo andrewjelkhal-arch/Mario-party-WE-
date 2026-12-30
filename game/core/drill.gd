@@ -15,10 +15,11 @@ var timing=-1.0
 var verdict=""
 var moved=false
 
-func teach(which: int) -> void:
+func teach(which: int,progress: int=0) -> void:
 	var pairs=which==2
 	start(4 if pairs else 2,pairs,C.ROUNDS,125704,[],which)
-	s.drill={"part":0,"state":"intro","reason":"","earned":0,"tries":0,"release":false,"fresh":true}
+	var first=clampi(progress,0,COUNT-1)
+	s.drill={"part":first,"state":"intro","reason":"","earned":first,"tries":0,"release":false,"fresh":true}
 	_reset()
 
 func _reset() -> void:

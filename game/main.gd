@@ -95,6 +95,9 @@ var latest_device=-2
 # Direct seat changes and couch groups take precedence over that convenience.
 var seats_chosen=false
 var previous_seats={}
+var practice_book=preload("res://core/practice_book.gd").new()
+var trial=preload("res://core/trial.gd").new()
+var trial_choice=0
 var quick_input=-2
 var sheet=0
 var medal_page=-1
@@ -168,6 +171,7 @@ func _ready() -> void:
 		_load_prefs()
 		if not OS.has_feature("web") or OS.is_userfs_persistent():
 			saves.setup()
+			practice_book.setup()
 		if browser: prefs.fullscreen=false
 		_window()
 	room.untimed=prefs.untimed
@@ -478,6 +482,7 @@ func goto(next: String,focus: String="") -> void:
 	if page=="match" and not reel.tutorial:
 		reel.interrupt()
 		if not reel.personal.is_empty():last_clips=reel.collection.duplicate()
+	if next!="match":trial.begin(-1)
 	reel.reset()
 	session=preload("res://core/report.gd").new()
 	page=next
@@ -717,6 +722,12 @@ func _sync(returning: bool=false) -> void:
 			audio.cue({})
 		shown_epoch=-1
 		return
+	var trial_result=trial.id>=0 and s.phase in ["result","finish"]
+	if room.training():
+		practice_book.advance_drill(s.practice,s.drill.earned)
+	elif trial.id>=0:
+		trial.advance(s.arena)
+		if trial_result:practice_book.finish(trial)
 	if not resumed:
 		session.observe(room,test_mode)
 	_checkpoint()
@@ -736,18 +747,22 @@ func _sync(returning: bool=false) -> void:
 	reaction_tray=false
 	pad.clear()
 	if s.phase=="live" and _playing_pointer() and surface.pressed(0):_press_dig()
-	audio.cue(s,returning and s.phase=="finish",room.seats)
+	audio.cue(s,trial_result or (returning and s.phase=="finish"),room.seats)
+	if trial_result and not returning:
+		if s.phase=="result":audio.play("crystal" if trial.grade()>0 else "tap",0.54)
+		elif trial.grade()>0:audio.play("victory",0.66)
 	first=true
 	project_index=0
 	orders.reset(s,room.seats)
 	if s.phase=="finish":
-		if not s.get("lesson",false) and not reel.collection.is_empty():
+		if trial.id<0 and not s.get("lesson",false) and not reel.collection.is_empty():
 			last_clips=reel.collection.duplicate()
 		medal_page=-1
 		finish_time=t
 		show_menu("","lesson_party" if s.get("lesson",false) else "again" if room.manages() else "exit")
 		_world(0)
-		stage.show_cast(s.champions.map(func(i):return s.seats[i].face),true)
+		if trial.id>=0:stage.show_cast([s.seats[0].face],trial.grade()>0)
+		else:stage.show_cast(s.champions.map(func(i):return s.seats[i].face),true)
 	elif s.phase in ["brief","countdown","live","result"]:
 		_world(2+s.contest.game,room.training() and s.phase=="live")
 	else:
@@ -854,6 +869,7 @@ func _physics_process(dt: float) -> void:
 	if fast_duel and not can_fast_duel():fast_duel=false
 	var extra=1 if _bot_turn() else C.WATCH_SPEED-1 if fast_duel and not _watching_call() else 0
 	var prior=room.state.get("epoch",-1)
+	if trial.id>=0:trial.note_input(moves)
 	room.tick(dt,moves)
 	# Advance the same fixed simulation, recording between substeps. Stop
 	# *before* spending a tick of a new phase, result or unanswered call.
@@ -1099,6 +1115,7 @@ func back() -> void:
 			if browser: goto("guide")
 			else: show_menu("quit")
 		"saves":goto("home","continue" if not saves.slots.is_empty() else "local")
+		"challenges":goto("arcade","challenges")
 		"arcade","guide","settings","join":goto("home","arcade" if page=="arcade" else "local")
 		"setup":
 			if practice>=0:goto("arcade","course%d%d"%[practice,course_choice])
@@ -1115,7 +1132,9 @@ func back() -> void:
 				room.stop()
 				goto("setup","connect")
 		"match":
-			if room.training() and room.state.phase=="brief":
+			if trial.id>=0 and room.state.phase=="finish":
+				_leave_trial()
+			elif room.training() and room.state.phase=="brief":
 				_drill_exit()
 			elif room.state.phase=="finish" and room.mode=="couch":
 				_close("arcade" if room.lobby.practice>=0 else "home")
@@ -1206,6 +1225,44 @@ func _start_quick() -> void:
 	room.launch()
 	goto("match")
 
+func _start_trial(k: int) -> void:
+	if not room.launch_trial(k):
+		toast(room.error if room.error!="" else "Couldn’t start this challenge.")
+		return
+	if previous_seats.is_empty():
+		previous_seats={"devices":devices.duplicate(),"locals":locals}
+		devices=[latest_device if latest_device in available_devices() else -2]
+	locals=1
+	online=false
+	trial_choice=k
+	trial.begin(k)
+	_world(-1)
+	audio.play("select")
+	goto("match")
+
+func _leave_trial() -> void:
+	trial_choice=trial.id
+	_close("challenges")
+	_focus("trial_slot"+str(trial_choice%4))
+
+func _select_trial(id: String) -> void:
+	if page=="challenges" and modal=="":
+		if id=="trial_start":
+			_start_trial(trial_choice)
+		elif id in ["trial_tab0","trial_tab1","trial_tab2"]:
+			trial_choice=int(id[-1])*4+trial_choice%4
+			_focus(id)
+			audio.play("tap")
+		elif id in ["trial_slot0","trial_slot1","trial_slot2","trial_slot3"]:
+			trial_choice=(trial_choice/4)*4+int(id[-1])
+			_focus("trial_start")
+			audio.play("tap")
+	elif page=="match" and trial.id>=0:
+		var done=room.state.get("phase")=="finish" and modal==""
+		if (done or modal=="pause") and id=="trial_back":_leave_trial()
+		elif done and id=="trial_next":_start_trial((trial.id+1)%trial.COUNT)
+		elif (done and id=="again") or (modal=="pause" and id=="trial_retry"):_start_trial(trial.id)
+
 func drill_focus() -> String:
 	return "drill_play" if room.state.drill.state=="done" else "drill_go"
 
@@ -1216,7 +1273,7 @@ func _drill_exit() -> void:
 
 func _train(index: int) -> void:
 	if page!="arcade" or modal!="":return
-	if not room.launch_drill(index):return
+	if not room.launch_drill(index,practice_book.drills[index]%3):return
 	previous_seats={"devices":devices.duplicate(),"locals":locals}
 	devices=[latest_device if latest_device in available_devices() else -2]
 	locals=1
@@ -1247,6 +1304,13 @@ func _exercise(id: String) -> void:
 
 func activate(id: String) -> void:
 	if id.is_empty():
+		return
+	if id=="challenges" and page=="arcade" and modal=="":
+		goto("challenges","trial_start")
+		audio.play("tap")
+		return
+	if id.begins_with("trial_") or (id=="again" and trial.id>=0):
+		_select_trial(id)
 		return
 	if id in ["drill0","drill1","drill2"]:
 		_train(int(id[-1]))
@@ -1803,7 +1867,7 @@ func _key_input(e: InputEventKey) -> bool:
 	if e.keycode==KEY_TAB and not e.echo:
 		if modal=="details":
 			back()
-		elif page=="match" and modal=="" and room.state.get("phase")!="finish" and not room.training():
+		elif page=="match" and modal=="" and room.state.get("phase")!="finish" and not room.training() and trial.id<0:
 			show_menu("details")
 		elif in_menu():
 			ui.cycle(-1 if e.shift_pressed else 1)

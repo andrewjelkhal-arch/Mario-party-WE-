@@ -78,6 +78,44 @@ func setup(mode: String):
 		mode="brief"
 	if mode=="home":
 		return
+	if mode.begins_with("trial"):
+		var k=clampi(int(args[6]) if args.size()>6 else 0,0,11)
+		app.goto("arcade","game0")
+		app.practice_book.drills=[1,3,0]
+		app.practice_book.scores.fill(-1)
+		if mode=="trialarcade":return
+		if mode=="trialresume":
+			app.activate("drill0")
+			return
+		app.activate("challenges")
+		app.trial_choice=k
+		if mode=="trialempty":return
+		for j in 12:
+			if j%4!=3:app.practice_book.scores[j]=C.TRIAL_TARGETS[j][j%4]
+		if mode=="trialmenu":return
+		app.activate("trial_start")
+		var state=app.room.state
+		var target=mode.trim_prefix("trial")
+		if target=="pause":
+			app.show_menu("pause")
+			return
+		var live_ticks=0
+		var max_frames=int(args[7]) if args.size()>7 else 390
+		var controls={}
+		var step=[6,6,6,8,6,6,6,6,6,6,6,11][k]
+		var idle=target=="idle"
+		if idle:target="finish"
+		for _frame in 5400:
+			if state.phase=="finish":break
+			if state.phase==target and ((target=="live" and live_ticks>=max_frames) or (target=="brief" and app.room.practice_skip()) or target not in ["brief","live"]):break
+			if state.phase=="live":
+				if live_ticks%step==0 and not idle:controls[0]=preload("res://../tests/trial_paths.gd").skilled(state.arena,k,live_ticks)
+				live_ticks+=1
+				app.trial.note_input(controls)
+			elif app.room.practice_skip():app.activate("practice_ready")
+			app.room.tick(C.TICK,controls)
+			app._sync()
+		return
 	if mode.begins_with("drill"):
 		app.goto("arcade")
 		app.activate("drill"+str(game_id))

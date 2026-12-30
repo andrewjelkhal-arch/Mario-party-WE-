@@ -375,7 +375,7 @@ func roof(s: Dictionary) -> void:
 	_wave_warning(s,local)
 	_ident(s,"RING" if a.get("special",false) else "CRANE" if a.get("twist",false) else "BRAWL")
 	_clock(s)
-	for k in stats.sides.size():
+	for k in (0 if app.trial.id>=0 else stats.sides.size()):
 		var idx=stats.sides[k]
 		var i=s.contest.sides[idx][0]
 		var y=104+k*57
@@ -478,7 +478,9 @@ func ride(s: Dictionary) -> void:
 	var express=a.get("special",false)
 	_ident(s,"GATES" if express else "RUSH" if a.get("twist",false) else "RACE")
 	_clock(s)
-	if not app.room.training():
+	if app.trial.id in [9,11]:
+		if duos:_handoff(s,local)
+	elif not app.room.training():
 		var lead=a.cars[order[0]]
 		var km=lead.dist
 		var txt=side_name(s,lead.side) if a.t>0 else "Starting grid"

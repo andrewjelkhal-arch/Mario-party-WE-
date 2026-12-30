@@ -108,6 +108,9 @@ func drill_card(s: Dictionary) -> void:
 			button("drill_retry",Rect2(1062,798,444,56),"Repeat that move",false,true,22)
 		else:
 			button("drill_go",Rect2(1062,716,444,86),"Retry" if missed else "Try it",true,true,29,GOLD,true)
+			if d.state=="intro" and d.part>0:
+				button("drill_again",Rect2(1062,814,444,48),"Start at drill 1",false,true,21)
+				return
 			text("Watch for the attack" if mode==0 and n==1 else "Starts on your first move",1064,836,440,21,SILVER,BOLD,M)
 
 func coach_strip(s: Dictionary) -> void:

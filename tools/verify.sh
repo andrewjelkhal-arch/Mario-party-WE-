@@ -141,6 +141,9 @@ case "${1:-all}" in
         check_godot --script ../tests/shove.gd
         cat "$out"
         grep -q '^PASS shove' "$out"
+        check_godot --script ../tests/challenges.gd --quit-after 1200
+        cat "$out"
+        grep -q '^PASS challenges' "$out"
         check_godot --script ../tests/app.gd
         cat "$out"
         grep -q '^PASS app' "$out"
@@ -194,6 +197,8 @@ case "${1:-all}" in
         grep -q '^PASS travel' "$out"
         check_graphics --resolution 864x486 --script ../tests/cutaway.gd
         grep -q '^PASS cutaway' "$out"
+        check_graphics --resolution 960x540 --script ../tests/challenges.gd --quit-after 1200
+        grep -q '^PASS challenges' "$out"
         check_graphics --resolution 1280x720 --script ../tests/app.gd -- step=45 readability
         grep -q '^PASS app' "$out"
         check_graphics --resolution 576x326 --script ../tests/rivals.gd --quit-after 1400

@@ -38,6 +38,7 @@ var seats: Array = []
 var pending_seats=[]
 var state: Dictionary = {}
 var game = null
+var solo_trial=false
 var extra_time=false:
 	set(enabled):
 		extra_time=enabled
@@ -149,6 +150,7 @@ func _finish_native() -> void:
 	peer=null
 
 func stop() -> void:
+	solo_trial=false
 	if mode=="client" and connected:
 		_send(1,["leave"])
 		if peer is WebSocketMultiplayerPeer:
@@ -918,6 +920,7 @@ static func _for_device(info: Dictionary,who: int) -> Array:
 	return indices
 
 func couch_handoffs() -> bool:
+	if solo_trial or training():return false
 	return mode=="couch" and not lobby.is_empty() and state.get("phase")!="finish" and not state.get("lesson",false)
 
 func assign_couch(people: Array) -> bool:
@@ -1048,12 +1051,19 @@ const Drill=preload("res://core/drill.gd")
 func training() -> bool:
 	return mode=="couch" and game is Drill
 
-func launch_drill(which: int) -> bool:
+func launch_trial(k: int) -> bool:
+	if mode not in ["off","couch"] or k<0 or k>=C.TRIAL_SEEDS.size():return false
+	if not open(C.TRIAL_SEATS[k],1,k==C.TRIAL_CREW,C.ROUNDS,k/4,false,C.NET_PORT,C.NORMAL,k%4):return false
+	solo_trial=true
+	launch(C.TRIAL_SEEDS[k])
+	return not state.is_empty()
+
+func launch_drill(which: int,progress: int=0) -> bool:
 	if mode not in ["off","couch"] or which not in [0,1,2]:return false
 	if not open(4 if which==2 else 2,1,which==2,C.ROUNDS,which):return false
 	game_number+=1
 	game=Drill.new()
-	game.teach(which)
+	game.teach(which,progress)
 	state=game.s
 	_full_state()
 	return true

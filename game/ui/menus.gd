@@ -253,6 +253,7 @@ func options() -> void:
 
 func arcade() -> void:
 	bg("Practice","ARCADE")
+	button("challenges",Rect2(1016,113,511,66),"Solo challenges    /    %d of 12"%app.practice_book.total(),false,true,25,GOLD,true)
 	var names=["Rooftop brawl","First-person mining","Armored getaway"]
 	var actions=["Learn shoves and counters","Learn digging and blasts","Learn both seats"]
 	var active=hover if use_mouse else focus
@@ -274,6 +275,8 @@ func arcade() -> void:
 		for n in 4:
 			var box=Rect2(x+20+221*(n%2),613+58*(n/2),211,47)
 			button(key+str(n),box,C.course(i,n%2==1,n>=2),highlighted and variant==n,true,20,accent)
+		var finished=app.practice_book.drills[i]
+		if finished>0:actions[i]="Drills complete    /    Replay" if finished==3 else "Resume drills    /    %d of 3 complete"%finished
 		button("drill"+str(i),Rect2(x+20,727,432,43),actions[i],false,true,20,accent,true)
 	text("Play a course with friends or learn the moves in three solo drills.",66,841,920,24,WHITE,BODY)
 	button("learn",Rect2(1045,813,481,55),"Try a guided Rent Duel",true,true,22,GOLD,true)

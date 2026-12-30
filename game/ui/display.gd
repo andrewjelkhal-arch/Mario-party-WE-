@@ -23,6 +23,7 @@ func _draw() -> void:
 		"lobby":lobby()
 		"waiting":waiting()
 		"arcade":arcade()
+		"challenges":challenges()
 		"settings":settings()
 		"guide":guide()
 		"match":
@@ -31,7 +32,9 @@ func _draw() -> void:
 				match s.phase:
 					"market","bet":wagering(s)
 					"sale","hammer":auction(s)
-					"brief","countdown","live","result":contest(s)
+					"brief","countdown","live","result":
+						if app.trial.id>=0:trial_contest(s)
+						else:contest(s)
 					"finish":finish(s)
 					_:board(s)
 				if buttons_alive and not app.room.training():
@@ -91,6 +94,9 @@ func awards(s: Dictionary) -> Array:
 	return medals
 
 func finish(s: Dictionary) -> void:
+	if app.trial.id>=0:
+		trial_finish(s)
+		return
 	if s.get("lesson",false):
 		_lesson_end(s)
 		return
@@ -202,6 +208,7 @@ func pause_menu() -> void:
 	var intro="Game paused" if offline else "Room menu"
 	text(intro.to_upper(),511,180,578,70,WHITE,BIG,M)
 	var status="Local game" if offline else "The match continues while this menu is open."
+	if app.trial.id>=0:status=app.trial.TITLES[app.trial.id]+"    /    Solo challenge"
 	if app.can_save():
 		status="Saved on this device" if app.saves.failure=="" else "Could not write the automatic save"
 		if app.restore_pending: status="Resume to continue from here"
@@ -209,7 +216,9 @@ func pause_menu() -> void:
 	var list=[["resume","Resume"],["details","Standings"],["controls","Controls"],["guide","How to play"],["settings","Settings"],["leave","Leave match"]]
 	if app.room.state.practice>=0:
 		list.remove_at(1)
-	if app.room.training():
+	if app.trial.id>=0:
+		list=[["resume","Resume"],["trial_retry","Restart challenge"],["controls","Controls"],["settings","Settings"],["trial_back","Back to challenges"]]
+	elif app.room.training():
 		list=[["resume","Resume"],["controls","Controls"],["settings","Settings"],["drill_back","Back to practice"]]
 		if app.room.state.phase=="live":list.insert(1,["drill_retry","Restart drill"])
 	elif not offline:
