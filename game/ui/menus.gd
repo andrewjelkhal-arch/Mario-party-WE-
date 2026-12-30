@@ -333,7 +333,7 @@ func guide() -> void:
 		["Fight the rent","Pay or challenge. Win to skip rent. Lose and pay double. Ties cost normal rent. One duel per round, then the finale settles claims. First-time landlords get priority at busy tables."],
 		["Win the city","Everyone plays the round finale. The district with the most floors hosts it. Finish with the most cash plus property and floors, minus debt. You stay in even if you run out of cash."]],
 		[["Cut or rig","Send a temp to defend your rent and collect a cut of losing bets, at least %d chips. Or play with a perk instead. Pass on a lot to auction it when offered. A sale earns you %d%%."%[C.HOST_GUARANTEE,C.SALE_LISTING]],
-		["Back a winner","Bet at least %d, up to %d%% of your wallet. Contestants can only back their side. Winners get their stake plus a share of losses after fees. Tied or unmatched pools get refunds."%[C.MIN_STAKE,C.MAX_STAKE_PCT]],
+		["Back a winner","Bet at least %d, up to %d%% of cash. Back your own side when playing. With a temp and 3+ seats, pick either. Split losing bets after fees. Tied or unmatched bets are refunded."%[C.MIN_STAKE,C.MAX_STAKE_PCT]],
 		["Share a wallet","Duos split one betting limit. Spectating partners can bet against their teammate with a separate %d chips. If short, you may borrow %d and repay %d from future income."%[C.BETRAYAL_BUDGET,C.LOAN,B.debt_due()]]],
 		[[C.TITLES[0],"Shove rivals off the roof. Counter as a gold arc appears. In Market Share, only time inside the moving ring scores. Dodge the swinging safe."],
 		[C.TITLES[1],"Dig low numbers, dodge red lanes and blast locked doors. Be first to the gem. In Pay Dirt, dig stars for extra gold. Blasting loses the bonus."],

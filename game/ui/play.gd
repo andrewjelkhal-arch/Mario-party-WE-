@@ -798,8 +798,11 @@ func wagering(s: Dictionary) -> void:
 		elif not orders.can_change(s,local[0]):
 			help="Back your own side or pass. The quote changes as bets come in."
 		else:help="Choose a side, then set your stake. The quote updates as bets come in."
-		if orders.credit(s,local[0]):
-			help="Future earnings repay the loan. Pass to skip borrowing."
+	if n==1 and not side and B.temp_watches(s,local[0]) and not orders.chosen(s,local[0]):
+		var controls="Left / right   Pick     •     Up / down   Stake     •     " if app.pointer_mode()==Surface.KEYS else ""
+		help=controls+"Your temp plays. Back either side or pass. Your rent and cut settle separately."
+	if n==1 and orders.credit(s,local[0]):
+		help="Future earnings repay the loan. Pass to skip borrowing."
 	if s.duo and local.any(func(i):return app.room.lobby.players[i^1].group==0):
 		help+="    •    Your bot leaves you the shared budget."
 	text(help,68,852,1465,26 if n==1 else 21,SILVER,BODY,M)

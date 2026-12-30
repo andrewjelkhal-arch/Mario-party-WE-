@@ -35,7 +35,7 @@ Direct desktop play requires a trusted LAN or reachable private network on UDP 2
 | Keyboard 2 | Arrow keys | Enter | / |
 | Gamepad | Left stick or D-pad | South / A | East / B |
 
-Menus support pointer and directional navigation. Pick a side with left or right, size a stake with up or down, then lock with primary or pass with secondary. A competitor can only back their own side. Spectators get an extra prediction during the action with no money at stake. Use 1–4 or 7–0 for reactions. **Players** provides mute, block and private guest reports to the host. The game has no free-text or voice chat.
+Menus support pointer and directional navigation. Pick a side with left or right, size a stake with up or down, then lock with primary or pass with secondary. Active competitors can only back their own side. With three or more seats, a landlord who hired a temp can back either side. The projected wager excludes rent and the house cut. Spectators get an extra prediction during the action with no money at stake. Use 1–4 or 7–0 for reactions. **Players** provides mute, block and private guest reports to the host. The game has no free-text or voice chat.
 
 In the lobby, left and right change your own character. Up and down reach the room controls. Choose **Controls** in the lobby or pause menu to replace a disconnected controller without moving seats. Use the brackets to inspect deeds, Tab for standings, Esc or Start for the menu and F11 for fullscreen. Settings include reduced motion, independent audio levels, announcer captions and performance mode. Couch menus pause the action. Online clocks keep running.
 

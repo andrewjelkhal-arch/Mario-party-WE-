@@ -209,6 +209,7 @@ func _wide_ticket(s: Dictionary,i: int,y: float,pick: int,title: String,value: i
 		var offset=224 if actors.size()==1 else 256
 		text(title,offset,target_y-1,579-offset,39,WHITE,BOLD)
 	var label="Your prediction" if side else "Back either side" if movable else "Your side only"
+	if not side and B.temp_watches(s,i):label="Your temp plays. Pick either side."
 	if confirm:
 		var accept="Confirm loan" if order.credit(s,i) else "Accept change"
 		button("confirm_order"+str(i),Rect2(106,y+172,449,94),_label(i,Pad.A,accept),true,true,35)

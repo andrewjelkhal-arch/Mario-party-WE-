@@ -15,6 +15,7 @@ func check(ok: bool,what: String) -> void:
 		failed+=1
 
 func _initialize() -> void:
+	temp_tickets()
 	tickets()
 	profit_award()
 	house_display()
@@ -73,6 +74,76 @@ func tickets() -> void:
 	check(orders.select(s,1,1) and orders.act(room,1,4),"forecast card selection")
 	check(not orders.act(room,0,4) and wallet.cash==0 and orders.act(room,0,5),"cannot spend same chips twice")
 	room.stop()
+
+func temp_tickets() -> void:
+	var check_state=preload("res://core/checkpoint.gd")
+	var saves=preload("res://core/saves.gd")
+	var judge=preload("res://../tests/judged.gd")
+	for n in [2,3,4,8]:
+		for pair in [false,true]:
+			if not C.allowed(n,pair):continue
+			for rig in [false,true]:
+				for game in 3:
+					for winner in 2:
+						var room=Room.new()
+						var owner=2 if pair else 1
+						room.open(n,1,pair,C.QUICK,-1)
+						room.assign_couch([owner])
+						room.launch(7134+game)
+						var m=room.game
+						var s=room.state
+						s.number=s.round_order.find(0)
+						m._turn()
+						B.buy(s,owner,3)
+						s.seats[0].pos=3
+						m._land()
+						check(m.decide(0,s.epoch,"challenge"),"challenge ordinary deed")
+						check(s.phase=="owner" and s.actor==owner,"landlord gets the choice")
+						s.contract.game=game
+						check(room.choose(owner,s.epoch,"rig" if rig else "cut"),"choose role")
+						var before=B.worth(s,owner)
+						var order=Orders.new()
+						order.reset(s,[owner,0])
+						var able=not rig and n>=3
+						check(order.picks[owner]==1 and order.can_change(s,owner)==able,"start on temp, only idle landlord with outside bettors can switch")
+						check(not order.can_change(s,0) and not m.decide(0,s.epoch,"bet",1,30),"tenant cannot back opponent")
+						check(order.select(s,owner,0)==able,"select the tenant")
+						if not able:
+							check(not room.choose(owner,s.epoch,"bet",0,30),"active or two-seat owner cannot switch")
+						check(order.act(room,owner,4),"submit ticket")
+						var pick=0 if able else 1
+						var ticket=B.bet_of(s,owner)
+						check(ticket.pick==pick and not ticket.private and not ticket.loan,"house uses normal balance")
+						check(B.worth(s,owner)==before and check_state.snapshot(s),"funded ticket can reconnect")
+						var priv={}
+						for field in saves.PRIVATE_FIELDS:priv[field]=m.get(field)
+						check(check_state.board(s,priv),"funded ticket can save")
+						var altered=s.duplicate(true)
+						altered.bets[0].pick=0
+						altered.contest.proxy=-1
+						altered.contest.rig=owner
+						check(not check_state.snapshot(altered),"competing landlord cannot hold a tenant ticket")
+						var mismatch=s.duplicate(true)
+						mismatch.contest.hosts=[0]
+						check(not check_state.snapshot(mismatch),"tenant cannot receive the house share")
+						var opposite=0 if not able else (1 if pair else 2)
+						check(m.decide(opposite,s.epoch,"bet",1-pick,30),"match both sides")
+						for i in n:
+							if B.bet_of(s,i).is_empty():m.decide(i,s.epoch,"bet",-1,0)
+						var quote=B.quote(s,owner,pick,30)
+						check(not quote.is_empty() and not quote.voided,"wager has live value")
+						m._brief()
+						check(check_state.snapshot(s),"ticket in countdown")
+						judge.finish(s,[2,1] if winner==0 else [1,2])
+						m._resolve()
+						var bill=s.receipts.front()
+						var row=bill.rows[owner]
+						check(check_state.snapshot(s),"settled ticket survives return")
+						check(row[B.Entry.PICK]==pick and row[B.Entry.BET]==(quote.profit if winner==pick else -30),"quote matches award")
+						check(row[B.Entry.HOUSE]==(0 if rig else C.HOST_GUARANTEE),"house cut credited once")
+						check(row[B.Entry.NET]==B.worth(s,owner)-before,"net counts stake, rent and house once")
+						check(s.seats[owner].wins==int(rig and winner==1),"no proxy wins attributed to player")
+						room.stop()
 
 func accounting() -> void:
 	var rng=RandomNumberGenerator.new()

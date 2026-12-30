@@ -105,7 +105,7 @@ func select(s: Dictionary,i: int,pick: int) -> bool:
 	return true
 
 func can_change(s: Dictionary,i: int) -> bool:
-	return side_market or B.side_of(s.contest.sides,i)<0
+	return side_market or B.side_of(s.contest.sides,i)<0 or B.temp_watches(s,i)
 
 func locked(i: int) -> bool:
 	return pending.get(i,{}).get("sending",false)

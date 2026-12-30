@@ -234,7 +234,7 @@ static func _tickets(s: Dictionary,tickets: Array,open: bool) -> bool:
 		if not _index(ticket.get("amount"),1<<27) or (ticket.pick==-1)!=(ticket.amount==0):return false
 		if not ticket.get("loan") is bool or not ticket.get("private") is bool:return false
 		if ticket.amount>0:
-			if ticket.amount<C.MIN_STAKE or not B.can_back(s.contest.sides,ticket.seat,ticket.pick):return false
+			if ticket.amount<C.MIN_STAKE or not B.can_back(s,s.contest.sides,ticket.seat,ticket.pick):return false
 			if ticket.private!=B.private_pick(s,s.contest.sides,ticket.seat,ticket.pick):return false
 			if ticket.loan and (ticket.private or (open and B.account(s,ticket.seat).debt!=B.debt_due())):return false
 		elif ticket.loan or ticket.private:return false
@@ -351,6 +351,9 @@ static func _contest(s: Dictionary) -> bool:
 		if roster!=[s.contract.get("guest"),s.contract.get("owner")]:return false
 		if (c.rig==s.contract.owner)==(c.proxy==s.contract.owner):return false
 		if c.proxy!=-1 and c.rig!=-1:return false
+		if c.proxy>=0:
+			if c.hosts!=[c.proxy] or c.cut!=s.contract.get("cut",-1):return false
+		elif not c.hosts.is_empty() or c.cut!=0:return false
 		if s.contract.get("course",0)!=int(c.twist)+int(c.special)*2:return false
 		if not s.desk.is_empty() and not desk(s.desk,n):return false
 	if s.phase=="bet":return s.arena.is_empty()

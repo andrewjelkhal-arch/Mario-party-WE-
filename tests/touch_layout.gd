@@ -146,6 +146,31 @@ func consent() -> void:
 			tap(approved)
 			check(B.account(s,0).debt==B.debt_due() and B.bet_of(s,0).loan,"explicit confirmation locks credit once")
 
+func backing() -> void:
+	count=8
+	for pointer in ["touch","easytouch","mouse"]:
+		setup(pointer+"debt_offer")
+		await frame()
+		var s=app.room.state
+		var order=app.orders
+		check(order.picks[0]==1 and s.contest.proxy==0,"temp on my side")
+		tap(button("order0_4"))
+		await frame()
+		var old=button("confirm_order0")
+		tap(button("predict0"))
+		check(order.picks[0]==0 and not order.approved.has(0),"back the tenant, withdraw original approval")
+		tap(old)
+		check(B.bet_of(s,0).is_empty() and B.account(s,0).debt==0,"changed pick cannot submit stale confirmation")
+		await frame()
+		tap(button("order0_0"))
+		check(order.picks[0]==1,"return to backing the temp")
+		setup(pointer+"housewin")
+		await frame()
+		s=app.room.state
+		tap(button("predict0"))
+		tap(button("order0_4"))
+		check(B.bet_of(s,0).get("pick")==0,"landlord may cover rent loss with an ordinary wager")
+
 func bids() -> void:
 	count=8
 	for pointer in ["touch","easytouch","mouse"]:
@@ -195,6 +220,7 @@ func run() -> void:
 	app.set_process_input(false)
 	await invite()
 	await consent()
+	await backing()
 	await bids()
 	for n in [2,4,8]:
 		count=n

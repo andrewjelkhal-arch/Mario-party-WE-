@@ -361,9 +361,18 @@ static func side_of(sides: Array, i: int) -> int:
 			return k
 	return -1
 
-static func can_back(sides: Array, i: int, pick: int) -> bool:
+## A hired temp gets no input from the landlord. With another possible
+## bettor the landlord can cover the risk of collecting no rent. A
+## two-seat table has nobody else who can take the temp's side.
+static func temp_watches(s: Dictionary,i: int) -> bool:
+	var c=s.get("contest",{})
+	if i<0 or s.seats.size()<=2 or not c is Dictionary:return false
+	return c.get("proxy") is int and c.proxy==i and c.get("rig") is int and c.rig==-1 \
+		and c.get("finale") is bool and not c.finale and c.get("hosts") is Array and c.hosts==[i]
+
+static func can_back(s: Dictionary,sides: Array, i: int, pick: int) -> bool:
 	var own = side_of(sides,i)
-	return pick >= 0 and pick < sides.size() and (own == -1 or own == pick)
+	return pick >= 0 and pick < sides.size() and (own == -1 or own == pick or temp_watches(s,i))
 
 static func private_pick(s: Dictionary, sides: Array, i: int, pick: int) -> bool:
 	if not s.duo or side_of(sides,i) >= 0:
@@ -372,7 +381,7 @@ static func private_pick(s: Dictionary, sides: Array, i: int, pick: int) -> bool
 	return partner >= 0 and partner != pick
 
 static func ceiling(s: Dictionary, sides: Array, i: int, pick: int) -> int:
-	if not s.market_open or not bet_of(s,i).is_empty() or not can_back(sides,i,pick):
+	if not s.market_open or not bet_of(s,i).is_empty() or not can_back(s,sides,i,pick):
 		return 0
 	if private_pick(s,sides,i,pick):
 		return s.seats[i].slush
