@@ -176,6 +176,10 @@ case "${1:-all}" in
         cat "$out"
         grep -q '^PASS app' "$out"
         node tests/recording.mjs
+        # Replay both sides of the promotional duel with the real match,
+        # billing, staging and mix. The final encode is a separate release job.
+        check_godot --quit-after 2200 --script ../tools/reel.gd -- --booth
+        grep -E '^REEL 1326 frames  /  0 errors' "$out"
         ;;
     link)
         python3 tools/link.py --check-local

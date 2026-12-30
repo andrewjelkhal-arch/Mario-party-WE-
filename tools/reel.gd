@@ -5,7 +5,13 @@ const Game=preload("res://main.tscn")
 const C=preload("res://core/config.gd")
 const FPS=30.0
 const STAKES=[150,100,60,30,100,150]
-const SEED=476
+# This time the landlord sits out the wager. A fee of 31 on 310 in
+# losing stakes then appears as the exact change on the owner's receipt.
+const TEMP_STAKES=[0,100,60,30,250,150]
+# Bullion Bay, first two seats draw consecutive turns and roll the same lot.
+const SEED=15484
+const SAVE_TICK=469
+const TAKE_START=SAVE_TICK-130
 var app
 var title
 var m
@@ -14,6 +20,38 @@ var frame=0
 var failures=0
 var voiced="--booth" in OS.get_cmdline_user_args()
 var camera=preload("res://replay/highlights.gd").new()
+var lines=[]
+var spoken=[]
+
+func srt_time(at: float) -> String:
+	var ms=roundi(at*1000.0)
+	return "%02d:%02d:%02d,%03d"%[ms/3600000,ms/60000%60,ms/1000%60,ms%1000]
+
+# Use exactly what the local booth said. The same cues drive the selectable
+# subtitle track and the short reductions in the music under each call.
+func finish_cues():
+	if not voiced:return
+	check(lines.size()==8,"expected eight booth cues")
+	var srt=""
+	var dips="0"
+	for j in lines.size():
+		var cue=lines[j]
+		var start=cue[0]
+		var end=start+cue[1]
+		var next=lines[j+1][0] if j+1<lines.size() else frame/FPS
+		check(end<=next,"overlapping commentary")
+		srt+="%d\n%s --> %s\n%s\n\n"%[j+1,srt_time(start),srt_time(minf(end+0.22,next-0.06)),cue[2]]
+		dips+="+clip(min((t-%.4f)*9,(%.4f-t)*5),0,1)"%[maxf(0.0,start-0.18),end+0.22]
+	var args=OS.get_cmdline_user_args()
+	var i=args.find("--tracks")
+	if i<0:return
+	for file in ["Booth.srt","Music.txt"]:
+		var out=FileAccess.open(args[i+1].path_join(file),FileAccess.WRITE)
+		if not out:
+			check(false,"could not create "+file)
+			return
+		out.store_string(srt if file=="Booth.srt" else dips)
+		out.close()
 
 class Titling:
 	extends "res://ui/menus.gd"
@@ -25,14 +63,17 @@ class Titling:
 
 	func _draw() -> void:
 		if shot in ["open","rig","cut"]:
-			var side=shot=="open"
+			var side=shot!="rig"
 			var turn=1.0-pow(1.0-clampf(age*3.6,0,1),3)
 			var shift=1.0-smoothstep(length-0.28,length,age)
 			var col=GOLD if shot!="cut" else COOL
-			if side:
+			if shot=="open":
 				fade(Rect2(675,0,925,900),Color(BLACK,0.0),Color(BLACK,0.92))
 			else:
-				fade(Rect2(0,0,1040,900),Color(BLACK,0.79),Color(BLACK,0.0))
+				var ink=Color(BLACK,0.975*minf(turn,shift))
+				var air=Color(BLACK,0.0)
+				draw_rect(Rect2(916 if side else 0,0,684,900),ink)
+				fade(Rect2(740 if side else 684,0,176,900),air if side else ink,ink if side else air)
 			var x=833.0 if side else 81.0
 			var a=(turn-1)*750-(1.0-shift)*781
 			var tx=x+(a if not side else -a)
@@ -107,8 +148,7 @@ func setup(n: int=6,local: int=2,duos: bool=false,practice: int=-1,alternate: bo
 	app.count=n
 	app.duo=duos
 	app.practice=practice
-	app.room.open(n,local,duos,12,practice,false)
-	if alternate: app.room.game_number=1
+	check(app.room.open(n,local,duos,12,practice,false,C.NET_PORT,C.NORMAL,int(alternate)),"lobby")
 	app.room.launch(SEED if practice<0 else 7777)
 	m=app.room.game
 	s=m.s
@@ -157,6 +197,14 @@ func shoot(name: String,frames: int,speed: int=2,caption: String=""):
 			for k in speed:
 				m.tick(C.TICK,[] if s.phase=="live" else range(app.count),{})
 		app._process(dt if dt>0 else 1.0/FPS)
+		app.audio._process(1.0/FPS)
+		var booth=app.audio.booth
+		var cue=[booth.count,booth.key]
+		if cue!=spoken:
+			spoken=cue
+			if booth.audible and not booth.key.is_empty():
+				lines.append([frame/FPS,booth.stream.get_length(),booth.COPY[booth.key]])
+				print("VOICE ",lines.back())
 		if caption=="open":
 			opening_camera(title.phase)
 		elif caption=="chute":
@@ -166,12 +214,12 @@ func shoot(name: String,frames: int,speed: int=2,caption: String=""):
 		frame+=1
 		await process_frame
 
-func place(i: int):
-	var price=STAKES[i]
+func place(i: int,prices: Array=STAKES):
+	var price=prices[i]
 	app.audio.play("chip",0.74,1.0+i*0.053)
-	if i in app.room.seats:
+	if i in app.room.seats and price>0:
 		app.orders.amounts[i]=price
-	check(m.decide(i,s.epoch,"bet",1-i%2,price),"ticket "+str(i))
+	check(m.decide(i,s.epoch,"bet",1-i%2 if price>0 else -1,price),"ticket "+str(i))
 
 func replay():
 	setup()
@@ -203,6 +251,8 @@ func run():
 	app.set_process_input(false)
 	app.set_process(false)
 	app.ui.use_mouse=false
+	# Both the test and the capture use the same 30 Hz speech clock.
+	app.audio.set_process(false)
 	app.audio.export_time=0.0
 	var layer=CanvasLayer.new()
 	layer.layer=24
@@ -241,15 +291,16 @@ func run():
 		place(i)
 		if i!=0: await shoot("Ticket "+str(i),12)
 	until("live")
-	advance(739)
+	advance(TAKE_START)
 	await shoot("Throw",45)
 	# The same follow camera available in the postgame clip viewer.
 	camera.selected=0
 	camera.state=s
-	camera.clip={"game":0,"start":13.8,"end":17.5,"moment":{"i":0,"j":1}}
+	camera.clip={"game":0,"start":(TAKE_START+90)*C.TICK,"end":(TAKE_START+310)*C.TICK,
+		"moment":{"i":0,"j":1,"moment_at":SAVE_TICK*C.TICK}}
 	await shoot("Golden parachute",96,1,"chute")
 	await shoot("Payback",62,2,"chute")
-	check(s.arena.actors[0].kos>=3,"comeback")
+	check(not s.arena.actors[0].chute and s.arena.actors[0].kos>=1,"return and knockout")
 	until("result")
 	check(s.settlement.winner==1 and s.settlement.deals[0].amount==76,"double rent")
 	await shoot("Settlement",64,2,"rent")
@@ -258,10 +309,10 @@ func run():
 	choose(0,"cut")
 	app._sync()
 	for i in [0,1,2,3,4,5]:
-		place(i)
+		place(i,TEMP_STAKES)
 	await shoot("Playing for you",44)
 	until("result")
-	check(s.settlement.pool.hosts.has(0),"house fee")
+	check(s.settlement.pool.hosts.get(0)==31 and s.settlement.winner==0 and s.settlement.deals[0].amount==0,"house fee on a waived rent")
 	print("HOUSE ",s.settlement.pool.hosts)
 	await shoot("House",66,2,"fee")
 	await arcade(1,8,1,false,226,118)
@@ -270,8 +321,11 @@ func run():
 	app.room.stop()
 	app.goto("home")
 	await shoot("Card",110,0,"title")
+	finish_cues()
 	print("REEL ",frame," frames  /  ",failures," errors")
-	app.audio.quiet()
+	if DisplayServer.get_name()=="headless":await app.audio.drain()
+	else:app.audio.quiet()
 	title.app=null
+	app.room.stop()
 	app.queue_free()
 	quit(1 if failures>0 else 0)
