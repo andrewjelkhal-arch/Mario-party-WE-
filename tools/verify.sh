@@ -60,6 +60,12 @@ case "${1:-all}" in
         check_godot --script ../tests/drills.gd
         cat "$out"
         grep -q '^PASS drills' "$out"
+        check_godot --script ../tests/practice_book.gd
+        cat "$out"
+        grep -q '^PASS practice book' "$out"
+        check_godot --script ../tests/trial_paths.gd
+        cat "$out"
+        grep -q '^PASS trial paths' "$out"
         check_godot --script ../tests/variants.gd
         cat "$out"
         grep -q '^PASS objectives' "$out"

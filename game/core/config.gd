@@ -228,6 +228,20 @@ static func course(game: int,twist: bool,special: bool,original: String="Standar
 	return TWISTS[game] if twist else original
 
 const DURATION = [39.0, 48.0, 42.0]
+# Local solo trials. Four courses per sport, in practice-menu order.
+# Each attempt starts from the same layout, grid and Regular rivals.
+const TRIAL_SEEDS=[827330,170743,754021,535947,581941,130724,860051,323111,928900,750364,352874,297763]
+const TRIAL_SEATS=[2,3,2,2,2,2,2,2,3,3,2,6]
+const TRIAL_CREW=11
+# Ring chains count half-second scoring ticks. Laps use thousandths.
+# The 40th step of Rush Order is reaching the gem after 39 walls.
+# 41 plus each unused millisecond breaks time ties. Gold takes 37 s or less.
+const TRIAL_GOLD_GEM=41+(int(DURATION[1])-37)*1000
+const TRIAL_TARGETS=[
+	[2,4,7],[1,4,9],[18,37,56],[8,13,20],
+	[34,40,TRIAL_GOLD_GEM],[1,3,5],[50,68,88],[6,10,14],
+	[5000,6800,8100],[1900,2550,3500],[9,19,28],[7,11,15]
+]
 # Rent duels put two players in focus while the rest of the table watches.
 const DUEL_SECONDS = [30.0, 34.0, 30.0]
 const DUEL_DEPTH = 31
