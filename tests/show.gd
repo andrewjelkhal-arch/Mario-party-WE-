@@ -136,6 +136,10 @@ func setup(mode: String):
 		app.keypad.draft="A1F7" if mode=="keyweb" else "192.168.0.23#A1F7903C"
 		app.prefs.hide_key=mode=="keyhidden"
 		return
+	if mode=="invited":
+		app.guest_only=true
+		app.open_invitation("ABCD1234")
+		return
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)
 		return

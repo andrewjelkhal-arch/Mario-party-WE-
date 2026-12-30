@@ -49,13 +49,16 @@ func lobby() -> void:
 	var i=app.showing
 	var actor=l.players[i].face
 	var online=room.mode!="couch"
+	var touch=app.pointer_mode()==Surface.TOUCH
+	var header=18 if touch else 34
+	var row_h=80 if touch else 48
 	var head="Choose your cast"
 	vault_title(head,"PRIVATE ROOM" if online else "LOCAL LOBBY")
-	button("controls",Rect2(313,32,176,48),"Controls",false,true,21)
-	if room.manages():button("rules",Rect2(505,32,147,48),"Rules",false,true,21)
+	button("controls",Rect2(313,header,176,row_h),"Controls",false,true,26 if touch else 21)
+	if room.manages():button("rules",Rect2(505,header,147,row_h),"Rules",false,true,26 if touch else 21)
 	cast_title(C.CAST[actor],C.ROLES[actor],false,pc(i))
 	for sign_dir in [-1,1]:
-		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,62)
+		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,94 if touch else 62)
 	var right=688
 	var n=l.count
 	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
@@ -64,8 +67,8 @@ func lobby() -> void:
 	elif not online and app.prefs.extra_time:how_many+="   /   2× reading time"
 	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
 	if online:
-		button("players",Rect2(1175,34,184,48),"Players",false,true,21)
-	button("back",Rect2(1382,34,147,48),"Leave",false,true,21)
+		button("players",Rect2(1175,header,184,row_h),"Players",false,true,26 if touch else 21)
+	button("back",Rect2(1382,header,147,row_h),"Leave",false,true,26 if touch else 21)
 	if online:
 		var show=room.manages()
 		var label=room.invite if not app.prefs.hide_key else "Hidden for streaming"
@@ -85,7 +88,7 @@ func lobby() -> void:
 			var bw=113 if sharing else 190
 			right_edge-=bw+13
 			button("route",Rect2(right_edge,115,bw,46),network%[room.addresses.find(room.address)+1,room.addresses.size()],false,true,19)
-		text(label,right+16,138,right_edge-right-31,23 if show else 24,COOL,BODY)
+		text(label,right+16,138,right_edge-right-31,23 if show else 29 if touch else 24,COOL,BODY)
 		if sharing:
 			button("copy",Rect2(right+424,115,176,46),"Copy address",false,true,20)
 			button("share",Rect2(right+614,115,218,46),"Link & QR" if room.web_link else "Invite browsers",true,true,21,COOL)
@@ -113,38 +116,41 @@ func lobby() -> void:
 			loc=("Online" if p.group==1 else "Ready" if p.ready else "Choosing…") if p.online else "Rejoining…"
 		if mine:
 			loc=app.player_input(j,true)
-		text(loc,right+369,cy,143,22,COOL if mine or p.ready else HOT if p.group!=0 and not p.online else SILVER,BOLD)
+		text(loc,right+369,cy,143,25 if touch else 22,COOL if mine or p.ready else HOT if p.group!=0 and not p.online else SILVER,BOLD)
 		if l.duo:
-			text("Team "+str(1+j/2),right+510,cy,139,20,pc(j-j%2),BOLD,M)
+			text("Team "+str(1+j/2),right+510,cy,139,25 if touch else 20,pc(j-j%2),BOLD,M)
 		if mine:
-			knob("cast%d-"%j,right+697,cy,-1)
-			knob("cast%d+"%j,right+788,cy,1)
+			var side=mini(72,h-10) if touch else 44
+			knob("cast%d-"%j,right+697,cy,-1,true,side)
+			knob("cast%d+"%j,right+788,cy,1,true,side)
 		else:
 			var kind=C.DIFFICULTY[l.skill]+" bot" if p.group==0 else "Host" if p.group==1 else "Guest"
-			text(kind.to_upper(),right+662,cy,157,18,SILVER,BOLD,M)
+			text(kind.to_upper(),right+662,cy,157,23 if touch else 18,SILVER,BOLD,M)
 	if n<=5:_lobby_card(l,i,right,186+h*n+17)
 	var button_text="Play "+C.course(l.practice,l.twist,l.special,C.TITLES[l.practice]) if l.practice>=0 else "Start match"
+	var bar=746 if touch else 759
+	var height=95 if touch else 72
 	if room.manages():
 		var waiting_on=room.unconfirmed().size()
 		if waiting_on:
 			button_text="Start    /    Waiting on %d"%waiting_on
-		button("arrange",Rect2(right,759,257,72),"Edit teams" if l.duo else "Move players",false,true,24)
-		button("launch",Rect2(right+277,759,563,72),button_text,true,true,29,GOLD,true)
+		button("arrange",Rect2(right,bar,257,height),"Edit teams" if l.duo else "Move players",false,true,29 if touch else 24)
+		button("launch",Rect2(right+277,bar,563,height),button_text,true,true,36 if touch else 29,GOLD,true)
 	else:
 		var ready=room.ready_here()
 		var mine=room.seats.size()
 		var tag_note="Waiting for the host…" if ready else "Confirm your seat" if mine==1 else "Confirm all %d seats"%mine
-		text(tag_note,right+6,793,369,24,WHITE,BOLD)
-		button("ready",Rect2(right+390,759,450,72),"Ready    /    Undo" if ready else "Ready up",true,true,28,COOL if ready else GOLD)
+		text(tag_note,right+6,793,369,30 if touch else 24,WHITE,BOLD)
+		button("ready",Rect2(right+390,bar,450,height),"Ready    /    Undo" if ready else "Ready up",true,true,36 if touch else 28,COOL if ready else GOLD)
 	var note="Empty seats fill with bots" if not online else "Direct UDP   /   Share privately   /   Guests replace bots"
 	if room.endpoint!="": note="Private link   /   Share the invitation with people you trust"
 	if app.pointer_mode()==Surface.TOUCH:
-		note="Use the arrows to change executive. Tap Controls to switch inputs."
+		note="Tap the arrows to change your executive."
 	elif app.pointer_mode()==Surface.MOUSE:
 		note="Point to move or aim    •    Left and right click for actions"
 	elif not use_mouse:
 		note="Left / right   Change executive    •    Up / down   Select menu action"
-	text(note,right+2,864,824,19,SILVER,BODY,M)
+	text(note,right+2,870 if touch else 864,824,25 if touch else 19,SILVER,BODY,M)
 
 # Show the selected player's actual bindings before the clock starts.
 func _lobby_card(l: Dictionary,i: int,x: float,y: float) -> void:

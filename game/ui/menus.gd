@@ -124,7 +124,27 @@ func _stepper(key: String,x: float,y: float,width: float,txt: String,before: boo
 func decision_style() -> String:
 	return "No limit" if app.prefs.untimed else "2× time" if app.prefs.extra_time else "Standard"
 
+# Already holding a complete private invitation from the URL fragment.
+# Keep the room key hidden and keep joining an explicit user action.
+func invitation() -> void:
+	draw_texture_rect(ART,ALL,false)
+	fade(Rect2(0,0,810,900),Color("031a30ad"),Color("031a3000"))
+	fade(Rect2(0,376,1600,440),Color("02132700"),Color("021327ff"),true)
+	draw_rect(Rect2(0,816,1600,84),DARK)
+	_wordmark()
+	banner("PRIVATE ROOM",78,480,259,COOL,BLACK,27)
+	text("YOU’RE INVITED",74,559,891,80,WHITE,BIG,L,5)
+	var hint="Stay on the host’s Wi-Fi and keep this tab open." if app.guest_only else "Keep this tab open until the end of the match."
+	text(hint,79,629,1085,33,WHITE,BODY,L,4)
+	button("back",Rect2(78,701,212,108),"Back",false,true,34)
+	button("edit_invite",Rect2(311,701,429,108),"Edit setup",false,true,34)
+	button("connect",Rect2(796,695,725,120),"Join room",true,true,48,GOLD,true)
+	text("1 player    •    Touch controls    •    Play sideways",797,857,724,27,SILVER,BOLD,M)
+
 func options() -> void:
+	if app.compact_invite():
+		invitation()
+		return
 	var is_join=app.page=="join"
 	var is_practice=app.practice>=0 and not is_join
 	var title="Join a private room" if is_join else C.TITLES[app.practice] if is_practice else "Host online" if app.online else "Local party"

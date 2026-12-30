@@ -78,8 +78,10 @@ var devices=[-2]
 var online=false
 var practice=-1
 var course_choice=0
+var from_invite=false
 var join_code="":
 	set(value):
+		from_invite=false
 		join_code=value
 		if value.is_empty():join_masked=false
 var join_masked=false
@@ -182,11 +184,9 @@ func _ready() -> void:
 	if not saves.damage.is_empty():
 		toast("A save was damaged. Only verified matches are available.")
 	get_tree().auto_accept_quit=false
-	if browser:join_code=str(browser.takeKey())
-	if browser and join_code!="":
-		join_masked=true
-		online=true
-		goto("join","connect")
+	var initial_code=str(browser.takeKey()) if browser else ""
+	if not initial_code.is_empty():
+		open_invitation(initial_code)
 	elif browser and not test_mode:
 		var saved=tab_seat.recall(browser,room)
 		if not saved.is_empty():
@@ -466,6 +466,7 @@ func goto(next: String,focus: String="") -> void:
 	reel.reset()
 	session=preload("res://core/report.gd").new()
 	page=next
+	if page!="join":from_invite=false
 	if browser: browser.canPaste=page=="join"
 	if next not in ["join","waiting"]:
 		join_code=""
@@ -558,6 +559,16 @@ func show_menu(which: String,focus: String="") -> void:
 		focus={"pause":"resume","guide":"next","leave":"resume","quit":"resume","details":"resume","settings":"back"}.get(which,"")
 	_focus(focus)
 	pad.clear()
+
+func open_invitation(key: String) -> void:
+	join_code=key
+	join_masked=true
+	from_invite=key.length()==8 and key.is_valid_hex_number(false)
+	online=true
+	goto("join","connect")
+
+func compact_invite() -> bool:
+	return page=="join" and from_invite and join_masked and pointer_mode()==Surface.TOUCH
 
 func _join() -> void:
 	var ok=false
@@ -1617,6 +1628,9 @@ func activate(id: String) -> void:
 		"back","cancel","resume":back()
 		"quit","leave":show_menu(id)
 		"end_app":shutdown()
+		"edit_invite":
+			from_invite=false
+			_focus("connect")
 		"clear":join_code=""; _focus("type")
 		"show_invite":
 			if page=="join" and not prefs.hide_key and not join_code.is_empty():

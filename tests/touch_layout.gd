@@ -88,12 +88,51 @@ func orbit() -> void:
 			check(lens.pinned==j,"rounded plate %d → %d"%[j,lens.pinned])
 		lens.pinned=-1
 
+func invite() -> void:
+	var shown=[]
+	app.ui.measure=func(line,_size,_measured,_w):shown.append(line)
+	setup("touchinvited")
+	await frame()
+	check(app.compact_invite() and app.online and app.join_masked,"touch link starts masked")
+	check(app.room.mode=="off" and app.locals==1,"no automatic submission")
+	check(app.ui.cards.size()==3 and shown.has("Join room"),"only back, edit and join")
+	check(not shown.any(func(line):return str(line).contains(app.join_code)),"key never drawn")
+	button("connect",112)
+	tap(button("edit_invite"))
+	await frame()
+	check(not app.compact_invite() and app.page=="join" and app.join_masked,"expanded setup stays private")
+	check(app.ui.cards.any(func(c):return c.id=="style"),"edit player input")
+	check(not shown.any(func(line):return str(line).contains(app.join_code)),"key hidden after expansion")
+	tap(button("clear",46))
+	check(app.page=="join" and app.join_code.is_empty(),"clear invitation")
+	app.open_invitation("bad-link")
+	check(not app.compact_invite(),"malformed keys use editor")
+	app.open_invitation("1234aBCd")
+	await frame()
+	tap(button("back"))
+	check(app.page=="home" and app.join_code.is_empty() and not app.from_invite,"Back forgets the invitation")
+	setup("invited")
+	await frame()
+	check(not app.compact_invite() and app.ui.cards.any(func(c):return c.id=="locals+"),"desktop keeps group setup")
+	app.guest_only=false
+	app.ui.measure=Callable()
+	for n in [4,6,8]:
+		count=n
+		duo=n!=4
+		setup("touchguest-ready")
+		await frame()
+		for id in ["controls","players","back","hero0-","hero0+","ready"]:button(id)
+		button("cast0-",56)
+		button("cast0+",56)
+	duo=false
+
 func run() -> void:
 	app=Game.instantiate()
 	app.test_mode=true
 	root.add_child(app)
 	app.set_physics_process(false)
 	app.set_process_input(false)
+	await invite()
 	for n in [2,4,8]:
 		count=n
 		duo=n==4
