@@ -1,26 +1,6 @@
-extends "res://ui/bulletin.gd"
+extends "res://ui/tickets.gd"
 ## Cast selection, city turns, portfolio and markets.
-const Auction=preload("res://core/auction.gd")
 const Turns=preload("res://core/match.gd")
-const Pad=preload("res://controls.gd")
-
-func side_name(s: Dictionary,k: int) -> String:
-	var pair=s.contest.sides[k]
-	var title=s.seats[pair[0]].name
-	if pair.size()>1:
-		title+=" & "+s.seats[pair[1]].name
-	if s.contest.proxy in pair:
-		title+="'s temp"
-	return title
-
-func input_name(i: int,action: int) -> String:
-	var mode=app.pointer_mode()
-	if mode!=Surface.KEYS:
-		var live=app.room.state.get("phase") in ["live","countdown","brief"]
-		if mode==Surface.TOUCH:return "Stick" if action==6 else "Tap"
-		if live and action>=Pad.A:return ["LMB","RMB","Mouse"][action-Pad.A]
-		return "Click"
-	return app.pad.label(app.device(i),action)
 
 func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
 	fade(Rect2(530,0,170,900),Color("02132700"),Color("021327f5"))
@@ -681,13 +661,13 @@ func wagering(s: Dictionary) -> void:
 			body=["Score the most hits and knockouts.","Dig to the giant gem first.","Lead the race at the closing bell."][s.contest.game]
 	text(body,65,223,886 if side or s.contest.finale else 468,26,SILVER,BODY)
 	clock_arc(Vector2(1428,107),s,56)
-	menu_icon()
+	menu_icon(1510,27,app.pointer_mode()==Surface.TOUCH)
 	if app.room.waits_for_players():
 		valuebar(Rect2(957,190,550,10),float(audience)/s.seats.size(),COOL)
 	else:
 		var left=app.room.choice_left(s)
 		valuebar(Rect2(957,190,550,10),left/s.duration,GOLD if left>3 else HOT)
-	text("%d / %d decided"%[audience,s.seats.size()],965,236,537,21,SILVER,BOLD,R)
+	text("%d / %d decided"%[audience,s.seats.size()],1302,236,203,24,SILVER,BOLD,R)
 	if side:
 		for k in 3:
 			draw_set_transform(Vector2(1042+k*97,111),(k-1)*0.115)
@@ -698,7 +678,7 @@ func wagering(s: Dictionary) -> void:
 	else:
 		text("LOCKED POOL",967,73,340,19,COOL,BOLD)
 		if not s.contest.hosts.is_empty():
-			text("House by winner",1091,236,221,21,GOLD,BOLD)
+			text("House by winner",1013,236,261,24,GOLD,BOLD)
 		coin(Vector2(994,132),25)
 		text(amount(total),1040,127,293,57,WHITE,BOLD)
 	if side:
@@ -716,7 +696,7 @@ func wagering(s: Dictionary) -> void:
 			text("LOW" if pick==0 else "HIGH",x+36,350,197,54,BLUE if pick==0 else GOLD,BIG)
 			text(amount_txt,x+213,351,264,33,WHITE,BOLD)
 			text("1 pick" if count==1 else "%d picks"%count,x+493,351,182,23,SILVER,BOLD,R)
-		text("Choose the sum, then confirm. Each player gets one prediction.",69,475,1451,22,WHITE)
+		text("Predict the total of three dice. Each player gets one pick.",69,475,1451,26,WHITE)
 	else:
 		var c=s.contest
 		var num=c.sides.size()
@@ -744,11 +724,11 @@ func wagering(s: Dictionary) -> void:
 				var dx=(j-(c.sides[k].size()-1)*0.5)*75
 				avatar(s.seats[i].face,i,Vector2(center+dx,306 if hosted else 316),27 if hosted else 34)
 			var name_text=side_name(s,k)
-			text(name_text,x+8,350 if hosted else 372,width-16,22,WHITE,BOLD,M)
-			text(amount(on)+"  in",x+12,379 if hosted else 405,width-24,20,accent,BOLD,M)
+			text(name_text,x+8,350 if hosted else 372,width-16,26,WHITE,BOLD,M)
+			text(amount(on)+"  in",x+12,379 if hosted else 405,width-24,24,accent,BOLD,M)
 			if hosted:
 				var cash=B.house_projection(c,total,on)
-				text("House +"+amount(cash) if cash>0 else "No cut",x+7,409,width-14,19,GOLD if cash>0 else SILVER,BOLD,M)
+				text("House +"+amount(cash) if cash>0 else "No cut",x+7,409,width-14,23,GOLD if cash>0 else SILVER,BOLD,M)
 			if num==2:
 				var fans=[]
 				for ticket in s.bets:
@@ -812,11 +792,17 @@ func wagering(s: Dictionary) -> void:
 	elif local.all(func(i):return orders.can_change(s,i)):
 		help="Left / right   Pick      •      Up / down   Stake      •      Back either side or pass."
 	if app.pointer_mode()!=Surface.KEYS:
-		help="Use the arrows to adjust your pick, then lock it in or pass. Competitors can only back their own side."
-		if side:help="Choose a prediction with the arrows, then lock it in or pass."
+		if orders.chosen(s,local[0]):
+			help="Waiting for the dice." if side else "The quote changes until the pool closes. Unmatched stakes are refunded."
+		elif side:help="Choose Low or High, then lock your pick or pass."
+		elif not orders.can_change(s,local[0]):
+			help="Back your own side or pass. The quote changes as bets come in."
+		else:help="Choose a side, then set your stake. The quote updates as bets come in."
+		if orders.credit(s,local[0]):
+			help="Future earnings repay the loan. Pass to skip borrowing."
 	if s.duo and local.any(func(i):return app.room.lobby.players[i^1].group==0):
-		help+="    •    Bot partners leave shared betting money to you."
-	text(help,68,852,1465,21,SILVER,BODY,M)
+		help+="    •    Your bot leaves you the shared budget."
+	text(help,68,852,1465,26 if n==1 else 21,SILVER,BODY,M)
 
 func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool,total: int) -> void:
 	var c=s.contest
@@ -855,101 +841,6 @@ func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool,total: int)
 		var x=start+(q%4-(line-1)*0.5)*46
 		var y=354+(q/4)*43
 		avatar(s.seats[fans[q]].face,fans[q],Vector2(x,y),20)
-
-func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
-	var order=app.orders
-	var col=pc(i)
-	var side=order.side_market
-	order.refresh(s,i)
-	var done=order.chosen(s,i)
-	var busy=order.locked(i)
-	var pick=-1 if busy and order.passing.get(i,false) else order.picks[i]
-	var value=order.amounts[i]
-	if done:
-		pick=s.market.picks[i] if side else B.bet_of(s,i).pick
-		value=C.PROP_COST if side else B.bet_of(s,i).amount
-	var title="Low" if side and pick==0 else "High" if side else side_name(s,maxi(pick,0))
-	var middle=x+w/2
-	lift(Rect2(x,y,w,290),NAVY,18,col)
-	banner("P%d   %s"%[i+1,s.seats[i].name],x+16,y,170,col,BLACK,19)
-	text(app.player_input(i,true),x+197,y+23,w-217,18,SILVER,BOLD,R)
-	if done or busy:
-		text(("LOCKED IN" if pick>=0 else "PASSED") if done else "SENDING…",x+18,y+102,w-36,42,COOL if pick>=0 else SILVER,BIG,M)
-		if pick>=0:
-			text(title,x+15,y+164,w-30,28,WHITE,BOLD,M)
-			text(amount(value)+" at stake",x+17,y+206,w-34,22,GOLD,BOLD,M)
-			_live_quote(s,i,pick,value,x,y+248,w)
-		else:
-			text("No chips at risk",x+14,y+180,w-28,21,SILVER,BODY,M)
-		return
-	var movable=order.can_change(s,i)
-	var code="order%d_"%i
-	if movable:
-		knob(code+"0",x+42,y+73,-1)
-		knob(code+"1",x+w-42,y+73,1)
-	var confirm=order.approved.has(i)
-	if confirm:
-		var label="Confirm loan" if order.credit(s,i) else "Accept change"
-		button("confirm_order"+str(i),Rect2(x+68,y+47,w-136,50),input_name(i,Pad.A)+"   "+label,true,true,21)
-	else:text(title if movable else "Back "+title,x+68,y+71,w-136,26,WHITE,BOLD,M)
-	var choices=order.values(s,i)
-	if not side:
-		button(code+"3",Rect2(x+20,y+107,48,41),"−",false,choices.size()>1 and value>choices.front(),23)
-		button(code+"2",Rect2(x+w-68,y+107,48,41),"+",false,choices.size()>1 and value<choices.back(),23)
-	text(amount(value)+" chips",x+73,y+128,w-146,26,GOLD,BOLD,M)
-	_live_quote(s,i,pick,value,x,y+166,w)
-	var line="Wallet   "+amount(B.account(s,i).cash)
-	var tone=SILVER
-	if not side:
-		if B.private_pick(s,s.contest.sides,i,pick):
-			line="Betrayal fund   "+amount(s.seats[i].slush)+"   /   Wallet safe"
-			tone=HOT
-		elif order.credit(s,i):
-			line="Borrow %d   /   owe %d"%[C.LOAN,B.debt_due()]
-			if order.approved.has(i):
-				line+="   •   Confirm debt"
-			tone=HOT
-		else:
-			line+="   /   Limit "+amount(B.ceiling(s,s.contest.sides,i,pick))
-	var title_lock="Lock"
-	if order.credit(s,i):
-		title_lock="Confirm" if order.approved.has(i) else "Borrow?"
-	if choices.is_empty():
-		line="No stake left   •   Pass to continue"
-		if not side and movable and s.duo:
-			var mate=B.side_of(s.contest.sides,i^1)
-			if mate>=0 and B.ceiling(s,s.contest.sides,i,1-pick)>=C.MIN_STAKE:
-				line="Fund empty   •   Switch to your partner" if mate!=pick else "Try your betrayal fund or pass"
-		tone=HOT
-	elif order.review.has(i):
-		title_lock="Review"
-		line="Budget changed   •   Check new stake"
-		tone=GOLD
-	text(line,x+12,y+193,w-24,18,tone,BODY,M)
-	var span=(w-54)*0.5
-	if confirm:
-		text("Back "+title,x+21,y+239,span,21,WHITE,BOLD,M)
-	else:
-		button(code+"4",Rect2(x+21,y+214,span,50),input_name(i,Pad.A)+"   "+title_lock,true,not choices.is_empty(),20)
-	button(code+"5",Rect2(middle+6,y+214,span,50),input_name(i,Pad.B)+"   Pass",false,true,20)
-
-func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: float) -> void:
-	if value<C.MIN_STAKE: return
-	var label="Win "+plus(C.PROP_PAY-C.PROP_COST)+"     /     Risk "+amount(C.PROP_COST)
-	var shade=COOL
-	if s.phase=="bet":
-		var quote=B.quote(s,i,pick,value)
-		if quote.is_empty():
-			return
-		label=("Win now " if not B.bet_of(s,i).is_empty() else "Win if locked ")+plus(quote.profit)
-		if quote.voided:
-			label="Unmatched now"
-			shade=SILVER
-		elif quote.interest:
-			label="Win after interest "+plus(quote.after_interest)
-			if quote.after_interest<0:shade=HOT
-		label+="     /     Risk "+amount(quote.risk)
-	text(label,x+11,y,w-22,19,shade,BOLD,M)
 
 func _deed(s: Dictionary) -> void:
 	var lens=app.inspection
@@ -1245,11 +1136,11 @@ func auction(s: Dictionary) -> void:
 	text("Value   %d      /      Rent   %d      /      House cut   %d%%"%[lot.cost,lot.rent,C.HOUSE_BASE],67,222,842,25,SILVER,BOLD)
 	lift(Rect2(899,64,438,178),NAVY,16,STROKE)
 	avatar(seller.face,sale.seller,Vector2(970,146),46)
-	text("LISTED BY",1036,97,269,17,SILVER,BOLD)
+	text("LISTED BY",1036,97,269,23,SILVER,BOLD)
 	text(seller.name,1034,141,280,38,pc(sale.seller),BOLD)
-	text("Earns %d%% of the sale"%C.SALE_LISTING,1037,189,273,20,WHITE,BODY)
+	text("Earns %d%% of the sale"%C.SALE_LISTING,1037,189,273,25,WHITE,BODY)
 	clock_arc(Vector2(1426,148),s,54)
-	menu_icon()
+	menu_icon(1510,27,app.pointer_mode()==Surface.TOUCH)
 	var num=sale.bidders.size()
 	var width=(1476.0-12*(num-1))/num
 	for k in num:
@@ -1262,7 +1153,7 @@ func auction(s: Dictionary) -> void:
 		lift(Rect2(x,287,width,159),TOP if won else NAVY,15,edge)
 		avatar(s.seats[i].face,i,Vector2(mid,330),31)
 		text(str(k+1),x+11,315,38,23,edge,BOLD,M)
-		text(team(s,i),x+5,382,width-10,20,WHITE,BOLD,M)
+		text(team(s,i),x+5,382,width-10,24,WHITE,BOLD,M)
 		var note="Locked" if ready else "Choosing…"
 		if closed:
 			var bid=sale.bids.get(i,0)
@@ -1293,36 +1184,10 @@ func auction(s: Dictionary) -> void:
 		var span=minf(626.0,1496.0/active.size())
 		for j in active.size():
 			_bid(s,active[j],808+span*(j-0.5*active.size()),span-16)
-	text("Highest bid wins. Only the winner pays. Tied bids favor the leftmost tied card, ordered by lowest net worth.",66,851,1469,21,SILVER,BOLD,M)
-
-func _bid(s: Dictionary,i: int,x: float,w: float) -> void:
-	var lot=s.sale.lot
-	var space=C.space(lot)
-	var orders=app.orders
-	var bid=orders.amounts.get(i,s.sale.reserve)
-	var cash=B.account(s,i).cash
-	var cap=Auction.limit(s,i,lot)
-	var y=532
-	var accent=pc(i)
-	lift(Rect2(x,y,w,265),NAVY,16,accent)
-	banner("P%d   %s"%[i+1,s.seats[i].name],x+21,y,166,accent)
-	text(app.player_input(i,true),x+w-156,y+21,132,17,SILVER,BOLD,R)
-	if i in s.sale.ready or orders.locked(i):
-		icon("tower",Vector2(x+w/2,y+86),33,accent)
-		var confirmed=i in s.sale.ready
-		text("LOCKED" if confirmed else "SENDING…",x+18,y+151,w-36,42,accent,BIG,M)
-		text("Waiting for the reveal" if confirmed else "Waiting for the host",x+17,y+199,w-34,21,SILVER,BODY,M)
-		return
-	var held=Auction.holdings(s,i,lot)
-	var full=held==C.SET_SIZE-1
-	var goal="Completes set   /   Rent "+amount(space.rent*C.SET_MULTIPLIER) if full else "District   %d / %d"%[held,C.SET_SIZE]
-	text(goal,x+16,y+49,w-32,20,COOL if full else WHITE,BOLD,M)
-	var prefix="order%d_"%i
-	knob(prefix+"0",x+47,y+103,-1,bid>s.sale.reserve,46)
-	knob(prefix+"1",x+w-47,y+103,1,bid<cap,46)
-	text("Bid   "+amount(bid),x+74,y+102,w-148,36,GOLD,BIG,M)
-	var delta=space.cost-bid
-	text("Cash left   "+amount(cash-bid)+"     /     Worth   "+plus(delta),x+12,y+151,w-24,19,HOT if delta<0 else SILVER,BOLD,M)
-	var width=(w-51)/2.0
-	button(prefix+"4",Rect2(x+19,y+185,width,54),input_name(i,Pad.A)+"   Bid",true,true,22)
-	button(prefix+"5",Rect2(x+32+width,y+185,width,54),input_name(i,Pad.B)+"   Pass",false,true,22)
+	var detail="Only the winner pays. Ties favor the leftmost tied card, ordered by lowest net worth."
+	if not active.is_empty():
+		if app.pointer_mode()==Surface.KEYS:
+			detail="Left / right   Adjust     •     Up / down   Presets     •     "+detail
+		else:
+			detail="Choose a price, then seal your bid. Only the winner pays. Ties favor the leftmost tied card."
+	text(detail,66,851,1469,25,SILVER,BOLD,M)

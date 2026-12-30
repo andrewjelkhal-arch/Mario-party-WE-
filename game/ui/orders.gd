@@ -110,6 +110,20 @@ func can_change(s: Dictionary,i: int) -> bool:
 func locked(i: int) -> bool:
 	return pending.get(i,{}).get("sending",false)
 
+# Price presets are edits, never orders. Snap the appraised value down
+# to a legal bid (some districts end in 5) and respect this wallet's cap.
+const FIRST_BID_PRESET=6
+func levels(s: Dictionary,i: int) -> Array:
+	var lot=s.sale.lot
+	var cap=Auction.limit(s,i,lot)
+	var floor_price=s.sale.reserve
+	if cap<floor_price:return []
+	var value=C.space(lot).cost/C.SALE_STEP*C.SALE_STEP
+	var prices=[floor_price]
+	if value>floor_price and value<cap:prices.append(value)
+	if cap>floor_price:prices.append(cap)
+	return prices
+
 func bid(room,i: int,button: int) -> bool:
 	var s=room.state
 	if s.phase!="sale" or i not in room.seats or i not in amounts or i in s.sale.ready or locked(i):return false
@@ -120,9 +134,22 @@ func bid(room,i: int,button: int) -> bool:
 			passing[i]=button==5
 			return true
 		return false
-	if button not in [0,1,2,3]:return false
-	var step=C.SALE_STEP*(1 if button in [1,2] else -1)
-	var target=clampi(amounts[i]+step,s.sale.reserve,Auction.limit(s,i,s.sale.lot))
+	var target=amounts[i]
+	if button in [0,1]:
+		var step=C.SALE_STEP*(1 if button==1 else -1)
+		target=clampi(amounts[i]+step,s.sale.reserve,Auction.limit(s,i,s.sale.lot))
+	elif button in [2,3]:
+		var prices=levels(s,i)
+		if button==3:prices.reverse()
+		for price in prices:
+			if (button==2 and price>target) or (button==3 and price<target):
+				target=price
+				break
+	else:
+		var prices=levels(s,i)
+		var index=button-FIRST_BID_PRESET
+		if index<0 or index>=prices.size():return false
+		target=prices[index]
 	if amounts[i]==target:return false
 	amounts[i]=target
 	return true

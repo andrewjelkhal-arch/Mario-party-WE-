@@ -146,6 +146,47 @@ func consent() -> void:
 			tap(approved)
 			check(B.account(s,0).debt==B.debt_due() and B.bet_of(s,0).loan,"explicit confirmation locks credit once")
 
+func bids() -> void:
+	count=8
+	for pointer in ["touch","easytouch","mouse"]:
+		setup(pointer+"sale")
+		await frame()
+		var s=app.room.state
+		var orders=app.orders
+		var levels=orders.levels(s,0)
+		var balance=B.account(s,0).cash
+		var code="order0_"
+		button(code+"5",90)
+		tap(button(code+"1",90))
+		check(orders.amounts[0]==levels[0]+C.SALE_STEP,"one auction step")
+		await frame()
+		tap(button(code+"0",90))
+		for j in levels.size():
+			tap(button(code+str(orders.FIRST_BID_PRESET+j),90))
+			check(orders.amounts[0]==levels[j],"select price "+str(j))
+		check(0 not in s.sale.ready and B.account(s,0).cash==balance,"edits cost nothing")
+		tap(button(code+"4",90))
+		check(0 in s.sale.ready and orders.amounts[0]==levels.back(),"seal selected price")
+		setup(pointer+"market")
+		await frame()
+		s=app.room.state
+		for k in [1,0]:
+			tap(button("predict"+str(k),90))
+			check(orders.picks[0]==k and s.market.picks.is_empty(),"tap low/high only edits")
+			button(code+str(k),90)
+		tap(button(code+"5",90))
+		check(s.market.picks.get(0,-2)==-1,"skip forecast")
+		setup(pointer+"bet")
+		await frame()
+		s=app.room.state
+		var initial=orders.amounts[0]
+		tap(button(code+"2",90))
+		check(orders.amounts[0]>initial and B.bet_of(s,0).is_empty(),"increase wager")
+		tap(button(code+"3",90))
+		check(orders.amounts[0]==initial and B.bet_of(s,0).is_empty(),"decrease wager")
+		tap(button(code+"4",90))
+		check(B.bet_of(s,0).get("amount")==initial,"lock wager")
+
 func run() -> void:
 	app=Game.instantiate()
 	app.test_mode=true
@@ -154,6 +195,7 @@ func run() -> void:
 	app.set_process_input(false)
 	await invite()
 	await consent()
+	await bids()
 	for n in [2,4,8]:
 		count=n
 		duo=n==4

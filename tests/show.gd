@@ -37,6 +37,8 @@ func setup(mode: String):
 		app.pad.bindings[0]=[KEY_PAGEUP,KEY_PAGEDOWN,KEY_A,KEY_D,KEY_HOME,KEY_SPACE]
 		app.pad.bindings[1]=[KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_INSERT]
 	else:app.pad.reset()
+	var consent=mode=="consent"
+	if consent:mode="debt_offer"
 	var sending=mode.begins_with("sending")
 	mode=mode.trim_prefix("sending")
 	var wanted=-1
@@ -654,6 +656,7 @@ func setup(mode: String):
 		app.ui.use_mouse=false
 		app.ui.focus="sheet4"
 	if mode=="betrayal":app.orders.select(s,1,0)
+	if consent:app.orders.act(app.room,0,4)
 	if mode in ["bill","rent_items"]:app.activate("receipts")
 	if mode=="rent_items":app.activate("bill_items")
 	if mode=="claims":app.activate("claims")

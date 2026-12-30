@@ -15,7 +15,47 @@ func verify(ok: bool,what: String) -> void:
 		if failed<6:printerr("FAIL ",what)
 		failed+=1
 
+func presets() -> void:
+	var room=Room.new()
+	room.open(6,3,false,4,-1)
+	room.launch(721)
+	var ui=Orders.new()
+	var s=room.state
+	s.number=s.round_order.find(0)
+	room.game._turn()
+	s.seats[0].pos=3
+	room.game._land()
+	room.choose(0,s.epoch,"list")
+	for j in C.SPACES:
+		if j%4==0:continue
+		s.sale.lot=j
+		s.sale.reserve=A.reserve(j)
+		B.account(s,1).cash=C.START_CASH
+		var high=A.limit(s,1,j)
+		for cash in range(s.sale.reserve,high+C.SALE_STEP):
+			B.account(s,1).cash=cash
+			ui.reset(s,room.seats)
+			var offers=ui.levels(s,1)
+			var low=A.reserve(j)
+			var cap=A.limit(s,1,j)
+			var legal_value=C.space(j).cost/C.SALE_STEP*C.SALE_STEP
+			verify(offers.front()==low and offers.back()==cap and offers.size()<=3,"includes actual range")
+			if low<legal_value and legal_value<cap:verify(offers[1]==legal_value,"safe appraisal")
+			for k in offers.size():
+				verify(offers[k]%C.SALE_STEP==0 and offers[k]<=cash,"exact affordable steps")
+				verify(k==0 or offers[k]>offers[k-1],"no duplicate price buttons")
+				verify(ui.click(room,1,ui.FIRST_BID_PRESET+k)==(k!=0) and ui.amounts[1]==offers[k],"editing only")
+			verify(not ui.act(room,1,ui.FIRST_BID_PRESET+offers.size()),"out of range edit")
+			verify(not ui.act(room,1,1) and not ui.act(room,1,2),"at the cap")
+			for k in range(offers.size()-2,-1,-1):
+				verify(ui.act(room,1,3) and ui.amounts[1]==offers[k],"previous level")
+			for k in range(1,offers.size()):
+				verify(ui.act(room,1,2) and ui.amounts[1]==offers[k],"next level")
+			verify(s.sale.ready.is_empty() and room.game.sealed.is_empty() and B.account(s,1).cash==cash,"nothing submitted")
+	room.stop()
+
 func _initialize() -> void:
+	presets()
 	var m=M.new()
 	for duo in [false,true]:
 		m.start(4 if duo else 2,duo,C.QUICK,123)
