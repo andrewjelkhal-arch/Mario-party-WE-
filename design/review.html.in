@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; media-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<title>Capitalist Party · Playtest audit @VERSION@</title>
+<style>
+@font-face{font-family:Barlow;src:url("../game/assets/fonts/Barlow-SemiBold.ttf")}
+@font-face{font-family:Bill;src:url("../game/assets/fonts/BarlowCondensed-Black.ttf")}
+:root{--navy:#061626;--mid:#0c2941;--line:#345365;--mist:#b7d1e1;--paper:#fff5dc;--gold:#ffc74a;--green:#52e7cf;--hot:#ff8b68;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:15px}
+body{margin:0;background:radial-gradient(ellipse at 5% 4%,#10425a,transparent 34rem),var(--navy);color:var(--mist);font:18px/1.42 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,a{font:inherit}
+:focus-visible{outline:3px solid var(--paper);outline-offset:4px}
+a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:.26em}
+a:hover{color:var(--gold)}
+nav,main,footer{width:min(92%,1240px);margin:auto}
+nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:22px 0}
+nav{border-bottom:1px solid var(--line)}
+nav div,header div,footer div,.choices,.switch{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+nav div,footer div{gap:22px}
+nav a,footer a{font-size:16px}
+.brand{font:24px/1 Bill,sans-serif;text-transform:uppercase;color:var(--paper);letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.brand b{color:var(--gold)}
+.brand svg{width:30px;fill:var(--gold)}
+header{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr);align-items:center;gap:4.2%;padding:44px 0}
+header section{min-width:0}
+h1,h2,h3{font:normal 46px/.98 Bill,sans-serif;color:var(--paper);margin:0;text-transform:uppercase;letter-spacing:-.022em;text-wrap:balance}
+h1{font-size:clamp(53px,6.3vw,88px);line-height:.93}
+h1 em{font-style:normal;color:var(--gold)}
+p{margin:12px 0}
+p:last-child{margin-bottom:0}
+.eyebrow{font:15px/1.25 Barlow,sans-serif;color:var(--green);text-transform:uppercase;letter-spacing:.1em;margin:0 0 14px}
+header section>p:not(.eyebrow){max-width:40ch;margin:19px 0 25px}
+strong{color:var(--paper);font-weight:normal}
+.ticket{display:inline-flex;color:var(--navy);background:var(--gold);padding:12px 23px;border-radius:5px;text-decoration:none;text-transform:uppercase;font:23px/1 Bill,sans-serif;transform:skew(-5deg)}
+.ticket:hover{background:var(--paper);color:var(--navy)}
+header section>div{gap:18px}
+video{width:100%;display:block;background:#020815;aspect-ratio:16/9;object-fit:cover}
+figure{margin:0;min-width:0;background:#031123;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 45px #0004}
+figcaption{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px}
+figcaption a{margin-left:auto;margin-right:7px;font-size:16px}
+.chapters{margin:0;padding:0 12px 5px;border-top:none}
+.chapters summary{font-size:16px;padding:6px 2px 9px}
+.chapters div{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:6px 0 14px;font-size:16px;line-height:1.3}
+.chapters [hidden]{display:none}
+.chapters button{border-color:var(--line);color:var(--gold);font-size:16px}
+button{border:1px solid var(--line);border-radius:7px;color:var(--paper);background:transparent;padding:9px 14px;line-height:1.16;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--green)}
+button[aria-pressed=true]{color:#032535;background:var(--green);border-color:var(--green)}
+.panel{padding:clamp(22px,3.4vw,42px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(128deg,#113652,#0a2337 70%)}
+.row{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);gap:5%;align-items:start}
+h2{font-size:clamp(38px,3.6vw,54px)}
+h3{font-size:30px}
+.choices{margin:21px 0 24px;gap:22px}
+.switch{gap:5px}
+.switch button{font-size:17px;min-width:48px}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) 69px;gap:12px;align-items:center;color:var(--paper)}
+.rail{height:18px;background:#031a2e;border-radius:4px;overflow:hidden}
+.rail i{display:block;background:var(--hot);height:100%;border-radius:4px}
+.rail .now{background:var(--green)}
+.bars b{font:26px/1 Bill,sans-serif;text-align:right;color:var(--hot)}
+.bars b:last-child{color:var(--green)}
+.scale{font-size:15px}
+.side{border-left:1px solid var(--line);padding-left:9%}
+.score{font:60px/1 Bill,sans-serif;color:var(--green);margin:5px 0}
+.score span{color:var(--mist);font:24px Barlow,sans-serif}
+#outcomes{list-style:none;padding:0;margin:11px 0}
+#outcomes li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;font-size:17px}
+#outcomes b{color:var(--paper);font-size:21px}
+details{border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+summary{cursor:pointer;color:var(--green)}
+section.more{padding:42px 0 32px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.grid article{padding:24px;border-radius:14px;background:#0c273b;border-top:4px solid var(--gold)}
+.grid article:nth-child(2){border-color:var(--green)}
+.grid article:nth-child(3){border-color:var(--hot)}
+.grid .number{font:42px/.97 Bill,sans-serif;color:var(--gold);margin:0 0 12px}
+.grid article:nth-child(2) .number{color:var(--green)}
+.grid article:nth-child(3) .number{color:var(--hot)}
+.grid p{font-size:17px}
+.call{display:flex;justify-content:space-between;align-items:center;gap:26px;background:var(--paper);color:#163449}
+.call h2{color:#092235}
+.call p{max-width:76ch}
+.call a{background:#0b2a42;color:var(--paper);flex:none}
+.call a:hover{background:#12525c}
+footer{margin-top:10px;padding-bottom:42px;font-size:16px}
+@media(max-width:920px){header,.row{grid-template-columns:1fr;gap:24px}header{padding:28px 0}header section>p:not(.eyebrow){max-width:66ch;margin:15px 0}.side{border-left:none;border-top:1px solid var(--line);padding:20px 0 0}.grid{grid-template-columns:1fr}.call{align-items:start;flex-direction:column}.choices{gap:12px}h1 br{display:none}h1 em{margin-left:.12em}}
+@media(max-width:560px){body{font-size:16px}nav div,footer div{gap:14px}nav a{font-size:15px}nav{padding:16px 0}.eyebrow{font-size:13px}.switch button,figcaption button{font-size:15px;padding:8px 12px}h1{font-size:clamp(43px,12.7vw,64px)}h2{font-size:35px}.panel{padding:18px}.bars{gap:8px;grid-template-columns:auto minmax(0,1fr) 53px}.bars b{font-size:22px}.score{font-size:49px}figcaption a{font-size:15px;margin:2px 0 0 4px}.ticket{font-size:20px;padding:12px 14px}}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}figure,nav div,.choices,.ticket{display:none}header,.row{display:block}.grid article,.panel{break-inside:avoid}body{font-size:12pt}.panel{padding:15px}header{padding:16px 0}h1{font-size:36pt}h2{font-size:24pt}}
+</style>
+</head>
+<body>
+<nav aria-label="Playtest files">
+  <span class="brand"><svg aria-hidden="true" viewBox="0 0 44 36"><path d="M1 6l13 9L22 1l8 14 13-9-5 21H6zm5 24h32v5H6z"/></svg>Capitalist <b>Party</b></span>
+  <div><a href="Start%20Here.html">How to play</a><a href="Match%20Timing.html">Timing</a><a href="Playtest%20Scorecard.html">Scorecard</a></div>
+</nav>
+<main>
+<header>
+ <section>
+  <p class="eyebrow">Bullion Bay &nbsp; / &nbsp; Playtest @VERSION@</p>
+  <h1>Who's really <br><em>the house?</em></h1>
+  <p>Play with a perk and risk the rent, or hire a temp for a guaranteed fee. Watch the same dispute go both ways. The next test is whether everyone gets to make that choice.</p>
+  <div><a class="ticket" href="Start%20Here.html">Start playing ↗</a><a href="#numbers">See the evidence ↓</a></div>
+ </section>
+ <figure>
+  <video id="movie" controls playsinline preload="metadata" poster="../game/assets/opening.png" src="Gameplay.mp4" aria-label="Gameplay preview with selectable English captions"></video>
+  <figcaption aria-label="Choose a video">
+    <button type="button" data-film="Gameplay.mp4" aria-pressed="true">Rent Duel · 44s</button>
+    <button type="button" data-film="Highlights.mp4" aria-pressed="false">Replays · 28s</button>
+    <a href="Gameplay.mp4" id="direct">Open video ↗</a>
+  </figcaption>
+  <details class="chapters">
+   <summary>Jump to a play</summary>
+   <div id="duelShots">
+    <button data-at="0">0:00</button><span>A purchase on Union Wharf. Vix lands there and challenges the rent.</span>
+    <button data-at="9.4">0:09</button><span>The landlord plays with a golden parachute, survives a fall and takes 76 in double rent.</span>
+    <button data-at="23.04">0:23</button><span>Same challenge, different decision. The temp loses and the landlord still earns 31 from the betting pool.</span>
+    <button data-at="28.94">0:29</button><span>Eight miners dig for gold, partners race through gates and rivals fight to hold the ring.</span>
+   </div>
+   <div id="replayShots" hidden>
+    <button data-at="0">0:00</button><span>Hostile Takeover · Rooftop fight</span>
+    <button data-at="7.84">0:08</button><span>Gem Rush · Mining race</span>
+    <button data-at="15.11">0:15</button><span>Two-Seater · Road race</span>
+   </div>
+  </details>
+ </figure>
+</header>
+<section class="panel" id="numbers">
+ <div class="row">
+  <div>
+   <p class="eyebrow">01 &nbsp; / &nbsp; First chances</p>
+   <h2>Fewer players miss the choice</h2>
+   <p>A permit now favors busy property. Repeat hosts can wait to give a first-time landlord the next duel. Compare the share of seats that <strong>never got to choose</strong> over 12 rounds.</p>
+   <div class="choices">
+    <div class="switch" role="group" aria-label="Number of seats">
+     <button data-seats="4" aria-pressed="false">4</button><button data-seats="6" aria-pressed="false">6</button><button data-seats="8" aria-pressed="true">8</button>
+    </div>
+    <div class="switch" role="group" aria-label="Format">
+     <button data-duo="0" aria-pressed="true">Free-for-all</button><button data-duo="1" aria-pressed="false">Duos</button>
+    </div>
+   </div>
+   <div class="bars">
+    <span>Earlier</span><span class="rail"><i id="oldBar"></i></span><b id="oldPct"></b>
+    <span>Current</span><span class="rail"><i class="now" id="newBar"></i></span><b id="newPct"></b>
+   </div>
+   <p class="scale">Lower is better. Each track spans 0–25%.</p>
+   <p id="compare" aria-live="polite"></p>
+  </div>
+  <div class="side">
+   <p class="eyebrow">Why a seat still missed out</p>
+   <div class="score"><b id="missed"></b> <span id="sample"></span></div>
+   <ul id="outcomes">
+    <li>No rival visited <b id="empty"></b></li>
+    <li>Rivals paid without challenging <b id="paid"></b></li>
+    <li>Challenged but never chose <b id="later"></b></li>
+   </ul>
+   <p id="wait"></p>
+  </div>
+ </div>
+ <details>
+  <summary>How to read these numbers</summary>
+  <p>The unit is one seat in one match. In Duos, visits and challenges count for the team. A house decision counts just for the person who made it. The tests used the same starting seeds for each group of rules, automated board decisions and scripted finish orders. Different decisions can change the rest of a game. The six comparisons use two of the six policies in the full 12,600-match simulation. None of those matches counts as a human playtest.</p>
+ </details>
+</section>
+<section class="more">
+ <p class="eyebrow">02 &nbsp; / &nbsp; What changed</p>
+ <h2>Three checks for the next table</h2>
+ <div class="grid">
+  <article><p class="number">100 vs 30</p><h3>Who paid whom?</h3><p>In a two-seat duel the loser who staked 100 against 30 gets 70 back. A spectator pool can pay differently. Ask a player to explain the result, then open Standings → Ledger.</p></article>
+  <article><p class="number">3 sports · 12 courses</p><h3>What wins this time?</h3><p>A rooftop fight turns into a scramble for the ring. A mine becomes a gold hunt. A race rewards gates. Watch whether the group notices the new goal and changes tactics.</p></article>
+  <article><p class="number" id="longest"></p><h3>Can eight stay under 45?</h3><p>The longest of 192 last-tick simulations at eight seats and 12 rounds. Loading, pauses and real reactions add time. Check a full table against the clock.</p><a href="Match%20Timing.html">Explore match lengths ↗</a></article>
+ </div>
+</section>
+<section class="call panel">
+ <div><h2>Five sessions decide what comes next</h2><p>Record the first game of each session. Listen for an unprompted request to play again in at least three of five. Mark a highlight in every game and time a full eight-person table. Keep bot trials separate.</p></div>
+ <a href="Playtest%20Scorecard.html" class="ticket">Open scorecard ↗</a>
+</section>
+</main>
+<footer>
+ <span>Private build · One Mac tested · Native Windows, Linux and physical phones still need verification.</span>
+ <div><a href="Highlights.mp4">Highlights ↗</a><a href="Start%20Here.html">Controls &amp; hosting ↗</a></div>
+</footer>
+<script>
+const runs=@LANDLORDS@,slow=@STRESS@
+const id=x=>document.getElementById(x)
+const put=(node,text)=>id(node).textContent=text
+const fmt=n=>n.toLocaleString('en-US')
+const state={seats:'8',duo:'0'}
+function show(){
+  const d=runs[state.seats+'-'+state.duo]
+  const n=d.games*Number(state.seats)
+  const mode=state.duo==='1'?'Duos':'free-for-all'
+  for(const [a,value] of [['old',d.before],['new',d.current]]){
+    const pct=100*value/n
+    put(a+'Pct',pct.toFixed(1)+'%')
+    id(a+'Bar').style.width=pct*4+'%'
+  }
+  put('compare',fmt(n)+' seats per policy in '+d.games+' '+state.seats+'-seat '+mode+' simulations. Missed opportunities fell from '+fmt(d.before)+' to '+fmt(d.current)+'.')
+  put('missed',fmt(d.current))
+  put('sample','of '+fmt(n)+' seats')
+  for(const [node,value] of [['empty',d.unvisited],['paid',d.unchallenged],['later',d.overflow]])put(node,fmt(value))
+  put('wait','The tradeoff is waiting. Of '+fmt(d.openings)+' featured duels, '+fmt(d.waits)+' were held for an average of '+(d.turns/d.waits).toFixed(2)+' board turns.')
+}
+for(const k of ['seats','duo']){
+  const buttons=document.querySelectorAll('[data-'+k+']')
+  for(const b of buttons)b.onclick=()=>{
+    for(const other of buttons)other.setAttribute('aria-pressed',String(b===other))
+    state[k]=b.dataset[k]
+    show()
+  }
+}
+const films=document.querySelectorAll('[data-film]'),v=id('movie')
+function addCaptions(){
+  if(id('duelShots').hidden||v.querySelector('track'))return
+  if(Array.from(v.textTracks).some(t=>['subtitles','captions'].includes(t.kind)))return
+  const t=document.createElement('track')
+  t.kind='captions'
+  t.srclang='en'
+  t.label='English'
+  t.src='@CAPTIONS@'
+  v.append(t)
+}
+// Native subtitle tracks can arrive after loadedmetadata on WebKit.
+v.textTracks.addEventListener('addtrack',e=>{
+  const fallback=v.querySelector('track')
+  if(!fallback||fallback.track===e.track||!['subtitles','captions'].includes(e.track.kind))return
+  if(fallback.track.mode==='showing')e.track.mode='showing'
+  fallback.remove()
+})
+v.addEventListener('loadedmetadata',addCaptions)
+if(v.readyState>=1)addCaptions()
+function play(){
+  v.play().catch(()=>{if(v.paused)v.focus()})
+}
+for(const btn of document.querySelectorAll('[data-at]'))btn.onclick=()=>{
+  v.currentTime=Number(btn.dataset.at)
+  play()
+  v.scrollIntoView({block:'nearest'})
+}
+for(const btn of films)btn.onclick=()=>{
+  if(btn.getAttribute('aria-pressed')==='true'){
+    if(v.paused)play()
+    else v.pause()
+    return
+  }
+  const duel=btn===films[0]
+  v.pause()
+  v.querySelector('track')?.remove()
+  v.removeAttribute('poster')
+  id('duelShots').hidden=!duel
+  id('replayShots').hidden=duel
+  v.src=btn.dataset.film
+  v.setAttribute('aria-label',duel?'Gameplay preview with selectable English captions':'Three exported replays')
+  id('direct').href=btn.dataset.film
+  for(const other of films)other.setAttribute('aria-pressed',String(other===btn))
+  play()
+}
+const longest=Math.max(...slow)
+put('longest',Math.floor(longest/60)+'m '+String(longest%60).padStart(2,'0')+'s')
+show()
+</script>
+</body>
+</html>
