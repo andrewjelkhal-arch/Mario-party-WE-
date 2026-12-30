@@ -59,3 +59,29 @@ The forced probes add 33,696 frames with opposed starts, close pairs, 48 directi
 [The cutaway](../game/view/cutaway.gdshader) opens a narrow window through the safe or its cable only when it is in front of a fighter. The hazard keeps its striped exterior, floor shadow and warning strip. The [graphics check](../tests/cutaway.gd) places the safe directly over each face in two- and eight-player scenes. It compares the central pixels with the safe hidden, the ordinary opaque object, and the cutaway. Each pass includes the live camera and an orbiting replay angle.
 
 On the Apple M5 at 864 × 486, the opaque safe changed 81,741 samples across 20 filtered overlaps. With the cutaway, 71 samples differed from the unobstructed crop in the same run. Without multisampling or screen-space anti-aliasing, the respective counts were 80,789 and zero. A difference means the sum of the absolute RGB differences exceeds 0.18 on a 0–1 scale. The filtered count varies slightly between renders. We also check the visible exterior separately so that an invisible hazard cannot pass.
+
+## Finding your player in a crowd
+
+A filled white badge singles out your player when you play on one device by yourself. If several people share the device, local numbers have their own colors and a white outline. Each local fighter or car has a directional arrow. Both seats stay together on a shared car, driver first. The arrow points to a face or turret, even when the tag has to move to the side.
+
+[The paired comparison](markers.csv) covers regular and combined layouts in a rooftop fight, a solo race and a shared race at each of six seeds. Each column uses the same 526,746 placements. The original four-local measurement used the graphics at `1eb5807`. With one local player, the chosen seat is the seed modulo eight, counting from zero. A car counts as local for either occupant.
+
+| Per-frame incidents | Original, four local | Current, four local | Current, one local |
+|---|---:|---:|---:|
+| Badge over another badge, protected body or outside the play area | 0 | 0 | 0 |
+| Offset changed by more than 24 pixels | 6,455 | 6,035 | 6,035 |
+| More than 110 pixels to the original anchor | 1,736 | 978 | 978 |
+| A line went behind another badge | 26,783 | 152 | 66 |
+| A line crossed a face or turret | 36,908 | 193 | 105 |
+| Local placements | 262,759 | 262,759 | 80,386 |
+| A local line went behind another badge | 7,366 | 23 | 1 |
+| A local line crossed a face or turret | 17,818 | 31 | 27 |
+
+A placement is one visible tag on one simulation step. One prolonged obstruction can count several times. The badge test uses rectangles and the connector test uses line centers. Heads and turrets are projected circles with a 2.25 pixel allowance. Sharp changes in pointer direction count where successive directions have a dot product below 0.55. The `route_changes` column restricts that to tags whose offsets moved less than 16 pixels. The arrow check estimates a nine-pixel radius along the end of a local line. Dense packs can still briefly obscure a line or an arrow. These checks do not measure recognition speed. Watch for players who lose their character after a fall or role change during the group test.
+
+Repeat both current columns with the [tracking script](../tests/tracking.gd).
+
+```sh
+./tools/godot.sh --headless --path game --script ../tests/tracking.gd -- 582017 790123 920140 152228 528227 319248
+./tools/godot.sh --headless --path game --script ../tests/tracking.gd -- --single 582017 790123 920140 152228 528227 319248
+```

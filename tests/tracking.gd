@@ -8,6 +8,7 @@ const Road=preload("res://view/track.gd")
 const C=Match.C
 var ui=Placards.new()
 var errors=0
+var single=false
 var samples=0
 
 func _initialize() -> void:
@@ -16,8 +17,11 @@ func _initialize() -> void:
 func start() -> void:
 	root.size=Vector2i(1600,900)
 	var seeds=OS.get_cmdline_user_args()
+	if seeds.has("--single"):
+		single=true
+		seeds.remove_at(seeds.find("--single"))
 	if seeds.is_empty():seeds=PackedStringArray(["790123","920140"])
-	print("seed,mode,combined,labels,overlaps,obstructions,jumps,far,outside,longest")
+	print("seed,mode,combined,labels,overlaps,obstructions,jumps,far,outside,longest,hidden,hidden_local,local_jumps,local_far,local_placements,faces,local_faces,turns,route_changes,spikes,local_changes,arrows")
 	for value in seeds:
 		for mode in [0,2,3]:
 			for special in [false,true]:probe(mode,special,int(value))
@@ -41,11 +45,24 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 	var blocked=0
 	var jumps=0
 	var far=0
+	var faces=0
+	var local_faces=0
+	var prev={}
+	var turns=0
+	var changes=0
+	var spikes=0
+	var local_changes=0
+	var arrows=0
+	var hidden=0
+	var hidden_local=0
+	var local_jumps=0
+	var local_far=0
+	var focus_total=0
 	var outside=0
 	var longest=0.0
 	var total=0
 	var crew_switch=false
-	var local=[0,1,2,3]
+	var local=[test_seed%8] if single else [0,1,2,3]
 	while s.phase=="live":
 		m.tick(C.TICK,[],{})
 		if s.phase!="live":break
@@ -54,6 +71,13 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 		var moved={}
 		var occupied=[]
 		var labels=ui.arrange(s,stage,local,C.TICK)
+		var focal=900.0/stage.camera.size if race else 450.0/tan(deg_to_rad(stage.camera.fov)*0.5)
+		var heads={}
+		for n in labels:
+			if race:heads[n.id]=focal*0.455
+			else:
+				var head=stage.actors[n.id].character.head.global_position
+				heads[n.id]=focal*0.45/maxf(1.0,(stage.camera.position-head).dot(stage.camera.basis.z))
 		if race and labels.size()!=a.cars.size():errors+=1
 		if not race and labels.size()!=a.actors.values().filter(func(p):return p.out<=0.0).size():errors+=1
 		for label in labels:
@@ -77,16 +101,70 @@ func probe(mode: int,combined: bool,test_seed: int) -> void:
 			occupied.append(box)
 			var delta=box.get_center()-label.point
 			moved[id]=delta
-			if id in last and last[id].distance_to(delta)>24:jumps+=1
+			if label.focus:focus_total+=1
+			if id in last and last[id].distance_to(delta)>24:
+				jumps+=1
+				if label.focus:local_jumps+=1
+			if delta.length()>110 and label.focus:local_far+=1
+			var end=label.tip
+			if not box.has_point(label.origin) or end.distance_to(ui.frame.marks[id])>heads[id]+4.51:errors+=1
+			if not label.line and label.origin.distance_to(end)>3.0:errors+=1
+			if label.line:
+				var path=label.path
+				if path.size()<2 or path.size()>4 or path[0]!=label.origin or path[-1]!=end:
+					errors+=1
+					continue
+				var direction=ui.frame.marks[id].direction_to(path[-2])
+				if id in last and id in prev and direction.dot(prev[id])<0.55:
+					turns+=1
+					if last[id].distance_to(delta)<16:
+						changes+=1
+						if label.focus:local_changes+=1
+				prev[id]=direction
+				var crossed_arrow=false
+				for k in range(2,path.size()):
+					if path[k-2].direction_to(path[k-1]).dot(path[k-1].direction_to(path[k]))< -0.47:spikes+=1
+				var hit_head=false
+				var cut=false
+				for n in labels:
+					var mark=ui.frame.marks[n.id]
+					if label.focus and n.id!=id:
+						if Geometry2D.get_closest_point_to_segment(mark,end,end+direction*9.0).distance_to(mark)<heads[n.id]+9.0:crossed_arrow=true
+					for k in range(1,path.size()):
+						var p=path[k-1]
+						var q=path[k]
+						if n.id!=id:
+							if crossed(p,q,n.box):cut=true
+						if Geometry2D.get_closest_point_to_segment(mark,p,q).distance_to(mark)<heads[n.id]+2.25:
+							hit_head=true
+				if hit_head:
+					faces+=1
+					if label.focus:local_faces+=1
+				if cut:
+					hidden+=1
+					if label.focus:hidden_local+=1
+				if crossed_arrow:arrows+=1
 			if delta.length()>110:far+=1
 			longest=maxf(longest,delta.length())
 			total+=1
 		last=moved
 	stage.free()
-	errors+=hits+blocked+outside
+	errors+=hits+blocked+outside+spikes
+	if hidden*125>total or faces*125>total or changes*80>total:errors+=1
 	if total<9000 or jumps*30>total or far*60>total or duo!=crew_switch:errors+=1
 	samples+=total
-	print(test_seed,",",mode,",",int(combined),",",total,",",hits,",",blocked,",",jumps,",",far,",",outside,",",roundi(longest))
+	print(test_seed,",",mode,",",int(combined),",",total,",",hits,",",blocked,",",jumps,",",far,",",outside,",",roundi(longest),",",hidden,",",hidden_local,",",local_jumps,",",local_far,",",focus_total,",",faces,",",local_faces,",",turns,",",changes,",",spikes,",",local_changes,",",arrows)
+
+# A leader can be occluded even when the badge rectangles are clear.
+static func crossed(start: Vector2,end: Vector2,box: Rect2) -> bool:
+	if not box.intersects(Rect2(start,end-start).abs().grow(0.01)):return false
+	if box.has_point(start) or box.has_point(end):return true
+	var a=box.position
+	var b=box.end
+	var corners=[a,Vector2(a.x,b.y),b,Vector2(b.x,a.y)]
+	for j in 4:
+		if Geometry2D.segment_intersects_segment(start,end,corners[j],corners[(j+1)%4])!=null:return true
+	return false
 
 # Validate the orthographic shortcut against the engine's projection and
 # catch a changed scene hierarchy before it silently moves the anchors.
