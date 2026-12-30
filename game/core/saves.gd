@@ -191,7 +191,7 @@ func restore(id: String,room,available: Array) -> Array:
 		room.lobby.players[i].face=s.seats[i].face
 	room.game_number+=1
 	room.game=Match.new()
-	room.game.extra_time=room.extra_time
+	room.game.decision_seconds=room.local_seconds
 	room.game.s=s
 	room.game.balanced_turns=data.get("paired_draw",false)
 	room.game.rng.seed=data.seed
@@ -204,5 +204,6 @@ func restore(id: String,room,available: Array) -> Array:
 	# A decision saved while waiting can have a single simulation tick
 	# remaining. Give it a full window when restoring into timed play.
 	if data.get("untimed")==true and not room.untimed:
+		if s.phase in C.DECISION_PHASES:s.duration=float(room.local_seconds)
 		s.timer=s.duration
 	return devices

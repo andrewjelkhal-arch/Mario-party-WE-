@@ -39,19 +39,22 @@ var pending_seats=[]
 var state: Dictionary = {}
 var game = null
 var solo_trial=false
-var extra_time=false:
-	set(enabled):
-		extra_time=enabled
-		if mode=="couch" and game and not state.get("lesson",false):
-			game.extra_time=enabled
-# Local only. Time limits remain part of every network room.
-var untimed=false:
-	set(enabled):
-		if untimed and not enabled and waits_for_players():
-			# Leaving the option in the pause menu should not expire a
-			# choice the instant play resumes.
+# Saved preference for local play and newly created rooms. A guest's
+# preference never overrides the organizer or an already running match.
+var local_seconds: int=C.DECISION_SECONDS:
+	set(value):
+		if value!=0 and value not in C.DECISION_TIMES:return
+		if value!=0 and waits_for_players():
+			# Re-enabling a clock should give the player time to act.
+			if state.phase in CHOICES:state.duration=float(value)
 			state.timer=state.duration
-		untimed=enabled
+		local_seconds=value
+		if mode=="couch":
+			if not lobby.is_empty():lobby.clock=value
+			if game and not state.get("lesson",false) and not training():
+				game.decision_seconds=value
+var untimed: bool:
+	get:return local_seconds==0
 var status = ""
 var error = ""
 var invite = ""
@@ -69,7 +72,7 @@ var group = 1
 var token = ""
 var rtt = 0
 var choice_clock = INF
-const CHOICES = ["roll","buy","rent","upgrade","owner","sale","bet","market"]
+const CHOICES = C.DECISION_PHASES
 var retry_in = 0.0
 var waiting_for_link=false
 var reconnect_age = 0.0
@@ -260,7 +263,7 @@ func open(count: int, locals: int, duo: bool, rounds: int, practice: int, online
 		addresses=local_routes(IP.get_local_addresses())
 		address=addresses.front()
 		_rotate_key()
-	lobby={"layout":0,"twist":course%2==1,"special":course>=2,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
+	lobby={"clock":C.online_clock(local_seconds) if online else local_seconds,"layout":0,"twist":course%2==1,"special":course>=2,"count":count,"duo":duo,"rounds":rounds,"practice":practice,"players":[],"skill":skill}
 	for i in count:
 		lobby.players.append({"face":i,"ready":false,"group":1 if i<locals else 0,"online":i<locals,"slot":i if i<locals else -1,"stamp":1 if i<locals else 0})
 	seats=range(locals)
@@ -293,8 +296,13 @@ func next_route() -> bool:
 	return true
 
 func open_hosted(options: Array,send: Callable) -> bool:
-	if not open(options[2],options[3],options[4],options[5],options[6],false,C.NET_PORT,options[7],options[8] if options.size()==9 else 0):
+	var seconds=options[9] if options.size()==10 else C.DECISION_SECONDS
+	if not seconds is int or seconds not in C.DECISION_TIMES:
+		error="Choose a valid decision timer."
 		return false
+	if not open(options[2],options[3],options[4],options[5],options[6],false,C.NET_PORT,options[7],options[8] if options.size()>=9 else 0):
+		return false
+	lobby.clock=seconds
 	for i in seats:
 		lobby.players[i].group=0
 		lobby.players[i].slot=-1
@@ -340,7 +348,11 @@ func web(origin: String, key: String, locals: int, options: Array=[], secret: St
 		if options.size() not in [4,5,6]:
 			return _fail("Check the room settings.")
 		opening=["create",C.PROTOCOL,options[0],locals,options[1],options[2],options[3],options[4] if options.size()>4 else C.NORMAL]
-		if options.size()==6 and options[5]!=0:opening.append(options[5])
+		var course=options[5] if options.size()==6 else 0
+		var seconds=C.online_clock(local_seconds)
+		# Keep the original create packet for the default setting.
+		if course!=0 or seconds!=C.DECISION_SECONDS:opening.append(course)
+		if seconds!=C.DECISION_SECONDS:opening.append(seconds)
 		status="Opening your private room…"
 	mode="client"
 	seat_count=locals
@@ -966,12 +978,14 @@ func confirm_ready(value: bool) -> bool:
 func apply_options(version: int,proposal: Dictionary) -> bool:
 	if not manages() or not state.is_empty() or lobby.is_empty() or version!=lobby_version:return false
 	if not Options.valid(lobby,proposal):return false
+	if mode!="couch" and proposal.get("clock",C.DECISION_SECONDS)==0:return false
 	if proposal==Options.current(lobby):return true
 	if mode=="client":
 		_send(1,["options",game_number,version,proposal])
 		return true
 	var before=lobby.players.duplicate()
 	Options.replace(lobby,proposal)
+	if mode=="couch":local_seconds=lobby.clock
 	_reset_ready()
 	table.realign(before,lobby.players)
 	if not deliver.is_valid():
@@ -1116,7 +1130,7 @@ func launch(seed_value: int = -1) -> void:
 	participation=Report.Participation.new()
 	table.clear()
 	game=Match.new()
-	game.extra_time=mode=="couch" and extra_time
+	game.decision_seconds=local_seconds if mode=="couch" else C.online_clock(lobby.get("clock",C.DECISION_SECONDS))
 	game.start(lobby.count,lobby.duo,lobby.rounds,seed_value,lobby.players.map(func(row):return row.face),lobby.practice,lobby.twist,lobby.skill,lobby.special,participants())
 	state=game.s
 	last_epoch=-1

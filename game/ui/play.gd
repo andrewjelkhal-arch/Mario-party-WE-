@@ -54,8 +54,6 @@ func lobby() -> void:
 	var n=l.count
 	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
-	if not online and app.prefs.untimed:how_many+="   /   Untimed choices"
-	elif not online and app.prefs.extra_time:how_many+="   /   2× reading time"
 	var room_width=460 if online else 632
 	if l.practice>=0:
 		var course=C.course(l.practice,l.twist,l.special)
@@ -63,7 +61,8 @@ func lobby() -> void:
 		text(how_many,right+7,37,room_width,24,WHITE,BOLD)
 		text(detail,right+7,75,room_width,23,[GOLD,COOL,HOT][l.practice],BOLD)
 	else:
-		text(how_many,right+7,61,room_width,26,WHITE,BOLD)
+		text(how_many,right+7,37,room_width,24,WHITE,BOLD)
+		text("Decision timer   /   "+decision_style(l.get("clock",C.DECISION_SECONDS)),right+7,75,room_width,23,COOL,BOLD)
 	if online:
 		button("players",Rect2(1175,header,184,row_h),"Players",false,true,26 if touch else 21)
 	button("back",Rect2(1382,header,147,row_h),"Leave",false,true,26 if touch else 21)
@@ -528,7 +527,7 @@ func board(s: Dictionary) -> void:
 			else:
 				text(str(s.die),a,y+219,bw,143,col,BIG,M)
 			if s.phase=="roll":
-				var fast=s.duration<C.ROLL_SECONDS and not app.room.waits_for_players()
+				var fast=s.duration<=C.AUTO_ROLL_SECONDS and not app.room.waits_for_players()
 				var automatic=fast or (app.prefs.auto_roll and s.turn in app.room.seats and not s.get("lesson",false))
 				text("AUTO ROLL" if automatic else "ROLL FOR PROFIT",a,y+338,bw,42,COOL if fast else WHITE,BIG,M)
 				var caption="Leaving "+space.name

@@ -163,26 +163,30 @@ func _stepper(key: String,x: float,y: float,width: float,txt: String,before: boo
 	text(txt,x+52,y,width-104,29,WHITE,BOLD,M)
 	knob(key+"+",x+width-22,y,1,after)
 
-func decision_style() -> String:
-	return "No limit" if app.prefs.untimed else "2× time" if app.prefs.extra_time else "Standard"
+func decision_style(seconds: int=-1) -> String:
+	if seconds<0:seconds=app.prefs.decision_seconds
+	return "No limit" if seconds==0 else "%d sec"%seconds
 
-# Use the same information in setup and when changing a live lobby.
+func setup_clock(local: bool) -> int:
+	return app.prefs.decision_seconds if local else C.online_clock(app.prefs.decision_seconds)
+
 func match_time(count: int,rounds: int,local: bool) -> String:
-	if local and app.prefs.untimed:return "Untimed decisions"
-	if local and app.prefs.extra_time:return "2× decision time"
+	var seconds=setup_clock(local)
+	if seconds==0:return "Untimed decisions"
+	if seconds!=C.DECISION_SECONDS:return "%d sec decisions"%seconds
 	return C.planning_time(count,rounds)
 
 func length_tip(count: int,rounds: int,local: bool) -> String:
 	if rounds==C.QUICK:
 		if count>=C.QUICK:return "Try %d rounds for more chances to play landlord."%C.ROUNDS
 		return "One duel per round. Other claims go to the finale."
-	if local and app.prefs.untimed:return "Take your time. Minigames still have a clock."
+	if local and app.prefs.decision_seconds==0:return "Take your time. Minigames still have a clock."
 	if rounds==C.MAX_ROUNDS:
 		return "Get an extra building permit in round %d."%C.PERMIT_ROUNDS.back()
 	if rounds==C.MIN_ROUNDS:
 		return "Invest before rolling in rounds %d and %d."%C.PERMIT_ROUNDS.slice(0,2)
 	if count>=C.LARGE_TABLE:
-		return "Fast rolls from round %d. Permits give you longer."%C.FAST_ROLL_FROM_ROUND
+		return "Play moves on as soon as everyone decides."
 	return "More chances to play landlord and build a district."
 
 # Already holding a complete private invitation from the URL fragment.
@@ -268,8 +272,7 @@ func options() -> void:
 			button("practice_online",Rect2(420,728,313,51),"Private online",app.online,not app.guest_only,23,COOL)
 		else:
 			heading("Match length",102,622)
-			if not app.online:
-				button("set_extra_time",Rect2(409,597,326,44),"Decisions    /    "+decision_style(),false,true,20,COOL,true)
+			button("set_decision_seconds",Rect2(409,592,326,55),"Timer    /    "+decision_style(setup_clock(not app.online)),false,true,23,COOL,true)
 			for k in C.ROUND_OPTIONS.size():
 				var n=C.ROUND_OPTIONS[k]
 				button("length"+str(n),Rect2(104+160*k,654,145,57),str(n)+" rounds",app.rounds==n,true,21,COOL)
@@ -369,11 +372,15 @@ func arcade() -> void:
 func accessibility() -> void:
 	bg("Accessibility","PREFERENCES")
 	lift(Rect2(63,202,1469,597))
+	var fixed=app.page in ["lobby","match"] and app.room.mode!="couch"
+	var timer_tip="Rolls, property choices, bids and bets. No limit is local only."
+	if fixed:timer_tip="The host can change this in Room Rules before the match."
+	elif app.page=="match":timer_tip="Changes apply to the next decision. No limit pauses choices now."
 	var rows=[
 		["contrast","High contrast","Darker panels, brighter text and clearer button outlines."],
 		["large","Larger small print","Enlarge small labels wherever space allows."],
 		["dig_toggle","Tap to dig","In Gem Rush, press once to dig continuously. Press again to stop."],
-		["extra_time","Local decision time","Board choices, bids, bets and briefings. Minigames and online play stay timed."]
+		["decision_seconds","Decision timer",timer_tip]
 	]
 	for k in rows.size():
 		var row=rows[k]
@@ -383,7 +390,8 @@ func accessibility() -> void:
 		text(row[2],112,y+50,907,24,SILVER)
 		var enabled=app.prefs[row[0]]
 		var label=decision_style() if k==3 else ("On" if enabled else "Off")
-		button("set_"+row[0],Rect2(1062,y-11,420,71),label,false,true,28)
+		if k==3 and fixed:label=decision_style(app.room.lobby.get("clock",C.DECISION_SECONDS))
+		button("set_"+row[0],Rect2(1062,y-11,420,71),label,false,k!=3 or not fixed,28)
 	text("You can also change reduced motion and captions in Settings, or remap your controls under Keys & pads.",70,842,1456,23,SILVER)
 
 func settings() -> void:

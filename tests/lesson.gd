@@ -41,7 +41,7 @@ func settle(route: String,pick: int,value: int,winner: int) -> void:
 	check(line.rent+line.bet+line.cut==line.total,"column sum")
 	check(game.decide(0,s.epoch,"bet",pick,value),"lock precisely that stake")
 	check(game.forecast(0,C.START_CASH)==preview,"committed stake wins over draft")
-	game.tick(C.BET_SECONDS,[0],{})
+	game.tick(C.DECISION_SECONDS,[0],{})
 	check(s.phase=="brief" and game.forecast(pick,value).is_empty(),"close betting")
 	for k in 2:
 		var i=s.contest.sides[k][0]

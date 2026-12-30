@@ -53,7 +53,8 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	var fast=0
 	var paired=0
 	var phase=""
-	while s.phase!="finish" and seconds<4000:
+	var limit=4000+rounds*(seats*3+5)*C.DECISION_SECONDS
+	while s.phase!="finish" and seconds<limit:
 		var dt=C.TICK
 		if stages.has(s.phase):
 			stages[s.phase]+=1
@@ -69,7 +70,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 			if phase!=s.phase:
 				board[k]+=1
 				if k==0 and not s.projects.is_empty(): permits+=1
-				if k==0 and s.duration<C.ROLL_SECONDS: fast+=1
+				if k==0 and s.duration<C.DECISION_SECONDS: fast+=1
 				if k==1 and s.duration<C.DECISION_SECONDS:
 					short_choices+=1
 					choice_time=s.duration
@@ -107,7 +108,7 @@ func audit(seats: int,duo: bool,rng_seed: int) -> void:
 	print("SEASON,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d" % [seats,int(duo),
 		rng_seed,roundi(seconds),s.duels,queue,events,modes[0],modes[1],modes[2],
 		rig,s.duels-rig,matched,s.played,worth/places.size(),places[0].worth-places[-1].worth,
-		board[0],board[1],board[2],board[3],roundi(seconds-decision_seconds),roundi(decision_seconds),permits,fast,roundi(C.FAST_ROLL_SECONDS*1000),paired,
+		board[0],board[1],board[2],board[3],roundi(seconds-decision_seconds),roundi(decision_seconds),permits,fast,roundi(C.AUTO_ROLL_SECONDS*1000),paired,
 		board[4],sold,commission,short_choices,roundi(choice_time*1000),roundi(1000*(seconds-decision_seconds)),
 		notices,roundi(stages.move*C.TICK*1000),roundi(stages.brief*C.TICK*1000),
 		roundi(stages.result*C.TICK*1000),roundi(stages.live*C.TICK*1000)])

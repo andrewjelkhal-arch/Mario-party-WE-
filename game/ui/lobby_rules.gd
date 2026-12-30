@@ -35,14 +35,19 @@ func room_rules() -> void:
 			button("rule_"+choice,Rect2(237+268*(j%2),536+50*(j/2),255,43),label,p.twist==hazard and p.special==score_mode,true,20,COOL)
 	heading("Bot difficulty",834,516)
 	_stepper("rule_bots",834,575,526,C.DIFFICULTY[p.skill])
-	var info=match_time(p.count,p.rounds,room.mode=="couch") if p.practice<0 else C.TWIST_TIPS[p.practice] if p.twist else C.LESSONS[p.practice]
-	if p.practice<0:info+="    /    Up to %d Rent Duels    /    "%p.rounds+length_tip(p.count,p.rounds,room.mode=="couch")
+	var with_clock=p.practice<0 and p.has("clock")
+	var info=""
+	if p.practice<0:
+		if with_clock:button("rule_clock",Rect2(236,626,296,60),"Timer   /   "+decision_style(p.clock),false,true,23,COOL,true)
+		info="Up to %d Rent Duels. Play moves on as soon as everyone decides."%p.rounds
+	else:
+		info=C.TWIST_TIPS[p.practice] if p.twist else C.LESSONS[p.practice]
 	if p.practice>=0 and p.special:
 		info=C.OBJECTIVES[p.practice]
 		if p.twist: info+="   "+C.TWIST_TIPS[p.practice].get_slice(".",0)+"."
 	var valid=room.Options.valid(current,p)
 	if not valid: info="A guest has joined. Increase the table size to keep all occupied seats."
-	text(info,236,659,1124,23,SILVER if valid else HOT,BODY)
+	text(info,556 if with_clock else 236,659,804 if with_clock else 1124,23,SILVER if valid else HOT,BODY)
 	stroke(Vector2(236,700),Vector2(1360,700),STROKE)
 	var note="Changing rules resets guest confirmations." if room.mode!="couch" else "All local players keep their inputs."
 	if p.count<current.count:note="Only empty seats will be removed. Check the new order."

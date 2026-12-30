@@ -29,25 +29,25 @@ func _initialize() -> void:
 
 func special() -> void:
 	var room=Room.new()
-	room.untimed=true
+	room.local_seconds=0
 	room.open(8,1,false,C.QUICK,-1)
 	room.mode="host"
 	room.launch(734)
 	var start=room.state.epoch
 	check(not room.waits_for_players(),"host ignores local setting")
-	room.tick(C.ROLL_SECONDS+0.1)
+	room.tick(C.DECISION_SECONDS+0.1)
 	check(room.state.epoch>start,"online timer expires")
 	room.stop()
 	room.open(4,2,false,C.QUICK,-1)
 	room.launch(126)
 	start=room.state.epoch
 	room.tick(900.0)
-	room.untimed=false
+	room.local_seconds=C.DECISION_SECONDS
 	check(room.state.epoch==start and room.state.timer==room.state.duration,"fresh clock when disabling")
 	room.tick(room.state.duration+0.1)
 	check(room.state.epoch!=start,"timer active again")
 	room.stop()
-	room.untimed=true
+	room.local_seconds=0
 	room.launch_lesson()
 	check(not room.waits_for_players(),"guided duel keeps its own timing")
 	room.stop()
@@ -66,7 +66,7 @@ func special() -> void:
 
 func simulate(local: int,duo: bool) -> void:
 	var r=Room.new()
-	r.untimed=true
+	r.local_seconds=0
 	r.open(8,local,duo,8,-1)
 	r.launch(18811+int(duo)*210+local)
 	var s=r.state

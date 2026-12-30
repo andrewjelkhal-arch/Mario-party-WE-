@@ -12,8 +12,8 @@ const Rotation=preload("res://core/rotation.gd")
 const TurnOrder=preload("res://core/turn_order.gd")
 var balanced_turns=true
 var seated=[]
-# A local preference. Never part of the guest protocol or a live simulation.
-var extra_time=false
+# The room chooses the budget. Only the authority runs the clock.
+var decision_seconds: int=C.DECISION_SECONDS
 var extended=false
 var sealed={}
 var s: Dictionary
@@ -67,16 +67,15 @@ func _shuffle(a: Array) -> void:
 		a[i] = a[j]
 		a[j] = tmp
 
+func _choice(phase: String,actor: int=-1) -> void:
+	assert(phase in C.DECISION_PHASES)
+	# The local room holds untimed decisions just above zero, so the game
+	# still needs a finite duration for animations and bot responses.
+	_stage(phase,float(C.online_clock(decision_seconds)),actor)
+
 func _stage(phase: String, duration: float, actor: int = -1) -> void:
-	extended=false
-	if extra_time and not seated.is_empty():
-		if phase in ["roll","buy","upgrade","rent","owner"]:
-			extended=actor in seated
-		elif phase=="sale":
-			extended=s.sale.bidders.any(func(i):return i in seated)
-		elif phase in ["bet","market","brief"]:
-			extended=true
-	if extended:duration*=C.LOCAL_WINDOW_SCALE
+	extended=decision_seconds>C.DECISION_SECONDS and (phase in C.DECISION_PHASES or phase=="brief")
+	if extended and phase=="brief":duration*=C.LONG_READING_SCALE
 	s.phase = phase
 	s.timer = duration
 	s.duration = duration
@@ -139,10 +138,7 @@ func _turn() -> void:
 	s.arena = {}
 	s.contest = {}
 	s.settlement = {}
-	# After everyone has handled the die, take the wait out of a full
-	# table. Never shorten a player's opportunity to invest.
-	var fast=s.seats.size()>=C.LARGE_TABLE and s.round>=C.FAST_ROLL_FROM_ROUND and s.projects.is_empty()
-	_stage("roll",C.FAST_ROLL_SECONDS if fast else C.ROLL_SECONDS,s.turn)
+	_choice("roll",s.turn)
 
 func _advance() -> void:
 	var held=held_index(s)
@@ -183,13 +179,6 @@ func _arrive() -> void:
 		_log("%s passed Payday  +%d" % [s.seats[s.turn].name,C.PAYDAY])
 	_land()
 
-# Keep the opening round and the defining landlord choice at full length.
-# Budget for up to ninety-six moves in a standard table of eight.
-func _landing_time() -> float:
-	if s.seats.size()<C.LARGE_TABLE or s.round<C.FAST_ROLL_FROM_ROUND:
-		return C.DECISION_SECONDS
-	return C.FULL_DECISION_SECONDS if s.seats.size()==C.MAX_PLAYERS else C.LARGE_DECISION_SECONDS
-
 func _land() -> void:
 	var i = s.turn
 	var index = s.seats[i].pos
@@ -205,15 +194,15 @@ func _land() -> void:
 					_news("Credit declined","%s needs %d more to buy %s." % [
 						s.seats[i].name,space.cost-B.account(s,i).cash,space.name],"audit")
 				else:
-					_stage("buy",_landing_time(),i)
+					_choice("buy",i)
 			elif B.same(s,lot.owner,i):
 				if lot.level<C.MAX_LEVEL and B.account(s,i).cash>=C.UPGRADE_COST[lot.level]:
-					_stage("upgrade",_landing_time(),i)
+					_choice("upgrade",i)
 				else:
 					_news("Home turf","%s keeps the keys to %s." % [s.seats[i].name,space.name],"home")
 			else:
 				_contract(lot.owner,index,B.rent(s,index),false)
-				_stage("rent",_landing_time(),i)
+				_choice("rent",i)
 		"civic":
 			_civic(index)
 		"event":
@@ -223,7 +212,7 @@ func _list(index: int) -> void:
 	sealed={}
 	s.sale=Auction.listing(s,index,seated)
 	s.next_sale=s.round+C.SALE_GAP
-	_stage("sale",C.SALE_WINDOW)
+	_choice("sale")
 
 func _hammer() -> void:
 	var prior=Ledger.capture(s)
@@ -253,7 +242,7 @@ func _civic(index: int) -> void:
 			Ledger.start_market(s)
 			s.market={"picks":{},"dice":[],"high":false,"won":[]}
 			if Ledger.next_roll_off(s):s.market.rival=DiceMarket.opponent(s)
-			_stage("market",C.SIDE_SECONDS)
+			_choice("market")
 		24:
 			var i = _targets().back()
 			var prior=Ledger.capture(s)
@@ -577,7 +566,7 @@ func _challenge() -> void:
 		# Lock the objective and owner perk before either is shown.
 		var visits=duel_counts.get(s.contract.game,1)-1
 		s.contract.course=Rotation.course(s,s.contract.game,false,visits)
-		_stage("owner",C.DECISION_SECONDS,s.contract.owner)
+		_choice("owner",s.contract.owner)
 
 func _duel(rigged: bool) -> void:
 	s.spotlight = true
@@ -665,7 +654,7 @@ func _prepare(game: int,sides: Array,finale: bool,rig: int,proxy: int,hosts: Arr
 	else:
 		Ledger.start_market(s)
 		B.open_market(s)
-		_stage("bet",C.BET_SECONDS)
+		_choice("bet")
 
 func _brief() -> void:
 	s.arena=Arena.make(s.contest)

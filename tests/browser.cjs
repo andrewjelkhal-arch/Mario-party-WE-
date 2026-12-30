@@ -89,6 +89,7 @@ async function resumeTab(h, label, board=false) {
 async function party(browser,host) {
   const h=await open(host,base,'organizer')
   await h.click(151,250) // host
+  await h.shot('host-setup')
   await h.click(585,375) // open
   await h.shot('create-lobby')
   await until(()=>h.stats.received>=4,'create browser lobby',32000)
@@ -143,6 +144,7 @@ async function party(browser,host) {
   await h.click(590,398)
   await until(()=>g.stats.heavy>=prev+1 && h.stats.heavy>0,'both players see match state')
   await sleep(2100)
+  await g.shot('first-clock')
   await Promise.all([h.page.keyboard.press('Space'),g.page.keyboard.press('Space')])
   await until(()=>g.stats.heavy>=prev+2,'new turn state on second browser')
   await g.shot('guest-board')

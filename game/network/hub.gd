@@ -135,7 +135,7 @@ func _dispatch(id: int,msg: Array) -> void:
 		if rooms.size()>=MAX_ROOMS:
 			_refuse(id,"This playtest is full. Try again later.")
 			return
-		if msg.size() not in [8,9] or (msg.size()==9 and not msg[8] is int) \
+		if msg.size() not in [8,9,10] or (msg.size()>=9 and not msg[8] is int) \
 				or not msg[7] is int or not msg[2] is int or not msg[3] is int or not msg[4] is bool or not msg[5] is int or not msg[6] is int:
 			_refuse(id,"Invalid room settings.")
 			return

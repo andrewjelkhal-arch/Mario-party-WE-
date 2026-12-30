@@ -42,7 +42,7 @@ func sample(shift: int,delay: int,freeze: int) -> void:
 	g.connected=true
 	g.mode="client"
 	g.rtt=roundi(delay*2000.0*C.TICK)
-	var end=shift+roundi(C.ROLL_SECONDS/C.TICK)
+	var end=shift+roundi(C.DECISION_SECONDS/C.TICK)
 	var maximum=0
 	var last=9999.0
 	while h.ticks<end:
@@ -78,25 +78,25 @@ func uneven() -> void:
 	var w=g.seats.front()
 	g.rtt=160
 	g._client_packet(["match",1,0,h.state.duplicate(true)])
-	check(g.choice_left(g.state)==C.ROLL_SECONDS-0.16,"initial latency")
+	check(g.choice_left(g.state)==C.DECISION_SECONDS-0.16,"initial latency")
 	var balance=g.state.accounts.duplicate(true)
 	for phase in ["roll","buy","rent","upgrade","owner","sale","bet","market","move","live","notice","brief","countdown","result"]:
-		var f={"phase":phase,"timer":C.ROLL_SECONDS}
+		var f={"phase":phase,"timer":C.DECISION_SECONDS}
 		var limit=g.choice_left(f)
-		check(is_equal_approx(limit,C.ROLL_SECONDS-(0.16 if phase in Room.CHOICES else 0.0)),"only adjust choices "+phase)
+		check(is_equal_approx(limit,C.DECISION_SECONDS-(0.16 if phase in Room.CHOICES else 0.0)),"only adjust choices "+phase)
 	check(h.choice_left(h.state)==h.state.duration,"no cushion on authority")
 	var raw=h.state.timer
 	var previous=g.choice_left(g.state)
-	for j in 1+roundi(C.ROLL_SECONDS/C.TICK):
+	for j in 1+roundi(C.DECISION_SECONDS/C.TICK):
 		# Out-of-order motion can travel around a reliable board update.
 		# Delay changes in both directions. Drop every fifth clock.
-		if j%45==0:g.rtt=[290,50,111,210,85,125,20,184,120][j/45]
+		if j%45==0:g.rtt=[290,50,111,210,85,125,20,184,120][(j/45)%9]
 		if j%15==0 and j%75:
 			var age=[0,3,5,1,8,4][(j/15)%6]
-			raw=C.ROLL_SECONDS-(j-age)*C.TICK
+			raw=C.DECISION_SECONDS-(j-age)*C.TICK
 			g._client_packet(["frame",1,1,j-age,raw,[]])
 			check(is_equal_approx(raw,g.state.timer),"preserve raw clock")
-			g._client_packet(["frame",1,1,j-age-1,C.ROLL_SECONDS,[]])
+			g._client_packet(["frame",1,1,j-age-1,float(C.DECISION_SECONDS),[]])
 			check(is_equal_approx(raw,g.state.timer),"ignore old clock")
 		var left=g.choice_left(g.state)
 		check(left>=0.0 and left<=previous and left<=g.state.timer,"monotonic")
@@ -112,10 +112,10 @@ func uneven() -> void:
 		g._client_packet(["decision",1,w,1,Room.CLOSED])
 		check(not g.waiting(w) and "Time ran out" in g.table.notice,"late action feedback "+cmd)
 	h.game.decide(w,1,"roll")
-	g._client_packet(["match",1,361,h.state.duplicate(true)])
+	g._client_packet(["match",1,roundi(C.DECISION_SECONDS/C.TICK)+1,h.state.duplicate(true)])
 	check(g.state.phase=="move" and g.choice_left(g.state)==g.state.duration,"animation keeps its full duration")
 	h.game.tick(h.state.timer,[0,1],{})
-	g._client_packet(["match",1,488,h.state.duplicate(true)])
+	g._client_packet(["match",1,roundi(C.DECISION_SECONDS/C.TICK)+128,h.state.duplicate(true)])
 	check(g.state.phase==h.state.phase and g.choice_left(g.state)>0.0,"fresh decision window")
 	g.stop()
 	h.stop()

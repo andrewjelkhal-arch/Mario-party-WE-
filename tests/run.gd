@@ -333,7 +333,7 @@ func test_permits() -> void:
 	verify(s.turn==1 and s.projects.is_empty(),"one offer per wallet in duos")
 	s.number=0
 	m._turn()
-	m.tick(C.ROLL_SECONDS+1,[0],{})
+	m.tick(C.DECISION_SECONDS+1,[0],{})
 	verify(s.phase=="move" and s.built<0,"idle timeout rolls without spending")
 	B.account(s,0).cash=C.UPGRADE_COST[0]-1
 	m._turn()
@@ -403,29 +403,36 @@ func test_land_office() -> void:
 func test_clocks() -> void:
 	var r=preload("res://network/room.gd").new()
 	var report=preload("res://core/report.gd").new()
-	r.extra_time=true
+	verify(r.local_seconds==30,"30 seconds on a fresh install")
+	verify(C.next_clock(30,false)==60 and C.next_clock(60,false)==15 and C.next_clock(15,false)==30,"online choices are always timed")
+	verify(C.next_clock(60,true)==0 and C.next_clock(0,true)==15,"no limit is available locally")
+	r.local_seconds=60
 	verify(r.open(8,2,false,12,-1),"accessible table")
 	r.launch(951)
 	var m=r.game
 	var s=r.state
-	var window=C.LOCAL_WINDOW_SCALE
-	verify(s.actor in r.seats and s.timer==C.ROLL_SECONDS*window,"long first decision")
+	var window=C.LONG_READING_SCALE
+	verify(s.actor in r.seats and s.timer==60,"long first decision")
 	report.observe(r,true)
 	verify(report.book.extra_time,"long decisions reported")
-	for phase in ["roll","buy","upgrade","owner","rent","market","sale","bet","brief","live","notice","move","countdown","result"]:
+	for seconds in C.DECISION_TIMES:
+		r.local_seconds=seconds
 		for who in [0,4]:
-			s.sale={"bidders":[who]}
-			m._stage(phase,6.0,who)
-			var longer=phase in ["market","bet","brief"] or (who==0 and phase in ["roll","buy","upgrade","owner","rent","sale"])
-			verify(s.timer==s.duration and s.timer==(6.0*window if longer else 6.0),"only timed human choices and briefings "+phase)
-	m._stage("roll",6.0,0)
-	r.extra_time=false
-	verify(s.timer==6.0*window,"changing a preference keeps the current clock")
-	m._stage("roll",6.0,0)
-	verify(s.timer==6.0,"next decision uses new setting")
+			for phase in ["roll","buy","upgrade","owner","rent","market","sale","bet"]:
+				m._choice(phase,who)
+				verify(s.timer==s.duration and s.timer==seconds,"exact timer for "+phase)
+			for phase in ["brief","live","notice","move","countdown","result"]:
+				m._stage(phase,6.0,who)
+				var longer=phase=="brief" and seconds==60
+				verify(s.timer==s.duration and s.timer==(6.0*window if longer else 6.0),"only long briefings scale "+phase)
+	m._choice("roll",0)
+	r.local_seconds=C.DECISION_SECONDS
+	verify(s.timer==60,"changing a preference keeps the current clock")
+	m._choice("roll",0)
+	verify(s.timer==30,"next decision uses new setting")
 	r.stop()
 	for game in 3:
-		r.extra_time=true
+		r.local_seconds=60
 		r.open(4,1,false,12,game)
 		r.launch(754)
 		verify(r.state.phase=="brief" and r.state.duration==C.BRIEF_SECONDS*window,"more reading time")
@@ -436,28 +443,34 @@ func test_clocks() -> void:
 		r.stop()
 	r.open(4,1,false,12,-1)
 	r.mode="host"
+	var proposal=r.Options.current(r.lobby)
+	proposal.clock=0
+	verify(not r.apply_options(r.lobby_version,proposal),"online rooms reject unlimited clocks")
+	proposal.clock=15
+	verify(r.apply_options(r.lobby_version,proposal),"host can change the room's decision budget")
 	r.launch(128)
-	verify(not r.game.extra_time and r.state.timer==C.ROLL_SECONDS,"host ignores local preference")
-	r.extra_time=true
-	verify(not r.game.extra_time,"no change online")
+	verify(r.game.decision_seconds==15 and r.state.timer==15,"host uses the room preference")
+	r.local_seconds=30
+	verify(r.game.decision_seconds==15,"no change during online play")
 	r.stop()
 
 func test_tempo() -> void:
 	var m=Match.new()
-	for n in [4,5,6,7,8]:
+	for n in range(C.MIN_PLAYERS,C.MAX_PLAYERS+1):
 		m.start(n,false,C.ROUNDS,7742)
-		verify(m.s.duration==C.ROLL_SECONDS,"everyone gets a regular first roll")
-		verify(m._landing_time()==C.DECISION_SECONDS,"first landing stays generous")
-		m.s.round=C.FAST_ROLL_FROM_ROUND
+		verify(m.s.duration==30,"everyone gets a full first roll")
+		m.s.round=2
 		m._round()
-		verify(m.s.duration==(C.FAST_ROLL_SECONDS if n>=C.LARGE_TABLE else C.ROLL_SECONDS),"fast rolls at large tables")
-		var choice=C.DECISION_SECONDS if n<C.LARGE_TABLE else C.LARGE_DECISION_SECONDS if n<C.MAX_PLAYERS else C.FULL_DECISION_SECONDS
-		verify(m._landing_time()==choice,"cap repeated landing time by table size")
+		verify(m.s.duration==30,"no one-second rolls in later rounds")
+		m.tick(29.5,range(n),{})
+		verify(m.s.phase=="roll" and is_equal_approx(m.s.timer,0.5),"a player still has time near the deadline")
+		m.tick(0.51,range(n),{})
+		verify(m.s.phase=="move","automatic roll when time runs out")
 		m.s.round=C.PERMIT_ROUNDS.front()
 		m._round()
 		verify(B.buy(m.s,m.s.turn,1),"permit fixture")
 		m._turn()
-		verify(m.s.duration==C.ROLL_SECONDS and not m.s.projects.is_empty(),"permit gets full time")
+		verify(m.s.duration==C.DECISION_SECONDS and not m.s.projects.is_empty(),"permit gets full time")
 		m.start(n,false,C.ROUNDS,7742)
 		for k in 2:
 			m._prepare(0,[[1],[2]],false,2,-1,[],0,0)

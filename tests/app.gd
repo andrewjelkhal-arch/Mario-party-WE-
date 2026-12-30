@@ -239,22 +239,37 @@ func start() -> void:
 	mouse("access")
 	await draw()
 	validate_menu()
-	for pref in ["contrast","large","extra_time","dig_toggle"]:
+	for pref in ["contrast","large","dig_toggle"]:
 		mouse("set_"+pref)
 		await draw()
 		expect(app.prefs[pref],"enable "+pref)
-	expect(app.room.extra_time and app.ui.large and app.ui.contrast,"accessibility updates immediately")
-	mouse("set_extra_time")
+	var old=ConfigFile.new()
+	expect(app._saved_clock(old)==30 and app.prefs.decision_seconds==30,"default decision time")
+	old.set_value("user","extra_time",true)
+	expect(app._saved_clock(old)==60,"preserve longer reading time")
+	old.set_value("user","untimed",true)
+	expect(app._saved_clock(old)==0,"preserve local no limit")
+	for value in [15,30,60,0,-1,100,"15"]:
+		old.set_value("user","decision_seconds",value)
+		expect(app._saved_clock(old)==(value if value in [15,30,60,0] else 30),"load timer safely")
+	mouse("set_decision_seconds")
 	await draw()
-	expect(not app.room.extra_time and app.room.untimed,"untimed is the third local choice")
+	expect(app.room.local_seconds==60 and app.ui.large and app.ui.contrast,"accessibility updates immediately")
+	mouse("set_decision_seconds")
+	await draw()
+	expect(app.room.untimed,"local play can wait for a decision")
 	mouse("back")
 	await draw()
 	expect(app.page=="settings" and app.modal=="" and app.ui.focus=="access","keyboard focus after accessibility")
 	mouse("access")
 	await draw()
-	for pref in ["contrast","large","extra_time","dig_toggle"]:
+	for pref in ["contrast","large","dig_toggle"]:
 		mouse("set_"+pref)
 		await draw()
+	for seconds in [15,30]:
+		mouse("set_decision_seconds")
+		await draw()
+		expect(app.room.local_seconds==seconds,"restore default local time")
 	tap(KEY_ESCAPE)
 	await draw()
 	mouse("voice-")
@@ -304,18 +319,18 @@ func start() -> void:
 	mouse("skill+")
 	await draw()
 	expect(app.skill==C.NORMAL,"restore regular bots")
-	for setting in ["2× time","No limit","Standard"]:
-		mouse("set_extra_time")
+	for setting in ["60 sec","No limit","15 sec","30 sec"]:
+		mouse("set_decision_seconds")
 		await draw()
 		expect(app.ui.decision_style()==setting,"cycle local decision windows")
 		for seats in range(C.MIN_PLAYERS,C.MAX_PLAYERS+1):
 			for n in C.ROUND_OPTIONS:
 				var estimate=C.planning_time(seats,n)
 				var bounds=C.PLAN_MINUTES[n][seats-C.MIN_PLAYERS]
-				expect(estimate=="About %d–%d min"%bounds,"match planning range")
-				expect(app.ui.match_time(seats,n,false)==estimate,"online clocks ignore local preferences")
+				expect(estimate=="Active play ~%d–%d min"%bounds,"match planning range")
+				expect((app.ui.match_time(seats,n,false)==estimate)==(setting in ["No limit","30 sec"]),"online clocks fall back to 30 for unlimited")
 				var local=app.ui.match_time(seats,n,true)
-				expect((local==estimate)==(setting=="Standard"),"custom decision clocks suppress standard estimate")
+				expect((local==estimate)==(setting=="30 sec"),"custom decision clocks suppress standard estimate")
 				var note=app.ui.length_tip(seats,n,true)
 				expect(not note.is_empty() and (setting!="No limit" or not note.contains("Fast rolls")),"valid planning hint")
 	mouse("locals+")
@@ -346,6 +361,10 @@ func start() -> void:
 	mouse("rules")
 	await draw()
 	validate_menu()
+	for seconds in [60,0,15,30]:
+		mouse("rule_clock")
+		await draw()
+		expect(app.proposal.clock==seconds and app.room.lobby.clock==30,"preview clocks without changing the active lobby")
 	mouse("rule_arena1")
 	await draw()
 	mouse("rule_alternate")

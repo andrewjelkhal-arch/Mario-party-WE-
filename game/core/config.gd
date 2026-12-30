@@ -9,19 +9,31 @@ const MIN_DUO = 4
 const SHARED_RACES = [true, false, false, true]
 const FULL_OPENERS = [0,7,4,3,6,5,2,1]
 const ROUNDS = 12
-const LOCAL_WINDOW_SCALE = 2.0
+# One decision budget per table, in seconds. Zero is reserved for local play.
+const DECISION_SECONDS = 30
+const DECISION_TIMES = [15, DECISION_SECONDS, 60]
+const DECISION_PHASES = ["roll","buy","rent","upgrade","owner","sale","bet","market"]
+const LONG_READING_SCALE = 2.0
+
+static func next_clock(current: int,local: bool) -> int:
+	if local and current==DECISION_TIMES.back():return 0
+	return DECISION_TIMES[(DECISION_TIMES.find(current)+1)%DECISION_TIMES.size()]
+
+static func online_clock(seconds: int) -> int:
+	return seconds if seconds in DECISION_TIMES else DECISION_SECONDS
+
 const QUICK = 4
 const QUICK_TABLE = 4
 const MIN_ROUNDS = 8
 const MAX_ROUNDS = 15
 const ROUND_OPTIONS = [QUICK, MIN_ROUNDS, ROUNDS, MAX_ROUNDS]
-# Minutes by round preset, then seats 2..8. Same board clocks in both
-# formats. See tools/planning.py for the measured range in qa/setup.md.
+# Minutes at an active pace by round preset, then seats 2..8. Using
+# every decision second can take much longer. See qa/setup.md.
 const PLAN_MINUTES = {
-	4: [[5,10],[5,15],[5,15],[10,20],[10,15],[10,20],[10,20]],
-	8: [[10,20],[10,25],[15,25],[15,30],[15,30],[20,30],[20,30]],
-	12: [[15,30],[20,35],[20,40],[25,45],[25,45],[25,45],[25,45]],
-	15: [[20,35],[25,40],[25,50],[30,55],[30,55],[35,55],[35,55]],
+	4: [[5,10],[5,15],[5,15],[10,20],[10,20],[10,20],[10,20]],
+	8: [[10,20],[10,25],[15,25],[15,35],[15,35],[20,35],[20,40]],
+	12: [[15,30],[20,35],[20,40],[25,50],[25,50],[25,55],[25,55]],
+	15: [[20,35],[25,45],[25,50],[30,60],[30,60],[35,65],[35,70]],
 }
 
 static func planning_time(seats: int,rounds: int) -> String:
@@ -37,7 +49,7 @@ static func planning_time(seats: int,rounds: int) -> String:
 	var b=PLAN_MINUTES[longer][i]
 	var low=floori(lerpf(a[0],b[0],mix)/5.0)*5
 	var high=ceili(lerpf(a[1],b[1],mix)/5.0)*5
-	return "About %d–%d min"%[low,high]
+	return "Active play ~%d–%d min"%[low,high]
 
 const START_CASH = 1500
 const PAIR_CASH = 2250
@@ -55,7 +67,6 @@ const BUSY_APPROACH = 2
 # at two-wallet tables and whenever fewer than two rivals can bid.
 const AUCTIONS = true
 const SALE_GAP = 2
-const SALE_WINDOW = 8.0
 const SALE_LISTING = 10
 const SALE_RESERVE = 80
 const SALE_LIMIT = 140
@@ -95,15 +106,9 @@ const EVENT_AWARD = 75
 const EVENT_TEAM = 65
 const EVENT_CHARITY = 35
 
-const ROLL_SECONDS = 6.0
 const AUTO_ROLL_SECONDS = 1.0
-const FAST_ROLL_SECONDS = 1.0
-const FAST_ROLL_FROM_ROUND = 2
 const MIN_MARKET_WINDOW = 1.6
 const BOT_TIME_VARIATION = 0.55
-const DECISION_SECONDS = 10.0
-const BET_SECONDS = 10.0
-const SIDE_SECONDS = 7.0
 const MOVE_START = 0.8
 const DIE_REVEAL = 0.674
 const MOVE_STEP = 0.19
@@ -134,8 +139,6 @@ static func standby(count: int,round_no: int,rounds: int,mixed: bool) -> int:
 		return count-1
 	return MAX_DUEL_WAIT if count>=LARGE_TABLE or mixed else 0
 
-const LARGE_DECISION_SECONDS = 8.0
-const FULL_DECISION_SECONDS = 6.0
 const REPEAT_RESULTS_SECONDS = 5.0
 const FULL_RESULTS_COUNT = 2
 const FAST_NOTICE_FROM_ROUND = 3

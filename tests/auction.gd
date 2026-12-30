@@ -107,7 +107,7 @@ func _initialize() -> void:
 	B.account(m.s,0).cash=9
 	m._land()
 	verify(m.s.phase=="sale","player short on funds can sell")
-	m.tick(C.SALE_WINDOW,range(8),{})
+	m.tick(C.DECISION_SECONDS,range(8),{})
 	verify(m.s.phase=="hammer" and m.s.sale.winner<0 and m.s.lots[2].owner==-1,"idle people pass")
 	verify(B.account(m.s,0).cash==9,"unsold listing pays nothing")
 	var room=Room.new()

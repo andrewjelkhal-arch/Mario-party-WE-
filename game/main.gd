@@ -17,7 +17,7 @@ const SECONDARY={"buy":"pass","upgrade":"pass","rent":"pay","owner":"rig"}
 const CONFIG="user://preferences.cfg"
 var prefs={"music":61,"fx":80,"voice":65,"subtitles":false,"motion":false,"low":false,"hide_key":false,"fullscreen":false,
 	"auto_roll":false,"reactions":true,"fast_cpu":false,"contrast":false,"large":false,
-	"extra_time":false,"untimed":false,"dig_toggle":false}
+	"decision_seconds":C.DECISION_SECONDS,"dig_toggle":false}
 var thumbs=[
 	preload("res://assets/previews/0.png"),
 	preload("res://assets/previews/1.png"),
@@ -191,9 +191,7 @@ func _ready() -> void:
 			library.shelf.setup()
 		if browser: prefs.fullscreen=false
 		_window()
-	room.untimed=prefs.untimed
-	if room.untimed:prefs.extra_time=false
-	room.extra_time=prefs.extra_time
+	room.local_seconds=prefs.decision_seconds
 	Input.joy_connection_changed.connect(_joy_changed)
 	add_child(audio)
 	audio.settings(prefs)
@@ -253,9 +251,20 @@ func _load_prefs() -> void:
 	var chosen=file.get_value("inputs","surface",-1)
 	if chosen is int:surface.select_mode(chosen)
 	for k in prefs:
+		if k=="decision_seconds":
+			prefs.decision_seconds=_saved_clock(file)
+			continue
 		var val=file.get_value("user",k,prefs[k])
 		if typeof(val)==typeof(prefs[k]):
 			prefs[k]=val if val is bool else clampi(val,0,100)
+
+# Keep an explicit accessibility choice when upgrading older installations.
+func _saved_clock(file: ConfigFile) -> int:
+	if not file.has_section_key("user","decision_seconds"):
+		if file.get_value("user","untimed",false)==true:return 0
+		if file.get_value("user","extra_time",false)==true:return C.DECISION_TIMES.back()
+	var seconds=file.get_value("user","decision_seconds",C.DECISION_SECONDS)
+	return seconds if seconds is int and (seconds==0 or seconds in C.DECISION_TIMES) else C.DECISION_SECONDS
 
 func _save() -> void:
 	if test_mode:
@@ -1245,14 +1254,12 @@ func _setting(key: String) -> void:
 		prefs[name_key]=clampi(prefs[name_key]+(5 if last=="+" else -5),0,100)
 	else:
 		var name_key=key.trim_prefix("set_")
-		if name_key=="extra_time":
-			# Keep existing saved 2× preferences. The third mode waits
-			# for input until the player explicitly confirms a choice.
-			var doubled=prefs.extra_time
-			prefs.extra_time=not doubled and not prefs.untimed
-			prefs.untimed=doubled
-			room.untimed=prefs.untimed
-			room.extra_time=prefs.extra_time
+		if name_key=="decision_seconds":
+			if page in ["lobby","match"] and room.mode!="couch":return
+			var local=not (page=="setup" and online)
+			var current=prefs.decision_seconds if local else C.online_clock(prefs.decision_seconds)
+			prefs.decision_seconds=C.next_clock(current,local)
+			room.local_seconds=prefs.decision_seconds
 		else:
 			prefs[name_key]=not prefs[name_key]
 		if name_key=="fullscreen":
@@ -1500,13 +1507,16 @@ func activate(id: String) -> void:
 			show_menu("rules","rule_board" if proposal.practice<0 else "rule_arena"+str(proposal.practice))
 			return
 		if modal=="rules" and id.begins_with("rule_"):
-			room.Options.edit(proposal,room.lobby,id.trim_prefix("rule_"))
+			room.Options.edit(proposal,room.lobby,id.trim_prefix("rule_"),room.mode=="couch")
 			if id=="rule_seats-" and proposal.count<=room.Options.minimum(room.lobby,proposal.duo):_focus("rule_seats+")
 			if id=="rule_seats+" and proposal.count>=C.MAX_PLAYERS:_focus("rule_seats-")
 			audio.play("tap")
 			return
 		if id=="apply_rules" and modal=="rules":
 			if room.apply_options(room.lobby_version,proposal):
+				if room.mode=="couch" and prefs.decision_seconds!=room.local_seconds:
+					prefs.decision_seconds=room.local_seconds
+					_save()
 				proposal={}
 				show_menu("","launch")
 				_sync()

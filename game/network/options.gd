@@ -2,11 +2,13 @@ extends RefCounted
 ## Shared by the lobby editor and the room authority. Settings can be changed
 ## while guests are present. Neither a local nor a reserved seat can be evicted.
 const C=preload("res://core/config.gd")
-const FIELDS=["count","duo","rounds","skill","practice","twist","special"]
+const FIELDS=["count","duo","rounds","skill","practice","twist","special","clock"]
 
 static func current(lobby: Dictionary) -> Dictionary:
 	var copy={}
-	for key in FIELDS:copy[key]=lobby[key]
+	for key in FIELDS:
+		if key=="clock" and not lobby.has(key):continue
+		copy[key]=lobby[key]
 	return copy
 
 static func minimum(lobby: Dictionary, duo: bool) -> int:
@@ -16,9 +18,13 @@ static func minimum(lobby: Dictionary, duo: bool) -> int:
 	return maxi(C.MIN_DUO,n+n%2) if duo else maxi(C.MIN_PLAYERS,n)
 
 static func valid(lobby: Dictionary,proposal: Dictionary) -> bool:
-	if proposal.size()!=FIELDS.size():return false
+	# Protocol 20 rooms from before the timer update have no clock field.
+	var has_clock=lobby.has("clock") and proposal.has("clock")
+	if proposal.size()!=(FIELDS.size() if has_clock else FIELDS.size()-1):return false
 	for key in FIELDS:
+		if key=="clock" and not has_clock:continue
 		if not proposal.has(key) or typeof(proposal[key])!=typeof(lobby[key]):return false
+	if has_clock and (not proposal.clock is int or (proposal.clock!=0 and proposal.clock not in C.DECISION_TIMES)):return false
 	if not C.allowed(proposal.count,proposal.duo) or proposal.count<minimum(lobby,proposal.duo):return false
 	if not C.rounds_valid(proposal.rounds) or proposal.skill<0 or proposal.skill>=C.DIFFICULTY.size():return false
 	return proposal.practice>=-1 and proposal.practice<C.TITLES.size() and (proposal.practice>=0 or not (proposal.twist or proposal.special))
@@ -78,11 +84,14 @@ static func replace(lobby: Dictionary,proposal: Dictionary) -> void:
 			if players.size()==count:break
 			if face in used:continue
 			players.append({"face":face,"ready":false,"group":0,"online":false,"slot":-1,"stamp":0})
-	for key in FIELDS:lobby[key]=proposal[key]
+	for key in FIELDS:
+		if proposal.has(key):lobby[key]=proposal[key]
 
-static func edit(p: Dictionary,lobby: Dictionary,command: String) -> void:
+static func edit(p: Dictionary,lobby: Dictionary,command: String,local: bool=false) -> void:
 	var step=1 if command.ends_with("+") else -1
 	match command:
+		"clock":
+			if p.has("clock"):p.clock=C.next_clock(p.clock,local)
 		"seats-","seats+":
 			p.count=clampi(p.count+(2 if p.duo else 1)*step,minimum(lobby,p.duo),C.MAX_PLAYERS)
 		"pairs","single":

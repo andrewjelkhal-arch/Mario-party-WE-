@@ -171,7 +171,7 @@ func wait_restore() -> void:
 	var room=Room.new()
 	var store=Saves.new()
 	store.setup(folder)
-	room.untimed=true
+	room.local_seconds=0
 	room.open(4,1,false,12,-1)
 	room.launch(7765)
 	room.tick(900.0)
@@ -182,9 +182,9 @@ func wait_restore() -> void:
 	room.tick(120.0)
 	check(room.state.phase=="roll" and room.waits_for_players(),"still untimed after restore")
 	room.stop()
-	room.untimed=false
+	room.local_seconds=60
 	check(store.restore("manual",room,[-2])==[-2],"timed local load")
-	check(room.state.timer==room.state.duration,"restart a timed window on restore")
+	check(room.state.timer==room.state.duration and room.state.timer==60,"restart a timed window on restore")
 	room.tick(2.0)
 	check(room.state.phase=="roll","enough time to make a choice")
 	room.stop()
@@ -358,7 +358,7 @@ func sealed_offers() -> void:
 	room.stop()
 	check(store.restore("manual",room,[-2,-1])==[-2,-1],"load during auction")
 	check(room.game.sealed=={0:180} and room.state.sale.bids=={},"price private before reveal")
-	room.game.tick(C.SALE_WINDOW,range(8),{})
+	room.game.tick(C.DECISION_SECONDS,range(8),{})
 	check(room.state.phase=="hammer" and room.state.sale.price==180 and room.state.lots[1].owner==0,"offer honored on return")
 	room.stop()
 

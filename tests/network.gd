@@ -114,11 +114,14 @@ func _initialize() -> void:
 	spin()
 	check(a.state.die==host.state.die and b.state.phase=="move","authoritative dice replicated")
 	var guard=0
-	while guard<1000 and (host.state.actor!=2 or host.state.phase!="roll"):
+	# Simulate unattended turns up to the target seat, including the case
+	# where it opened this round and has to wait for the next one.
+	var budget=ceili((C.MAX_PLAYERS*6*C.DECISION_SECONDS+240)/0.18)
+	while guard<budget and (host.state.actor!=2 or host.state.phase!="roll"):
 		spin(1,0.18)
 		guard+=1
-	if guard>=1000:
-		printerr("FAIL guest turn")
+	if guard>=budget:
+		printerr("FAIL guest turn ",host.state.phase," round ",host.state.round)
 		quit(1)
 		return
 	spin(4)

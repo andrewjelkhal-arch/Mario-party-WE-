@@ -141,7 +141,7 @@ func mix() -> void:
 	s.timer=1.99
 	m.game(s,[player])
 	check(m.last_sound.tap==0.15,"next beat")
-	s.duration=C.FAST_ROLL_SECONDS
+	s.duration=C.AUTO_ROLL_SECONDS
 	check(not Mix.waiting(s,[player]),"no deadline sound on auto rolls")
 	g._civic(16)
 	check(Mix.waiting(s,[player]),"open prop")

@@ -25,10 +25,10 @@ func setup(mode: String):
 	app.practice=-1
 	app.online=false
 	app.message_time=0.0
-	for key in ["contrast","large","dig_toggle","extra_time"]:app.prefs[key]=mode.begins_with("easy")
+	for key in ["contrast","large","dig_toggle"]:app.prefs[key]=mode.begins_with("easy")
 	mode=mode.trim_prefix("easy")
-	app.prefs.untimed=mode.begins_with("untimed")
-	app.room.untimed=app.prefs.untimed
+	app.prefs.decision_seconds=0 if mode.begins_with("untimed") else 60 if app.prefs.large else C.DECISION_SECONDS
+	app.room.local_seconds=app.prefs.decision_seconds
 	mode=mode.trim_prefix("untimed")
 	app.surface.select_mode(2 if mode.begins_with("touch") else 1 if mode.begins_with("mouse") else 0)
 	mode=mode.trim_prefix("touch").trim_prefix("mouse")

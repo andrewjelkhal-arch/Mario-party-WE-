@@ -35,7 +35,7 @@ func match_up(number: int,paired: bool,duo: bool) -> void:
 		m._market_result()
 		check(s.market.has("rival") and s.market.won.is_empty(),"no free tickets on a pass")
 	m._civic(16)
-	check(paired==s.market.has("rival") and s.timer==C.SIDE_SECONDS,"alternating within original window")
+	check(paired==s.market.has("rival") and s.timer==C.DECISION_SECONDS,"alternating within original window")
 	if paired:
 		var rival=s.market.rival
 		check(not B.same(s,s.turn,rival),"opposing wallets")

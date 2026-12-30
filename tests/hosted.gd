@@ -49,6 +49,8 @@ func _initialize() -> void:
 	var port=randi_range(32000,56000)
 	var origin="http://127.0.0.1:"+str(port)
 	check(hub.listen(port)==OK,"listen on loopback")
+	boss.local_seconds=60
+	other.local_seconds=0
 	check(boss.web(origin,"",2,[8,true,4,-1,2]),"create")
 	check(other.web(origin,"",1,[3,false,12,2,C.NORMAL,2]),"create second")
 	step(90)
@@ -56,6 +58,7 @@ func _initialize() -> void:
 		check(false,"WebSocket connection")
 		shutdown()
 		return
+	check(boss.lobby.clock==60 and other.lobby.clock==30,"creation uses organizer timer and no-limit defaults to 30 online")
 	check(boss.manages() and not boss.authority() and boss.seats==[0,1],"organizer has controls, server retains authority")
 	check(other.manages() and boss.invite!=other.invite and hub.rooms.size()==2,"isolated lobbies")
 	check(other.lobby.special and not other.lobby.twist,"open directly on special practice course")
@@ -90,7 +93,18 @@ func _initialize() -> void:
 	step(22)
 	check(boss.seats==[0,1],"only a host can move another player")
 	check(boss.lobby.skill==2 and spectator.lobby.skill==2,"bot difficulty shared")
+	check(friend.lobby.clock==60 and spectator.lobby.clock==60,"all devices receive the same timer")
 	var proposal=Room.Options.current(boss.lobby)
+	for bad_time in [0,1,-1,30.0,61,"60",null]:
+		var invalid=proposal.duplicate()
+		invalid.clock=bad_time
+		check(not boss.apply_options(boss.lobby_version,invalid),"no invalid or unlimited online clocks")
+		var raw=Room.new()
+		check(not raw.open_hosted(["create",C.PROTOCOL,2,1,false,12,-1,C.NORMAL,0,bad_time],Callable()),"host validates create before room allocation")
+		boss._send(1,["options",0,boss.lobby_version,invalid])
+	step(22)
+	check(hub._lookup(boss.pin,"").lobby.clock==60,"authority rejects invalid settings")
+	proposal.clock=15
 	proposal.count=6
 	check(not boss.apply_options(boss.lobby_version,proposal),"cannot eject a guest by shrinking a room")
 	proposal.count=8
@@ -102,10 +116,11 @@ func _initialize() -> void:
 	check(not friend.apply_options(friend.lobby_version,proposal),"guests cannot change the game")
 	friend._send(1,["options",0,friend.lobby_version,proposal])
 	step(18)
-	check(boss.lobby.practice==-1 and boss.lobby.skill==2,"authority validates organizer status")
+	check(boss.lobby.practice==-1 and boss.lobby.skill==2 and boss.lobby.clock==60,"authority validates organizer status")
 	var original=Room.Options.current(boss.lobby)
 	check(boss.apply_options(boss.lobby_version,proposal),"host can select a practice course in place")
 	step(22)
+	check(friend.lobby.clock==15 and spectator.lobby.clock==15,"changed timer reaches both guests")
 	check(friend.lobby.practice==2 and friend.lobby.twist and spectator.lobby.special and spectator.lobby.skill==0,"course, rules and bot level reach every device")
 	check(boss.apply_options(boss.lobby_version,original),"change back to a board without losing the group")
 	step(22)
@@ -150,6 +165,7 @@ func _initialize() -> void:
 		check(false,"launch")
 		shutdown()
 		return
+	check(boss.state.duration==60 and friend.state.duration==60 and spectator.state.duration==60,"organizer controls the actual game clock")
 	check(friend.state.round_order==boss.state.round_order and other.state.is_empty(),"independent simulations")
 	var opener=boss.state.actor
 	var input=boss if opener in boss.seats else friend if opener in friend.seats else spectator
@@ -167,6 +183,7 @@ func _initialize() -> void:
 	boss.choose(0,boss.state.epoch,"bet",0,60)
 	friend.choose(2,friend.state.epoch,"bet",1,100)
 	step(20)
+	check(spectator.state.duration==60 and boss.state.duration==60,"betting uses the room timer")
 	check(B.bet_of(spectator.state,2).get("amount")==100,"live escrow")
 	var secret=boss.token
 	boss.peer.close()
@@ -195,6 +212,7 @@ func _initialize() -> void:
 		old.stop()
 		shutdown()
 		return
+	check(reload.state.duration==60 and reload.lobby.clock==60 and reload.state.timer<59,"reloading does not reset the timer")
 	check(B.bet_of(reload.state,0).get("amount")==60 and reload.table.reports.has(3),"suspended tab recovers private report and identical stake")
 	room._on_lost(old_id)
 	room._host_packet(old_id,["leave"])
