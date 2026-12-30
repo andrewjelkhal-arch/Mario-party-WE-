@@ -44,7 +44,7 @@ th,td:first-child{color:var(--text);font-weight:normal}
 th{padding-top:0;color:var(--cool);font-size:16px}
 .controls{display:grid;grid-template-columns:1.15fr 1fr;gap:34px;margin:12px 0 28px;align-items:start}
 .controls p:first-child{margin-top:0}
-.games article{padding:0}
+.games>p{margin:0 0 18px}.games article{padding:0}
 .games img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}
 .games article div{padding:20px 24px 25px}
 details{margin-bottom:10px}
@@ -68,9 +68,9 @@ footer{border-top:1px solid var(--line);margin-top:25px;margin-bottom:24px}
 <p>Own the block. Rig the game. Take the house cut.</p>
 </header>
 <section aria-label="Get started" class="deck">
-<article><h3><em>01</em> Open the game</h3><p>Unzip the whole folder. Open <b>Capitalist Party</b> beside this guide. Want to learn the stakes? Choose <strong>How to play → Try a guided Rent Duel</strong>.</p></article>
-<article><h3><em>02</em> Fill the table</h3><p>Choose <strong>Play Local</strong>. Try four players, one local seat and four rounds. Pick a character and start. Bots fill empty seats. For a couch rival, add a second local seat.</p></article>
-<article><h3><em>03</em> Pick a fight</h3><p>Buy a lot. If a rival challenges the rent, <strong>take the cut</strong> and send a temp, or <strong>play rigged</strong> with a perk. Win for double rent. Lose and your rival walks free.</p></article>
+<article><h3><em>01</em> Open the game</h3><p>Unzip the whole folder and keep <b>server</b> next to the game. Open <b>Capitalist Party</b>. For a first duel with no time pressure, choose <strong>Guided Duel</strong> or use <b>How to play</b>.</p></article>
+<article><h3><em>02</em> Fill the table</h3><p><strong>Quick Match</strong> puts you straight into four rounds with three bots. In <b>Play Local</b>, choose your own cast, length, teams, clock and difficulty. Bots fill empty seats.</p></article>
+<article><h3><em>03</em> Pick a fight</h3><p>Buy a lot. When a rival challenges the rent, <strong>take the cut</strong> and hire a temp or <strong>play rigged</strong> with a perk. Win for double rent. Lose and your rival walks free. A tie costs normal rent.</p></article>
 </section>
 <section id="keys">
 <h2>Know your two buttons</h2>
@@ -81,15 +81,19 @@ footer{border-top:1px solid var(--line);margin-top:25px;margin-bottom:24px}
 <tr><td>Keyboard 1</td><td><kbd>WASD</kbd></td><td><kbd>Space</kbd></td><td><kbd>F</kbd></td></tr>
 <tr><td>Keyboard 2</td><td>Arrows</td><td><kbd>Enter</kbd></td><td><kbd>/</kbd></td></tr>
 <tr><td>Controller</td><td>Left stick</td><td>South / A</td><td>East / B</td></tr>
+<tr><td>Mouse</td><td>Point</td><td>Left click</td><td>Right click</td></tr>
+<tr><td>Touch</td><td>Drag</td><td>Tap A</td><td>Tap B</td></tr>
 </tbody></table>
 <div>
-<p><b>At the table</b> &nbsp; Move to a choice and confirm with primary. For a bet, use left or right to choose a side, up or down to size your stake, primary to lock or second to pass.</p>
+<p><b>At the table</b> &nbsp; Move to a choice and confirm with primary. To bet, choose a side with left or right, change the stake with up or down, then press primary to lock or second to pass. Use a fresh press to confirm a loan or a changed stake.</p>
+<p><b>On a phone</b> &nbsp; Turn sideways. One person on a device can play by touch or mouse. Tap a lot or its price to inspect it. In the mine, pick a lane by tapping a rock face.</p>
 <p><b>In the city</b> &nbsp; Use <kbd>[</kbd> <kbd>]</kbd> to inspect lots, <kbd>Tab</kbd> for standings, <kbd>Esc</kbd> for the menu and <kbd>F11</kbd> for fullscreen. Online play keeps going while menus are open.</p>
 </div>
 </div>
 </section>
 <section id="games" class="games">
-<h2>Try a game in Practice</h2>
+<h2>Pick a sport in Practice</h2>
+<p>Each sport has four courses and three solo drills. Choose a course to play with friends or select <b>Learn</b> for a private lesson. These tips cover the original courses.</p>
 <div class="deck">
 <article><img src="../game/assets/previews/0.png" alt="Rooftop arena"><div><h3>Hostile Takeover</h3><p>Shove rivals off the roof. Counter just before the hit to send the attacker flying. Keep fighting after a fall. Highest score wins.</p><p><strong>Primary</strong> &nbsp; Shove &nbsp; · &nbsp; <strong>Second</strong> &nbsp; Counter</p></div></article>
 <article><img src="../game/assets/previews/1.png" alt="Three mining lanes"><div><h3>Gem Rush</h3><p>Race to the gem. Slide left or right to the lowest number and hold to dig. Grab striped crates for dynamite. Avoid red lanes.</p><p><strong>Primary</strong> &nbsp; Dig &nbsp; · &nbsp; <strong>Second</strong> &nbsp; Blast</p></div></article>
@@ -100,20 +104,23 @@ footer{border-top:1px solid var(--line);margin-top:25px;margin-bottom:24px}
 <h2>Bring friends</h2>
 <details open><summary>One screen or a private room</summary>
 <p><b>Couch.</b> Put up to four people on one device. Two can share the keyboard. Connect controllers for more seats. In <b>Duos</b>, set four, six or eight players. Choose <b>Edit teams</b> and select two seats to swap them. Each row shares a wallet.</p>
-<p><b>Desktop to desktop.</b> Use the same game version on a trusted LAN or a private network where players can reach the host on UDP 26142. Choose <strong>Host Online → Open room → Copy invite</strong>. Friends paste it in <b>Join Room</b>. Wait until everyone appears before starting. Keep the host running.</p>
-<p><b>Browser.</b> The host needs Node.js 22+ and the matching desktop build. Open <b>Browser playtest</b> from the server folder. Use <b>.command</b> on Mac, <b>.cmd</b> on Windows or run <b>.sh</b> in a terminal on Linux. The default is this computer only. Choose a trusted local network to invite others. Read <a href="../server/README.md">browser setup</a> for more options. No public matchmaking or internet relay is included.</p>
+<p><b>Desktop friends.</b> Run the same build on a trusted private network. Choose <strong>Host Online → Open room → Copy address</strong>. If a <b>Network</b> button appears, select the interface your friends use. They paste your address into <b>Join Room</b>. The game uses UDP 26142 by default.</p>
+<p><b>Phone and browser friends.</b> In the desktop lobby choose <strong>Invite browsers → Start sharing</strong>. Friends on the same private network can scan the QR code or use <b>Copy link</b>. Tap <b>Join room</b>, pick a character and choose <b>Ready up</b>. The built-in link needs no Node installation. If you see <b>This computer only</b>, the link only works on the host machine.</p>
+<p><b>Keep the host running.</b> Start after everyone is ready. A same-tab refresh can restore a seat during a brief interruption. For several browser rooms with Node.js 22+, use the <a href="../server/README.md">separate browser launcher</a>. Game traffic on the local network is unencrypted. Keep invitations private and avoid public Wi-Fi. There is no public relay or host migration.</p>
 </details>
 <details><summary>How to turn a profit</summary>
-<p>Net worth counts cash, lots and floors, less debt. Nobody drops out. Add floors at home or before a roll on permit rounds 3, 8 and 13. Complete a three-lot district to double its rent. The final contest of every round settles any further challenges by finish order.</p>
-<p>Bet with play money only. You can back yourself or pass. A spectator can pick either side. Winning bets get their stake back and share the remaining losses in proportion to their stakes. A one-sided pool refunds everyone. If you take the house cut, the city guarantees at least 22 chips. A loan gives you 100 and costs 120 to repay.</p>
-<p>While watching a duel, call which player will make more progress over the next six seconds. Use left or right. Only bragging rights are at stake.</p>
+<p>Highest net worth at the end wins. Count cash, lots and floors, then subtract debt. Nobody drops out. Complete a three-lot district to double rent. Add floors at home or buy a lot or floor by permit in rounds 3, 8 and 13. Passing may put a deed up for auction. Seal a bid to compete for it.</p>
+<p>One featured duel per round. In busy rooms a rematch can wait up to two turns to give a new landlord a chance. A temporary city lease lasts one duel. Further rent claims settle by finish position in the round finale. Select <b>Standings</b> to check your deeds, receipts and ledger.</p>
+<p><b>Bet with play money only.</b> Back yourself or pass. Spectators can take either side, including a landlord watching their temp in a game with three or more seats. Duos share a wallet and one betting limit. A spectator can bet against a partner from a separate 30-chip fund.</p>
+<p><b>Read your quote.</b> Winning bets get their stake back and split losses after fees. Ties and one-sided pools refund everyone. In finales and two-seat duels, the winning side can collect up to its own stake from each rival side. An opponent staking 100 against a 30-chip winner gets 70 back. The city guarantees at least 22 for hiring a temp. Borrowing 100 requires repayment of 120.</p>
+<p><b>Watch a duel.</b> Call who will make more progress over the next six seconds. Use left or right or tap a portrait. Only bragging rights are at stake. Watching solo at home? Press primary for <b>4×</b>. The clock slows for your calls.</p>
 </details>
 <details><summary>Save the best bit</summary>
-<p>Press <kbd>F8</kbd> or the top face button during a live game to bookmark a moment. Open <b>Highlights</b> at the finish. On desktop, choose <b>Export AVI</b> and wait for it to finish. Save favorites before returning to the lobby. The game renders the action without microphones or desktop capture.</p>
+<p>Press <kbd>F8</kbd>, the top face button or <b>Mark</b> during live play to save a moment. Open <b>Highlights</b> at the finish. Select the angle and speed, then choose <b>Export AVI</b> on desktop. Supported browsers offer <b>Export WebM</b> or <b>Export MP4</b>. Keep the tab visible, then download the recording. Export favorites before leaving. These clips contain the game, without microphone or desktop capture.</p>
 <p>Turn on <b>Streamer mode</b> in Settings to hide room keys. Keep copied invitations private. Send reactions with <kbd>1–4</kbd> or <kbd>7–0</kbd>. Use <b>Players</b> for mute, block and private reports to the host.</p>
 </details>
 <details><summary>Run a playtest</summary>
-<p>For the full game choose 12 rounds. At seven or eight seats, ordinary rolls speed up after round one. <b>Auto roll</b> in Settings speeds them up on smaller tables too. Purchases, challenges, bets and building permits keep their full timers. Settings also offers reduced motion, captions and performance mode.</p>
+<p>Choose 12 rounds for the full board. Turn on <b>Auto roll</b> for quicker turns. You can change controls, reduce motion, turn on captions or select performance mode in Settings. <b>No limit</b> lets you take your time with local decisions. Contests still run on the clock. For local desktop games, pause and choose <b>Save a copy</b> to keep a manual save alongside the autosave.</p>
 <p>At the end, the organizer can save a <b>Match report</b>. Import the JSON file into the <a href="playtest.html">offline scorecard</a> and record what people actually said. Keep any test with bots separate from sessions with eight people. To plan the evening, <a href="pacing.html">estimate a 12-round match</a> using recorded bot games.</p>
 </details>
 </section>
