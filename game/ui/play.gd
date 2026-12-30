@@ -562,7 +562,8 @@ func board(s: Dictionary) -> void:
 			var guest=s.seats[d.guest].name
 			var cost=amount(d.amount*C.CHALLENGE_MULT)
 			if s.phase=="rent":
-				text(("RENT   /   "+space.name).to_upper(),a,by,bw,25 if touch else 18,HOT,BOLD)
+				var rent_tag="SET RENT ×%d"%C.SET_MULTIPLIER if d.lot>=0 and B.set_owned(s,d.lot) else "RENT"
+				text((rent_tag+"   /   "+space.name).to_upper(),a,by,bw,25 if touch else 18,HOT,BOLD)
 				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
 				var terms="Beat "+owner+" to skip rent. Lose and pay up to "+cost+"."
 				if d.get("waiting",false):
@@ -997,7 +998,7 @@ func _deed(s: Dictionary) -> void:
 		return
 	var desc="Vacant   /   Buy for "+amount(space.cost)
 	if lot.owner>=0:
-		desc=team(s,lot.owner)+"   /   "+("Full set" if B.set_owned(s,j) else "Level "+str(lot.level))
+		desc=team(s,lot.owner)+"   /   "+("Set ×%d   /   Lv %d"%[C.SET_MULTIPLIER,lot.level] if B.set_owned(s,j) else "Level "+str(lot.level))
 	text(desc,x+20,y+107,327,26 if touch else 21,pc(lot.owner) if lot.owner>=0 else SILVER,BOLD)
 	stroke(Vector2(x+20,y+133),Vector2(x+347,y+133),STROKE)
 	text("Rent   "+amount(B.rent(s,j)),x+20,y+160,136,25 if touch else 21,WHITE,BOLD)
@@ -1084,7 +1085,8 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 	if not plan.vacant or plan.complete:
 		income=str(B.rent(s,index))+"   ›   "+income
 		fee=str(B.cut(s,index))+"%   ›   "+fee
-	_pair("Rent",income,margin,y+252,inner,COOL if plan.complete or not plan.vacant else WHITE)
+	var rent_title="Set rent ×%d"%C.SET_MULTIPLIER if plan.vacant and plan.complete else "Rent ×%d"%C.SET_MULTIPLIER if plan.complete else "Rent"
+	_pair(rent_title,income,margin,y+252,inner,COOL if plan.complete or not plan.vacant else WHITE)
 	_pair("House cut",fee,margin,y+288,inner,COOL if plan.complete or not plan.vacant else WHITE)
 	stroke(Vector2(margin,y+308),Vector2(x+w-24,y+308),STROKE)
 	_pair("Cash left",amount(plan.left),margin,y+335,inner,HOT if plan.left<C.MIN_STAKE else WHITE)

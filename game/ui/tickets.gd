@@ -136,7 +136,7 @@ func _bid(s: Dictionary,i: int,x: float,w: float) -> void:
 	var accent=pc(i)
 	var held=Auction.holdings(s,i,lot)
 	var full=held==C.SET_SIZE-1
-	var goal="Completes set   /   Rent "+amount(space.rent*C.SET_MULTIPLIER) if full else "District   %d / %d"%[held,C.SET_SIZE]
+	var goal="Set rent ×%d    /    Here %s"%[C.SET_MULTIPLIER,amount(space.rent*C.SET_MULTIPLIER)] if full else "District   %d / %d"%[held,C.SET_SIZE]
 	if app.room.seats.size()==1:
 		_wide_bid(s,i,goal,full,bid,cash,cap,space.cost-bid)
 		return

@@ -771,6 +771,15 @@ func setup(mode: String):
 	if mode=="claims":app.activate("claims")
 	if mode in ["pause","details","leave"]:
 		app.show_menu(mode)
+	elif mode in ["rich","tail","three_lots"]:
+		for j in C.SPACES:
+			if j%4==0 or (mode=="three_lots" and j>=4):continue
+			s.lots[j].owner=0 if not duo else j%2
+			s.lots[j].level=j/4%(C.MAX_LEVEL+1)
+		app.show_menu("details")
+		if mode=="tail":
+			app.activate("deeds+")
+			app.activate("deeds+")
 
 func paint():
 	app=Game.instantiate()

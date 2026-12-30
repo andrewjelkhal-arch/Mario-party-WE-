@@ -106,6 +106,7 @@ var finish_time=0.0
 var book_view=""
 var receipt_index=0
 var ledger_page=0
+var deed_page=0
 var ledger_link=""
 var rent_items=false
 var history_view=false
@@ -593,6 +594,7 @@ func show_menu(which: String,focus: String="") -> void:
 		rent_items=false
 		history_view=false
 		sheet=room.seats.front()
+		deed_page=0
 	if focus=="" and which=="" and room.training() and room.state.phase=="brief":focus=drill_focus()
 	if focus=="":
 		focus={"pause":"resume","guide":"next","leave":"resume","quit":"resume","details":"resume","settings":"back"}.get(which,"")
@@ -1736,6 +1738,12 @@ func activate(id: String) -> void:
 			receipt_index=0
 			ledger_page=0
 			_focus("account"+str(B.holder(room.state,room.state.seats[sheet].team)) if id=="ledger" else "balances")
+		"deeds-","deeds+":
+			if modal!="details" or book_view!="" or history_view:return
+			var size=B.portfolio(room.state,sheet).size()
+			var last=maxi(0,(size-1)/UI.DEED_ROWS)
+			deed_page=clampi(deed_page+step,0,last)
+			if deed_page in [0,last]:_focus("deeds+" if deed_page==0 else "deeds-")
 		"ledger-","ledger+","oldest","latest":
 			if modal!="details" or book_view!="ledger":return
 			var rows=Ledger.statement(room.state,room.state.seats[sheet].team)
@@ -1821,10 +1829,12 @@ func activate(id: String) -> void:
 			elif id.begins_with("account") and modal=="details":
 				sheet=int(id.trim_prefix("account"))
 				ledger_page=0
+				deed_page=0
 			elif id.begins_with("sheet"):
 				if modal!="details":
 					show_menu("details")
 				sheet=int(id[5])
+				deed_page=0
 			elif id.begins_with("set_") or id.begins_with("music") or id.begins_with("fx") or id.begins_with("voice"):
 				_setting(id)
 	audio.play("select" if id in ["launch","connect","local","host","again","join"] else "tap")

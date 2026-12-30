@@ -86,6 +86,46 @@ func select(pointer: String,back: bool) -> void:
 	for j in C.SPACES:
 		if j!=choice:check(s.lots[j]==before.lots[j],"no second change")
 
+func portfolio(touch: bool,teams: bool) -> void:
+	duo=teams
+	var text_seen=[]
+	var pointer="easytouch" if touch else "mouse"
+	app.ui.measure=func(line,size,measured,width):
+		text_seen.append(line)
+		check(measured<=width+1,"fit "+str(line))
+		if line in ["Billboard Bay","Carbon Copy","Crown Vault","Trust Pier"]:
+			check(size>=18,"deed text stays readable")
+	setup(pointer+"set_permit")
+	await frame()
+	check("Set rent ×%d"%C.SET_MULTIPLIER in text_seen,"permit explains set rent")
+	setup(pointer+"rich")
+	await frame()
+	var s=app.room.state
+	var all=B.portfolio(s,0)
+	check(all.size()==24,"all properties")
+	var before=s.duplicate(true)
+	for page in [0,1,2,1,0,1,2]:
+		text_seen.clear()
+		if app.deed_page!=page:
+			press(button("deeds+" if app.deed_page<page else "deeds-"),touch)
+		await frame()
+		check(app.deed_page==page,"portfolio page")
+		check("24 properties    /    8 full sets" in text_seen,"set count")
+		check("×%d"%C.SET_MULTIPLIER in text_seen,"rent multiplier")
+		for j in all.size():
+			var name=C.space(all[j]).name
+			check((name in text_seen)==(j/8==page),"visible deed "+name)
+	text_seen.clear()
+	press(button("sheet2" if teams else "sheet1",62),touch)
+	await frame()
+	check(app.deed_page==0 and "NO DEEDS YET" in text_seen,"empty wallet")
+	text_seen.clear()
+	press(button("sheet0",62),touch)
+	await frame()
+	check(app.deed_page==0 and "Trust Pier" in text_seen,"first page on return")
+	check(before==s,"portfolio is read only")
+	app.ui.measure=Callable()
+
 func run() -> void:
 	app=Game.instantiate()
 	app.test_mode=true
@@ -105,6 +145,8 @@ func run() -> void:
 		press(app.inspection.plates[s.projects[1]].get_center(),touch)
 		await frame()
 		check(app.project_index==0 and app.room.waiting(0),"pending lot stays locked")
+	for touch in [false,true]:
+		for teams in [true,false]:await portfolio(touch,teams)
 	await app.prepare_exit()
 	app.queue_free()
 	await process_frame

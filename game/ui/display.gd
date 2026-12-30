@@ -1,5 +1,7 @@
 extends "res://ui/library.gd"
 
+const DEED_ROWS=8
+
 func _draw() -> void:
 	if not app:
 		return
@@ -310,29 +312,64 @@ func details(s: Dictionary) -> void:
 		text(team(s,i),left+134,y+33,234,23,WHITE,BOLD)
 		for j in 3:
 			text(amount([money.cash,money.debt,entry.worth][j]),left+[366,492,619][j],y+34,[115,122,174][j],24,[WHITE,HOT if money.debt>0 else SILVER,GOLD][j],BOLD,R)
-	var i=app.sheet
-	var title=team(s,i)
-	var properties=B.portfolio(s,i)
-	lift(Rect2(929,165,599,645))
-	text(title.to_upper(),963,218,525,44,pc(i),BIG)
-	text("Portfolio   /   "+("1 property" if properties.size()==1 else str(properties.size())+" properties"),963,271,515,24,WHITE,BOLD)
-	if properties.is_empty():
-		paragraph("No deeds yet. Buy a vacant lot to earn rent when a rival lands on it.",963,367,521,23,SILVER)
-	else:
-		var row_size=mini(49,417/properties.size())
-		for j in 4:
-			text(["LOT","RENT","CUT","VALUE"][j],963+[0,191,300,403][j],325,[163,104,98,125][j],17,SILVER,BOLD,L if j==0 else R)
-		for k in properties.size():
-			var index=properties[k]
-			var y=359+row_size*k
-			var space=C.space(index)
-			for j in 4:
-				var value=[space.name,str(B.rent(s,index)),str(B.cut(s,index))+"%",str(B.value(s,index))][j]
-				text(value,963+[0,191,300,403][j],y,[183,104,98,125][j],mini(22,row_size-1),Color(C.DISTRICTS[space.district][1]) if j==0 else WHITE,BOLD,L if j==0 else R)
+	_portfolio(s,app.sheet)
 	text("Net worth includes real estate and outstanding wagers, less debt. Select a player to inspect their holdings.",67,858,1462,22,SILVER)
 
-var cast_tags=preload("res://ui/shot_labels.gd").new()
+func _portfolio(s: Dictionary,i: int) -> void:
+	var properties=B.portfolio(s,i)
+	var total=0
+	var sets=0
+	for lot in properties:
+		total+=B.value(s,lot)
+		if lot%4==1 and B.set_owned(s,lot):sets+=1
+	var last=maxi(0,(properties.size()-1)/DEED_ROWS)
+	app.deed_page=clampi(app.deed_page,0,last)
+	lift(Rect2(929,165,599,645))
+	text(team(s,i).to_upper(),956,219,381,43,pc(i),BIG)
+	text("REAL ESTATE",1340,201,158,17,SILVER,BOLD,R)
+	text(amount(total),1340,240,158,30,WHITE,BOLD,R)
+	var count=properties.size()
+	var label="1 property" if count==1 else "%d properties"%count
+	text(label+("    /    1 full set" if sets==1 else "    /    %d full sets"%sets),956,267,375,23,WHITE,BOLD)
+	if properties.is_empty():
+		icon("tower",Vector2(1228,423),59,STROKE)
+		text("NO DEEDS YET",960,532,536,45,WHITE,BIG,M)
+		paragraph("Buy a vacant lot to earn rent when a rival lands on it.",1000,586,453,24,SILVER,BODY,M)
+		return
+	var xs=[970,1160,1221,1330,1414]
+	var widths=[185,54,102,75,86]
+	for col in 5:
+		text(["LOT","LV","RENT","CUT","VALUE"][col],xs[col],318,widths[col],18,SILVER,BOLD,L if col==0 else M if col==1 else R)
+	var start=app.deed_page*DEED_ROWS
+	var stop=mini(start+DEED_ROWS,count)
+	for k in range(start,stop):
+		var index=properties[k]
+		var y=357+(k-start)*46
+		var space=C.space(index)
+		var color=Color(C.DISTRICTS[space.district][1])
+		var complete=B.set_owned(s,index)
+		panel(Rect2(951,y-21,554,42),TILE if k%2==0 else TOP,7)
+		panel(Rect2(951,y-21,7,42),color,3)
+		text(space.name,xs[0],y,widths[0],22,WHITE,BOLD)
+		text(str(s.lots[index].level),xs[1],y,widths[1],22,SILVER,BOLD,M)
+		if complete:
+			panel(Rect2(xs[2]+2,y-14,39,28),GOLD,6)
+			text("×%d"%C.SET_MULTIPLIER,xs[2]+3,y,37,18,BLACK,BOLD,M)
+		text(amount(B.rent(s,index)),xs[2]+(44 if complete else 0),y,widths[2]-(44 if complete else 0),22,GOLD if complete else WHITE,BOLD,R)
+		text(str(B.cut(s,index))+"%",xs[3],y,widths[3],22,WHITE,BOLD,R)
+		text(amount(B.value(s,index)),xs[4],y,widths[4],22,WHITE,BOLD,R)
+	if last:
+		knob("deeds-",993,749,-1,app.deed_page>0,82)
+		knob("deeds+",1464,749,1,app.deed_page<last,82)
+		text("Properties %d–%d of %d"%[start+1,stop,count],1048,735,358,22,WHITE,BOLD,M)
+		text("Rent includes set bonuses",1048,766,358,19,SILVER,BODY,M)
+	else:
+		var hint="Rent includes the full set bonus." if sets else "Own a district to double all three rents."
+		var y=378+count*46
+		stroke(Vector2(954,y),Vector2(1502,y),STROKE)
+		text(hint,954,y+34,548,22,GOLD if sets else SILVER,BOLD,M)
 
+var cast_tags=preload("res://ui/shot_labels.gd").new()
 func _subjects(drive,saved: bool) -> void:
 	var labels=cast_tags.show(drive,app.stage,saved)
 	for label in labels:
