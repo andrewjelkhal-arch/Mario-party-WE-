@@ -157,6 +157,9 @@ case "${1:-all}" in
         check_godot --script ../tests/tracking.gd
         cat "$out"
         grep -q '^PASS tracking' "$out"
+        check_godot --script ../tests/duel_lens.gd
+        cat "$out"
+        grep -q '^PASS duel lens' "$out"
         check_godot --script ../tests/sightlines.gd
         cat "$out"
         grep -q '^PASS sightlines' "$out"
@@ -179,6 +182,10 @@ case "${1:-all}" in
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
         grep -q '^PASS travel' "$out"
+        ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/cutaway.gd > "$out" 2>&1
+        cat "$out"
+        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        grep -q '^PASS cutaway' "$out"
         ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 readability > "$out" 2>&1
         cat "$out"
         if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi

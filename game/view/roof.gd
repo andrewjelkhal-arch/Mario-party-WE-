@@ -2,12 +2,14 @@ extends Node3D
 const S=preload("res://view/sculpt.gd")
 const City=preload("res://view/city.gd")
 const Light=preload("res://view/light.gd")
+const Rig=preload("res://view/rigid_mesh.gd")
 const Shove=preload("res://view/shove.gd")
 const Actor=preload("res://view/actor.gd")
 const C=preload("res://core/config.gd")
 const Arena=preload("res://arenas/rooftop.gd")
 const Sparks=preload("res://view/particles.gd")
 var camera: Camera3D
+var lens=preload("res://view/duel_camera.gd").new()
 var world: WorldEnvironment
 var actors={}
 var airship: Node3D
@@ -166,6 +168,8 @@ func _build_roof(district: int) -> void:
 
 func rewind(a: Dictionary) -> void:
 	effects.rewind()
+	lens.reset()
+	camera.look_at_from_position(CAM,Vector3(0,-0.32,0))
 	shake=0.0
 	last_event=a.event.get("t",-1.0)
 	for n in actors.values():n.init=false
@@ -214,8 +218,15 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 	var camera_bias=Vector3.ZERO
 	if not reduced:
 		camera_bias=Vector3(0.42*sin(t*69.13),0.291*cos(t*52.4),0.15)*shake
-	camera.position=CAM+camera_bias
-	camera.fov=39.59 if reduced else lerpf(21.0,39.59,scale_arena*scale_arena)
+	var wide=lerpf(21.0,39.59,scale_arena*scale_arena)
+	if not reduced and not replay and a.actors.size()==2:
+		lens.frame(camera,a,dt,wide,camera_bias)
+	else:
+		if lens.slope>0.0:
+			lens.reset()
+			camera.look_at_from_position(CAM,Vector3(0,-0.32,0))
+		camera.position=CAM+camera_bias
+		camera.fov=39.59 if reduced else wide
 	for i in actors:
 		var n=actors[i]
 		var f=a.actors[i]
@@ -256,6 +267,10 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		figure.impact_pose(windup,stagger*0.3 if reduced else stagger,0.0 if reduced else airborne,a.t)
 		if grounded:Shove.apply(figure,t,step,beat,guard,f.stun,reduced)
 		figure.rescue.visible=deploying
+		if deploying:
+			var opening=1.0 if reduced else lens.canopy(f.rescue)
+			figure.rescue.scale=Vector3.ONE*opening
+			figure.rescue.position.y=lerpf(1.28,3.65,opening)
 		n.circle.visible=not out and not deploying
 		n.shadow.visible=n.circle.visible
 		n.shield.visible=grounded and (f.guard>0 or (f.safe>0 and f.stun<=0))
@@ -276,6 +291,7 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		n.swipe.scale=Vector3(size,1.0,size)
 		n.face.rotation.y=target
 		n.face.visible=n.circle.visible
+	if crane and crane.visible:_windows()
 	wind=a.gust
 	for i in papers.size():
 		var bill=papers[i]
@@ -293,12 +309,31 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 
 var crane: Node3D
 var safe: Node3D
+var cutaway: ShaderMaterial
+var shapes=PackedVector4Array()
 var strip: Node3D
 var shade: Node3D
 
 func _construction() -> void:
 	crane=S.group(self)
 	safe=S.group(crane)
+	if not Rig.cache.has("crane-safe"):_box()
+	Rig.join(safe,"crane-safe")
+	cutaway=ShaderMaterial.new()
+	cutaway.shader=preload("res://view/cutaway.gdshader")
+	safe.get_child(0).material_override=cutaway
+	safe.get_child(0).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shapes.resize(C.MAX_PLAYERS)
+	shade=S.shade(self,Vector3.UP*0.076,2.8,2.02,0.58)
+	strip=S.group(self)
+	for side in [-1,1]:
+		S.box(strip,Vector3(0,0.095,side*1.54),Vector3(2.0,0.018,0.098),"ff4825",0,"neon")
+	for k in 7:
+		for side in [-1,1]:
+			S.box(strip,Vector3((k-3)*0.296,0.091,side*0.244),Vector3(0.035,0.015,0.57),"ffce54",0,"lit").rotation.y=side*-0.127
+	S.batch(strip)
+
+func _box() -> void:
 	S.box(safe,Vector3.ZERO,Vector3(2.15,2.1,1.88),"2a3243",0.19)
 	S.box(safe,Vector3(0,0,0.92),Vector3(1.89,1.78,0.17),"f47834",0.09)
 	S.box(safe,Vector3(0,0,1.02),Vector3(1.52,1.44,0.10),"493544",0.07)
@@ -319,15 +354,16 @@ func _construction() -> void:
 	S.bar(safe,Vector3.UP*1.47,Vector3.UP*Arena.CABLE,0.052,"24232d")
 	for j in 8:
 		S.ring(safe,Vector3.UP*(1.6+j*0.208),0.135,0.031,"c0d0dc","gold",18).rotation=Vector3(PI*0.5,PI*0.5*(j%2),0)
-	S.batch(safe)
-	shade=S.shade(self,Vector3.UP*0.076,2.8,2.02,0.58)
-	strip=S.group(self)
-	for side in [-1,1]:
-		S.box(strip,Vector3(0,0.095,side*1.54),Vector3(2.0,0.018,0.098),"ff4825",0,"neon")
-	for k in 7:
-		for side in [-1,1]:
-			S.box(strip,Vector3((k-3)*0.296,0.091,side*0.244),Vector3(0.035,0.015,0.57),"ffce54",0,"lit").rotation.y=side*-0.127
-	S.batch(strip)
+
+func _windows() -> void:
+	var count=0
+	for n in actors.values():
+		if n.prev_out or not n.root.visible:continue
+		var point=n.character.head.global_position-Vector3.UP*0.187
+		shapes[count]=Vector4(point.x,point.y,point.z,1.03)
+		count+=1
+	cutaway.set_shader_parameter("fighters",shapes)
+	cutaway.set_shader_parameter("count",count)
 
 func _sweep(a: Dictionary) -> void:
 	var pass_info=Arena.swing(a)
