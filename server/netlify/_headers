@@ -1,0 +1,11 @@
+/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), gamepad=(self)
+  Cache-Control: public, max-age=0, must-revalidate
+/index.wasm
+  Content-Type: application/wasm
+/index.pck
+  Content-Type: application/octet-stream

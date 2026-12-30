@@ -1,11 +1,13 @@
-// Optional local end-to-end browser check. Run against the private launcher.
+// Browser check for the local private launcher or the dedicated game site.
 // Playwright is a separate test dependency. The shipped game uses none.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {resolve}=require('node:path')
 const {mkdirSync}=require('node:fs')
 const base=new URL(process.env.PARTY_ORIGIN||'http://127.0.0.1:8787/').origin+'/'
-assert.equal(new URL(base).hostname,'127.0.0.1','Use an isolated local test service.')
+assert.ok(new URL(base).hostname==='127.0.0.1'||
+  /^https:\/\/(?:[a-z0-9]+--)?capitalist-party\.netlify\.app\/$/.test(base),
+  'Use an isolated local service or the dedicated game site.')
 const captures=process.env.CAPTURES
 if(captures)mkdirSync(captures,{recursive:true})
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -21,7 +23,7 @@ async function until(predicate,label,timeout=18000) {
 async function open(browser,url,label) {
   const page=await browser.newPage({viewport:{width:800,height:450}})
   const stats={sent:0,received:0,closed:false,heavy:0,links:0}
-  page.on('console',m=>{if(m.type()==='error')errors.push(label+' '+m.text().slice(0,360))})
+  page.on('console',m=>{if(m.type()==='error')errors.push(label+' '+m.text().replace(/#[A-Fa-f0-9]{8}/g,'#private').slice(0,220))})
   page.on('pageerror',e=>errors.push(e.message))
   page.on('dialog',async popup=>{
     errors.push('Unexpected unmasked browser dialog')
@@ -44,7 +46,7 @@ async function open(browser,url,label) {
     ws.on('close',()=>{if(link===stats.links)stats.closed=true})
   })
   await page.goto(url)
-  await page.waitForSelector('#loading',{state:'detached'})
+  await page.waitForSelector('#loading',{state:'detached',timeout:90000})
   // Emulate copying inside an isolated page without touching the OS clipboard.
   await page.evaluate(()=>{document.execCommand=cmd=>{
     if(cmd!=='copy')return false
@@ -78,7 +80,7 @@ async function resumeTab(h, label, board=false) {
     .map(r=>[r.transferSize,r.decodedBodySize]))
   // Chromium's ephemeral sessions decline large cache entries. The host
   // uses a clean regular profile. Both still have to recover their seats.
-  if(board)assert.ok(second.length>=2 && second.every(([bytes,size])=>bytes<4096 && size>1000000),
+  if(board&&base.startsWith('http:'))assert.ok(second.length>=2 && second.every(([bytes,size])=>bytes<4096 && size>1000000),
     'revalidate game and engine instead of downloading again '+JSON.stringify(second))
   console.log((board?'Regular':'Private')+' reload / '+label+' / '+second.reduce((sum,pair)=>sum+pair[0],0)+' transfer bytes')
   assert.ok(await hasSeat(),'seat remembered after reload')
@@ -88,7 +90,8 @@ async function party(browser,host) {
   const h=await open(host,base,'organizer')
   await h.click(151,250) // host
   await h.click(585,375) // open
-  await until(()=>h.stats.received>=4,'create browser lobby')
+  await h.shot('create-lobby')
+  await until(()=>h.stats.received>=4,'create browser lobby',32000)
   await sleep(2150)
   await h.click(707,69)
   await h.page.waitForFunction(()=>!!window.copiedInvite,null,{timeout:7500})

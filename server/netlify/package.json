@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@netlify/server": "0.2.4"
+  }
+}
