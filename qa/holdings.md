@@ -1,20 +1,24 @@
 # City permits
 
-A wallet can invest before its first roll in rounds 3, 8 and 13. A permit offers normal floor upgrades and at most one full-price vacant lot. A player without deeds sees the next affordable vacancy ahead. Other players can expand only where their wallet is the sole landlord. Completing a district takes priority. No rival loses a lot. The player can always roll and keep the cash.
+A wallet can invest before its first roll in rounds 3, 8 and 13. Permits offer affordable floors and at most one vacant lot at full price. Roll without buying to keep the cash.
+
+* For a first deed, a table of four or more favors vacancies that the most rivals can reach on their next roll. Ties and smaller tables use the nearest vacancy ahead. Only current public positions count.
+* Existing landlords get first chance to expand where they are the only owner. Completing a district takes priority. From round 8, if there is no such expansion but there is an eligible floor, a wallet still waiting for a first house choice can instead buy a vacancy within one roll of at least two rivals. Either partner can qualify the team.
+* A gold outline marks the selected site. Use left and right or pick a lot marked with a plus. Previewing never spends chips. Only the separate Buy & roll or Build & roll command places an order.
 
 ## Did more people get to own a block?
 
 We ran 720 complete 12-round bot games. Each rule used the same 48 starting seeds per table, beginning at 143294. Each cell below compares **floor-only permits → the new permit**. The first two columns count games. A propertyless finish means at least one wallet had no lot when the bell rang. A complete district means one wallet owned all three lots at the end. The next three columns show average purchases per match made with a permit.
 
-| Mode | Propertyless finishes | Complete districts | First deeds | Second deeds | Set completions |
+| Mode | Propertyless finishes | Complete districts | First deeds | Other lot purchases | Set completions |
 |---|---:|---:|---:|---:|---:|
 | 2 FFA | 0 → 0 | 3 → 42 | 0.00 → 0.15 | 0.00 → 1.81 | 0.00 → 1.17 |
-| 4 FFA | 2 → 0 | 5 → 32 | 0.00 → 0.75 | 0.00 → 0.96 | 0.00 → 0.88 |
-| 4 Duos | 0 → 0 | 28 → 47 | 0.00 → 0.04 | 0.00 → 0.94 | 0.00 → 1.42 |
-| 8 FFA | 20 → 0 | 6 → 16 | 0.00 → 2.83 | 0.00 → 0.08 | 0.00 → 0.29 |
-| 8 Duos | 1 → 0 | 22 → 33 | 0.00 → 0.42 | 0.00 → 0.17 | 0.00 → 0.88 |
+| 4 FFA | 2 → 0 | 10 → 33 | 0.00 → 0.75 | 0.00 → 1.65 | 0.00 → 0.92 |
+| 4 Duos | 0 → 0 | 26 → 47 | 0.00 → 0.04 | 0.00 → 1.08 | 0.00 → 1.40 |
+| 8 FFA | 16 → 0 | 6 → 7 | 0.00 → 2.83 | 0.00 → 2.08 | 0.00 → 0.12 |
+| 8 Duos | 1 → 0 | 24 → 34 | 0.00 → 0.42 | 0.00 → 1.50 | 0.00 → 0.75 |
 
-At eight individual seats, propertyless finishes fell from 20 to 0 of 48. This includes both luck on the board and bots willing to buy. Players can still decline. Completed districts in this format were 6 and 16 respectively. A permit is a route to ownership, with no guarantee of a complete district.
+At eight individual seats, propertyless finishes fell from 16 to 0 of 48. This includes both luck on the board and bots willing to buy. Players can still decline. Completed districts in this format were 6 and 7 respectively. A permit is a route to ownership, with no guarantee of a complete district.
 
 ## What did those choices cost?
 
@@ -23,10 +27,10 @@ Each cell now compares **no permits → floor-only permits → the new permit**.
 | Mode | Extra floors | Wallets with floors | Games with a max tower | Rent paid | House fees |
 |---|---:|---:|---:|---:|---:|
 | 2 FFA | 1.38 → 5.12 → 2.52 | 1.15 → 1.94 → 1.54 | 0 → 23 → 3 | 261 → 293 → 338 | 55 → 70 → 59 |
-| 4 FFA | 2.46 → 9.27 → 8.38 | 2.15 → 3.85 → 3.88 | 0 → 23 → 18 | 950 → 1193 → 1269 | 160 → 186 → 189 |
-| 4 Duos | 6.46 → 9.96 → 8.56 | 1.98 → 2.00 → 2.00 | 2 → 28 → 17 | 674 → 776 → 824 | 156 → 174 → 173 |
-| 8 FFA | 3.54 → 15.92 → 17.17 | 2.94 → 7.29 → 7.75 | 0 → 34 → 33 | 2870 → 3615 → 3771 | 380 → 453 → 435 |
-| 8 Duos | 10.06 → 16.90 → 16.17 | 3.67 → 3.96 → 4.00 | 10 → 37 → 31 | 2716 → 3256 → 3422 | 417 → 474 → 470 |
+| 4 FFA | 2.62 → 9.56 → 7.90 | 2.06 → 3.83 → 3.67 | 0 → 26 → 11 | 958 → 1103 → 1256 | 155 → 180 → 185 |
+| 4 Duos | 6.52 → 10.15 → 8.50 | 1.98 → 2.00 → 2.00 | 2 → 29 → 17 | 668 → 767 → 834 | 154 → 170 → 172 |
+| 8 FFA | 3.88 → 16.04 → 15.65 | 3.06 → 7.40 → 7.56 | 1 → 33 → 29 | 2869 → 3628 → 3775 | 361 → 447 → 428 |
+| 8 Duos | 9.54 → 16.67 → 15.15 | 3.67 → 3.96 → 3.94 | 9 → 38 → 30 | 2690 → 3205 → 3269 | 415 → 480 → 476 |
 
 ## Can a late player still catch up?
 
@@ -35,10 +39,10 @@ The lead column counts games in which the unique halfway leader shared or took f
 | Mode | Halfway leader won | Spread in chips | Low cash wallets |
 |---|---:|---:|---:|
 | 2 FFA | 34/48 → 32/48 → 33/48 | 594 → 553 → 610 | 0.02 → 0.02 → 0.04 |
-| 4 FFA | 20/48 → 17/48 → 16/48 | 1111 → 1158 → 1064 | 0.04 → 0.12 → 0.15 |
-| 4 Duos | 31/48 → 32/48 → 38/48 | 868 → 942 → 1000 | 0.04 → 0.17 → 0.00 |
-| 8 FFA | 15/48 → 20/48 → 19/48 | 1583 → 1701 → 1711 | 0.10 → 0.23 → 0.21 |
-| 8 Duos | 21/48 → 24/48 → 23/48 | 1778 → 1884 → 2198 | 0.02 → 0.04 → 0.10 |
+| 4 FFA | 19/48 → 23/48 → 19/48 | 1138 → 1192 → 1140 | 0.10 → 0.15 → 0.12 |
+| 4 Duos | 32/48 → 31/48 → 30/48 | 988 → 1005 → 955 | 0.06 → 0.15 → 0.06 |
+| 8 FFA | 18/47 → 18/48 → 18/48 | 1610 → 1694 → 1700 | 0.02 → 0.12 → 0.12 |
+| 8 Duos | 21/48 → 20/48 → 17/48 | 1722 → 1883 → 1906 | 0.02 → 0.06 → 0.12 |
 
 ## Reproduce
 

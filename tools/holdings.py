@@ -62,13 +62,17 @@ def towers(rows):
 
 print("""# City permits
 
-A wallet can invest before its first roll in rounds 3, 8 and 13. A permit offers normal floor upgrades and at most one full-price vacant lot. A player without deeds sees the next affordable vacancy ahead. Other players can expand only where their wallet is the sole landlord. Completing a district takes priority. No rival loses a lot. The player can always roll and keep the cash.
+A wallet can invest before its first roll in rounds 3, 8 and 13. Permits offer affordable floors and at most one vacant lot at full price. Roll without buying to keep the cash.
+
+* For a first deed, a table of four or more favors vacancies that the most rivals can reach on their next roll. Ties and smaller tables use the nearest vacancy ahead. Only current public positions count.
+* Existing landlords get first chance to expand where they are the only owner. Completing a district takes priority. From round 8, if there is no such expansion but there is an eligible floor, a wallet still waiting for a first house choice can instead buy a vacancy within one roll of at least two rivals. Either partner can qualify the team.
+* A gold outline marks the selected site. Use left and right or pick a lot marked with a plus. Previewing never spends chips. Only the separate Buy & roll or Build & roll command places an order.
 
 ## Did more people get to own a block?
 
 We ran 720 complete 12-round bot games. Each rule used the same 48 starting seeds per table, beginning at 143294. Each cell below compares **floor-only permits → the new permit**. The first two columns count games. A propertyless finish means at least one wallet had no lot when the bell rang. A complete district means one wallet owned all three lots at the end. The next three columns show average purchases per match made with a permit.
 
-| Mode | Propertyless finishes | Complete districts | First deeds | Second deeds | Set completions |
+| Mode | Propertyless finishes | Complete districts | First deeds | Other lot purchases | Set completions |
 |---|---:|---:|---:|---:|---:|""")
 for mode in modes:
     compare(mode, (floors, current), [missing, districts, average('first_deeds'), average('expansions'), average('set_completions')])
