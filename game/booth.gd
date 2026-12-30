@@ -7,6 +7,14 @@ const Ledger=preload("res://core/ledger.gd")
 const Ride=preload("res://arenas/ride.gd")
 const SPECIAL=["ring","paydirt","express"]
 const SPORT=["roof","mine","ride"]
+# dB per recording, measured after import at voice 100. Keep room for
+# short consonant peaks and let the user's fader control the whole booth.
+const TRIM_DB={
+	"audit":1.4,"bell":-0.6,"bid":-1.8,"cost":0.6,"crash":1.1,
+	"crew":-0.7,"cut":0.6,"escaped":-1.2,"express":1.3,"fine":4.9,
+	"grant":1.2,"last":-1.2,"legal":0.6,"merger":-0.6,"mine":-1.2,
+	"permit":0.6,"rentfree":1.0,"rig":-1.2,"risk":1.2,"swap":-0.7,
+	"temp":3.0}
 const COPY={
 	"welcome":"Welcome to Bullion Bay!",
 	"rent":"Rent's due!",
@@ -57,7 +65,11 @@ var rotation={}
 var key=""
 var subtitle=""
 var remaining=0.0
+# Captions have a minimum reading time. Only a line that actually
+# started playing should lower the rest of the mix.
+var speech_left=0.0
 var audible=true
+var voice_db=0.0
 var subtitles=false
 var swap=false
 var rescue=false
@@ -72,17 +84,22 @@ func settings(prefs: Dictionary) -> void:
 	var amount=prefs.get("voice",0)
 	audible=amount>0
 	subtitles=prefs.get("subtitles",false)
-	volume_db=linear_to_db(maxf(0.0001,0.85*pow(amount/100.0,1.22)))
+	voice_db=linear_to_db(maxf(0.0001,0.85*pow(amount/100.0,1.22)))
+	_apply_level()
 	if not audible:
 		stop()
-	if not subtitles:
-		subtitle=""
+		speech_left=0.0
+	subtitle=COPY.get(key,"") if subtitles and remaining>0.0 else ""
+
+func _apply_level() -> void:
+	volume_db=voice_db+TRIM_DB.get(key,0.0) if audible else -80.0
 
 func clear() -> void:
 	stop()
 	key=""
 	subtitle=""
 	remaining=0
+	speech_left=0.0
 	swap=false
 	rescue=false
 
@@ -100,6 +117,7 @@ func advance(dt: float,paused: bool) -> void:
 		return
 	clock+=dt
 	remaining=maxf(0.0,remaining-dt)
+	speech_left=maxf(0.0,speech_left-dt)
 	if remaining==0.0:
 		subtitle=""
 
@@ -114,7 +132,9 @@ func say(tag: String,gap: float=15.0,repeat: float=110.0) -> bool:
 	key=tag
 	subtitle=COPY[tag] if subtitles else ""
 	stream=clips[tag]
+	_apply_level()
 	remaining=maxf(1.72,stream.get_length()+0.29)
+	speech_left=stream.get_length()+0.15 if audible else 0.0
 	if audible:
 		play()
 	return true

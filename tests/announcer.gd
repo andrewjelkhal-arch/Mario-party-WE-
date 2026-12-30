@@ -188,7 +188,33 @@ func mix() -> void:
 				a.cars[0].gate_flash=-0.67
 				m.game(s,[0])
 				check(m.last_sound.get("brake")==m.export_time,"missed gate cue")
+	for key in m.booth.TRIM_DB:
+		check(key in m.booth.COPY and absf(m.booth.TRIM_DB[key])<=5.0,"known level "+key)
+	m.booth.reset()
+	m.song(0)
+	m.settings({"music":80,"fx":80,"voice":100,"subtitles":false})
+	m._process(1.0)
+	m.booth.say("fine",0.0,0.0)
+	var voice=m.booth
+	check(voice.speech_left>0 and is_equal_approx(voice.volume_db,voice.voice_db+voice.TRIM_DB.fine),"voice gain")
+	m._process(0.074)
+	check(m.gains[0]<0.58 and m.fx_scale<=0.5,"quick space for first syllable")
+	m.settings({"music":80,"fx":80,"voice":50,"subtitles":true})
+	check(is_equal_approx(voice.volume_db,voice.voice_db+voice.TRIM_DB.fine) and voice.subtitle==voice.COPY.fine,"line keeps trim during volume change and captions appear")
+	m.settings({"music":80,"fx":80,"voice":0,"subtitles":true})
+	check(voice.speech_left==0 and voice.volume_db<=-79 and not voice.playing,"silence overrides trim")
 	m.settings({"music":80,"fx":80,"voice":65,"subtitles":true})
+	m._process(0.32)
+	check(voice.subtitle==voice.COPY.fine and not voice.playing and m.gains[0]==1.0 and m.fx_scale==1.0,"no ghost duck after unmute")
+	voice.say("bid",0.0,0.0)
+	var left=voice.speech_left
+	check(is_equal_approx(voice.volume_db,voice.voice_db+voice.TRIM_DB.bid),"new gain replaces old")
+	voice.advance(4.0,true)
+	check(left==voice.speech_left,"hold speech envelope while paused")
+	voice.advance(left+0.01,false)
+	check(voice.speech_left==0 and voice.remaining>0,"short voice releases before reading timer")
+	voice.say("rent",0.0,0.0)
+	check(is_equal_approx(voice.volume_db,voice.voice_db),"unaltered level")
 	m.booth.reset()
 	m.booth.say("rent",0)
 	m.paused=true

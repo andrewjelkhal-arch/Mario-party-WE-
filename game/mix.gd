@@ -342,7 +342,7 @@ func _process(dt: float) -> void:
 	# behind menus, so a dated announcement expires there as usual.
 	if booth.stream_paused!=hold_voice:booth.stream_paused=hold_voice
 	booth.advance(dt,hold_voice)
-	var speaking=booth.audible and booth.remaining>0.14
+	var speaking=booth.speech_left>0.0
 	duck=maxf(0.0,duck-dt)
 	var music_scale=(0.13 if duck>0.0 else 1.0)*(0.38 if paused else 1.0)
 	if speaking:
@@ -354,7 +354,10 @@ func _process(dt: float) -> void:
 			fx[i].volume_db=db(levels[i]*gain_sfx*fx_scale)
 	for i in tracks.size():
 		var p=tracks[i]
-		gains[i]=move_toward(gains[i],music_scale if i==selected else 0.0,dt*2.2)
+		# Make room for the first consonant before a short call has
+		# finished. Keep the gentler rise and crossfade for everything else.
+		var fade_rate=7.0 if speaking and i==selected and gains[i]>music_scale else 2.2
+		gains[i]=move_toward(gains[i],music_scale if i==selected else 0.0,dt*fade_rate)
 		p.volume_db=db(gain_music*gains[i])
 		if gains[i]==0.0 and selected!=i and p.playing:
 			if i in CITY:
