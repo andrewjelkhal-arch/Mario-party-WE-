@@ -13,6 +13,14 @@ check_godot() {
         exit 1
     fi
 }
+check_graphics() {
+    if ! ./tools/godot.sh --path game --audio-driver Dummy "$@" > "$out" 2>&1; then
+        cat "$out"
+        exit 1
+    fi
+    cat "$out"
+    if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+}
 case "${1:-all}" in
     import) check_godot --editor --quit; echo "Asset import OK";;
     types)
@@ -174,25 +182,15 @@ case "${1:-all}" in
         grep -q '^PASS orbit' "$out"
         ;;
     graphics)
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/parts.gd > "$out" 2>&1
-        cat "$out"
-        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        check_graphics --resolution 864x486 --script ../tests/parts.gd
         grep -q '^PASS parts' "$out"
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/travel.gd > "$out" 2>&1
-        cat "$out"
-        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        check_graphics --resolution 864x486 --script ../tests/travel.gd
         grep -q '^PASS travel' "$out"
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 864x486 --script ../tests/cutaway.gd > "$out" 2>&1
-        cat "$out"
-        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        check_graphics --resolution 864x486 --script ../tests/cutaway.gd
         grep -q '^PASS cutaway' "$out"
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 1280x720 --script ../tests/app.gd -- step=45 readability > "$out" 2>&1
-        cat "$out"
-        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        check_graphics --resolution 1280x720 --script ../tests/app.gd -- step=45 readability
         grep -q '^PASS app' "$out"
-        ./tools/godot.sh --path game --audio-driver Dummy --resolution 576x326 --script ../tests/rivals.gd --quit-after 1400 > "$out" 2>&1
-        cat "$out"
-        if grep -Eq 'SCRIPT ERROR|ERROR:|Assertion failed|Parse Error|Failed to load' "$out"; then exit 1; fi
+        check_graphics --resolution 576x326 --script ../tests/rivals.gd --quit-after 1400
         grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;
