@@ -8,13 +8,13 @@ We ran 720 complete 12-round bot games. Each rule used the same 48 starting seed
 
 | Mode | Propertyless finishes | Complete districts | First deeds | Second deeds | Set completions |
 |---|---:|---:|---:|---:|---:|
-| 2 FFA | 0 → 0 | 2 → 40 | 0.00 → 0.15 | 0.00 → 1.83 | 0.00 → 1.17 |
-| 4 FFA | 2 → 0 | 8 → 30 | 0.00 → 0.75 | 0.00 → 0.90 | 0.00 → 0.92 |
-| 4 Duos | 0 → 0 | 28 → 46 | 0.00 → 0.04 | 0.00 → 0.90 | 0.00 → 1.31 |
-| 8 FFA | 20 → 0 | 7 → 17 | 0.00 → 2.81 | 0.00 → 0.02 | 0.00 → 0.27 |
-| 8 Duos | 0 → 0 | 16 → 26 | 0.00 → 0.42 | 0.00 → 0.15 | 0.00 → 0.71 |
+| 2 FFA | 0 → 0 | 3 → 42 | 0.00 → 0.15 | 0.00 → 1.81 | 0.00 → 1.17 |
+| 4 FFA | 2 → 0 | 5 → 32 | 0.00 → 0.75 | 0.00 → 0.96 | 0.00 → 0.88 |
+| 4 Duos | 0 → 0 | 28 → 47 | 0.00 → 0.04 | 0.00 → 0.94 | 0.00 → 1.42 |
+| 8 FFA | 20 → 0 | 6 → 16 | 0.00 → 2.83 | 0.00 → 0.08 | 0.00 → 0.29 |
+| 8 Duos | 1 → 0 | 22 → 33 | 0.00 → 0.42 | 0.00 → 0.17 | 0.00 → 0.88 |
 
-At eight individual seats, propertyless finishes fell from 20 to 0 of 48. This includes both luck on the board and bots willing to buy. Players can still decline. Completed districts in this format were 7 and 17 respectively. A permit is a route to ownership, with no guarantee of a complete district.
+At eight individual seats, propertyless finishes fell from 20 to 0 of 48. This includes both luck on the board and bots willing to buy. Players can still decline. Completed districts in this format were 6 and 16 respectively. A permit is a route to ownership, with no guarantee of a complete district.
 
 ## What did those choices cost?
 
@@ -22,11 +22,11 @@ Each cell now compares **no permits → floor-only permits → the new permit**.
 
 | Mode | Extra floors | Wallets with floors | Games with a max tower | Rent paid | House fees |
 |---|---:|---:|---:|---:|---:|
-| 2 FFA | 1.50 → 5.25 → 2.56 | 1.15 → 1.92 → 1.54 | 0 → 21 → 3 | 238 → 262 → 297 | 52 → 67 → 60 |
-| 4 FFA | 2.56 → 9.56 → 8.25 | 2.08 → 3.69 → 3.73 | 0 → 25 → 21 | 932 → 1113 → 1204 | 156 → 189 → 201 |
-| 4 Duos | 6.44 → 9.85 → 8.50 | 1.96 → 2.00 → 2.00 | 3 → 26 → 14 | 715 → 804 → 849 | 153 → 168 → 168 |
-| 8 FFA | 3.48 → 15.98 → 17.69 | 2.85 → 7.23 → 7.90 | 0 → 31 → 37 | 2863 → 3522 → 3731 | 371 → 463 → 463 |
-| 8 Duos | 9.56 → 17.02 → 16.52 | 3.56 → 3.96 → 3.98 | 7 → 39 → 36 | 2774 → 3187 → 3294 | 427 → 486 → 493 |
+| 2 FFA | 1.38 → 5.12 → 2.52 | 1.15 → 1.94 → 1.54 | 0 → 23 → 3 | 261 → 293 → 338 | 55 → 70 → 59 |
+| 4 FFA | 2.46 → 9.27 → 8.38 | 2.15 → 3.85 → 3.88 | 0 → 23 → 18 | 950 → 1193 → 1269 | 160 → 186 → 189 |
+| 4 Duos | 6.46 → 9.96 → 8.56 | 1.98 → 2.00 → 2.00 | 2 → 28 → 17 | 674 → 776 → 824 | 156 → 174 → 173 |
+| 8 FFA | 3.54 → 15.92 → 17.17 | 2.94 → 7.29 → 7.75 | 0 → 34 → 33 | 2870 → 3615 → 3771 | 380 → 453 → 435 |
+| 8 Duos | 10.06 → 16.90 → 16.17 | 3.67 → 3.96 → 4.00 | 10 → 37 → 31 | 2716 → 3256 → 3422 | 417 → 474 → 470 |
 
 ## Can a late player still catch up?
 
@@ -34,11 +34,11 @@ The lead column counts games in which the unique halfway leader shared or took f
 
 | Mode | Halfway leader won | Spread in chips | Low cash wallets |
 |---|---:|---:|---:|
-| 2 FFA | 33/48 → 33/48 → 32/48 | 542 → 503 → 506 | 0.02 → 0.04 → 0.02 |
-| 4 FFA | 23/48 → 21/48 → 19/48 | 1065 → 1062 → 1044 | 0.04 → 0.12 → 0.10 |
-| 4 Duos | 31/48 → 32/48 → 36/48 | 1026 → 936 → 1042 | 0.02 → 0.08 → 0.02 |
-| 8 FFA | 14/48 → 18/48 → 17/48 | 1633 → 1837 → 1795 | 0.08 → 0.12 → 0.33 |
-| 8 Duos | 25/48 → 24/48 → 25/48 | 1786 → 1612 → 1719 | 0.02 → 0.00 → 0.12 |
+| 2 FFA | 34/48 → 32/48 → 33/48 | 594 → 553 → 610 | 0.02 → 0.02 → 0.04 |
+| 4 FFA | 20/48 → 17/48 → 16/48 | 1111 → 1158 → 1064 | 0.04 → 0.12 → 0.15 |
+| 4 Duos | 31/48 → 32/48 → 38/48 | 868 → 942 → 1000 | 0.04 → 0.17 → 0.00 |
+| 8 FFA | 15/48 → 20/48 → 19/48 | 1583 → 1701 → 1711 | 0.10 → 0.23 → 0.21 |
+| 8 Duos | 21/48 → 24/48 → 23/48 | 1778 → 1884 → 2198 | 0.02 → 0.04 → 0.10 |
 
 ## Reproduce
 

@@ -66,7 +66,7 @@ def main():
           "Match time excludes loading, lobby, pauses and postgame replays.\n")
     print("Each row after the bot baseline substitutes a fixed number of seconds to roll, "
           "make one buying, rent or owner decision and close a betting window. "
-          "Auction windows last up to eight seconds. A three-dice window lasts up to seven. Simultaneous "
+          "Auction windows last up to eight seconds. A dice prediction lasts up to seven. Simultaneous "
           "bets count once. Permit rolls use the decision time, capped at six seconds. "
           "After round one, tables of six or more use a one-second cap on rolls without a permit. "
           "Repeat landings allow eight seconds at six or seven seats and six at eight. "
