@@ -31,9 +31,12 @@ func _initialize() -> void:
 			r.wins/n,mean_net,se,float(r.lots)/n,float(r.income)/n,float(r.opening)/n,float(r.buy)/n,float(r.rent)/n,float(r.lease)/n])
 	quit()
 
+func make_match():
+	return Match.new()
+
 func trial(totals: Array,count: int,pairs: bool,rounds: int,token: int) -> void:
 	rng.seed=token*31+11
-	var m=Match.new()
+	var m=make_match()
 	m.start(count,pairs,rounds,token)
 	var s=m.s
 	var results=totals.duplicate()
