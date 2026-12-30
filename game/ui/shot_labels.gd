@@ -24,7 +24,7 @@ func show(drive,stage,saved: bool) -> Array:
 	last_wide=wide
 	last_saved=saved
 	frame.sync(stage,race)
-	_circles(stage,race)
+	radii=frame.marker_radii(stage,race)
 	limits=Rect2(19,98,1562,602 if saved else 535)
 	begin(frame.points,stage.get_instance_id(),dt,[TITLE])
 	var labels=[]
@@ -59,17 +59,6 @@ func _hidden(stage,i: int,radius: float) -> bool:
 	var ray=cam.position-p
 	var crossing=p-ray*(p.y/ray.y)
 	return Vector2(crossing.x,crossing.z).length()<radius
-
-func _circles(stage,race: bool):
-	radii.clear()
-	var camera=stage.camera
-	var px=900.0/camera.size if race else 450.0/tan(deg_to_rad(camera.fov)*0.5)
-	for k in frame.marks:
-		if race:
-			radii[k]=px*0.455
-		else:
-			var head=stage.actors[k].character.head.global_position
-			radii[k]=px*0.45/maxf(1.0,(camera.position-head).dot(camera.basis.z))
 
 # Prefer a direct line to the closest shoulder or edge of the turret.
 # When the line would pass across a face, try its other side. If the

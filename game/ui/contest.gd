@@ -166,35 +166,45 @@ func _ident(s: Dictionary,tag: String) -> void:
 	else:
 		banner(tag,266,48,95,GOLD,BLACK,15)
 
-# Place every card before drawing any of them. A leader can never cut
-# across another number, even when two vehicles come together at speed.
+# Draw remote lines first. Local arrows remain distinct where paths cross
+# and the seat numbers stay legible above both.
 func _markers(s: Dictionary,local: Array) -> void:
 	var labels=placards.arrange(s,app.stage,local,step)
-	for label in labels:
-		var pos=label.point
-		var accent=pc(label.partner) if label.partner in local and label.seat not in local else pc(label.seat)
-		if label.box.get_center().distance_to(pos)>23:
-			stroke(label.box.get_center(),pos,BLACK,4.5)
-			stroke(label.box.get_center(),pos,accent,2)
-		if label.focus:
-			draw_circle(pos,6.5,BLACK,true,-1,true)
-			draw_circle(pos,4.5,accent,true,-1,true)
+	var couch=local.size()>1
+	for focus in [false,true]:
+		for label in labels:
+			if label.focus!=focus:continue
+			var accent=pc(label.partner) if label.partner in local and label.seat not in local else pc(label.seat)
+			var b=label.tip
+			if label.line:
+				var path=label.path
+				draw_polyline(path,BLACK,7.0 if focus else 4.5,true)
+				draw_polyline(path,WHITE if focus else accent,3.5 if focus else 2.0,true)
+			if focus:
+				var axis=label.head.direction_to(label.bend)
+				var side=axis.orthogonal()
+				var tip=b-axis*2.0
+				var stem=b+axis*12.0
+				for ink in [BLACK,WHITE]:
+					var w=14.0 if ink==BLACK else 9.0
+					var point=tip-axis*4.0 if ink==BLACK else tip
+					draw_colored_polygon(PackedVector2Array([point,stem-side*w,stem+side*w]),ink)
 	for label in labels:
 		var box=label.box
-		if label.focus:panel(box.grow(2),BLACK,10,2,WHITE)
+		if label.focus:panel(box.grow(3),BLACK,11,2,WHITE if couch else BLACK)
 		if label.partner>=0:
 			panel(box,BLACK,8)
 			for j in 2:
 				var p=label.seat if j==0 else label.partner
 				var field=Rect2(box.position+Vector2(j*44,0),Vector2(42,box.size.y))
-				_badge(field,p,p in local,false)
-		else:_badge(box,label.seat,label.focus,label.temp)
+				_badge(field,p,p in local,false,couch)
+		else:_badge(box,label.seat,label.focus,label.temp,couch)
 
-func _badge(box: Rect2,i: int,lit: bool,temp: bool) -> void:
+func _badge(box: Rect2,i: int,lit: bool,temp: bool,couch: bool) -> void:
 	var col=pc(i)
-	panel(box,col if lit else NAVY,8,2,col)
+	panel(box,(col if couch else WHITE) if lit else NAVY,8,2,col)
 	var caption="TEMP" if temp else "P"+str(i+1)
-	text(caption,box.position.x+2,box.get_center().y-1,box.size.x-4,18,BLACK if lit else col,BOLD,M)
+	text(caption,box.position.x+2,box.get_center().y-1,box.size.x-4,22 if lit else 18,BLACK if lit else col,BOLD,M)
 
 func _spectators(s: Dictionary) -> void:
 	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))

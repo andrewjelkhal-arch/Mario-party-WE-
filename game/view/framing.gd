@@ -79,3 +79,16 @@ func sync(stage,racing: bool) -> void:
 		for i in stage.cars.size():car(i,stage.cars[i])
 	else:
 		for i in stage.actors:fighter(i,stage.actors[i])
+
+# Protect the visible face or turret with the same projected radius for
+# live markers and the two larger name cards in a replay.
+func marker_radii(stage,racing: bool) -> Dictionary:
+	var sizes={}
+	var px=900.0/view.size if racing else 450.0/tan(deg_to_rad(view.fov)*0.5)
+	for k in marks:
+		if racing:
+			sizes[k]=px*0.455
+		else:
+			var head=stage.actors[k].character.head.global_position
+			sizes[k]=px*0.45/maxf(1.0,(view.position-head).dot(view.basis.z))
+	return sizes

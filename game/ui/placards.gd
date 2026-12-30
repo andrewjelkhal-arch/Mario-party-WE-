@@ -2,6 +2,7 @@ extends RefCounted
 ## Label centers are points. Grow the occupied rectangles by the radius
 ## of one label and project its preferred center onto the nearest free space.
 ## Stay close to the previous offset to avoid flicker in a moving crowd.
+const Connector=preload("res://ui/connector.gd")
 const HANDOFF=Rect2(629,368,342,121)
 const HEIGHT=29.0
 const ABOVE=Vector2(0,-20)
@@ -9,6 +10,7 @@ var frame=preload("res://view/framing.gd").new()
 const LIMITS=Rect2(6,89,1588,672)
 var limits=LIMITS
 var previous={}
+var headings={}
 var obstacles=[]
 var offsets={}
 var zone=-1
@@ -38,8 +40,10 @@ func arrange(s: Dictionary,stage,local: Array,delta: float) -> Array:
 		var partner=a.cars[i].gunner if duos else -1
 		var focus=seat in local or partner in local
 		var temp=seat==s.contest.proxy
-		var box=place(i,pos,86.0 if duos else 58.0 if temp else 46.0)
+		var box=place(i,pos,86.0 if duos else 58.0 if temp else 46.0,HEIGHT,true)
 		labels.append({"id":i,"point":pos,"box":box,"seat":seat,"partner":partner,"temp":temp,"focus":focus})
+	if previous.is_empty():headings.clear()
+	headings=Connector.route(frame,labels,stage,race,headings,frame_time)
 	return labels
 
 func begin(points: Dictionary,generation: int,delta: float,exclusions: Array=[]) -> void:
@@ -51,9 +55,12 @@ func begin(points: Dictionary,generation: int,delta: float,exclusions: Array=[])
 	frame_time=clampf(delta,0.0,0.067)
 	memory=exp(-3.0*frame_time)
 
-func place(id: int,point: Vector2,width: float,height: float=HEIGHT) -> Rect2:
+func place(id: int,point: Vector2,width: float,height: float=HEIGHT,live: bool=false) -> Rect2:
 	var radius=Vector2(width*0.5,height*0.5)
 	var ideal=point+ABOVE
+	# For small live tags, allow labels beside the head or turret in
+	# a crowd. Longer replay cards retain their original top anchor.
+	if live:ideal=ideal.lerp(frame.marks[id],0.4)
 	var desired=ideal
 	if previous.has(id):
 		var keep=memory
@@ -61,7 +68,7 @@ func place(id: int,point: Vector2,width: float,height: float=HEIGHT) -> Rect2:
 		# Use time, not the number of renders, to relax back into place.
 		if frame_time>0 and previous[id].length_squared()>48.0*48.0:
 			keep*=pow(clampf((96.0-previous[id].length())/48.0,0.0,1.0),60.0*frame_time)
-		desired=point+ABOVE.lerp(previous[id],keep)
+		desired=ideal.lerp(point+previous[id],keep)
 	var center=_fit(desired,radius)
 	# If relaxing toward the anchor jumps to the opposite side of a
 	# moving obstacle, try the previous side before crossing the crowd.
