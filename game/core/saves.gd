@@ -53,6 +53,7 @@ static func _valid(entry: Dictionary) -> bool:
 	if entry.get("format")!=FORMAT or not entry.get("serial") is int or entry.serial<1:
 		return false
 	if entry.get("cleared")==true: return true
+	if not entry.get("paired_draw",false) is bool:return false
 	if not entry.get("state") is Dictionary or not entry.get("locals") is Array or not entry.get("devices") is Array: return false
 	if not entry.get("seed") is int or not entry.get("rng") is int or not entry.get("when") is String: return false
 	var s=entry.state
@@ -128,6 +129,7 @@ func _write(id: String,entry: Dictionary) -> bool:
 func save(id: String,room,devices: Array) -> bool:
 	if not eligible(room) or room.state.phase=="finish": return false
 	var data={"locals":room.seats,"devices":devices,"state":room.state,
+		"paired_draw":room.game.balanced_turns,
 		"seed":room.game.rng.seed,"rng":room.game.rng.state,"private":{},"untimed":room.waits_for_players(),
 		"when":Time.get_datetime_string_from_system(false,true)}
 	for field in PRIVATE_FIELDS: data.private[field]=room.game.get(field)
@@ -191,6 +193,7 @@ func restore(id: String,room,available: Array) -> Array:
 	room.game=Match.new()
 	room.game.extra_time=room.extra_time
 	room.game.s=s
+	room.game.balanced_turns=data.get("paired_draw",false)
 	room.game.rng.seed=data.seed
 	room.game.rng.state=data.rng
 	for field in PRIVATE_FIELDS:room.game.set(field,data.private[field])

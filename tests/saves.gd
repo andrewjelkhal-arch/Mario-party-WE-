@@ -25,6 +25,7 @@ func _initialize() -> void:
 	archived()
 	permits()
 	wait_restore()
+	paired_order()
 	held_claim()
 	for game in C.TITLES.size():
 		for course in 4: arena_checkpoint(game,course)
@@ -72,6 +73,7 @@ func integrity() -> void:
 			func(r):r.state.accounts[0].erase("cash"),
 			func(r):r.state.priority[1]=r.state.priority[0],
 			func(r):r.state.round_order.clear(),
+			func(r):r.paired_draw=1,
 			func(r):r.state.receipts=[{"rows":[]}],
 			func(r):r.private.decisive_at.erase(0),
 			func(r):r.private.deck=[-1],
@@ -110,6 +112,38 @@ func integrity() -> void:
 	room.open(4,1,false,4,2)
 	room.launch(345)
 	check(not after.save("manual",room,dev),"practice never saved")
+	room.stop()
+
+func paired_order() -> void:
+	var room=Room.new()
+	var store=Saves.new()
+	store.setup(folder)
+	room.open(8,1,false,12,-1)
+	room.launch(188366)
+	var dev=[-2]
+	var match_number=room.state.priority.duplicate()
+	check(room.game.balanced_turns,"fresh match uses current draw")
+	check(store.save("manual",room,dev),"save turn policy")
+	var entry=store.read("manual")
+	entry.erase("paired_draw")
+	var legacy=Room.new()
+	check(store._write("auto",entry),"earlier save format")
+	check(store.restore("auto",legacy,dev)==dev and not legacy.game.balanced_turns,"preserve old draw")
+	var expected=[]
+	for k in 12:
+		room.state.round=k+1
+		legacy.state.round=k+1
+		room.game._round()
+		legacy.game._round()
+		check(legacy.state.turn==match_number[C.FULL_OPENERS[k%8]],"original rotation "+str(k))
+		expected.append(room.state.round_order.duplicate())
+	room.stop()
+	legacy.stop()
+	check(store.restore("manual",room,dev)==dev and room.game.balanced_turns,"restore current rotation")
+	for k in 12:
+		room.state.round=k+1
+		room.game._round()
+		check(room.state.round_order==expected[k],"exact round after resume "+str(k))
 	room.stop()
 
 func held_claim() -> void:

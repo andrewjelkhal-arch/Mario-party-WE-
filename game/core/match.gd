@@ -9,6 +9,8 @@ const Auction=preload("res://core/auction.gd")
 const Ledger=preload("res://core/ledger.gd")
 const DiceMarket=preload("res://core/dice_market.gd")
 const Rotation=preload("res://core/rotation.gd")
+const TurnOrder=preload("res://core/turn_order.gd")
+var balanced_turns=true
 var seated=[]
 # A local preference. Never part of the guest protocol or a live simulation.
 var extra_time=false
@@ -32,6 +34,7 @@ func start(count: int, duo: bool, rounds: int, seed_value: int, cast: Array = []
 	assert(C.allowed(count,duo) and C.rounds_valid(rounds))
 	assert(practice>=-1 and practice<C.TITLES.size())
 	rng.seed = seed_value
+	balanced_turns=true
 	deck.clear()
 	finales.clear()
 	duel_counts.clear()
@@ -120,18 +123,9 @@ func _draw_priority(openers: Array) -> Array:
 
 func _round() -> void:
 	s.spotlight = false
-	s.round_order = []
 	s.overflow = []
 	s.number = 0
-	# Reverse each adjacent pair of rounds. Across that pair everyone
-	# has the same average turn. Give the middle two seats in a full
-	# free-for-all priority before the quick match ends.
-	var direction=1 if s.round%2==1 else -1
-	var first=1-s.round
-	if not s.duo and s.seats.size()==C.FULL_OPENERS.size():
-		first=C.FULL_OPENERS[(s.round-1)%C.FULL_OPENERS.size()]
-	for j in s.seats.size():
-		s.round_order.append(s.priority[posmod(first+direction*j,s.seats.size())])
+	s.round_order=TurnOrder.for_round(s,rng.seed,balanced_turns)
 	_turn()
 
 func _turn() -> void:

@@ -8,6 +8,7 @@ const C=preload("res://core/config.gd")
 func _initialize():
 	crews()
 	turns()
+	paired_turns()
 	var repeated_finales=0
 	var seen=[0,0,0]
 	var largest_gap=0
@@ -136,7 +137,7 @@ func turns() -> void:
 					assert(seats==range(count) and s.turn==s.round_order[0])
 					assert(s.turn not in openings)
 					openings.append(s.turn)
-					if count==8 and not duo and s.round==3:assert(s.turn==s.priority[4])
+					if count==8 and not duo and s.round==3:assert(s.turn in s.priority.slice(4,7))
 					if s.round%2==0:
 						prior.reverse()
 						assert(prior==s.round_order)
@@ -154,3 +155,45 @@ func turns() -> void:
 				assert(m.s.actor==count-1)
 			assert(starts.size()==count and tenants.size()==count and owners.size()==count)
 	print("Turn order / ",draws," draws plus solo starts / all seats, reversed pairs, distinct city rivals")
+
+# Validate the live sequence against the independent experimental harness.
+# All decisions on the same clock must see the same RNG state before a roll.
+func paired_turns() -> void:
+	var tested=0
+	var starts=[{},{}]
+	for rounds in [C.QUICK,C.MIN_ROUNDS,C.ROUNDS,C.MAX_ROUNDS]:
+		for seed_index in 96:
+			var games=[Match.new(),preload("res://../tests/turn_draw.gd").TurnTest.new(),Match.new()]
+			games[1].policy="mix" if rounds==C.QUICK else "ramp"
+			for play in games:play.start(8,false,rounds,751019+seed_index,[],-1,false,C.NORMAL,false,[0,3])
+			games[2].balanced_turns=false
+			var opening=[]
+			var previous=[]
+			for k in rounds:
+				for play in games:
+					play.s.round=k+1
+					play._round()
+					assert(play.rng.state==games[0].rng.state)
+				var s=games[0].s
+				assert(s.round_order==games[1].s.round_order)
+				assert(games[2].s.turn==s.priority[C.FULL_OPENERS[k%8]])
+				if k%8==0:opening.clear()
+				assert(s.turn not in opening)
+				opening.append(s.turn)
+				if k%2:
+					previous.reverse()
+					assert(s.round_order==previous)
+				previous=s.round_order.duplicate()
+				if k==0:assert(s.turn in [0,3])
+				if k==2:
+					starts[int(rounds==C.QUICK)][s.priority.find(s.turn)]=true
+					if rounds!=C.QUICK:
+						var interior=[]
+						for i in s.round_order.slice(1,7):interior.append(s.priority.find(i))
+						var sorted=interior.duplicate()
+						sorted.sort()
+						sorted.reverse()
+						assert(interior==sorted)
+				tested+=1
+	assert(starts[0].size()==3 and starts[1].size()==6)
+	print("Paired opening / ",tested," orders across four durations / exact research, legacy and RNG checks")
