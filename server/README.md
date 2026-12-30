@@ -8,6 +8,8 @@
 4. The link opens the guest setup with the room key filled in. Check the input, tap **Join room**, choose a character and tap **Ready up**. On a phone turn sideways. The browser needs WebGL 2. For one local player choose touch, mouse, keyboard or controller.
 5. The desktop organizer starts the game. Keep the host running and the browser in the foreground. Use **Link & QR** in the lobby to see the invitation again. **Stop sharing** disconnects linked devices and replaces the key. Direct desktop connections stay in the room. Leaving the room ends the game for everyone.
 
+**Give the browser time to load.** The first download is about 33 MB for version 0.5.0. Use a regular browser tab. A private tab may download everything again during a refresh. Keep the same tab open and let the game reconnect first. If a refresh is necessary, use that tab promptly. Closing it loses the temporary seat receipt. Start the game after every guest has joined.
+
 The companion serves one table on one private IPv4 address. Anyone who can reach that address can load the game. The invitation lets someone take open seats. Keep it off streams and out of public chats. Streamer mode hides the code, URL and address. It still lets you copy the invitation privately.
 
 This is local HTTP and WebSocket traffic. There is no public relay, automatic port forwarding, encryption of LAN traffic or host migration. Avoid public Wi-Fi. A guest network that isolates devices can prevent a connection. Use a shared private network with permission to communicate. An organizational firewall can still block incoming connections.

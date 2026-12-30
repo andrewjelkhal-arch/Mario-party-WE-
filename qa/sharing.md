@@ -44,3 +44,7 @@ node tests/link.cjs
 ```
 
 The release probe announces readiness on standard error so a buffered log on standard output can't stall the browser. The browser must enter, see its seat, play and reclaim that seat across a page reload. Loopback checks don't exercise Wi-Fi, firewall prompts, camera scanning on a handset or the other desktop operating systems.
+
+## Download and reload
+
+The packaged 0.5.0 launcher returned 32,988,525 bytes of compressed assets on the first local fetch and reused them on revalidation. In [the two-browser test](../tests/browser.cjs), a persistent Chromium profile reported 600 transferred bytes for the large files on the organizer's reload. The private context transferred 32,979,638 bytes for the guest. Both recovered the same seats. A private browser may discard cache entries under its own storage policy. Give everyone time to load on the intended network and prefer an ordinary tab for a long session.
