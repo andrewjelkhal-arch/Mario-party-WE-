@@ -6,7 +6,7 @@ Buy the hottest buildings in Bullion Bay. When a friend refuses to pay rent, dec
 
 ![Bullion Bay title illustration](game/assets/opening.png)
 
-**0.5.0 • Private playtest.** One city, eight executives, three sports with four courses each, nine Learn exercises and twelve Solo challenges. Play alone against bots or with 2–8 people. All chips stay in the match. There are no purchases, accounts, public queues or cash prizes.
+**0.5.1 • Private playtest.** One city, eight executives, three sports with four courses each, nine Learn exercises and twelve Solo challenges. Play alone against bots or with 2–8 people. All chips stay in the match. There are no purchases, accounts, public queues or cash prizes.
 
 [Player guide](design/start.html) · [What changed in the audit](qa/audit.md) · [Test record](qa/README.md) · [Plan a match](design/pacing.html) · [Record a session](design/playtest.html)
 
@@ -29,10 +29,12 @@ npm start
 4. **Invite browsers → Start sharing.** Guests on the same private network scan the QR code or open the copied link, select their seats and choose **Ready up**. The packaged helper runs locally with the desktop host. It needs no account or Node installation. Use [the optional browser service](server/README.md) for a browser organizer or several rooms on a host with Node.js 22+.
 5. **Practice.** Learn the two actions for each sport, try a Solo challenge or open a course with friends. The [twelve medals](qa/challenges.md) track personal bests on this device.
 
-Direct desktop play uses UDP 26142 by default. Network traffic is unencrypted. Turn on **Streamer mode** before showing the lobby, and share invitations privately. Reconnecting guests have a 40-second reservation after a detected interruption. Return from the same app or refresh the same browser tab. The host must stay in the room. No public relay, port forwarding or host migration is included.
+Direct native play uses UDP 26142 by default. Network traffic is unencrypted. Turn on **Streamer mode** before showing the lobby, and share invitations privately. Reconnecting guests have a 40-second reservation after a detected interruption. Return from the same app or refresh the same browser tab. The host must stay in the room. No public relay, port forwarding or host migration is included.
 
 
 ### Controls
+
+**Xbox and iPad.** Pair a Bluetooth controller with the device, then open **Settings → Keys & pads → Test controller**. Move the stick or D-pad and press A and B on the same pad. Choose **Play Local** with A. During setup press **Menu (☰)** on additional pads to join. A single touch player can switch to a pad with Menu. [Native iPad setup](design/ipad.md) · [Controller checks and limits](qa/controllers.md). Browser invites support touch. The browser may block pads over a local HTTP connection.
 
 | Input | Direction | Primary | Secondary |
 |---|---|---|---|

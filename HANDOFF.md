@@ -11,7 +11,7 @@
 
 ## 0. TL;DR for the incoming agent
 
-**Current state · 30 December 2026.** The private 0.5.0 build includes the [critical audit](qa/audit.md). Use version 0.5.0 on every device in a group. Earlier preview builds use a different room protocol. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
+**Current state · 30 December 2026.** The private 0.5.1 build adds [controller testing and iPad support](design/ipad.md) to the [critical audit](qa/audit.md). Use matching versions across a group. This update keeps the 0.5.0 room protocol. Begin with the [player and developer guide](README.md). The [QA record](qa/README.md) distinguishes scripted tests from human results. The design baseline below captures the original proposal. Use §2 and the current rules in [the game](game/core/config.gd) when they differ.
 
 - **Research completed.** [Closest competitor](research/were-all-in.md), [comparison table](research/comparables.md), [other entrants](research/new-entrants.md), [40 pitches](design/minigame-backlog.md) and [technical options](research/tech-options.md) cover R1–R5. Refresh time-sensitive claims before making market decisions.
 - **Phase 1 implemented.** One Godot project runs the 3D desktop and browser clients and the headless authority. Bolster reliability and testability in this branch. Keep the early concept, AI-assisted asset provenance and observed limits clear.
@@ -66,6 +66,7 @@ From the user, close to their own words:
 | D23 | Offer a browser link and QR from a desktop host on a trusted network. Support touch and mouse as well as shared keyboard and pads. | Friends can join a private test without a new account or installation. | Audit, [sharing](qa/sharing.md) |
 | D24 | Record wallet history and rent receipts, support local desktop saves and store up to eight selected replays per device. | A player should be able to explain what changed and keep the moment that caused it. | Audit, [ledger](qa/ledger.md) |
 | D25 | Add sealed offers on eligible passes and alternate the two dice markets. Preserve a hard round cap and no elimination. | Make a pass and a trip to Market Floor real decisions. | Audit, [timing](qa/pacing.md) |
+| D26 | Support standard Xbox-style controls on touch devices, a live controller test and a native iPad project. | Give iPad players a direct path when local browser gamepads are unavailable. | Founder request, [verification](qa/controllers.md) |
 
 ---
 
@@ -233,6 +234,7 @@ Exit criteria (**Gate G1**, judged by the [USER] with real playtests):
 - AI development. No spend, contracted artists, account creation or public release assumed. Hosting provider and Steam app credentials remain open for later.
 - The founder asked for a high visual quality bar and a wide variety of games. Under that direction, the lead selected stylized 3D satire, couch and private online play, and the rooftop fight, excavation race and co-op vehicle escape. Both desktop and browser builds share the same engine.
 - The founder requested a critical review and fixes throughout the game, from small conveniences to major systems. The development choices marked Audit in §2 remain open to feedback from actual players.
+- The founder requested Xbox controller support including iPad. Apple hardware pairing, vibration and in-person play remain unverified. The iPad project requires the owner’s signing team.
 - Real replay demand remains the first gate. Automated results cannot establish it. Public hosting, price, storefront accounts, team budget and dates remain undecided.
 
 ---

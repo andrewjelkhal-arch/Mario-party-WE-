@@ -2,6 +2,10 @@
 
 The first release gate requires a room of people. No automated check establishes willingness to replay, a clip-worthy moment or a review score. Use [the local scorecard](../design/playtest.html) with five actual group sessions. Count only the first match in each session. Record an unsolicited request before asking for feedback.
 
+## 0.5.1 controller and iPad update
+
+[Controller, browser and iPad checks](controllers.md) cover the new input path and the unsigned iPad project. The 0.5.0 results below remain the gameplay baseline.
+
 ## 0.5.0 private package
 
 Read [the audit and playtest priorities](audit.md) for the changes and risks. The run below used Godot 4.8, one Apple M5 Mac, local network endpoints and temporary browser profiles on 30 December 2026 UTC. These are scripted exercises. All clients need protocol 20. Older previews have different network rules.

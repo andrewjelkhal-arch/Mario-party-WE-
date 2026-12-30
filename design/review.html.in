@@ -100,7 +100,7 @@ footer{margin-top:10px;padding-bottom:42px;font-size:16px}
 <main>
 <header>
  <section>
-  <p class="eyebrow">Bullion Bay &nbsp; / &nbsp; Playtest @VERSION@</p>
+  <p class="eyebrow">Bullion Bay &nbsp; / &nbsp; Playtest @VERSION@ &nbsp; / &nbsp; Footage and simulations from 0.5.0</p>
   <h1>Who's really <br><em>the house?</em></h1>
   <p>Play with a perk and risk the rent, or hire a temp for a guaranteed fee. Watch the same dispute go both ways. The next test is whether everyone gets to make that choice.</p>
   <div><a class="ticket" href="Start%20Here.html">Start playing ↗</a><a href="#numbers">See the evidence ↓</a></div>

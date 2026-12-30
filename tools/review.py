@@ -57,7 +57,7 @@ def captions(movie: Path):
 
 def render(folder: Path):
     page = (ROOT / "design/review.html.in").read_text()
-    if VERSION != "0.5.0":
+    if VERSION not in ("0.5.0", "0.5.1"):
         raise ValueError("Refresh the measured results for the new release.")
     page = page.replace("@VERSION@", VERSION)
     page = page.replace("@LANDLORDS@", json.dumps(opportunities(), separators=(",", ":")))
