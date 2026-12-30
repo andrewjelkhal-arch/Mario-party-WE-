@@ -14,6 +14,16 @@ func check(ok: bool,label: String) -> void:
 		printerr("FAIL ",label)
 
 func _initialize() -> void:
+	var hud=preload("res://ui/contest.gd")
+	check(hud._race_laps(-0.0002)=="0.00 laps","no negative zero at starting line")
+	check(hud._race_laps(1.0001)=="1.00 lap","lap grammar")
+	check(hud._race_laps(0.9998)=="1.00 lap","clock label uses displayed precision")
+	var miner_test={"z":33.0,"finish":-1.0,"score":32}
+	check(Verdict.mine_score(miner_test)=="Row 33 • 32 clear","uncleared wall at depth marker")
+	miner_test.z=33.0012
+	check(Verdict.mine_score(miner_test)=="Row 33.001 • 32 clear","thousandth of a row remains visible")
+	miner_test.finish=32.4503
+	check(Verdict.mine_score(miner_test)=="Gem in 32.45 s","completed runs show a time")
 	for duo in [false,true]:
 		var table=B.book(8 if duo else 4,duo)
 		var changing=[[1700,1350,1610,1870],[1890,1550,1775,1890],[1640,1900,1920,1919],[1720,1680,2100,1805]]
@@ -43,8 +53,11 @@ func _initialize() -> void:
 						0:check(str(contest.points[side])==row[2],"fighters score together")
 						1:
 							var miner=contest.order.filter(func(i):return i in s.contest.sides[side]).front()
-							var summary=str(contest.points[side]) if special else "%.3f"%(Match.Arena.Mine.depth_milli(s.arena.actors[miner])*0.001)
-							check(row[2]==summary,"gold total or best depth")
+							if special:
+								check(row[2]==str(contest.points[side]),"gold total")
+							else:
+								var shown=roundi(row[2].trim_prefix("Row ").to_float()*1000)
+								check(row[2].begins_with("Row ") and shown==Match.Arena.Mine.depth_milli(s.arena.actors[miner]),"best depth")
 						2:
 							var distance=Match.Arena.Ride.distance_units(s.arena.cars[side])
 							check(roundi(float(row[1 if special else 2])*1000)==distance,"thousandths of a lap")
@@ -57,7 +70,7 @@ func _initialize() -> void:
 		miner.z=[5.0,4.99971,5.0,3.0][i]
 		miner.score=[4,5,4,3][i]
 	race._resolve()
-	check(s.settlement.stats.winners==[0] and Summary._practice_stats(s,0)==[0,5,"5.000"],"displayed depth and wall count select the same partner")
+	check(s.settlement.stats.winners==[0] and Summary._practice_stats(s,0)==[0,5,"Row 5"],"displayed depth and wall count select the same partner")
 	check(Verdict.reason(s).contains("5 walls to 4"),"explain same-depth win")
 	for mode in [0,1,2]:
 		for special in [true,false]:

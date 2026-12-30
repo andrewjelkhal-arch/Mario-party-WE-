@@ -434,6 +434,10 @@ func roof(s: Dictionary) -> void:
 			_powers(i,1.0-f.cd/Roof.SWING,1.0-f.gcd/Roof.GUARD_RESET,["Shove","Counter"],left,span-10)
 	_spectators(s)
 
+static func _race_laps(distance: float) -> String:
+	var hundredths=roundi(distance*100)
+	return ("%.2f lap" if absi(hundredths)==100 else "%.2f laps")%(hundredths*0.01)
+
 func _gates(n: int) -> String:
 	return "1 gate" if n==1 else "%d gates"%n
 
@@ -490,7 +494,7 @@ func ride(s: Dictionary) -> void:
 		panel(Rect2(1042,17,458,55),NAVY,12,2,GOLD)
 		icon("crown",Vector2(1074,43),17,GOLD)
 		text(txt,1107,43,227,21,WHITE,BOLD)
-		var course_lead=(_gates(lead.stamps) if express else "%.2f laps"%km) if a.t>0 else "Go right   > "
+		var course_lead=(_gates(lead.stamps) if express else _race_laps(km)) if a.t>0 else "Go right   > "
 		text(course_lead,1324,42,156,22,GOLD,BOLD,R)
 		if duos:_handoff(s,local)
 	var shared=local.size()<app.room.seats.size()
@@ -506,35 +510,42 @@ func ride(s: Dictionary) -> void:
 		var held=a.swap and drive and c.get("hold_fire",false)
 		_powers(i,0.0 if held else charge,1.0-c.pcd/Ride.PULSE_CD,[first,"Pulse"],left,span-10)
 		var role="DRIVE" if drive else "AIM"
-		var display="%s   /   #%d    •    %.2f laps"%[role,table.rank[idx],c.dist]
+		var cue=role
 		var accent=pc(i)
 		if express:
-			display="%s    /   #%d    •    %s"%[role,table.rank[idx],_gates(c.stamps)]
 			if c.gate_flash>0:
-				display="+1 GATE    /    %d total"%c.stamps
+				cue="+1 GATE"
 				accent=GOLD
 			elif c.gate_flash<0:
-				display="MISSED    /    "+_gates(c.stamps)
+				cue="GATE MISSED"
 				accent=HOT
 		if c.stun>0:
-			display="HIT!     /     "+role
+			cue="HIT!    /    "+role
 			accent=GOLD
 		elif drive and c.f.dot(Ride.tangent(c.theta))< -0.42:
-			display="WRONG WAY    /    Release to steer"
+			cue="Wrong way! Release"
 			accent=HOT
 		elif held:
-			display="DRIVE    /    Release, then tap Turbo"
+			cue="Release, then Turbo"
 			accent=GOLD
 		elif a.t<1.15:
-			display="DRIVE     /     Start right   >" if drive else "AIM     /     Hold fire"
+			cue="Start right   >" if drive else "Aim   /   Hold fire"
 		elif duos and absf(a.duration/2.0-a.t)<3.1:
 			if not a.swap:
-				display=role+"   >   "+("AIM" if drive else "DRIVE")+"   IN "+str(ceili(a.duration/2.0-a.t))
+				cue=role+" > "+("AIM" if drive else "DRIVE")+" in %d"%maxi(1,ceili(a.duration/2.0-a.t))
 			else:
-				display=role+" NOW    /    "+("Point to steer" if drive else "Hold to fire")
+				cue="Drive   /   Steer" if drive else "Aim   /   Hold fire"
 			accent=GOLD
-		panel(Rect2(left+7,770,span-24,38),NAVY,9)
-		text(display,left+18,788,span-47,19,accent,BOLD,M)
+		# Keep place and progress anchored through hits, gates and role swaps.
+		var bar=Rect2(left+7,770,span-24,38)
+		var pos=table.rank[idx]
+		var badge=GOLD if pos==1 else pc(i)
+		var progress=_gates(c.stamps) if express else _race_laps(c.dist)
+		panel(bar,NAVY,9)
+		panel(Rect2(bar.position.x+4,773,54,32),badge,7)
+		text("#%d"%pos,bar.position.x+5,788,52,22,BLACK,BOLD,M)
+		text(cue,bar.position.x+66,788,bar.size.x-200,21,accent,BOLD,M)
+		text(progress,bar.end.x-128,788,116,22,WHITE,BOLD,R)
 	_spectators(s)
 
 func _lane_keys(i: int) -> String:
@@ -754,7 +765,7 @@ func _score_text(s: Dictionary,idx: int) -> String:
 				if a.actors[i].side==idx:
 					actor=a.actors[i]
 					break
-			return "%.2f s"%actor.finish if actor.finish>0 else "%.3f • %d clear"%[Dig.depth_milli(actor)*0.001,actor.score]
+			return Verdict.mine_score(actor)
 		_:
 			var c=a.cars[idx]
 			var distance=Ride.distance_units(c)/float(Ride.LAP_WEIGHT)

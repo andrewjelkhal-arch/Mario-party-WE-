@@ -54,6 +54,16 @@ static func _mine(s: Dictionary,first: int,next: int) -> String:
 	var depth="1 row" if diff==1000 else ("%.3f of a row"%amount if diff<1000 else "%.3f rows"%amount)
 	return "Time ran out    •    Won by "+depth
 
+# Finishing time and tunnel position used to share an unlabelled
+# number column. Retain the thousandth used to rank close finishes.
+static func row_label(actor: Dictionary) -> String:
+	var units=Mine.depth_milli(actor)
+	return "Row "+(str(units/1000) if units%1000==0 else String.num(units*0.001,3))
+
+static func mine_score(actor: Dictionary) -> String:
+	if actor.finish>0:return "Gem in %.2f s"%actor.finish
+	return row_label(actor)+" • %d clear"%actor.score
+
 static func reason(s: Dictionary) -> String:
 	var stats=s.settlement.stats
 	if stats.sides.size()<2:return ""

@@ -32,7 +32,7 @@ static func _practice_stats(s: Dictionary,idx: int) -> Array:
 		# cleared walls for that player when showing the depth tiebreak.
 		var first=stats.order.filter(func(i):return i in pair).front()
 		var miner=a.actors[first]
-		return [miner.hits,miner.score,"%.2f s"%miner.finish if miner.finish>0 else "%.3f"%(Dig.depth_milli(miner)*0.001)]
+		return [miner.hits,miner.score,"%.2f s"%miner.finish if miner.finish>0 else Verdict.row_label(miner)]
 	var car=a.cars[idx]
 	var laps=Ride.distance_units(car)/float(Ride.LAP_WEIGHT)
 	return [car.hits,"%.3f"%laps if a.special else "",str(car.stamps) if a.special else "%.3f"%laps]
@@ -42,7 +42,7 @@ func _practice_order(s: Dictionary,x: float,w: float) -> void:
 	var order=s.settlement.stats
 	var count=order.sides.size()
 	var spacing=mini(91,564/count)
-	var columns=[["Hits","KOs","Points"],["Strikes","Cleared","Gold" if a.special else "Depth / time"],
+	var columns=[["Hits","KOs","Points"],["Strikes","Cleared","Gold" if a.special else "Row / time"],
 		["Hits","Laps" if a.special else "","Gates" if a.special else "Laps"]][a.game]
 	var edges=[487,588,690]
 	var widths=[92,94,132]
