@@ -67,18 +67,21 @@ func reactions(s: Dictionary) -> void:
 func _call_reactions(s: Dictionary,from: int) -> void:
 	# Replace just the course picture. Both actions and all amounts stay visible.
 	var room=app.room
-	tray_bounds=Rect2(723,104,317,202)
+	var touch=app.pointer_mode()==Surface.TOUCH
+	tray_bounds=Rect2(723,99,317,215) if touch else Rect2(723,104,317,202)
+	var top=122 if touch else 137
 	lift(tray_bounds,BLACK,15,STROKE,3)
 	var line=app.audio.booth.subtitle
 	if room.seats.size()>1:
 		button("from",Rect2(733,113,90,50),"Swap P%d"%(from+1),false,true,19,pc(from))
 	else:
-		avatar(s.seats[from].face,from,Vector2(775,137),23)
-	if not line.is_empty():text(line,831,137,197,21,GOLD,BOLD,M)
-	elif not room.table.allowed(from,0,room.ticks):text("One moment…",829,137,201,22,SILVER,BOLD,M)
-	else:text(s.seats[from].name,829,137,201,23,pc(from),BOLD,M)
+		avatar(s.seats[from].face,from,Vector2(775,top),18 if touch else 23)
+	if not line.is_empty():text(line,831,top,197,21,GOLD,BOLD,M)
+	elif not room.table.allowed(from,0,room.ticks):text("One moment…",829,top,201,22,SILVER,BOLD,M)
+	else:text(s.seats[from].name,829,top,201,23,pc(from),BOLD,M)
 	for k in 4:
-		var rect=Rect2(733+153*(k%2),171+66*(k/2),144,58)
+		var y=143+85*(k/2) if touch else 171+66*(k/2)
+		var rect=Rect2(733+153*(k%2),y,144,80 if touch else 58)
 		button("react"+str(k),rect,room.table.PHRASES[k],false,room.table.allowed(from,k,room.ticks),21)
 
 func players() -> void:

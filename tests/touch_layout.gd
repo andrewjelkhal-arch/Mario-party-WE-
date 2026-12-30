@@ -246,7 +246,16 @@ func run() -> void:
 			await frame()
 			var a=button("act_"+entry[1],88)
 			var b=button("act_"+entry[2],88)
-			check(b.y-a.y>=100,"separate "+entry[0])
+			if entry[0]=="owner":
+				check(b.x-a.x>=750 and is_equal_approx(a.y,b.y),"owner cards side by side")
+				tap(button("cheer"))
+				await frame()
+				check(app.ui.tray_bounds.end.y<app.ui.CALL_TOP,"reactions clear of both choices")
+				for i in 4:button("react"+str(i))
+				tap(button("react0"))
+				await frame()
+				check(app.room.state.phase=="owner" and not app.reaction_tray,"react without committing")
+			else:check(b.y-a.y>=100,"separate "+entry[0])
 			if entry[0]=="permit":
 				tap(button("property+"))
 				check(app.project_index==1,"next project")

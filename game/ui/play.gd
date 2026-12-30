@@ -988,9 +988,6 @@ func _lesson_hint(s: Dictionary) -> void:
 	elif s.phase=="rent":
 		title="You owe Vix"
 		copy="Pay to end the lesson here, or challenge Vix to a rooftop fight. Your rent doubles if you lose."
-	elif s.phase=="owner":
-		title="You own the wharf"
-		copy="Take the cut to watch a temp fight for you. Play rigged to face Vix with a golden parachute."
 	lift(Rect2(237,273,770,238),BLACK,22,GOLD)
 	banner("GUIDED DUEL",268,275,193)
 	text(title.to_upper(),276,339,692,49,WHITE,BIG)
