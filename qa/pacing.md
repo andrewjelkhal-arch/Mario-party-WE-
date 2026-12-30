@@ -6,81 +6,81 @@ Each row after the bot baseline substitutes a fixed number of seconds to roll, m
 
 | Seats | Roll / decision / market | Matches | Mean | P95 | Max | Over 45 min |
 |---|---|---:|---:|---:|---:|---:|
-| 2 FFA | Bot clocks | 48 | 15:54 | 17:18 | 17:30 | 0 |
-| 2 FFA | 2 / 5 / 7 | 48 | 19:09 | 20:55 | 21:14 | 0 |
-| 2 FFA | 3 / 6 / 8 | 48 | 20:08 | 22:00 | 22:19 | 0 |
-| 2 FFA | 4 / 7 / 10 | 48 | 21:18 | 23:18 | 23:37 | 0 |
-| 2 FFA | Auto / 7 / 10 | 48 | 20:18 | 22:18 | 22:37 | 0 |
-| 2 FFA | 6 / 10 / 10 | 48 | 22:59 | 25:10 | 25:29 | 0 |
-| 3 FFA | Bot clocks | 48 | 18:54 | 21:05 | 21:06 | 0 |
-| 3 FFA | 2 / 5 / 7 | 48 | 23:38 | 26:20 | 26:44 | 0 |
-| 3 FFA | 3 / 6 / 8 | 48 | 25:06 | 27:53 | 28:24 | 0 |
-| 3 FFA | 4 / 7 / 10 | 48 | 26:42 | 29:37 | 30:13 | 0 |
-| 3 FFA | Auto / 7 / 10 | 48 | 25:12 | 28:07 | 28:43 | 0 |
-| 3 FFA | 6 / 10 / 10 | 48 | 29:18 | 32:19 | 33:10 | 0 |
-| 4 FFA | Bot clocks | 48 | 21:33 | 23:34 | 24:28 | 0 |
-| 4 FFA | 2 / 5 / 7 | 48 | 27:29 | 29:54 | 31:09 | 0 |
-| 4 FFA | 3 / 6 / 8 | 48 | 29:22 | 31:50 | 33:12 | 0 |
-| 4 FFA | 4 / 7 / 10 | 48 | 31:23 | 33:59 | 35:27 | 0 |
-| 4 FFA | Auto / 7 / 10 | 48 | 29:23 | 31:59 | 33:27 | 0 |
-| 4 FFA | 6 / 10 / 10 | 48 | 34:53 | 37:34 | 39:14 | 0 |
-| 4 Duos | Bot clocks | 48 | 20:05 | 22:03 | 22:15 | 0 |
-| 4 Duos | 2 / 5 / 7 | 48 | 25:17 | 27:47 | 28:03 | 0 |
-| 4 Duos | 3 / 6 / 8 | 48 | 27:03 | 29:41 | 29:58 | 0 |
-| 4 Duos | 4 / 7 / 10 | 48 | 29:03 | 31:51 | 32:09 | 0 |
-| 4 Duos | Auto / 7 / 10 | 48 | 26:51 | 29:39 | 29:57 | 0 |
-| 4 Duos | 6 / 10 / 10 | 48 | 32:33 | 35:37 | 35:58 | 0 |
-| 5 FFA | Bot clocks | 48 | 24:09 | 25:35 | 25:46 | 0 |
-| 5 FFA | 2 / 5 / 7 | 48 | 31:16 | 32:43 | 32:56 | 0 |
-| 5 FFA | 3 / 6 / 8 | 48 | 33:34 | 35:01 | 35:17 | 0 |
-| 5 FFA | 4 / 7 / 10 | 48 | 36:00 | 37:31 | 37:49 | 0 |
-| 5 FFA | Auto / 7 / 10 | 48 | 33:30 | 35:01 | 35:19 | 0 |
-| 5 FFA | 6 / 10 / 10 | 48 | 40:22 | 42:05 | 42:17 | 0 |
-| 6 FFA | Bot clocks | 48 | 24:57 | 26:18 | 26:35 | 0 |
-| 6 FFA | 2 / 5 / 7 | 48 | 32:21 | 34:12 | 34:23 | 0 |
-| 6 FFA | 3 / 6 / 8 | 48 | 34:08 | 36:02 | 36:18 | 0 |
-| 6 FFA | 4 / 7 / 10 | 48 | 36:02 | 38:01 | 38:27 | 0 |
-| 6 FFA | Auto / 7 / 10 | 48 | 35:44 | 37:43 | 38:09 | 0 |
-| 6 FFA | 6 / 10 / 10 | 48 | 37:49 | 39:52 | 40:28 | 0 |
-| 6 Duos | Bot clocks | 48 | 24:11 | 25:50 | 25:56 | 0 |
-| 6 Duos | 2 / 5 / 7 | 48 | 31:02 | 33:05 | 33:21 | 0 |
-| 6 Duos | 3 / 6 / 8 | 48 | 32:40 | 34:50 | 35:06 | 0 |
-| 6 Duos | 4 / 7 / 10 | 48 | 34:31 | 36:46 | 37:06 | 0 |
-| 6 Duos | Auto / 7 / 10 | 48 | 34:13 | 36:28 | 36:48 | 0 |
-| 6 Duos | 6 / 10 / 10 | 48 | 36:14 | 38:37 | 39:00 | 0 |
-| 7 FFA | Bot clocks | 48 | 26:36 | 27:36 | 27:45 | 0 |
-| 7 FFA | 2 / 5 / 7 | 48 | 34:54 | 36:19 | 36:23 | 0 |
-| 7 FFA | 3 / 6 / 8 | 48 | 36:55 | 38:24 | 38:30 | 0 |
-| 7 FFA | 4 / 7 / 10 | 48 | 39:02 | 40:36 | 40:49 | 0 |
-| 7 FFA | Auto / 7 / 10 | 48 | 38:41 | 40:15 | 40:28 | 0 |
-| 7 FFA | 6 / 10 / 10 | 48 | 41:04 | 42:50 | 43:03 | 0 |
-| 8 FFA | Bot clocks | 48 | 27:28 | 28:22 | 28:27 | 0 |
-| 8 FFA | 2 / 5 / 7 | 48 | 36:36 | 37:40 | 38:16 | 0 |
-| 8 FFA | 3 / 6 / 8 | 48 | 38:50 | 40:00 | 40:35 | 0 |
-| 8 FFA | 4 / 7 / 10 | 48 | 40:02 | 41:16 | 41:50 | 0 |
-| 8 FFA | Auto / 7 / 10 | 48 | 39:38 | 40:52 | 41:26 | 0 |
-| 8 FFA | 6 / 10 / 10 | 48 | 41:12 | 42:32 | 43:03 | 0 |
-| 8 Duos | Bot clocks | 48 | 27:06 | 28:16 | 28:19 | 0 |
-| 8 Duos | 2 / 5 / 7 | 48 | 35:39 | 37:03 | 37:24 | 0 |
-| 8 Duos | 3 / 6 / 8 | 48 | 37:44 | 39:08 | 39:35 | 0 |
-| 8 Duos | 4 / 7 / 10 | 48 | 38:54 | 40:24 | 40:51 | 0 |
-| 8 Duos | Auto / 7 / 10 | 48 | 38:30 | 40:00 | 40:27 | 0 |
-| 8 Duos | 6 / 10 / 10 | 48 | 40:02 | 41:40 | 42:07 | 0 |
+| 2 FFA | Bot clocks | 48 | 15:59 | 17:26 | 18:25 | 0 |
+| 2 FFA | 2 / 5 / 7 | 48 | 19:16 | 21:05 | 22:20 | 0 |
+| 2 FFA | 3 / 6 / 8 | 48 | 20:15 | 22:11 | 23:29 | 0 |
+| 2 FFA | 4 / 7 / 10 | 48 | 21:25 | 23:30 | 24:52 | 0 |
+| 2 FFA | Auto / 7 / 10 | 48 | 20:25 | 22:30 | 23:52 | 0 |
+| 2 FFA | 6 / 10 / 10 | 48 | 23:06 | 25:25 | 26:53 | 0 |
+| 3 FFA | Bot clocks | 48 | 18:58 | 20:59 | 21:14 | 0 |
+| 3 FFA | 2 / 5 / 7 | 48 | 23:42 | 26:26 | 26:52 | 0 |
+| 3 FFA | 3 / 6 / 8 | 48 | 25:10 | 28:02 | 28:32 | 0 |
+| 3 FFA | 4 / 7 / 10 | 48 | 26:47 | 29:49 | 30:21 | 0 |
+| 3 FFA | Auto / 7 / 10 | 48 | 25:17 | 28:19 | 28:51 | 0 |
+| 3 FFA | 6 / 10 / 10 | 48 | 29:23 | 32:40 | 33:18 | 0 |
+| 4 FFA | Bot clocks | 48 | 21:22 | 23:30 | 24:23 | 0 |
+| 4 FFA | 2 / 5 / 7 | 48 | 27:15 | 29:31 | 31:13 | 0 |
+| 4 FFA | 3 / 6 / 8 | 48 | 29:07 | 31:27 | 33:18 | 0 |
+| 4 FFA | 4 / 7 / 10 | 48 | 31:08 | 33:37 | 35:35 | 0 |
+| 4 FFA | Auto / 7 / 10 | 48 | 29:08 | 31:37 | 33:35 | 0 |
+| 4 FFA | 6 / 10 / 10 | 48 | 34:36 | 37:21 | 39:28 | 0 |
+| 4 Duos | Bot clocks | 48 | 20:03 | 21:39 | 22:48 | 0 |
+| 4 Duos | 2 / 5 / 7 | 48 | 25:13 | 27:14 | 28:28 | 0 |
+| 4 Duos | 3 / 6 / 8 | 48 | 26:59 | 29:07 | 30:23 | 0 |
+| 4 Duos | 4 / 7 / 10 | 48 | 28:58 | 31:15 | 32:36 | 0 |
+| 4 Duos | Auto / 7 / 10 | 48 | 26:46 | 29:03 | 30:21 | 0 |
+| 4 Duos | 6 / 10 / 10 | 48 | 32:27 | 35:01 | 36:24 | 0 |
+| 5 FFA | Bot clocks | 48 | 24:17 | 25:37 | 26:11 | 0 |
+| 5 FFA | 2 / 5 / 7 | 48 | 31:27 | 32:51 | 33:36 | 0 |
+| 5 FFA | 3 / 6 / 8 | 48 | 33:46 | 35:11 | 35:58 | 0 |
+| 5 FFA | 4 / 7 / 10 | 48 | 36:13 | 37:45 | 38:32 | 0 |
+| 5 FFA | Auto / 7 / 10 | 48 | 33:42 | 35:15 | 36:02 | 0 |
+| 5 FFA | 6 / 10 / 10 | 48 | 40:36 | 42:25 | 43:01 | 0 |
+| 6 FFA | Bot clocks | 48 | 24:54 | 26:24 | 26:40 | 0 |
+| 6 FFA | 2 / 5 / 7 | 48 | 32:14 | 34:03 | 34:27 | 0 |
+| 6 FFA | 3 / 6 / 8 | 48 | 34:00 | 35:54 | 36:20 | 0 |
+| 6 FFA | 4 / 7 / 10 | 48 | 35:53 | 37:54 | 38:24 | 0 |
+| 6 FFA | Auto / 7 / 10 | 48 | 35:35 | 37:36 | 38:06 | 0 |
+| 6 FFA | 6 / 10 / 10 | 48 | 37:38 | 39:46 | 40:20 | 0 |
+| 6 Duos | Bot clocks | 48 | 24:14 | 25:48 | 25:52 | 0 |
+| 6 Duos | 2 / 5 / 7 | 48 | 31:05 | 33:03 | 33:16 | 0 |
+| 6 Duos | 3 / 6 / 8 | 48 | 32:44 | 34:48 | 35:01 | 0 |
+| 6 Duos | 4 / 7 / 10 | 48 | 34:35 | 36:47 | 37:01 | 0 |
+| 6 Duos | Auto / 7 / 10 | 48 | 34:17 | 36:29 | 36:43 | 0 |
+| 6 Duos | 6 / 10 / 10 | 48 | 36:18 | 38:38 | 38:55 | 0 |
+| 7 FFA | Bot clocks | 48 | 26:34 | 27:38 | 27:47 | 0 |
+| 7 FFA | 2 / 5 / 7 | 48 | 34:51 | 36:06 | 36:34 | 0 |
+| 7 FFA | 3 / 6 / 8 | 48 | 36:51 | 38:17 | 38:39 | 0 |
+| 7 FFA | 4 / 7 / 10 | 48 | 38:58 | 40:26 | 40:51 | 0 |
+| 7 FFA | Auto / 7 / 10 | 48 | 38:37 | 40:05 | 40:30 | 0 |
+| 7 FFA | 6 / 10 / 10 | 48 | 40:59 | 42:30 | 43:00 | 0 |
+| 8 FFA | Bot clocks | 48 | 27:33 | 28:24 | 28:26 | 0 |
+| 8 FFA | 2 / 5 / 7 | 48 | 36:43 | 37:54 | 38:01 | 0 |
+| 8 FFA | 3 / 6 / 8 | 48 | 38:57 | 40:10 | 40:17 | 0 |
+| 8 FFA | 4 / 7 / 10 | 48 | 40:09 | 41:24 | 41:32 | 0 |
+| 8 FFA | Auto / 7 / 10 | 48 | 39:45 | 41:00 | 41:08 | 0 |
+| 8 FFA | 6 / 10 / 10 | 48 | 41:20 | 42:37 | 42:45 | 0 |
+| 8 Duos | Bot clocks | 48 | 27:11 | 28:11 | 28:12 | 0 |
+| 8 Duos | 2 / 5 / 7 | 48 | 35:41 | 37:07 | 37:14 | 0 |
+| 8 Duos | 3 / 6 / 8 | 48 | 37:45 | 39:19 | 39:24 | 0 |
+| 8 Duos | 4 / 7 / 10 | 48 | 38:56 | 40:33 | 40:40 | 0 |
+| 8 Duos | Auto / 7 / 10 | 48 | 38:32 | 40:09 | 40:16 | 0 |
+| 8 Duos | 6 / 10 / 10 | 48 | 40:04 | 41:43 | 41:56 | 0 |
 
-At 4 / 7 / 10, the same 96 eight-seat matches with a manual roll every time would go over 45 minutes in 2 cases. Fast rolls bring that figure to 0. The average saving is 3:48.
+At 4 / 7 / 10, the same 96 eight-seat matches with a manual roll every time would go over 45 minutes in 3 cases. Fast rolls bring that figure to 0. The average saving is 3:48.
 
 The eight-seat free-for-all games included 96 temporary crew races in 192 race finales. The other races used solo cars. Pending rent disputes can require solo assignments.
 
-The full tables offered 238 auctions. 237 sold. Sellers received a combined 5,681 chips.
+The full tables offered 240 auctions. 239 sold. Sellers received a combined 5,754 chips.
 
 ## What if everyone waits?
 
-An independent stress run uses actual 60 Hz clocks with eight scripted seats. Each seat waits until the last tick. The script builds when possible, lists every eligible lot, bids the minimum, challenges every rent and always plays rigged. It lets every betting window and minigame run to timeout. Rent duels use 30 seconds on the roof and track, 34 seconds and a shorter course in the mine. Repeated duels cycle through the same four layouts as finales on an independent schedule. Full finales stay at 39, 48 and 42 seconds. From round three, eight-seat tables spend 25% less time on ordinary move animations. A permit purchase keeps its full reveal. Subsequent rent claims show both faces and the double-rent risk in a 1.3-second card. All decisions keep their clocks. The first 64 matches were used for timing comparisons. The remaining 128 use separate seeds. These runs exercise high load. Different rolls and decisions could take longer.
+An independent stress run uses actual 60 Hz clocks with eight scripted seats. Each seat waits until the last tick. The script builds when possible, lists every eligible lot, bids the minimum, challenges every rent and always plays rigged. It lets every betting window and minigame run to timeout. Rent duels use 30 seconds on the roof and track, 34 seconds and a shorter course in the mine. Duels and finales share course history and reserve all four layouts for the full table. Full finales stay at 39, 48 and 42 seconds. From round three, eight-seat tables spend 25% less time on ordinary move animations. A permit purchase keeps its full reveal. Subsequent rent claims show both faces and the double-rent risk in a 1.3-second card. All decisions keep their clocks. The first 64 matches were used for timing comparisons. The remaining 128 use separate seeds. These runs exercise high load. Different rolls and decisions could take longer.
 
 | Mode | Stress matches | Mean | Longest | Over 45 min |
 |---|---:|---:|---:|---:|
-| FFA | 96 | 43:12 | 44:11 | 0 |
-| Duos | 96 | 42:28 | 43:20 | 0 |
+| FFA | 96 | 43:14 | 44:05 | 0 |
+| Duos | 96 | 42:31 | 43:15 | 0 |
 
 The upper tail matters more than the mean for an eight-person stream. Track the actual wall clock from launch to the standings in five real sessions. Log a pause separately. Ask observers to write down long waits before suggesting changes.
 
