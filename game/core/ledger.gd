@@ -4,7 +4,8 @@ extends RefCounted
 ## entries use balances before ticket sales. Never publish a sealed offer.
 const C=preload("res://core/config.gd")
 const B=preload("res://core/bank.gd")
-enum Kind { BUY, BUILD, RENT, AUCTION, PAYDAY, TAX, RELIEF, EVENT, FORECAST, DUEL, FINALE }
+const DiceMarket=preload("res://core/dice_market.gd")
+enum Kind { BUY, BUILD, RENT, AUCTION, PAYDAY, TAX, RELIEF, EVENT, FORECAST, DUEL, FINALE, ROLL_OFF }
 # WALLETS includes settled bets that broke even. CHANGES marks each
 # nonzero cash, property and debt amount in wallet order, three bits per
 # wallet. Store the amounts themselves as full signed 32-bit integers.
@@ -33,7 +34,7 @@ static func post(s: Dictionary,prior: PackedInt32Array,kind: Kind,who: int,other
 	# Keep a neutral forecast or refunded ticket in that player's statement
 	# even when the shared wallet closes at its exact opening balance.
 	var active={}
-	if kind==Kind.FORECAST:
+	if kind in [Kind.FORECAST,Kind.ROLL_OFF]:
 		for i in s.market.picks:
 			if s.market.picks[i]>=0:active[s.seats[i].team]=true
 	elif kind==Kind.DUEL:
@@ -47,6 +48,15 @@ static func post(s: Dictionary,prior: PackedInt32Array,kind: Kind,who: int,other
 		line[Field.CHANGES]|=1<<i
 		line.append(difference)
 	s.ledger.append(line)
+
+# A first visit puts the players on the dice. Then alternate forecasts
+# without recording an extra counter in every save and guest update.
+static func next_roll_off(s: Dictionary) -> bool:
+	var journal=s.get("ledger",[])
+	for k in range(journal.size()-1,-1,-1):
+		var kind=journal[k][Field.KIND]
+		if kind in [Kind.FORECAST,Kind.ROLL_OFF]:return kind==Kind.FORECAST
+	return true
 
 static func start_market(s: Dictionary) -> void:
 	s.opening=capture(s)
@@ -85,7 +95,7 @@ static func change(line: PackedInt32Array,wallet: int) -> Dictionary:
 
 static func involves(s: Dictionary,line: PackedInt32Array,wallet: int) -> bool:
 	if line[Field.KIND]==Kind.FINALE or line[Field.WALLETS]&(1<<wallet):return true
-	if line[Field.KIND]==Kind.FORECAST:return false
+	if line[Field.KIND] in [Kind.FORECAST,Kind.ROLL_OFF]:return false
 	for col in [Field.WHO,Field.OTHER]:
 		var seat=line[col]
 		if seat>=0 and s.seats[seat].team==wallet:return true
@@ -120,6 +130,9 @@ static func _valid_line(row: PackedInt32Array,count: int,wallets: int) -> bool:
 	if tag<0:return false
 	if kind==Kind.EVENT and tag>=C.EVENTS.size():return false
 	if kind==Kind.FORECAST and (tag<C.PROP_DICE or tag>C.PROP_DICE*C.DIE):return false
+	if kind==Kind.ROLL_OFF:
+		if not DiceMarket.valid_score(tag) or other<0 or who==other:return false
+		if count==2*wallets and who/2==other/2:return false
 	if kind in [Kind.DUEL,Kind.FINALE] and tag>=C.TITLES.size():return false
 	if kind in [Kind.BUY,Kind.BUILD] and tag>C.MAX_LEVEL:return false
 	return true

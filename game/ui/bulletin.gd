@@ -2,6 +2,7 @@ extends "res://ui/lobby_rules.gd"
 ## The Bullion Post goes to print only on a headline. Its results come
 ## straight from the settled transaction, including assets and debt.
 const Ledger=preload("res://core/ledger.gd")
+const DiceMarket=preload("res://core/dice_market.gd")
 const Col=Ledger.Field
 const Type=Ledger.Kind
 
@@ -116,7 +117,7 @@ func _headline_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: 
 static func local_market(s: Dictionary,seats: Array) -> Dictionary:
 	var line=Ledger.latest(s)
 	var total=0
-	if not line.is_empty() and line[Col.KIND]==Type.FORECAST:
+	if not line.is_empty() and line[Col.KIND] in [Type.FORECAST,Type.ROLL_OFF]:
 		var teams=[]
 		for j in seats:
 			var team_id=s.seats[j].team
@@ -128,6 +129,7 @@ static func local_market(s: Dictionary,seats: Array) -> Dictionary:
 		return {"label":label,"value":total}
 	for j in seats:
 		if j in s.market.won:total+=C.PROP_PAY
+		elif s.market.has("rival") and s.market.picks.get(j,-1)>=0 and DiceMarket.outcome(s.market.dice)==DiceMarket.TIE:total+=C.PROP_COST
 	return {"label":"Local return","value":total}
 
 func _market_end(s: Dictionary,x: float,y: float,w: float) -> void:
@@ -135,6 +137,9 @@ func _market_end(s: Dictionary,x: float,y: float,w: float) -> void:
 	var hidden=app.inspection.visible_lot(s.phase,t,use_mouse)>=0 or not view
 	var live=not hidden and not view.stopped
 	var mid=x+w*0.5
+	if s.market.has("rival"):
+		_show_roll_off(s,x,y,w,hidden,live)
+		return
 	var high=s.market.high
 	var col=WHITE if live else GOLD if high else BLUE
 	var total=s.market.dice.reduce(func(a,b):return a+b,0)
@@ -182,6 +187,8 @@ func _market_end(s: Dictionary,x: float,y: float,w: float) -> void:
 		text(plus(value),mid+9,y+436,w*0.5-27,43,COOL if value>0 else HOT if value<0 else WHITE,BIG,R)
 
 func _pick_labels(s: Dictionary,waiting: bool) -> void:
+	var versus=s.market.has("rival")
+	var tied=versus and DiceMarket.outcome(s.market.dice)==DiceMarket.TIE
 	var width=minf(278,1546.0/s.seats.size())
 	var first=(1600.0-width*s.seats.size())*0.5
 	for i in s.seats.size():
@@ -190,12 +197,13 @@ func _pick_labels(s: Dictionary,waiting: bool) -> void:
 		var x=first+width*(i+0.5)-79
 		var won=i in s.market.won
 		var net=C.PROP_PAY-C.PROP_COST if won else -C.PROP_COST
-		var accent=COOL if won else HOT
-		var shade=GOLD if pick else BLUE
+		var accent=SILVER if tied else COOL if won else HOT
+		var shade=pc(DiceMarket.seat(s,pick)) if versus else GOLD if pick else BLUE
 		var size=158 if waiting else 81
-		panel(Rect2(x,727,158,36),BLACK,10,2,shade if waiting else accent)
-		text("HIGH" if pick else "LOW",x+4,744,size-8,21,shade,BOLD,M)
-		if not waiting:text(plus(net),x+83,744,64,26,accent,BOLD,M)
+		var choice="P%d"%(1+DiceMarket.seat(s,pick)) if versus and not waiting else DiceMarket.label(s,pick).to_upper()
+		panel(Rect2(x,721,158,36),BLACK,10,2,shade if waiting else accent)
+		text(choice,x+4,738,size-8,21,shade,BOLD,M)
+		if not waiting:text("±0" if tied else plus(net),x+78,738,74,26,accent,BOLD,M)
 
 func _quick_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: float) -> bool:
 	var j=s.seats[s.turn].pos
@@ -239,3 +247,78 @@ func _quick_result(s: Dictionary,line: PackedInt32Array,x: float,y: float,w: flo
 		text(left if i==0 else right,a,y+24,half-16,19,SILVER,BOLD,M)
 		text(val if i==0 else val2,a,y+61,half-16,39,tint if i==0 else tint2,BIG,M)
 	return true
+
+func _roll_off_cards(s: Dictionary) -> void:
+	var order=app.orders
+	var mine=app.room.seats
+	var solo=mine.size()==1
+	var can_pick=solo and not order.chosen(s,mine[0]) and not order.locked(mine[0])
+	for pick in 2:
+		var x=67+743*pick
+		var i=DiceMarket.seat(s,pick)
+		var rival=s.seats[i]
+		var col=pc(i)
+		var box=Rect2(x,280,724,151)
+		var hot=hit("predict"+str(pick),box,can_pick)
+		var selected=can_pick and order.picks[mine[0]]==pick
+		var watchers=s.market.picks.keys().filter(func(j):return s.market.picks[j]==pick)
+		watchers.sort()
+		lift(box,TOP if hot or selected else NAVY,19,WHITE if hot else GOLD if selected else col,6 if selected else 2)
+		fade(Rect2(x+6,293,257,125),Color(col,0.20),Color(col,0.0))
+		avatar(rival.face,i,Vector2(x+80,355),55,true)
+		banner("P%d   /   ROLLER"%(i+1),x+164,324,182,col,BLACK,19)
+		text(rival.name.to_upper(),x+161,384,258,57,WHITE,BIG)
+		if selected:banner("YOUR PICK",x+476,280,171,GOLD,BLACK,19)
+		var count=watchers.size()
+		text("1 PICK" if count==1 else "%d PICKS"%count,x+399,332 if count else 356,292,22,SILVER,BOLD,R)
+		for index in count:
+			var seat=watchers[index]
+			avatar(s.seats[seat].face,seat,Vector2(x+665-(count-1-index)*32,381),22)
+	text("The city rolls for both players. Back either one for %d chips to win %d more."%[C.PROP_COST,C.PROP_PAY-C.PROP_COST],69,475,1451,26,WHITE)
+
+func _show_roll_off(s: Dictionary,x: float,y: float,w: float,hidden: bool,live: bool) -> void:
+	var dice=s.market.dice
+	var winner=DiceMarket.outcome(dice)
+	var tie=winner==DiceMarket.TIE
+	var col=WHITE if live else GOLD if tie else pc(DiceMarket.seat(s,winner))
+	var totals=[DiceMarket.total(dice),DiceMarket.total(dice,1)]
+	if not hidden:
+		var start=Vector2(210,195)
+		var frame=Rect2(start,Vector2(785,405))
+		lift(frame,BLACK,24,STROKE,12)
+		for k in 2:
+			var i=DiceMarket.seat(s,k)
+			var seat=s.seats[i]
+			var accent=pc(i)
+			var px=start.x+14+382*k
+			var leading=not live and k==winner
+			panel(Rect2(px,209,375,377),TOP if leading else DARK,16,5 if leading else 2,GOLD if leading else accent)
+			fade(Rect2(px+5,224,365,244),Color(accent,0.21),Color(accent,0),true)
+			avatar(seat.face,i,Vector2(px+60,270),39,leading)
+			text("P%d"%(i+1),px+118,251,229,24,accent,BOLD)
+			text(seat.name.to_upper(),px+115,290,238,47,WHITE,BIG)
+			var number="?" if live else str(totals[k])
+			text(number,px+20,527,335,85,GOLD if leading else WHITE,BIG,M)
+		draw_texture_rect(app.stage.market_close.get_texture(),Rect2(223,251,760,290),false)
+		var badge=Vector2(603,394)
+		draw_circle(badge,34,BLACK,true,-1,true)
+		draw_arc(badge,34,0,TAU,50,GOLD,4,true)
+		text("VS",badge.x-32,badge.y-2,64,31,GOLD,BIG,M)
+		_pick_labels(s,live)
+	banner("ROLL-OFF",x+4,y+162,155,col)
+	var title="ROLLING…" if live else "TIED ROLL" if tie else DiceMarket.label(s,winner).to_upper()+" WINS"
+	text(title,x,y+229,w,50,col,BIG,M)
+	for k in 2:
+		var seat=DiceMarket.seat(s,k)
+		var at=y+299+57*k
+		var value="?" if live else str(totals[k])
+		text(s.seats[seat].name,x,at,w-86,28,pc(seat),BOLD)
+		text(value,x+w-72,at,69,39,WHITE,BIG,R)
+	var net=local_market(s,app.room.seats)
+	panel(Rect2(x,y+398,w,80),TILE,12)
+	if live or tie or net.is_empty():
+		var line="Two dice each" if live else "All stakes returned" if tie else "No local predictions"
+		text(line,x,y+437,w,24,SILVER,BODY,M)
+	else:
+		text(net.label,x+17,y+437,w*0.53,23,WHITE,BOLD)
+		text(plus(net.value),x+w*0.53,y+436,w*0.47-18,43,COOL if net.value>0 else HOT if net.value<0 else WHITE,BIG,R)

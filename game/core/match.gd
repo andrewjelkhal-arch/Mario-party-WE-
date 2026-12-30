@@ -7,6 +7,7 @@ const Press=preload("res://core/press.gd")
 const Arena = preload("res://arenas/contest.gd")
 const Auction=preload("res://core/auction.gd")
 const Ledger=preload("res://core/ledger.gd")
+const DiceMarket=preload("res://core/dice_market.gd")
 const Rotation=preload("res://core/rotation.gd")
 var seated=[]
 # A local preference. Never part of the guest protocol or a live simulation.
@@ -256,6 +257,7 @@ func _civic(index: int) -> void:
 		16:
 			Ledger.start_market(s)
 			s.market={"picks":{},"dice":[],"high":false,"won":[]}
+			if Ledger.next_roll_off(s):s.market.rival=DiceMarket.opponent(s)
 			_stage("market",C.SIDE_SECONDS)
 		24:
 			var i = _targets().back()
@@ -363,20 +365,37 @@ func _event() -> void:
 	_news(title,body,"card","advance",true)
 
 func _market_result() -> void:
-	var total = 0
-	for _n in C.PROP_DICE:
-		var d = rng.randi_range(1,C.DIE)
-		total+=d
-		s.market.dice.append(d)
-	s.market.high = total>=C.PROP_LINE
+	if s.phase!="market" or not s.market.dice.is_empty():return
+	var dice=s.market.dice
+	for _n in DiceMarket.rolls(s.market):
+		dice.append(rng.randi_range(1,C.DIE))
+	_close_forecast()
+
+func _close_forecast() -> void:
+	if s.phase!="market" or s.market.dice.size()!=DiceMarket.rolls(s.market):return
+	var dice=s.market.dice
+	var winner=DiceMarket.outcome(dice)
+	s.market.high=winner==1
 	for i in s.market.picks:
-		if s.market.picks[i]==int(s.market.high):
-			B.credit(s,i,C.PROP_PAY)
-			s.market.won.append(i)
+		var pick=s.market.picks[i]
+		if pick<0:continue
+		if winner==DiceMarket.TIE or pick==winner:
+			# A returned stake was already this player's money. Only the
+			# profit services debt. A push restores the exact wallet.
+			B.account(s,i).cash+=C.PROP_COST
+			if winner!=DiceMarket.TIE:
+				B.credit(s,i,C.PROP_PAY-C.PROP_COST)
+				s.market.won.append(i)
+	var total=DiceMarket.total(dice)
+	if s.market.has("rival"):
+		var rival=s.market.rival
+		Ledger.close_market(s,Ledger.Kind.ROLL_OFF,s.turn,rival,-1,DiceMarket.encode(dice))
+		var title="Tie  •  stakes returned" if winner==DiceMarket.TIE else DiceMarket.label(s,winner)+" wins the roll"
+		_news(title,"%s %d    /    %s %d"%[s.seats[s.turn].name,total,s.seats[rival].name,DiceMarket.total(dice,1)],"market","advance",true)
+		return
 	Ledger.close_market(s,Ledger.Kind.FORECAST,s.turn,-1,-1,total)
 	_news("Market %s  •  %d" % ["up" if s.market.high else "down",total],
-		"%d + %d + %d     /     %d correct predictions" % [s.market.dice[0],
-			s.market.dice[1],s.market.dice[2],s.market.won.size()],"market","advance",true)
+		"%d + %d + %d     /     %d correct predictions" % [dice[0],dice[1],dice[2],s.market.won.size()],"market","advance",true)
 
 # The turn cursor stays put while a held challenge is heard. Point to
 # the actual guest even when a different player rolled most recently.

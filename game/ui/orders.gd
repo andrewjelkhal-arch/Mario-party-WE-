@@ -32,6 +32,7 @@ func reset(s: Dictionary, locals: Array) -> void:
 		return
 	for i in locals:
 		var pick=0 if side_market else B.side_of(s.contest.sides,i)
+		if side_market and s.market.has("rival"):pick=int(B.same(s,s.market.rival,i))
 		if pick<0:
 			pick=s.seats[i].team%2
 			if s.duo and B.side_of(s.contest.sides,i^1)>=0:

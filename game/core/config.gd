@@ -70,6 +70,7 @@ const PROP_COST = 20
 const PROP_PAY = 40
 const PROP_LINE = 11
 const PROP_DICE = 3
+const PAIR_DICE = 2
 const EVENT_CRASH_PCT = 10
 const EVENT_DIVIDEND = 25
 const EVENT_EXPENSE = 55
@@ -142,7 +143,7 @@ const NET_HZ = 20
 const CLOCK_TICKS = 15 # 4 Hz for board and decision clocks
 const MAX_CLOCK_ALLOWANCE = 0.75 # avoid a stale latency sample erasing a whole choice
 const NET_PORT = 26142
-const PROTOCOL = 18
+const PROTOCOL = 19
 
 const WATCH_SPEED = 4
 const CALL_TIMES = [2.0, 16.0]

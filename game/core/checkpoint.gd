@@ -7,6 +7,7 @@ const Arena=preload("res://arenas/contest.gd")
 const Wire=preload("res://network/wire.gd")
 const Auction=preload("res://core/auction.gd")
 const Ledger=preload("res://core/ledger.gd")
+const DiceMarket=preload("res://core/dice_market.gd")
 
 static func _index(value,limit: int,first: int=0) -> bool:
 	return value is int and value>=first and value<limit
@@ -150,10 +151,38 @@ static func board(s: Dictionary,hidden: Dictionary) -> bool:
 # as a local restore. Only the authority checks private state.
 static func _public(s: Dictionary) -> bool:
 	if not _city(s) or not _markets(s) or not _receipts(s) or not _contest(s) or not Ledger.valid(s):return false
+	if s.phase=="notice" and s.notice_key=="market" and not _forecast_receipt(s):return false
 	if s.phase=="finish":
 		var champions=s.finalists if s.practice>=0 else B.champions(s)
 		return not champions.is_empty() and s.champions==champions and s.winner==champions.front()
 	return s.winner==-1 and s.champions.is_empty()
+
+# A plausible die can still disagree with the posted score or net change.
+# Call only after the dice, roster and compact ledger are structurally valid.
+static func _forecast_receipt(s: Dictionary) -> bool:
+	var line=Ledger.latest(s)
+	var market=s.market
+	if line.is_empty():return not market.has("rival") # pre-ledger games
+	if line[Ledger.Field.WHO]!=s.turn:return false
+	if market.has("rival"):
+		if line[Ledger.Field.KIND]!=Ledger.Kind.ROLL_OFF or line[Ledger.Field.OTHER]!=market.rival:return false
+		if line[Ledger.Field.TAG]!=DiceMarket.encode(market.dice):return false
+	elif line[Ledger.Field.KIND]!=Ledger.Kind.FORECAST or line[Ledger.Field.TAG]!=DiceMarket.total(market.dice):
+		return false
+	var winner=DiceMarket.outcome(market.dice)
+	var due={}
+	for i in market.picks:
+		var pick=market.picks[i]
+		if pick<0:continue
+		var team=s.seats[i].team
+		var delta=0 if winner==DiceMarket.TIE else C.PROP_PAY-C.PROP_COST if pick==winner else -C.PROP_COST
+		due[team]=due.get(team,0)+delta
+	for j in s.accounts.size():
+		if Ledger.involves(s,line,j)!=due.has(j):return false
+		var change=Ledger.change(line,j)
+		if change.assets!=0 or change.net!=due.get(j,0):return false
+		if winner==DiceMarket.TIE and (change.cash!=0 or change.debt!=0):return false
+	return true
 
 static func _markets(s: Dictionary) -> bool:
 	var count=s.seats.size()
@@ -192,15 +221,17 @@ static func _markets(s: Dictionary) -> bool:
 		if not market.get("high") is bool or (s.phase=="market" and (not market.dice.is_empty() or not market.won.is_empty())):return false
 		for i in market.picks:
 			if not _index(i,count) or not _index(market.picks[i],2,-1):return false
-		if s.phase=="notice" and market.dice.size()!=C.PROP_DICE:return false
-		var total=0
-		for die in market.dice:
-			if not _index(die,C.DIE+1,1):return false
-			total+=die
+		if market.has("rival"):
+			if not _index(market.rival,count) or market.rival!=DiceMarket.opponent(s):return false
 		if s.phase=="notice":
-			if market.high!=(total>=C.PROP_LINE):return false
+			if market.dice.size()!=DiceMarket.rolls(market):return false
+			for die in market.dice:
+				if not _index(die,C.DIE+1,1):return false
+			var winner=DiceMarket.outcome(market.dice)
+			if market.high!=(winner==1):return false
 			for i in count:
-				if (i in market.won)!=(market.picks.get(i,-1)==int(market.high)):return false
+				var paid=winner>=0 and market.picks.get(i,-1)==winner
+				if (i in market.won)!=paid:return false
 		elif market.high:return false
 	var contracts=s.overflow.duplicate()
 	if s.phase in ["owner","rent"] or not s.contract.is_empty():contracts.append(s.contract)

@@ -34,7 +34,7 @@ func _ticket(s: Dictionary,i: int,x: float,y: float,w: float) -> void:
 	if done:
 		pick=s.market.picks[i] if side else B.bet_of(s,i).pick
 		value=C.PROP_COST if side else B.bet_of(s,i).amount
-	var title="Low" if side and pick==0 else "High" if side else side_name(s,maxi(pick,0))
+	var title=DiceMarket.label(s,pick) if side else side_name(s,maxi(pick,0))
 	var movable=order.can_change(s,i)
 	var code="order%d_"%i
 	var confirm=order.approved.has(i)

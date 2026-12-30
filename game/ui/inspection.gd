@@ -63,7 +63,7 @@ func _flight(src: int,dst: int,site: int,amount: int,t: float) -> void:
 
 func _routes(s: Dictionary,line: PackedInt32Array,t: float) -> void:
 	var kind=line[F.KIND]
-	if kind in [Kind.AUCTION,Kind.FORECAST,Kind.DUEL,Kind.FINALE]:return
+	if kind in [Kind.AUCTION,Kind.FORECAST,Kind.ROLL_OFF,Kind.DUEL,Kind.FINALE]:return
 	var who=s.seats[line[F.WHO]].team
 	var peer=line[F.OTHER]
 	var tag=line[F.TAG]
@@ -130,10 +130,12 @@ func visible_lot(phase_name: String,t: float,use_mouse: bool) -> int:
 	if not in_board or (pinned<0 and (phase_name=="move" or not use_mouse)):return -1
 	return selected(t)
 
-static func civic(j: int) -> String:
+static func civic(s: Dictionary,j: int) -> String:
 	match j:
 		0:return "Collect %d for passing this space or landing here."%C.PAYDAY
 		8:return "Pay an audit fine of up to %d. Then keep playing."%C.AUDIT
-		16:return "Pick high or low on the next %d dice for %d chips."%[C.PROP_DICE,C.PROP_COST]
+		16:
+			if Ledger.next_roll_off(s):return "Next visit • Back the higher roll for %d. Ties refund."%C.PROP_COST
+			return "Next visit • High or low on %d dice for %d chips."%[C.PROP_DICE,C.PROP_COST]
 		24:return "The player in last place receives %d from the city."%C.BAILOUT
 		_:return "Draw a headline. Property, cash or the lead can change hands."

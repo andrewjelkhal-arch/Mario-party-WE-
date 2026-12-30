@@ -228,6 +228,11 @@ func _line_copy(s: Dictionary,line: PackedInt32Array,wallet: int) -> Array:
 				detail="Gave "+(site if us else C.space(second).name)+" for "+(C.space(second).name if us else site)
 			if tag==7 and lot>=0:detail="Free floor at "+site
 			return [C.EVENTS[tag],detail,GOLD]
+		Type.ROLL_OFF:
+			var a=tag/DiceMarket.RADIX
+			var b=tag%DiceMarket.RADIX
+			var score="%s %d  –  %d %s"%[player,a,b,s.seats[k].name]
+			return ["Roll-off",score+("    /    Refund" if a==b else ""),GOLD if a!=b else SILVER]
 		Type.FORECAST:return ["Forecast","Three dice    /    "+str(tag)+("    High" if tag>=C.PROP_LINE else "    Low"),BLUE]
 		Type.FINALE:return ["Finale",C.TITLES[tag],COOL]
 		Type.DUEL:return ["Rent Duel",C.TITLES[tag]+"    /    "+(site if site!="" else "City lease"),COOL]

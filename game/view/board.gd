@@ -358,10 +358,12 @@ func refresh(s: Dictionary, t: float, dt: float) -> void:
 		rivals.free()
 		rivals=null
 	if s.phase=="notice" and s.notice_key=="market":
-		if not market_close:
+		var dice_count=s.market.dice.size()
+		if not market_close or market_close.dice.size()!=dice_count:
+			if market_close:market_close.free()
 			market_close=Forecast.new()
 			add_child(market_close)
-			market_close.setup(high)
+			market_close.setup(high,dice_count)
 		market_close.update_roll(s.market.dice,s.duration-s.timer,reduced)
 	elif market_close:
 		market_close.free()

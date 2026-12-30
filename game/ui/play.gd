@@ -677,7 +677,8 @@ func wagering(s: Dictionary) -> void:
 	var orders=app.orders
 	var local=app.room.seats
 	var n=local.size()
-	var title="Three-dice forecast" if side else C.TITLES[s.contest.game]
+	var versus=side and s.market.has("rival")
+	var title="Roll-off" if versus else "Three-dice forecast" if side else C.TITLES[s.contest.game]
 	var tag="MARKET FLOOR" if side else "ROUND FINALE" if s.contest.finale else "RENT DUEL"
 	var shared=not side and s.contest.game==2 and s.contest.sides.front().size()>1 and not s.duo
 	if shared: tag="TEMPORARY TEAMS"
@@ -695,6 +696,7 @@ func wagering(s: Dictionary) -> void:
 	else:
 		audience=s.bets.size()
 	var body="The next %d dice. Stake %d to get %d back."%[C.PROP_DICE,C.PROP_COST,C.PROP_PAY] if side else C.LESSONS[s.contest.game]
+	if versus:body="Two dice each. Back the higher total. A tie returns every stake."
 	if not side and s.contest.get("twist",false):
 		body=C.TWIST_TIPS[s.contest.game]
 	if not side and s.contest.get("special",false):body=C.OBJECTIVES[s.contest.game]
@@ -714,7 +716,13 @@ func wagering(s: Dictionary) -> void:
 		var left=app.room.choice_left(s)
 		valuebar(Rect2(957,190,550,10),left/s.duration,GOLD if left>3 else HOT)
 	text("%d / %d decided"%[audience,s.seats.size()],1302,236,203,24,SILVER,BOLD,R)
-	if side:
+	if versus:
+		for k in 2:
+			var tone=pc(DiceMarket.seat(s,k))
+			for j in C.PAIR_DICE:
+				die(Vector2(987+225*k+78*j,110),0,66,tone,BLACK,-0.10 if j==0 else 0.10)
+		text("VS",1106,110,61,40,WHITE,BIG,M)
+	elif side:
 		for k in 3:
 			draw_set_transform(Vector2(1042+k*97,111),(k-1)*0.115)
 			panel(Rect2(-33,-30,66,66),Color("bda98a"),13)
@@ -727,7 +735,9 @@ func wagering(s: Dictionary) -> void:
 			text("House by winner",1013,236,261,24,GOLD,BOLD)
 		coin(Vector2(994,132),25)
 		text(amount(total),1040,127,293,57,WHITE,BOLD)
-	if side:
+	if versus:
+		_roll_off_cards(s)
+	elif side:
 		for pick in 2:
 			var x=67+743*pick
 			var card=Rect2(x,282,724,146)
@@ -842,6 +852,7 @@ func wagering(s: Dictionary) -> void:
 	if app.pointer_mode()!=Surface.KEYS:
 		if orders.chosen(s,local[0]):
 			help="Waiting for the dice." if side else "The quote changes until the pool closes. Unmatched stakes are refunded."
+		elif versus:help="Choose a player, then lock your pick or pass."
 		elif side:help="Choose Low or High, then lock your pick or pass."
 		elif not orders.can_change(s,local[0]):
 			help="Back your own side or pass. The quote changes as bets come in."
@@ -933,7 +944,7 @@ func _deed(s: Dictionary) -> void:
 	text(tag,x+238,y+26,108,20 if touch else 15,SILVER,BOLD,R)
 	text(space.name.to_upper(),x+20,y+64,325,41,WHITE,BIG)
 	if space.type!="lot":
-		paragraph(lens.civic(j),x+20,y+112,323,22,SILVER)
+		paragraph(lens.civic(s,j),x+20,y+112,323,22,SILVER)
 		return
 	var desc="Vacant   /   Buy for "+amount(space.cost)
 	if lot.owner>=0:
