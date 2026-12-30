@@ -51,4 +51,21 @@ The [112,400 trials](turn-draw.csv) use [the same harness](../tests/turn_draw.gd
 | neutral12 | original | 12 | 8000 | 1960121 | 40.0 | 2.26 | 0.233 |
 | neutral12 | ramp | 12 | 8000 | 1960121 | 30.0 | 0.81 | 0.094 |
 
-Run `./tools/godot.sh --headless --path game --script ../tests/turn_draw.gd -- 8000 8 std 1960121 draw ramp` using the games, first seed and policy in a row. Append `quick` for four rounds. Replace the policy with `live` to use [the current order](../game/core/turn_order.gd). See [seating](seating.md) for the separate lobby-seat test.
+Run `./tools/godot.sh --headless --path game --script ../tests/turn_draw.gd -- 8000 8 std 1960121 draw ramp` using the games, first seed and policy in a row at `6119f94`. Later games use a [different hold limit](landlords.md). Append `quick` for four rounds. Replace the policy with `live` to use [the current order](../game/core/turn_order.gd). See [seating](seating.md) for the separate lobby-seat test.
+
+## Smaller tables
+
+A second comparison at `ebec044` covered four through seven players. All of these free-for-all games keep the same initial draw. **flip** draws remaining openers and rotates the roles one seat each cycle on even tables. **reverse** draws remaining openers and lets later starters go earlier in the interior of the first permit round on odd tables. Even rounds always reverse the order just played.
+
+| Seats | Rounds | Games per rule | Candidate | Mean net gap | Win gap in points | Deed gap | Kept |
+|---|---:|---:|---|---:|---:|---:|---|
+| 4 | 12 | 6000 | flip | 37.0 → 17.0 | 1.77 → 1.19 | 0.137 → 0.104 | New |
+| 5 | 12 | 5200 | reverse | 38.2 → 40.9 | 2.22 → 2.09 | 0.236 → 0.162 | Original |
+| 6 | 12 | 5200 | flip | 38.5 → 44.4 | 2.66 → 1.96 | 0.145 → 0.207 | Original |
+| 7 | 12 | 6000 | reverse | 70.8 → 44.6 | 2.28 → 2.14 | 0.238 → 0.125 | New |
+| 4 | 4 | 5200 | flip | 27.1 → 8.5 | 3.25 → 0.44 | 0.116 → 0.124 | New |
+| 5 | 4 | 4500 | reverse | 33.5 → 9.1 | 2.53 → 2.54 | 0.095 → 0.081 | New |
+| 6 | 4 | 4500 | flip | 36.4 → 14.6 | 3.89 → 1.13 | 0.102 → 0.128 | New |
+| 7 | 4 | 5200 | reverse | 45.9 → 18.7 | 2.45 → 2.19 | 0.159 → 0.059 | New |
+
+The mean wealth gap narrowed in all of the short tests. At four and six seats the gap in property count went up slightly in short play. The five- and six-seat 12-round results were mixed, so those longer tables retain their initial rule. No Duo rotation changed. Check the [raw values by turn position](pair-order.csv) before drawing conclusions from a few percentage points. For reproduction with the same version, copy [the experimental harness](../tests/pairs.gd) into `tests` at that revision. Run `./tools/godot.sh --headless --path game --script ../tests/pairs.gd -- 6000 4 std 545811 draw flip`. Use each row's trial count, player count and policy and repeat with `old`. The short runs used seed 196842 and the extra argument `quick`. The longer runs started at 545811.
