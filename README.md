@@ -12,6 +12,8 @@ Buy the hottest buildings in Bullion Bay. When a friend refuses to pay rent, dec
 
 ## Play
 
+**[Play online in your browser](https://capitalist-party.netlify.app/)**. Choose **Host Online → Open room → Copy invite**. Send the private link to friends. They can join from another network with **Join room → Ready up**. Use a regular tab and keep it open. [Hosting and tests](server/netlify/README.md).
+
 **From a package**, extract the whole folder and open **Capitalist Party**. Leave `server` next to the game if friends will join from a browser. On Windows and Linux keep the matching `.pck` beside the executable. On Linux, check the executable bits on both `Capitalist Party.x86_64` and `server/Party Link` after extraction. These private builds use an ad hoc signature on Mac and an unsigned executable on Windows. You can play without a Steam installation.
 
 **From source**, open [game/project.godot](game/project.godot) in standard Godot 4.8 and press F5. Shell commands below use the repository root. The wrappers look for `GODOT_BIN`, then `godot4`, `godot` and the usual macOS app location. The Node package only provides command shortcuts. There is nothing to install with npm.
@@ -29,7 +31,7 @@ npm start
 4. **Invite browsers → Start sharing.** Guests on the same private network scan the QR code or open the copied link, select their seats and choose **Ready up**. The packaged helper runs locally with the desktop host. It needs no account or Node installation. Use [the optional browser service](server/README.md) for a browser organizer or several rooms on a host with Node.js 22+.
 5. **Practice.** Learn the two actions for each sport, try a Solo challenge or open a course with friends. The [twelve medals](qa/challenges.md) track personal bests on this device.
 
-Direct native play uses UDP 26142 by default. Network traffic is unencrypted. Turn on **Streamer mode** before showing the lobby, and share invitations privately. Reconnecting guests have a 40-second reservation after a detected interruption. Return from the same app or refresh the same browser tab. The host must stay in the room. No public relay, port forwarding or host migration is included.
+Direct native play uses UDP 26142 by default. Direct LAN traffic is unencrypted. The hosted site uses HTTPS and secure WebSockets. Turn on **Streamer mode** before showing the lobby, and share invitations privately. Reconnecting guests have a 40-second reservation after a detected interruption. Return from the same app or refresh the same browser tab. The host must stay in the room. No public relay, port forwarding or host migration is included.
 
 
 ### Controls

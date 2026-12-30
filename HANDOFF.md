@@ -16,7 +16,7 @@
 - **Research completed.** [Closest competitor](research/were-all-in.md), [comparison table](research/comparables.md), [other entrants](research/new-entrants.md), [40 pitches](design/minigame-backlog.md) and [technical options](research/tech-options.md) cover R1–R5. Refresh time-sensitive claims before making market decisions.
 - **Phase 1 implemented.** One Godot project runs the 3D desktop and browser clients and the headless authority. Bolster reliability and testability in this branch. Keep the early concept, AI-assisted asset provenance and observed limits clear.
 - **Playtest package.** The [export and packaging steps](README.md#build-and-verify) produce a full desktop game and the optional browser host for each platform. Use matching packages across devices.
-- **G1 remains open.** Five actual group sessions are needed. Collect anonymous timing reports and observer notes with the [offline playtest sheet](design/playtest.html). No public hosting, Steam page, release date or spending has been authorized.
+- **G1 remains open.** Five actual group sessions are needed. Collect anonymous timing reports and observer notes with the [offline playtest sheet](design/playtest.html). The founder approved the Netlify browser playtest. No Steam page, release date or paid upgrade has been authorized.
 - Preserve property, rent challenges, the visible choice between an advantage and a fee, optional fictional stakes, varied physical action, 2–8 seats and shared-wallet Duos. Keep the characters, game names, artwork, sound, board and interface original.
 
 ---
@@ -67,6 +67,7 @@ From the user, close to their own words:
 | D24 | Record wallet history and rent receipts, support local desktop saves and store up to eight selected replays per device. | A player should be able to explain what changed and keep the moment that caused it. | Audit, [ledger](qa/ledger.md) |
 | D25 | Add sealed offers on eligible passes and alternate the two dice markets. Preserve a hard round cap and no elimination. | Make a pass and a trip to Market Floor real decisions. | Audit, [timing](qa/pacing.md) |
 | D26 | Support standard Xbox-style controls on touch devices, a live controller test and a native iPad project. | Give iPad players a direct path when local browser gamepads are unavailable. | Founder request, [verification](qa/controllers.md) |
+| D27 | [Netlify game](https://capitalist-party.netlify.app/) with the authoritative room hub over secure WebSockets. | Allow private invites across networks with no install. | Founder approved a new site. [Operations](server/netlify/README.md) |
 
 ---
 
@@ -231,11 +232,11 @@ Exit criteria (**Gate G1**, judged by the [USER] with real playtests):
 ## 10. Founder answers and current scope · Dec 29–30
 
 - Preserve the property, betting, house choice, chaotic games, Duos and online 2–8-player core. Lead developer has creative authority including naming. Capitalist Party remains the working title.
-- AI development. No spend, contracted artists, account creation or public release assumed. Hosting provider and Steam app credentials remain open for later.
+- AI development. No spend, contracted artists, account creation or public release assumed. The founder later approved hosting the browser game on a new Netlify project. Steam credentials remain open.
 - The founder asked for a high visual quality bar and a wide variety of games. Under that direction, the lead selected stylized 3D satire, couch and private online play, and the rooftop fight, excavation race and co-op vehicle escape. Both desktop and browser builds share the same engine.
 - The founder requested a critical review and fixes throughout the game, from small conveniences to major systems. The development choices marked Audit in §2 remain open to feedback from actual players.
 - The founder requested Xbox controller support including iPad. Apple hardware pairing, vibration and in-person play remain unverified. The iPad project requires the owner’s signing team.
-- Real replay demand remains the first gate. Automated results cannot establish it. Public hosting, price, storefront accounts, team budget and dates remain undecided.
+- Real replay demand remains the first gate. Automated results cannot establish it. Price, storefront accounts, team budget and dates remain undecided.
 
 ---
 
