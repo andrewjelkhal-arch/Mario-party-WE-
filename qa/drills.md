@@ -8,7 +8,7 @@ Practice → Learn on a sport opens three optional, solo exercises. The first mo
 | Gem Rush | Break the one-hit rock, blast a locked lane, avoid a cave-in and mine the starred seam by hand |
 | Two-Seater | Turbo through a crate, land a close pulse, then aim and stun the rival from the gunner’s seat |
 
-The exercises arrange starting positions, rivals, hazards and time. They use the same 60 Hz movement, collisions, item limits, damage and scoring as regular play. Rivals generally stand still here. A button press on its own cannot pass the lesson. Retry restores the initial situation, including tools. Passing a set offers the standard bot round.
+The exercises arrange starting positions, rivals, hazards and time. They use the same 60 Hz movement, collisions, item limits, damage and scoring as regular play. Rivals generally stand still here. A button press on its own cannot pass the lesson. Retry restores the initial situation, including tools. Passing a set offers the standard bot round. Partial sets can resume on this device. Finished sets are available to replay. See [solo challenges](challenges.md) for scores and persistence.
 
 ## Reproduce
 
