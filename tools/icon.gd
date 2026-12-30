@@ -7,8 +7,9 @@ func _initialize() -> void:
 	call_deferred("render")
 
 func render() -> void:
+	var ipad="--ipad" in OS.get_cmdline_user_args()
 	var vp=SubViewport.new()
-	vp.transparent_bg=true
+	vp.transparent_bg=not ipad
 	vp.size=Vector2i(1024,1024)
 	vp.msaa_3d=Viewport.MSAA_8X
 	vp.own_world_3d=true
@@ -37,6 +38,8 @@ func render() -> void:
 		ALBEDO=mix(bay,brass,smoothstep(.361,.367,d));
 	}
 	"""
+	# iPad supplies its own outer mask. Render to the square edges.
+	if ipad:enamel.shader.code=enamel.shader.code.replace("if(d>.441){discard;}","")
 	field.material_override=enamel
 	studio.add_child(field)
 	S.ring(studio,Vector3(0,0,-1.314),0.897,0.016,"efb23c","lit",96).rotation.x=PI/2
@@ -65,7 +68,11 @@ func render() -> void:
 	await RenderingServer.frame_post_draw
 	var pic=vp.get_texture().get_image()
 	print("Top left ",pic.get_pixel(0,0))
-	pic.save_png("res://assets/icon.png")
+	if ipad:pic.convert(Image.FORMAT_RGB8)
+	var result=pic.save_png("res://assets/ipad/icon.png" if ipad else "res://assets/icon.png")
+	if result!=OK:
+		quit(1)
+		return
 	vp.queue_free()
 	await process_frame
 	quit()

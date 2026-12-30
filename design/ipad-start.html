@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data: file:; img-src 'self' data: file:; base-uri 'none'">
+<title>Capitalist Party • Play on iPad</title>
+<style>
+@font-face{font-family:Barlow;src:url("../game/assets/fonts/Barlow-SemiBold.ttf")}
+@font-face{font-family:Bill;src:url("../game/assets/fonts/BarlowCondensed-Black.ttf")}
+:root{--paper:#fff4dc;--cool:#46e2c1;--gold:#ffca48;--line:#345367;--muted:#bbcfdf;--navy:#0c263d;--dark:#061425;color-scheme:dark}
+*{box-sizing:border-box}
+html{font:19px/1.42 Barlow,system-ui,sans-serif;color:var(--paper);background:var(--dark)}
+body{max-width:1110px;padding:28px;margin:auto}
+.top,header,.keys,.check{display:flex;align-items:center;gap:20px}
+.top{justify-content:space-between;margin:0 0 32px;font-size:.85rem}
+.brand,small,.number,h1,h2{font-family:Bill,Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:.95}
+.brand{font-size:1.5rem;letter-spacing:.02em}
+.brand span,small,a:hover{color:var(--gold)}
+.tag{color:var(--cool);font-size:.88rem}
+header{justify-content:space-between;gap:24px}
+header img{width:23%;border-radius:24%;border:1px solid var(--line)}
+h1{font-size:clamp(2.8rem,8.7vw,5.6rem);margin:12px 0}
+h2{font-size:2.1rem;margin:0}
+small{color:var(--gold);font-size:1.15rem;letter-spacing:.06em}
+p{margin:10px 0;color:var(--muted)}
+header p{max-width:59ch;margin-bottom:0}
+b{color:var(--paper)}
+a{color:var(--cool);text-underline-offset:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:34px 0 18px}
+article{border-radius:20px;background:var(--navy);border:1px solid var(--line);padding:26px}
+.number{background:var(--gold);color:var(--dark);font-size:1.45rem;display:inline-block;padding:.23em .58em;transform:skew(-8deg);margin-right:.45em}
+article+article .number{background:var(--cool)}
+ol{padding-left:1.35em;margin:18px 0}
+li{margin:12px 0}
+li::marker{color:var(--gold)}
+article+article li::marker{color:var(--cool)}
+.keys{align-items:stretch;gap:14px;justify-content:space-between;flex-wrap:wrap;margin:14px 0 22px}
+.key{flex:1;min-width:6em;background:var(--navy);border:1px solid var(--line);border-radius:12px;text-align:center;padding:13px 6px;color:var(--muted);font-size:.93rem}
+.key b{display:block;color:var(--gold);font-size:1.2rem;margin-bottom:3px}
+.note{font-size:.93rem}
+.check{align-items:flex-start;border-top:1px solid var(--line);padding-top:20px;gap:32px}
+.check p{margin:0;flex:1}
+footer{border-top:1px solid var(--line);margin-top:26px;padding:15px 0;font-size:.84rem;color:var(--muted)}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.check{display:block}.check p+p{margin-top:14px}header img{width:25%}}
+@media(max-width:540px){html{font-size:17px}body{padding:19px}header img{width:21%}header{gap:5px;position:relative;display:block}header img{position:absolute;right:0;top:-12px}.brand{font-size:1.28rem}.top{margin-bottom:26px}.grid{margin-top:24px}article{padding:20px}h2{font-size:1.88rem}small{font-size:1rem}.keys{gap:8px}.key{flex-basis:29%;min-width:4.9em}.key b{font-size:1rem}h1{font-size:clamp(2.18rem,9.2vw,3rem)}}
+@media print{html{font-size:12pt;--paper:#112233;--muted:#213543;--dark:#fff;--navy:#fff;--line:#b8c3c9;--gold:#83431d;--cool:#18575d}body{padding:0}.grid{grid-template-columns:1fr 1fr;margin-top:16px}article{padding:14px}.number{color:var(--paper);padding:0}header img{width:15%}h1{font-size:3.4rem}}
+</style>
+<div class="top"><div class="brand">Capitalist <span>Party</span></div><span class="tag">Private playtest</span></div>
+<header><div><small>Bullion Bay &nbsp; / &nbsp; Setup</small><h1>Play on iPad</h1>
+<p>For Xbox controls, install the game from a Mac and pair your controller with the iPad. For a quick game by touch, open the desktop host’s browser invite on the same Wi-Fi.</p></div>
+<img src="../game/assets/ipad/icon.png" alt=""></header>
+<main>
+<div class="grid">
+<article>
+<h2><span class="number">1</span>Install from Mac</h2>
+<ol>
+<li>Use an iPad with an A12 chip or newer and iPadOS 16 or later. Connect it to a Mac with Xcode and accept the trust prompt.</li>
+<li>Open <b>CapitalistParty.xcodeproj</b> in the iPad folder. Keep its other files beside it. Complete any iOS component setup Xcode requests.</li>
+<li>Choose the project and game target. In <b>Signing &amp; Capabilities</b> select your own team. Change the bundle ID if Xcode says it’s taken.</li>
+<li>Select your iPad as the destination and press <b>Run</b>. Follow the Developer Mode prompt if it appears.</li>
+</ol>
+<a href="https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device">Apple’s Xcode setup guide ↗</a>
+</article>
+<article>
+<h2><span class="number">2</span>Pair and play</h2>
+<ol>
+<li>Turn on a Bluetooth Xbox controller. Hold the small <b>Pair</b> button until the Xbox logo flashes.</li>
+<li>On iPad, go to <b>Settings → Bluetooth</b> and choose the controller. Open the game in landscape.</li>
+<li>In the game, open <b>Settings → Keys &amp; pads → Test controller</b>. Move the left stick or D-pad and press A and B. Look for <b>Ready</b>, then tap Done.</li>
+<li>Select <b>Play Local</b> with A. Press <b>Menu (☰)</b> on each extra pad during setup. Up to four players can share a screen.</li>
+</ol>
+<a href="https://support.apple.com/en-us/111101">Check your Xbox model ↗</a>
+</article>
+</div>
+<div class="keys" aria-label="Default controls">
+<div class="key"><b>Stick / D-pad</b>Move</div><div class="key"><b>A</b>Confirm</div><div class="key"><b>B</b>Back</div>
+<div class="key"><b>LB / RB</b>Inspect</div><div class="key"><b>X / Y</b>React / Mark</div><div class="key"><b>Menu ☰</b>Join / Pause</div>
+</div>
+<section class="check"><p><b>Lost connection?</b> A single-player local match pauses and touch takes over. Reconnect, press Menu to reclaim your seat, then resume. Online timers keep running.</p>
+<p><b>Playing with a Mac?</b> On the same trusted Wi-Fi, use <b>Copy invite</b> in the host lobby and <b>Join Room</b> on the native iPad. Allow Local Network access. Keep the host open.</p></section>
+</main>
+<footer>Private developer build. Apple signing is required to install. A browser may block gamepads on a local HTTP link. Physical controller pairing, vibration and device performance still need a hands-on test.</footer>
+</html>
