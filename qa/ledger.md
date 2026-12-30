@@ -26,6 +26,8 @@ The locked pool and yellow house amounts only use accepted tickets. The amount u
 
 [Terms tests](../tests/terms.gd) compare 1,728 combinations of ticket size, winning side, ownership, fee and minimum against an independent expected cut and the sum paid to all landlords. Four credit cases verify that the displayed after-interest profit matches both the wallet and the award.
 
+[Matched stakes](pools.md) apply to all-player finales and two-seat duels. The cut and each estimate now exclude unmatched chips returned to losing bettors. Duels with spectators retain the full pari-mutuel pool.
+
 ## Simultaneous rent
 
 Previously, processing a multi-claim finale in landing order could leave one creditor unpaid and give the entire budget to another. The bank now pays prizes, house fees and any earned bounties before clearing rent from the lowest finish upward. An earlier receipt of cash can fund a higher-ranked player's obligation after debt repayment. Each rank pays out of its balance before receiving transfers from its own rank. Tied players never finance one another in circles. When two partners owe more than they have, split the wallet by rent due using whole-chip largest remainders. Bills stay in landing order for readability.
@@ -38,3 +40,5 @@ Previously, processing a multi-claim finale in landing order could leave one cre
 | Duos | 5,722 → 5,721 | 21 → 0 | 307 → 0 |
 
 No immediate leader changed in these samples. Ten deterministic cases check both orders of chained payments, tied debts, split claims, bounties and debt priority. Six seasons of each format run with the regular tests. To repeat this comparison, use the study at d3437a9 with the rules at f434c80 (before) or d3437a9 (after) and pass `-- 1500`.
+
+A fresh 0.5 run used the updated ranking fixture and matched stakes. Reversing claims made **zero** difference to wallet balances or totals in 8,103 free-for-all and 5,907 Duo multi-claim finales. The largest shift was zero chips in both modes. Repeat with `./tools/godot.sh --headless --path game --script ../tests/claims.gd -- 1500 0` and again with `1500 1`. The earlier table records the version comparison at the time that ordering bug was fixed.

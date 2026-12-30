@@ -15,14 +15,14 @@ A miss means one seat had no landlord decision during a match. Each column uses 
 
 | Seats | Mode | Seats observed per policy | Misses before | With partner rotation alone | With shipped rules |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 4 | Solo | 720 | 120 | — | 120 |
-| 4 | Duo | 720 | 184 | 119 | 119 |
-| 6 | Solo | 1,350 | 296 | — | 201 |
-| 6 | Duo | 1,350 | 391 | 197 | 148 |
-| 8 | Solo | 3,600 | 988 | — | 683 |
-| 8 | Duo | 3,600 | 1,142 | 645 | 489 |
+| 4 | Solo | 720 | 116 | — | 116 |
+| 4 | Duo | 720 | 191 | 106 | 106 |
+| 6 | Solo | 1,350 | 288 | — | 211 |
+| 6 | Duo | 1,350 | 388 | 201 | 146 |
+| 8 | Solo | 3,600 | 975 | — | 677 |
+| 8 | Duo | 3,600 | 1,159 | 645 | 497 |
 
-For eight solo players, misses fell from 27.4% to 19.0%. Of 5,057 duels, 1,947 were held for 1.68 additional turns on average. A new landlord took 447 of them. For eight in Duos, misses fell from 31.7% to 13.6%. Of 4,851 duels, 1,374 were held for 1.64 turns on average. A new landlord took 272. The hold adds no extra turn, game or timer. A longer wait improved coverage further but separated a landing from its outcome for much of a round. Four players keep immediate resolution.
+For eight solo players, misses fell from 27.1% to 18.8%. Of 5,064 duels, 1,933 were held for 1.67 additional turns on average. A new landlord took 442 of them. For eight in Duos, misses fell from 32.2% to 13.8%. Of 4,859 duels, 1,404 were held for 1.63 turns on average. A new landlord took 275. The hold adds no extra turn, game or timer. A longer wait improved coverage further but separated a landing from its outcome for much of a round. Four people without bots keep immediate resolution.
 
 The simulations treat every seat as eligible, as at a full human table. An actual mixed table gives available people priority. Headless results cannot establish whether players understand or prefer this trade. Check whether the original tenant knows who they face after a hold in the next group playtest.
 
