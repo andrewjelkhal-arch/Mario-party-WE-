@@ -15,6 +15,7 @@ var dial: Node3D
 var celebration=false
 var age=0.0
 var foil=MultiMesh.new()
+var wreath=[]
 var loot=[]
 var rng=RandomNumberGenerator.new()
 
@@ -57,6 +58,7 @@ func build(_s: Dictionary, shadows: bool=true) -> void:
 	carousel=S.group(self,Vector3(X,0.0,0.32))
 	riser=S.group(carousel)
 	S.batch(dial)
+	_laurels()
 	foil.transform_format=MultiMesh.TRANSFORM_3D
 	foil.use_colors=true
 	foil.mesh=BoxMesh.new()
@@ -124,8 +126,58 @@ func show_cast(ids: Array,cheer: bool) -> void:
 		figures.append(figure)
 	_arrange(figures.size())
 
+# Gold palm fronds unfold out of the circular lock. The two solid brass
+# leaves of each pair meet at a ridge, catching the studio rim light.
+func _laurels() -> void:
+	for side in [-1,1]:
+		var branch=S.group(self,Vector3(X,1.08,-1.03))
+		wreath.append(branch)
+		var key="laurel"+str(side)
+		if not Actor.MeshPart.cache.has(key):
+			var previous=Vector3(0.977*side,-1.06,0)
+			for j in 9:
+				var a=-0.76+0.172*j
+				var point=Vector3(side*1.668*cos(a),a*1.561+0.39,0)
+				S.bar(branch,previous,point,0.019,"d28a2c","gold",7)
+				previous=point
+				for way in [-1,1]:
+					var leaf=S.group(branch,point)
+					leaf.rotation.z=side*(a*0.89-way*0.66)
+					leaf.rotation.y=side*way*0.371
+					var width=0.089 if j<8 else 0.069
+					var tip=0.342 if j<8 else 0.286
+					var half=S.drum(leaf,Vector3.UP*0.081,0.006,width,0.179,"c87e23","gold",4)
+					half.scale.z*=0.32
+					var end=S.drum(leaf,Vector3.UP*(0.169+0.5*(tip-0.169)),width,0.003,tip-0.169,"ffc24d" if way==1 else "ffdd86","gold",4)
+					end.scale.z*=0.32
+					S.bar(leaf,Vector3(0,0.041,0.01),Vector3(0,tip*0.83,0.015),0.009,"fff3bd","lit",5)
+			for j in 2:
+				var k=Vector3(0.967+0.258*j,1.195+0.129*j,0.08)
+				k.x*=side
+				var gleam=S.group(branch,k)
+				for r in [0.0,PI*0.5]:
+					var star=S.group(gleam)
+					star.rotation.z=r
+					for sign_dir in [-1,1]:
+						var l=0.086+0.019*j
+						var spoke=S.drum(star,Vector3.UP*sign_dir*l*0.5,0.034,0.001,l,"ffe394","lit",4)
+						spoke.rotation.z=PI if sign_dir<0 else 0.0
+		Actor.MeshPart.join(branch,key)
+
+func _open_wreath() -> void:
+	for k in wreath.size():
+		var leaf=wreath[k]
+		leaf.visible=celebration and figures.size()<=3
+		if leaf.visible:
+			var emerge=0.0 if reduced else exp(-age*6.56)*cos(age*8.5)
+			leaf.rotation.z=(1 if k else -1)*(-0.486*emerge+0.079)
+			leaf.scale=Vector3.ONE*(1.0-emerge*0.29)
+			leaf.scale.y*=0.900
+			if figures.size()>1:leaf.scale.x*=1.045
+
 func refresh(_s: Dictionary,t: float,dt: float) -> void:
 	age+=dt
+	_open_wreath()
 	var wave=0.0 if reduced else sin(t*0.83)
 	carousel.rotation.y=0.057*wave if figures.size()>1 else 0.13+0.309*wave-(0.0 if reduced else 1.08*exp(-age*11))
 	dial.rotation.z=0.0 if reduced else 0.2*sin(t*0.217)

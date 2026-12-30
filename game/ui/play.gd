@@ -13,7 +13,18 @@ func vault_title(head: String,sub: String,accent: Color=GOLD) -> void:
 func cast_title(name_text: String,subtitle: String,winner: bool=false,accent: Color=GOLD) -> void:
 	var y=754
 	slash(Rect2(94,y-56,548,91),BLACK,15)
+	if winner:
+		slash(Rect2(91,y-57,547,92),Color("a05220"),15)
 	slash(Rect2(91,y-60,547,87),accent,15)
+	if winner:
+		slash(Rect2(107,y-58,528,4),Color("fff4af"),1)
+		slash(Rect2(95,y+18,528,4),Color("f59525"),1)
+		if not app.prefs.motion:
+			var gloss=fposmod(t-app.finish_time,4.68)
+			if gloss<1.11:
+				var center=lerpf(135,582,gloss/1.11)
+				slash(Rect2(center-33,y-56,66,73),Color("ffffdd68"),31)
+				slash(Rect2(center+9,y-56,41,73),Color("ffffee52"),31)
 	text(name_text.to_upper(),127,y-21,472,63,DARK,BIG,M)
 	text(subtitle,49,y+66,632,27,WHITE,BOLD,M,4)
 	if winner:
@@ -38,7 +49,7 @@ func lobby() -> void:
 	if room.manages():button("rules",Rect2(505,header,147,row_h),"Rules",false,true,26 if touch else 21)
 	cast_title(C.CAST[actor],C.ROLES[actor],false,pc(i))
 	for sign_dir in [-1,1]:
-		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+245*sign_dir,450,sign_dir,true,94 if touch else 62)
+		knob("hero%d%s"%[i,"+" if sign_dir>0 else "-"],366+(267 if touch else 259)*sign_dir,369,sign_dir,true,94 if touch else 62)
 	var right=688
 	var n=l.count
 	var tag=C.TITLES[l.practice] if l.practice>=0 else "%d rounds"%l.rounds
