@@ -47,7 +47,7 @@ def verify():
     # Detect stale exports without requiring equal PCKs across targets.
     sources = [p for p in (ROOT / "game").rglob("*") if p.is_file() and
                ".godot" not in p.parts and p.suffix in (".gd", ".gdshader", ".tscn",
-               ".png", ".ttf", ".mp3", ".ogg", ".wav", ".godot", ".html", ".tres", ".import", ".cfg")]
+               ".png", ".ttf", ".mp3", ".ogg", ".wav", ".godot", ".html", ".tres", ".res", ".import", ".cfg")]
     latest = max(p.stat().st_mtime for p in sources)
     if link.STAMP.is_file():
         for os_name, item in (("Mac", mac / "Contents/Resources"), ("Linux", BUILD / "Linux"), ("Windows", BUILD / "Windows")):
