@@ -53,20 +53,24 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 				child.light_color=Color("ff7144")
 	camera=L.camera(self,CAM,Vector3(0,0,0.43),22.86)
 	rng.seed=5433
-	var static_set=S.group(self)
+	# Merge the static pieces before entering the world. Only the surviving
+	# instances need to register with the renderer.
+	var static_set=Node3D.new()
 	_environment(static_set)
 	_road(static_set)
 	if express:
 		for i in Road.GATES_PER_LAP:
 			_gold_gate(static_set,s.arena,i)
 	S.batch(static_set)
+	add_child(static_set)
 	for pos in s.arena.pads:
 		var pad=S.group(self,v(pos,0.046))
 		pad.rotation.y=yaw(Road.tangent(Road.nearest(pos,atan2(pos.x/Road.AXIS.x,pos.y/Road.AXIS.y))))
-		S.box(pad,Vector3.ZERO,Vector3(2.12,0.055,1.87),"097469",0.027)
-		for k in 3:
-			for sign_dir in [-1,1]:
-				S.box(pad,Vector3((k-1)*0.567,0.04,0.345*sign_dir),Vector3(0.185,0.044,0.981),"6affa4",0,"neon").rotation.y=-sign_dir*0.548
+		if not MeshPart.cache.has("turbo-pad"):
+			S.box(pad,Vector3.ZERO,Vector3(2.12,0.055,1.87),"097469",0.027)
+			for k in 3:
+				for sign_dir in [-1,1]:
+					S.box(pad,Vector3((k-1)*0.567,0.04,0.345*sign_dir),Vector3(0.185,0.044,0.981),"6affa4",0,"neon").rotation.y=-sign_dir*0.548
 		MeshPart.join(pad,"turbo-pad")
 		pads.append(pad)
 	for item in s.arena.props:
@@ -78,8 +82,9 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		cars.append(car_model(self,car))
 	for i in 48:
 		var shot=S.group(self)
-		S.ball(shot,Vector3.ZERO,Vector3(0.414,0.314,0.314),"ffef82","neon",12)
-		S.ball(shot,Vector3(-0.37,0,0),Vector3(0.648,0.209,0.209),"ff982d","lit",8)
+		if not MeshPart.cache.has("speedway-tracer"):
+			S.ball(shot,Vector3.ZERO,Vector3(0.414,0.314,0.314),"ffef82","neon",12)
+			S.ball(shot,Vector3(-0.37,0,0),Vector3(0.648,0.209,0.209),"ff982d","lit",8)
 		MeshPart.join(shot,"speedway-tracer")
 		shot.visible=false
 		shots.append(shot)
@@ -283,30 +288,33 @@ static func car_model(parent: Node3D,data: Dictionary) -> Dictionary:
 	var hull=S.group(root,Vector3.UP*0.083)
 	var tint=C.INK[data.crew[0]]
 	var trim=C.INK[data.crew[-1]]
-	S.box(hull,Vector3(0,0.303,0),Vector3(1.95,0.521,1.007),S.EBONY,0.172)
-	S.box(hull,Vector3(0.039,0.5,0),Vector3(1.896,0.417,1.25),tint,0.147,"satin")
-	S.box(hull,Vector3(-0.141,0.75,0),Vector3(1.133,0.384,1.119),"172136",0.12,"glass")
-	S.box(hull,Vector3(-0.255,0.954,0),Vector3(0.88,0.139,1.094),tint,0.065)
-	S.box(hull,Vector3(0.936,0.434,0),Vector3(0.195,0.247,0.99),"817a92",0.056,"gold")
-	for side in [-1,1]:
-		S.box(hull,Vector3(0.697,0.703,side*0.21),Vector3(0.564,0.047,0.116),"fff5dc")
-		S.box(hull,Vector3(0.908,0.56,side*0.413),Vector3(0.19,0.186,0.26),"fff49d",0.059,"neon")
-		S.box(hull,Vector3(-0.87,0.486,side*0.379),Vector3(0.21,0.247,0.213),"ff4b24",0.043,"lit")
-		for x in [-1,1]:
-			S.drum(hull,Vector3(0.64*x,0.263,side*0.59),0.287,0.287,0.227,"131429","satin",16).rotation.x=PI/2
-			S.drum(hull,Vector3(0.64*x,0.263,side*0.708),0.143,0.143,0.032,tint,"gold",12).rotation.x=PI/2
+	if not MeshPart.cache.has("hull%s%d"%[tint,int(data.rig)]):
+		S.box(hull,Vector3(0,0.303,0),Vector3(1.95,0.521,1.007),S.EBONY,0.172)
+		S.box(hull,Vector3(0.039,0.5,0),Vector3(1.896,0.417,1.25),tint,0.147,"satin")
+		S.box(hull,Vector3(-0.141,0.75,0),Vector3(1.133,0.384,1.119),"172136",0.12,"glass")
+		S.box(hull,Vector3(-0.255,0.954,0),Vector3(0.88,0.139,1.094),tint,0.065)
+		S.box(hull,Vector3(0.936,0.434,0),Vector3(0.195,0.247,0.99),"817a92",0.056,"gold")
+		for side in [-1,1]:
+			S.box(hull,Vector3(0.697,0.703,side*0.21),Vector3(0.564,0.047,0.116),"fff5dc")
+			S.box(hull,Vector3(0.908,0.56,side*0.413),Vector3(0.19,0.186,0.26),"fff49d",0.059,"neon")
+			S.box(hull,Vector3(-0.87,0.486,side*0.379),Vector3(0.21,0.247,0.213),"ff4b24",0.043,"lit")
+			for x in [-1,1]:
+				S.drum(hull,Vector3(0.64*x,0.263,side*0.59),0.287,0.287,0.227,"131429","satin",16).rotation.x=PI/2
+				S.drum(hull,Vector3(0.64*x,0.263,side*0.708),0.143,0.143,0.032,tint,"gold",12).rotation.x=PI/2
+		if data.rig:
+			for k in 3:
+				S.box(hull,Vector3(-0.421+k*0.16,1.052,0),Vector3(0.09,0.12,0.886),"ffcf45",0.03,"neon")
 	if data.rig:
-		for k in 3:
-			S.box(hull,Vector3(-0.421+k*0.16,1.052,0),Vector3(0.09,0.12,0.886),"ffcf45",0.03,"neon")
 		S.ring(root,Vector3.UP*0.072,1.15,0.032,S.GOLD,"lit",48)
 	MeshPart.join(hull,"hull%s%d"%[tint,int(data.rig)])
 	S.shade(hull,Vector3(0,-0.03,0),2.22,1.424,0.66)
 	var gun=S.group(root,Vector3(0,1.213,0))
 	S.drum(gun,Vector3.ZERO,0.364,0.276,0.409,trim,"gold",16)
 	var barrel=S.group(gun)
-	S.bar(barrel,Vector3.ZERO,Vector3(0.824,0,0),0.132,"4d4a62","gold")
-	S.bar(barrel,Vector3(0.76,0,0),Vector3(1.018,0,0),0.184,trim,"gold")
-	S.ball(barrel,Vector3(1.011,0,0),Vector3(0.039,0.282,0.281),"141828")
+	if not MeshPart.cache.has("barrel"+trim):
+		S.bar(barrel,Vector3.ZERO,Vector3(0.824,0,0),0.132,"4d4a62","gold")
+		S.bar(barrel,Vector3(0.76,0,0),Vector3(1.018,0,0),0.184,trim,"gold")
+		S.ball(barrel,Vector3(1.011,0,0),Vector3(0.039,0.282,0.281),"141828")
 	MeshPart.join(barrel,"barrel"+trim)
 	var jets=S.group(hull,Vector3(-1.0,0.379,0))
 	for side in [-1,1]:

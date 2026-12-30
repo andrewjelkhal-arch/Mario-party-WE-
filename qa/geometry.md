@@ -28,7 +28,7 @@ The merged models lowered the number of draws but made the first city expensive 
 
 The opening includes an eight-seat room, an ordinary first round and one local player. The menu runs 42 or 80 frames before opening the room, with two additional lead-in frames omitted from the statistics. The staggered experiment used 80 to finish the queue. The 35.7 ms median of the slowest menu frames in the prepared case includes an early window hitch. Timing starts after the game node loads. It excludes program startup, the initial file read, Web downloads and shader compilation on other devices.
 
-The [1,267,342 byte resource](../game/assets/first_table.res) stores 118 meshes from the original model builders. It contains no match state or animated transforms. Use `npm run build:models` with a visible graphics device after changing a builder. The editor falls back to live construction with stale input stamps. The type and export checks reject stale stamps and the graphics suite rebuilds and compares every stored surface array. The headless party service skips the library.
+The board comparison used 118 meshes totaling 1,267,342 bytes. The [current resource](../game/assets/first_table.res) also prepares 48 pieces for the mine and the race, totaling 1,965,486 bytes for all 166 meshes. It contains no match state or animated transforms. Use `npm run build:models` with a visible graphics device after changing a builder. The editor falls back to live construction with stale input stamps. The type and export checks reject stale stamps and the graphics suite rebuilds and compares every stored surface array. The headless party service skips the library.
 
 Repeat one opening with the [loading test](../tests/loading.gd). Run the command again with `source` after the frame count for the first row. This empties the model cache before the first menu frame. Use a fresh process each time.
 
@@ -108,3 +108,27 @@ The [parts check](../tests/parts.gd) verifies the rock profiles, section bounds,
 ```
 
 Each rock wall now uses six cut pieces in one geometry buffer. The material moves the pieces apart along local directions and adds fractures based on remaining durability. Shapes share four profiles. This brings the same solo probe to 28,660 triangles and 40 visible mesh groups. A star and streaks of gold mark bonus ore. The striped crate has a different hue and a refill symbol.
+
+## First visits to an arena
+
+A 1280 × 720 run caught a 194.10 ms wait through the first two frames of Gem Rush. The next two mine scenes took 33.03 and 39.23 ms. An isolated run spent 64 ms preparing the ten sections of track in the tunnel and under 1 ms reading those sections back. The first row of the following table prepares them, the tools, doors, vehicles and roadblocks in advance. The second row also batches static scenery before it enters the live world and skips work for vehicles already in the cache.
+
+| Implementation | Gem Rush, generate → load | Two-Seater, generate → load |
+|---|---:|---:|
+| Prepared art | 177.81 → 68.24 ms | 102.62 → 84.19 ms |
+| Prepared art and scenery batching | 173.97 → 68.80 ms | 117.32 → 97.57 ms |
+
+Each entry is the median time to build and show two frames, with six fresh processes per case. The two visits in each process occur in order, mine then race. The [timings](first-arenas.csv) also include the build portion. The baseline forgets the 48 prepared arena meshes before the first visit. It still uses the original prepared board. This isolates on-demand generation and excludes the initial read of the larger file. The two groups ran at different times, so compare within a row. There is no clear evidence for a faster cold transition due to batching alone.
+
+The batching change reduced warm work. In a separate paired check of track build and refresh in one process, the new version beat the prior implementation in 12 of 12 runs, with medians of 11.11 and 13.89 ms excluding the cold pair. Twelve scenes on the original and updated paths matched across 17,276 placements, comparing transforms rounded to 0.001, visibility, instance colors, lights and labels. These are local checks on one M5. They do not predict mobile load time.
+
+Run both commands six times, alternating which one goes first. Use the [performance script](../tests/performance.gd) without the `visits` arguments for the regular nine-stage profile.
+
+```sh
+./tools/godot.sh --path game --resolution 1280x720 --disable-vsync --audio-driver Dummy --script ../tests/performance.gd -- visits source
+./tools/godot.sh --path game --resolution 1280x720 --disable-vsync --audio-driver Dummy --script ../tests/performance.gd -- visits prepared
+```
+
+### 0.5.0 renderer
+
+[Fresh measurements](renderer-0.5.csv) use nine views in three profiles, each with 60 warmup frames and 240 timed frames. Across 6,480 timed frames, the slowest 95th percentile in any scene was 9.37 ms. The slowest observed frame was 13.66 ms. At 1920 × 1080 the first two frames of the mine took 55.26 ms including construction. All 27 city returns reused the parked board. At 1280 × 720 in quality mode, initial construction and presentation remained as high as 117.39 ms for the fully built city. Treat these as local samples with a warmed graphics driver, separate from the duration of downloads or real player inputs.

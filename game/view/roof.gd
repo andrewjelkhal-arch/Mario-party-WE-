@@ -61,12 +61,14 @@ func build(s: Dictionary,shadows: bool=true) -> void:
 		list[2].light_color=Color("4dffe1")
 	camera=Light.camera(self,CAM,Vector3(0,-0.32,0))
 	camera.fov=39.59
-	var city=S.group(self)
+	var city=Node3D.new()
 	_skyline(city)
 	_build_roof(s.contest.district)
+	add_child(platform)
 	if s.arena.get("twist",false):_construction()
 	if s.arena.get("special",false):_mark_zone()
 	S.batch(city)
+	add_child(city)
 	add_child(effects)
 	effects.setup(72)
 	for k in 3:
@@ -129,7 +131,7 @@ func _fly(t: float) -> void:
 	rotor.rotation.x=0.25 if reduced else t*17.0
 
 func _build_roof(district: int) -> void:
-	platform=S.group(self)
+	platform=Node3D.new()
 	var col=Color(C.DISTRICTS[district][1])
 	var rim="539ae1" if evening else "e4ac65"
 	S.drum(platform,Vector3.DOWN*10.5,8.211,8.211,20.5,"17324a","glass",48)

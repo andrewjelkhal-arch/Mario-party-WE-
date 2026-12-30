@@ -33,7 +33,7 @@ A hold helps the next new landlord, but the earlier tenant has to remember the c
 | Input | Tap and drag controls, direct lane selection, held-action release on rotation, keyboard-safe invitation field, larger board choices and permit targets. | [Touch and pointer checks](pointer.md) |
 | Visibility | Rebuilt cast poses, landmark silhouettes, shots of each arena, filtered portraits and map cutaways. Fewer ambiguous lines between labels and actors. | [Cast](cast.md) and [tracking](tracking.md). At four local seats, line crossings behind a badge fell from 26,783 to 152 in 526,746 placements. Some lines can still cross in a crowd. |
 | Sound and replay | Calibrated voice levels, timed captions, separate volume controls, adjustable vibration, marker scrub, angle selection, eight kept plays and seekable exports. | [Dialogue](dialogue.md) and [replay checks](replays.md) |
-| Startup and return | Prebuilt 118 meshes, reuse scenes, correct download feedback, separate automatic and manual desktop checkpoints. | [Geometry, frame time and cold start](geometry.md), [checkpoint tests](../tests/saves.gd) |
+| Startup and return | Prebuild 166 meshes, reuse the city, show download progress, keep separate automatic and manual desktop checkpoints. | [Geometry, frame time and cold start](geometry.md), [checkpoint tests](../tests/saves.gd) |
 | Group evidence | Organizer reports, separate simulated and human attendance, duplicate handling, an offline observer sheet and printable blank form. | [Observation criteria](observation.md) |
 
 ## What would change the release decision?

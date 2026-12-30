@@ -109,7 +109,7 @@ func build(s: Dictionary, shadows: bool=true) -> void:
 			lamps.append(child)
 	for j in C.SPACES:
 		points.append(path(j))
-	windows=S.group(self)
+	windows=Node3D.new()
 	warm_glass=S.paint("ffd584","lit").duplicate()
 	_build_city()
 	landmarks=Landmarks.new()
@@ -156,7 +156,7 @@ func _land(parent: Node3D, y: float, height: float, expand: float, col: String) 
 	n.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
 
 func _build_city() -> void:
-	var backdrop=S.group(self)
+	var backdrop=Node3D.new()
 	_land(backdrop,-0.30,1.36,1.83,"12455a")
 	_land(backdrop,-0.205,0.21,1.86,"dfa14e")
 	_land(backdrop,-0.11,0.15,1.78,"fbe1ae")
@@ -213,6 +213,7 @@ func _build_city() -> void:
 			S.ball(backdrop,p,Vector3(rng.randf_range(0.6,1.6),0.149,0.122),"659eaa","satin",8)
 	_offices(backdrop)
 	S.batch(backdrop)
+	add_child(backdrop)
 
 func _tile(root: Node3D,j: int) -> void:
 	var node=S.group(root,points[j])
@@ -464,12 +465,14 @@ func _light(s: Dictionary,dt: float) -> void:
 	for n in accents:
 		n.light_energy=n.get_meta("intensity")*street
 
-func _offices(root: Node3D) -> void:
+# Both roots are batched before entering the world. Accumulate local
+# transforms so windows and towers stay aligned even in nested buildings.
+func _offices(root: Node3D,base: Transform3D=Transform3D.IDENTITY) -> void:
 	for n in root.get_children():
 		if not n is Node3D or n is VisualInstance3D:
 			continue
 		if not n.has_meta("floors"):
-			_offices(n)
+			_offices(n,base*n.transform)
 			continue
 		for k in n.get_meta("floors"):
 			for col in 4:
@@ -477,7 +480,7 @@ func _offices(root: Node3D) -> void:
 					continue
 				var pane=S.box(windows,Vector3.ZERO,Vector3.ONE,"ffd584",0,"lit")
 				var local=Transform3D(Basis.from_scale(Vector3(0.158,0.124,1.008)),Vector3((col-1.5)*0.255,0.282+k*0.31,0))
-				pane.global_transform=n.global_transform*local
+				pane.transform=base*n.transform*local
 				pane.material_override=warm_glass
 				pane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -493,6 +496,7 @@ func _accent(point: Vector3, radius: float, intensity: float, colour: String) ->
 
 func _late_shift() -> void:
 	S.batch(windows)
+	add_child(windows)
 	_accent(Vector3(0.58,3.13,3.084),6.2,8.9,"ffac40")
 	_accent(Vector3(3.24,5.7,1.23),5.7,5.5,"ffda8b")
 	_accent(Vector3(4.45,1.49,3.15),3.6,5.7,"37f8ff")
