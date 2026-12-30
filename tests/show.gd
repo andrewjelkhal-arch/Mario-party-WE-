@@ -544,7 +544,7 @@ func setup(mode: String):
 			app.reel.hold=0.0
 		else:app.ui.focus="replay_cut"
 		return
-	if mode=="charge":
+	if mode=="charge" or mode.begins_with("impact"):
 		m._stage("live",s.arena.duration)
 		s.arena.t=6.61
 		s.timer-=s.arena.t
@@ -555,6 +555,9 @@ func setup(mode: String):
 		first.cd=0.785
 		s.arena.actors[1].p=Vector2(0.83,-0.6)
 		if count>=4: s.arena.actors[2].out=1.0
+		if mode.begins_with("impact"):
+			var n=int(mode.trim_prefix("impact"))
+			for j in n:m.tick(C.TICK,range(count),{})
 	if mode in ["gem","seams","lode","breakout","rockfall","dash","arrival"]:
 		m._stage("live",s.arena.duration)
 		for k in 315:m.tick(C.TICK,[],{})

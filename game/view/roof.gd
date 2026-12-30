@@ -2,6 +2,7 @@ extends Node3D
 const S=preload("res://view/sculpt.gd")
 const City=preload("res://view/city.gd")
 const Light=preload("res://view/light.gd")
+const Shove=preload("res://view/shove.gd")
 const Actor=preload("res://view/actor.gd")
 const C=preload("res://core/config.gd")
 const Arena=preload("res://arenas/rooftop.gd")
@@ -244,14 +245,16 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 			figure.position=center*0.81-figure.basis*center
 		else:
 			figure.position=Vector3.ZERO
-		var hit=clampf((Arena.SWING-f.cd-Arena.WINDUP+0.060)/0.31,0.0,1.0)
+		var beat=Shove.since_impact(f)
 		var stagger=clampf(f.stun*3.12,0.0,1.0)
 		var grounded=not out and not deploying
 		var step=minf(f.v.length()/7,1)*(1.0-stagger) if grounded else 0.0
-		var swing=sin(hit*PI) if grounded else 0.0
-		figure.pose(t,step,swing,minf(f.guard*10,1),0.86 if deploying else 0.0)
+		var swing=Shove.extension(beat)
+		var guard=minf(f.guard*10,1)
+		figure.pose(t,step,swing,guard,0.86 if deploying else 0.0)
 		var windup=sin(PI*clampf(f.charge/Arena.WINDUP,0,1)) if grounded else 0.0
 		figure.impact_pose(windup,stagger*0.3 if reduced else stagger,0.0 if reduced else airborne,a.t)
+		if grounded:Shove.apply(figure,t,step,beat,guard,f.stun,reduced)
 		figure.rescue.visible=deploying
 		n.circle.visible=not out and not deploying
 		n.shadow.visible=n.circle.visible
@@ -266,9 +269,11 @@ func refresh(s: Dictionary,t: float,dt: float) -> void:
 		if n.tell.visible:
 			n.sweep.visible=not reduced
 			n.sweep.scale=Vector3.ONE*lerpf(1.0,0.34,f.charge/Arena.WINDUP)
-		n.swipe.visible=grounded and f.stun<=0 and hit>0.105 and hit<0.871
+		n.swipe.visible=beat>=0.0 and beat<0.147
 		n.swipe.rotation.y=target
-		n.swipe.scale=Vector3.ONE*(0.808+0.53*hit)
+		var trace=1.0 if reduced else smoothstep(0.0,0.147,beat)
+		var size=lerpf(0.86,1.42,trace)
+		n.swipe.scale=Vector3(size,1.0,size)
 		n.face.rotation.y=target
 		n.face.visible=n.circle.visible
 	wind=a.gust

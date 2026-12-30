@@ -124,6 +124,9 @@ case "${1:-all}" in
         check_godot --script ../tests/showtime.gd
         cat "$out"
         grep -q '^PASS showtime' "$out"
+        check_godot --script ../tests/shove.gd
+        cat "$out"
+        grep -q '^PASS shove' "$out"
         check_godot --script ../tests/app.gd
         cat "$out"
         grep -q '^PASS app' "$out"

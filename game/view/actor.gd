@@ -305,6 +305,7 @@ func pose(t: float, pace: float=0.0, swing: float=0.0, guard: float=0.0, cheer: 
 	var age = t+face_id*0.91
 	var footfall = sin(age*14.0)*pace
 	var bounce = absf(footfall)
+	body.position.z=0.0
 	body.position.y=0.482+sin(age*3)*0.015+bounce*0.086+cheer*absf(sin(age*5.1))*0.28
 	body.rotation.x=pace*0.15-guard*0.16
 	body.rotation.y=footfall*0.10-swing*0.61
@@ -346,5 +347,4 @@ func impact_pose(windup: float,stagger: float,air: float,t: float) -> void:
 	arms[0].rotation.x+=windup*0.95
 	arms[0].rotation.z-=windup*0.55
 	arms[1].rotation.x-=windup*0.79
-	case_prop.rotation.x=0.18+windup*0.32+thrown*0.45*sin(clock-1.09)
-	case_prop.rotation.z=thrown*0.26*cos(clock*0.8)
+	case_prop.rotation=Vector3(0.18+windup*0.32+thrown*0.45*sin(clock-1.09),0,thrown*0.26*cos(clock*0.8))
