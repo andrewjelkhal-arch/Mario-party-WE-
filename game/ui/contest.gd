@@ -103,7 +103,7 @@ func brief(s: Dictionary) -> void:
 			var prompt="Start now" if app.pointer_mode()!=Surface.KEYS else "Start    /    "+" or ".join(keys)
 			button("practice_ready",Rect2(880,33,409,52),prompt,true,app.room.practice_skip(),22)
 		else:
-			text("Use Mark to save a highlight" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
+			text("Use Mark to bookmark a play" if app.pointer_mode()!=Surface.KEYS else "F8  /  Y     Mark a highlight",654,61,439,19,WHITE,BOLD,L,5)
 	text(C.TITLES[game].to_upper(),52,143,1025,94,WHITE,BIG,L,7)
 	var temporary=game==2 and not s.duo and s.contest.sides.front().size()>1
 	var goal="One car, two wallets. Finish together to both win." if temporary else C.LESSONS[game]

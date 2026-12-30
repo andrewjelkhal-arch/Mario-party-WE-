@@ -86,6 +86,21 @@ async function run(){
     await click(359,863)
     await p.waitForTimeout(2200)
     await shot('viewer')
+    // Only deliberate keeps survive this restart. Export from the reopened
+    // collection, never from lingering camera state in the current session.
+    await click(1250,56)
+    await shot('kept')
+    await p.waitForTimeout(2050)
+    await p.reload()
+    await p.waitForSelector('#loading',{state:'detached'})
+    await p.waitForTimeout(1800)
+    await shot('reloaded')
+    await click(1303,781)
+    await click(1032,51)
+    await shot('grid')
+    await click(231,586)
+    await p.waitForTimeout(950)
+    await shot('reopened')
     await click(1405,845)
     await p.waitForFunction(()=>['recording','error','cancelled'].includes(Party.clipStatus),null,{timeout:6500}).catch(()=>{})
     await shot('first')
@@ -129,7 +144,7 @@ async function run(){
     },null,{timeout:11000})
     console.log('download seek OK, duration',duration,'s')
     assert.deepEqual(failures,[])
-    console.log('PASS browser clip / local practice, cancel, save, download and discard',suffix,size,'bytes')
+    console.log('PASS browser clip / practice, keep, reload, review, cancel, download and seek',suffix,size,'bytes')
   }finally{await b.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

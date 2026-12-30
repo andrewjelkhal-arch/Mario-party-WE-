@@ -45,6 +45,7 @@ var reel=preload("res://replay/highlights.gd").new()
 # One finished game's public, in-memory cuts. Starting another round or
 # being sent back to the lobby must not take away the chance to export.
 var last_clips=[]
+var library=preload("res://replay/library.gd").new()
 var movie_mode=false
 var web_clip=preload("res://replay/web.gd").new()
 var exporter=preload("res://replay/export.gd").new()
@@ -174,6 +175,7 @@ func _ready() -> void:
 		if not OS.has_feature("web") or OS.is_userfs_persistent():
 			saves.setup()
 			practice_book.setup()
+			library.shelf.setup()
 		if browser: prefs.fullscreen=false
 		_window()
 	room.untimed=prefs.untimed
@@ -192,6 +194,8 @@ func _ready() -> void:
 	ui.focus="join" if guest_only else "continue" if not saves.slots.is_empty() else "local"
 	if not saves.damage.is_empty():
 		toast("A save was damaged. Only verified matches are available.")
+	elif not library.shelf.broken.is_empty():
+		toast("Could not open a kept replay. Its file was left alone.")
 	get_tree().auto_accept_quit=false
 	var initial_code=str(browser.takeKey()) if browser else ""
 	if not initial_code.is_empty():
@@ -259,6 +263,13 @@ func _window() -> void:
 	if prefs.fullscreen!=fullscreen:
 		get_window().mode=Window.MODE_FULLSCREEN if prefs.fullscreen else Window.MODE_WINDOWED
 
+func unsaved_work() -> bool:
+	for report in reports:
+		if report.path.is_empty() or not FileAccess.file_exists(report.path):return true
+	for clip in last_clips:
+		if clip.manual and not library.shelf.has(clip):return true
+	return false
+
 func _notification(what: int) -> void:
 	if not is_node_ready() or hub or closing_app:
 		return
@@ -268,7 +279,8 @@ func _notification(what: int) -> void:
 			return
 		if modal=="reel":
 			_close_reel()
-		if page in ["lobby","match"]:
+		if page in ["lobby","match"] or unsaved_work():
+			listen_key=""
 			show_menu("quit")
 		else:
 			shutdown()
@@ -481,7 +493,10 @@ func goto(next: String,focus: String="") -> void:
 	_discard_city()
 	predictor.reset()
 	inspection.reset()
-	if modal=="reel": _world(-1)
+	if modal=="reel":
+		library.close(reel)
+		audio.booth.replay=false
+		_world(-1)
 	if page=="match" and not reel.tutorial:
 		reel.interrupt()
 		if not reel.personal.is_empty():last_clips=reel.collection.duplicate()
@@ -1110,7 +1125,8 @@ func back() -> void:
 		_focus("player"+str(subject))
 		return
 	if modal=="reel":
-		_close_reel()
+		if not library.panel.is_empty():library.resume(self)
+		else:_close_reel()
 		return
 	if modal!="":
 		var prev=origin
@@ -1313,6 +1329,9 @@ func _exercise(id: String) -> void:
 
 func activate(id: String) -> void:
 	if id.is_empty():
+		return
+	if modal=="reel" and library.action(self,id):
+		audio.play("select" if id=="keep_cut" and library.panel.is_empty() else "tap")
 		return
 	if id=="challenges" and page=="arcade" and modal=="":
 		goto("challenges","trial_start")
@@ -1639,7 +1658,7 @@ func activate(id: String) -> void:
 			if medal_page<0: medal_page=0 if prefs.motion else floori((t-finish_time)/5.5)
 			medal_page+=1
 		"previous_match":
-			if page=="home" and modal=="" and not last_clips.is_empty():
+			if page=="home" and modal=="" and library.count(last_clips)>0:
 				reel.collection=last_clips.duplicate()
 				_watch(0)
 		"moments":_watch(0)
@@ -1822,7 +1841,7 @@ func _key_input(e: InputEventKey) -> bool:
 			return true
 		back()
 		return true
-	if modal=="reel" and e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+	if modal=="reel" and library.panel.is_empty() and e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
 		_seek(reel.playhead+(0.25 if e.keycode==KEY_BRACKETRIGHT else -0.25))
 		return true
 	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
@@ -2010,7 +2029,7 @@ func _input(e: InputEvent) -> void:
 		if (e is InputEventMouseMotion and e.relative.length()>0.4) or (e is InputEventMouseButton and e.pressed):
 			hover_point=e.position
 		if _playing_pointer() and pointer_mode()==Surface.MOUSE and _mouse_play(e):return
-	if modal=="reel":
+	if modal=="reel" and library.panel.is_empty():
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 			reel.dragging=e.pressed and reel.TIMELINE.has_point(e.position)
 			if reel.dragging:
@@ -2154,7 +2173,7 @@ func _input(e: InputEvent) -> void:
 		back()
 
 func _seek(at: float,return_to_play: bool=true) -> void:
-	if modal!="reel" or not reel.seek(at):return
+	if modal!="reel" or not library.panel.is_empty() or not reel.seek(at):return
 	var a=reel.state.arena
 	audio.rewind(a)
 	stage.rewind(a)
@@ -2164,7 +2183,9 @@ func _seek(at: float,return_to_play: bool=true) -> void:
 func _watch(index: int,keep_export: bool=false) -> void:
 	if not movie_mode and page!="home" and (page!="match" or room.state.get("phase")!="finish"):
 		return
+	if not movie_mode and modal!="reel":library.begin(reel)
 	if not reel.play(index):
+		if modal!="reel":library.close(reel)
 		return
 	if not keep_export:web_clip.clear()
 	if browser:web_clip.prepare(browser)
@@ -2180,6 +2201,7 @@ func _watch(index: int,keep_export: bool=false) -> void:
 
 func _close_reel() -> void:
 	web_clip.clear()
+	library.close(reel)
 	reel.stop()
 	audio.booth.replay=false
 	modal=""
@@ -2188,7 +2210,7 @@ func _close_reel() -> void:
 	_sync(true)
 	if page=="home":
 		reel.reset()
-		_focus("previous_match")
+		_focus("previous_match" if library.count(last_clips)>0 else "join" if guest_only else "continue" if not saves.slots.is_empty() else "local")
 	elif page=="match" and room.state.get("phase")=="finish":
 		_focus("moments")
 

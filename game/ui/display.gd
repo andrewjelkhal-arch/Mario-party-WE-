@@ -1,4 +1,4 @@
-extends "res://ui/recap.gd"
+extends "res://ui/library.gd"
 
 func _draw() -> void:
 	if not app:
@@ -9,9 +9,12 @@ func _draw() -> void:
 	large=app.prefs.large
 	if app.modal=="reel":
 		buttons_alive=true
-		cinema()
+		match app.library.panel:
+			"browse":_replay_grid()
+			"remove":_remove_clip()
+			_:cinema()
 		keep_focus()
-		if app.message_time>0.0 and not app.web_clip.busy:
+		if app.message_time>0.0 and not app.web_clip.busy and app.library.panel!="browse":
 			panel(Rect2(683,90,865,56),BLACK,15,2,GOLD)
 			text(app.message,704,117,823,22,WHITE,BOLD,M)
 		return
@@ -251,11 +254,13 @@ func confirm() -> void:
 			else:
 				body="Match saved on this device. Choose Continue on the main menu to pick up where you left off."
 		elif app.room.state.phase=="finish":
-			body="Replays and match reports stay in memory until you quit the game."
+			if closing:body="Keep a replay or save a report before quitting."
+			elif app.room.state.practice>=0:body="Open Highlight reel from the main menu to watch this game again."
+			else:body="Open Highlight reel or Match reports from the main menu."
 	elif app.room.mode=="client":
 		body="A bot will take your place in the room."
 	if closing and app.room.mode=="off" and (not app.reports.is_empty() or not app.last_clips.is_empty()):
-		body="Only exported clips and saved reports will be available after quitting."
+		body="Only kept replays, exported clips and saved reports will be available after quitting."
 	paragraph(body,500,412,600,25,SILVER,BODY,M)
 	button("resume",Rect2(485,523,300,68),"Stay",true)
 	button("end_app" if closing else "return_title",Rect2(808,523,304,68),"Quit" if closing else "Leave")
@@ -370,13 +375,18 @@ func cinema() -> void:
 	var alpha=clampf((drive.playhead-clip.start)/(clip.end-clip.start),0.0,1.0)
 	fade(Rect2(0,0,1600,246),Color("010f23f3"),Color("010f2300"),true)
 	fade(Rect2(0,615,1600,285),Color("010f2300"),Color("010f23fc"),true)
-	var stamp="CAPITALIST PARTY" if saved else "SAVED PLAY" if clip.manual else "HIGHLIGHT"
+	var shelf=app.library.shelf
+	var kept=shelf.has(clip)
+	var stamp="CAPITALIST PARTY" if saved else "KEPT REPLAY" if kept else "BOOKMARK" if clip.manual else "HIGHLIGHT"
 	banner(stamp,43,53,220,GOLD)
 	var round_title="Practice" if info.practice>=0 else ("Finale" if s.contest.finale else "Rent duel")+"   /   Round "+str(s.round)
-	text(round_title.to_upper(),284,52,391,21,WHITE,BOLD,L,3)
+	text(round_title.to_upper(),281,52,243,21,WHITE,BOLD,L,3)
 	text(C.course(clip.game,a.twist,a.get("special",false),C.TITLES[clip.game]).to_upper(),43,113,618,57,WHITE,BIG,L,4)
 	if not saved:
-		button("resume",Rect2(1357,32,201,50),"Back",false,true,20)
+		button("browse_cut",Rect2(937,29,196,56),"Browse    %d"%n,false,true,21)
+		if not shelf.folder.is_empty():
+			button("keep_cut",Rect2(1150,29,212,56),"Remove" if kept else "Keep replay",not kept,true,21,COOL)
+		button("resume",Rect2(1379,29,179,56),"Back",false,true,21)
 	else:
 		text("BULLION BAY",1137,54,415,26,WHITE,BIG,R,3)
 	if clip.game==1:
@@ -425,9 +435,9 @@ func cinema() -> void:
 	var stopped=drive.paused
 	if stopped or hot:
 		var tip="%.1f / %.1f s"%[drive.playhead-clip.start,clip.end-clip.start]
-		if hot and not drive.dragging:tip="Move to seek   /   Confirm for highlight"
-		panel(Rect2(552,31,488,51),BLACK,14,1,GOLD)
-		text(tip,566,55,460,21,WHITE,BOLD,M)
+		if hot and not drive.dragging:tip="Seek    /    Confirm for highlight"
+		panel(Rect2(538,31,378,51),BLACK,14,1,GOLD)
+		text(tip,548,55,358,21,WHITE,BOLD,M)
 	var ended=drive.hold>1.27
 	var label="Replay" if ended else "Resume" if stopped else "Pause"
 	button("replay_cut" if ended else "pause_cut",Rect2(44,816,201,56),label,true,true,22)
@@ -438,7 +448,7 @@ func cinema() -> void:
 		button("lens",Rect2(544,816,236,56),"Close camera" if drive.wide else "Wide camera",false,true,22)
 	button("tempo_cut",Rect2(807,816,231,56),drive.SPEED_LABELS[drive.tempo],drive.tempo!=0,true,20,COOL)
 	if drive.speed()<1.0 and not stopped and not hot and not end:
-		banner("SLOW MOTION",725,56,196,COOL)
+		banner("SLOW MOTION",631,56,196,COOL)
 	if app.browser:
 		var capture=app.web_clip
 		if capture.format_name.is_empty():

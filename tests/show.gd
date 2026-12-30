@@ -73,6 +73,21 @@ func setup(mode: String):
 		app.goto("settings")
 		app.activate("access")
 		return
+	if mode in ["kept","racks","racks8","racks4","racks1","unkeep","remember"]:
+		var n={"racks":16,"racks8":8,"racks4":4,"racks1":1}.get(mode,3)
+		var clips=preload("res://../tests/replay_set.gd").plays(0,n)
+		var shelf=app.library.shelf
+		shelf.folder="fixture"
+		shelf.entries=[]
+		var start=mini(8,n/2) if mode.begins_with("racks") else 0
+		if mode!="remember":
+			for clip in clips.slice(start):shelf.entries.append({"clip":clip})
+		app.last_clips=clips.slice(0,mini(8,n))
+		app.activate("previous_match")
+		if mode.begins_with("racks"):app.activate("browse_cut")
+		elif mode=="unkeep":app.activate("keep_cut")
+		else:app._seek(app.reel.clip.moment.moment_at)
+		return
 	if mode=="quick":
 		app.activate("quick")
 		return

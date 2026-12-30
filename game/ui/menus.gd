@@ -58,9 +58,10 @@ func home() -> void:
 	for x in [239,386]:
 		if x==386 and app.browser: continue
 		sparkle(Vector2(x,809),4)
-	_quick_match()
+	var clips=app.library.count(app.last_clips)
+	_quick_match(clips)
 	if not app.reports.is_empty():
-		var y=752 if app.last_clips.is_empty() else 677
+		var y=752 if clips==0 else 677
 		var report_box=Rect2(1142,y,385,63)
 		var lit=hit("recent_reports",report_box)
 		slash(report_box.grow(2),WHITE if lit else COOL,9)
@@ -69,7 +70,7 @@ func home() -> void:
 		icon("tower",Vector2(1180,y+31),15,BLACK if lit else COOL)
 		text("MATCH REPORTS",1206,y+29,233,31,ink,BIG)
 		text(str(app.reports.size()),1455,y+29,47,30,BLACK if lit else COOL,BIG,M)
-	if not app.last_clips.is_empty():
+	if clips>0:
 		var box=Rect2(1142,752,385,63)
 		var hot=hit("previous_match",box)
 		slash(box.grow(2),WHITE if hot else GOLD,9)
@@ -77,11 +78,11 @@ func home() -> void:
 		var ink=BLACK if hot else WHITE
 		draw_colored_polygon(PackedVector2Array([Vector2(1172,772),Vector2(1172,795),Vector2(1191,783)]),BLACK if hot else GOLD)
 		text("HIGHLIGHT REEL",1206,781,233,31,ink,BIG)
-		text(str(app.last_clips.size()),1455,781,47,30,BLACK if hot else GOLD,BIG,M)
+		text(str(clips),1455,781,47,30,BLACK if hot else GOLD,BIG,M)
 	text("BULLION BAY    /    PLAYTEST  "+str(ProjectSettings.get_setting("application/config/version")),1080,851,462,16,Color("edf3eae0"),BOLD,R,2)
 
-func _quick_match() -> void:
-	var row=int(not app.reports.is_empty())+int(not app.last_clips.is_empty())
+func _quick_match(clips: int) -> void:
+	var row=int(not app.reports.is_empty())+int(clips>0)
 	var y=719-75*row
 	var box=Rect2(1142,y,385,96)
 	var hot=hit("quick",box)

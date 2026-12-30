@@ -57,7 +57,9 @@ Every group of three finales covers all three games. A Rent Duel uses a differen
 
 ## Record a playtest
 
-Press **F8** or the top gamepad face button while playing to bookmark an incident. At the finish, **Highlights** offers replay, slow motion and desktop AVI export. The game reconstructs the action from local state. It records neither screens nor microphones. Save before returning to the lobby.
+Press **F8**, the top gamepad face button or **Mark** during play. Open **Highlights** at the finish for the last five bookmarks and a standout moment from each sport. The main menu's **Highlight reel** includes recent play and up to eight replays you explicitly keep on that device. Choose **Browse** to jump between clips. **Keep replay** saves the game action and cast locally. Removing a kept play leaves exported video files untouched.
+
+For a shareable video, choose the speed and camera, then **Export AVI** on desktop. Supported browsers offer **Export WebM** or **Export MP4**. Keep the tab visible and download the file when ready. The recordings use game audio and reconstructed public action, without microphones or desktop capture. Browser storage belongs to a particular profile and site address. Export a video before changing devices, clearing site data or moving to a different host.
 
 At the end of a board game the organizer can save a **Match report**. Open [the offline scorecard](design/playtest.html) locally and import its JSON. Each report omits room credentials, addresses, user identities and inputs. Reports, clips and preferences are local. A browser organizer downloads reports explicitly. Use only genuine group sessions to decide the first gate. Do players ask for a rematch unprompted in at least three of five sessions? Was there a memorable moment in every game? Did eight people finish within 45 minutes?
 
