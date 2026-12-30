@@ -72,6 +72,26 @@ def build(target):
     return digest(dest).hex()
 
 
+def local_target():
+    return {"darwin": "Mac", "linux": "Linux", "win32": "Windows"}.get(sys.platform)
+
+
+def check_local():
+    target = local_target()
+    if not target:
+        raise SystemExit("Party Link tests need a desktop build on macOS, Linux or Windows")
+    try:
+        manifest = json.loads(STAMP.read_text())
+        if content() != manifest["web"]:
+            raise RuntimeError("The Web files changed after the helper was built")
+        key = next(key for key, item in PLATFORMS.items() if item == target)
+        if digest(BUILD / name(target)).hex() != manifest.get(key):
+            raise RuntimeError("The local helper differs from the one in the desktop build")
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError) as error:
+        raise SystemExit(f"Party Link needs a matching local build. {error}.\n"
+                         f"Run ./tools/export.sh Browser && python3 tools/link.py {target}") from None
+
+
 def verify():
     manifest = json.loads(STAMP.read_text())
     if content() != manifest["web"]:
@@ -89,7 +109,10 @@ def verify():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("targets", nargs="*", help="any of Mac, Linux or Windows (default all)")
+    parser.add_argument("--check-local", action="store_true", help="verify this machine's test bundle without compiling")
     args = parser.parse_args()
+    if args.check_local:
+        return check_local()
     chosen = args.targets or list(PLATFORMS.values())
     if set(chosen) - set(PLATFORMS.values()):
         raise ValueError("Unknown build target")
@@ -100,7 +123,7 @@ def main():
     for os_name, target in PLATFORMS.items():
         if target in chosen:
             mark[os_name] = build(target)
-    native = {"darwin": "Mac", "linux": "Linux", "win32": "Windows"}.get(sys.platform)
+    native = local_target()
     if native in chosen:
         shutil.copy2(binary(native), BUILD / name(native))
     goroot = Path(subprocess.check_output([GO, "env", "GOROOT"], cwd=SRC, text=True).strip())

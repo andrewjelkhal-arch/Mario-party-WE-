@@ -174,6 +174,7 @@ case "${1:-all}" in
         node tests/recording.mjs
         ;;
     link)
+        python3 tools/link.py --check-local
         check_godot --script ../tests/share.gd --quit-after 6000
         cat "$out"
         grep -q '^PASS share' "$out"
