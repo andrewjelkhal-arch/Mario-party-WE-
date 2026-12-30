@@ -151,9 +151,10 @@ func _ready() -> void:
 		else:
 			print("Private party service ready")
 		return
-	var verify="--verify-local" in OS.get_cmdline_user_args()
+	var check_link="--verify-link" in args and not OS.has_feature("web")
+	var verify="--verify-local" in args
 	movie_mode=exporter.is_movie()
-	test_mode=test_mode or verify or movie_mode
+	test_mode=test_mode or verify or check_link or movie_mode
 	if OS.has_feature("web"):
 		browser=JavaScriptBridge.get_interface("Party")
 		if browser:
@@ -214,7 +215,9 @@ func _ready() -> void:
 		if reel.selected<0:
 			get_tree().quit(1)
 		return
-	if verify:
+	if check_link:
+		await preload("res://link_probe.gd").new().run(self)
+	elif verify:
 		var suite=preload("res://diagnostics.gd").new()
 		await suite.run(self)
 

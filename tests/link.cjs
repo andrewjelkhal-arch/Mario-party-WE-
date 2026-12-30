@@ -11,7 +11,11 @@ const captures=process.env.CAPTURES
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 if(captures) mkdirSync(captures,{recursive:true})
 async function run(){
-  const host=spawn('./tools/godot.sh',['--headless','--path','game','--script','../tests/link_host.gd'],{stdio:['ignore','pipe','pipe']})
+  const key=require('node:crypto').randomBytes(4).toString('hex').toUpperCase()
+  const game=process.env.PARTY_GAME
+  const args=['--headless',...(!game?['--path','game']:[]),'--','--verify-link']
+  const host=spawn(game || './tools/godot.sh',args,{stdio:['ignore','pipe','pipe'],env:{...process.env,PARTY_CHECK_KEY:key}})
+  host.on('error',e=>errors.push(e.message))
   let log='',errors=[]
   host.stdout.on('data',b=>log+=b)
   host.stderr.on('data',b=>{
@@ -25,8 +29,8 @@ async function run(){
   }
   let browser
   try{
-    await until(()=>log.match(/^INVITATION (http:\/\/127\.0\.0\.1:\d+\/#\w{8})$/m),'desktop lobby did not open')
-    const url=log.match(/^INVITATION (http:\/\/127\.0\.0\.1:\d+\/#\w{8})$/m)[1]
+    await until(()=>log.match(/^INVITATION (http:\/\/127\.0\.0\.1:\d+)$/m),'desktop lobby did not open')
+    const url=log.match(/^INVITATION (http:\/\/127\.0\.0\.1:\d+)$/m)[1]+'/#'+key
     const base=new URL(url).origin
     const engine=apple?webkit:chromium
     browser=await engine.launch(apple?{}:{args:['--use-angle=metal','--disable-renderer-backgrounding']})
@@ -78,6 +82,7 @@ async function run(){
     await until(()=>log.includes('PASS desktop host'),'host did not close cleanly')
     await until(()=>host.exitCode!==null,'desktop exit')
     assert.equal(host.exitCode,0)
+    assert.equal(log.includes(key),false,'host log must not expose the invitation')
     console.log('PASS desktop link',apple?'WebKit':touch?'Chromium touch':'Chromium desktop',counts)
   } finally {
     if(browser)await browser.close()
