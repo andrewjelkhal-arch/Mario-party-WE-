@@ -23,6 +23,10 @@ check_graphics() {
 }
 case "${1:-all}" in
     import) check_godot --editor --quit; echo "Asset import OK";;
+    models)
+        check_graphics --resolution 864x486 --script ../tools/table_art.gd
+        grep -q '^Verified ' "$out"
+        ;;
     types)
         if [ ! -d game/.godot/imported ]; then check_godot --editor --quit; fi
         check_godot --script res://check.gd
@@ -216,6 +220,8 @@ case "${1:-all}" in
         grep -q '^PASS orbit' "$out"
         ;;
     graphics)
+        check_graphics --resolution 864x486 --script ../tools/table_art.gd -- --compare
+        grep -q '^Verified ' "$out"
         check_graphics --resolution 864x486 --script ../tests/parts.gd
         grep -q '^PASS parts' "$out"
         check_graphics --resolution 864x486 --script ../tests/travel.gd
@@ -232,5 +238,5 @@ case "${1:-all}" in
         grep -q '^PASS rivals' "$out"
         ;;
     all) "$0" types; "$0" test ;;
-    *) echo "Usage: $0 [import|types|test|link|network|table|tracking|graphics|all]"; exit 1 ;;
+    *) echo "Usage: $0 [import|models|types|test|link|network|table|tracking|graphics|all]"; exit 1 ;;
 esac

@@ -8,6 +8,12 @@ var visited={}
 func run(app) -> void:
 	app.set_physics_process(false)
 	app.set_process_input(false)
+	if DisplayServer.get_name()!="headless":
+		var art=preload("res://view/table_art.gd")
+		var shapes=art.read()
+		if shapes.is_empty() or not art.Pieces.cache.has("BullionBay"):
+			failure="Prepared board geometry missing in release."
+		else:print("Prepared meshes / ",shapes.size())
 	await draw(app)
 	if app.ui.cards.is_empty() or app.page!="home":
 		failure="Title did not render."

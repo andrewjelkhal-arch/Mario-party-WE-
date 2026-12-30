@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/Mac build/Windows build/Linux build/Web build/logs
 ./tools/verify.sh import
+./tools/verify.sh types
 if [ "${1:-}" = "--with-link" ] || { [ "$#" -eq 0 ] && [ -f game/web/local-host.json ]; }; then
     set -- Browser Link Mac Windows Linux
 elif [ "$#" = 0 ]; then

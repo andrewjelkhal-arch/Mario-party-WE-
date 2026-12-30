@@ -11,5 +11,10 @@ func _initialize() -> void:
 					quit(1)
 					return
 				count += 1
-	print("Parsed ",count," game scripts")
+	var models=preload("res://view/table_art.gd").read()
+	if models.is_empty():
+		printerr("Missing or stale board geometry. Run npm run build:models on a desktop.")
+		quit(1)
+		return
+	print("Parsed ",count," game scripts / ",models.size()," prepared meshes")
 	quit(0)

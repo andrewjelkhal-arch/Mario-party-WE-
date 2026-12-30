@@ -44,6 +44,7 @@ var players=[]
 var occupants={}
 var local_seats=[]
 const BASE_SIZE=26.65
+const CABS=["ffb427","e95841","32afa0","faf1ca","ff9961","ffb427"]
 const TOUCH_SIZE=30.4
 const TOUCH_PAN=3.0
 var table_center=VIEW
@@ -197,8 +198,7 @@ func _build_city() -> void:
 			for n in 8:
 				S.box(backdrop,Vector3((16.178+n*0.292)*side,-0.44,z),Vector3(0.247,0.12,1.88),"b87849")
 			City.cab(backdrop,"ffbe5d").position=Vector3(side*17.42,-0.344,z)
-	for k in 6:
-		var paint=["ffb427","e95841","32afa0","faf1ca","ff9961","ffb427"][k]
+	for paint in CABS:
 		var cab=City.cab(self,paint)
 		MeshPart.join(cab,"cab"+paint)
 		buses.append(cab)

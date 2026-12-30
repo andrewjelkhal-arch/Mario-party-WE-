@@ -5,6 +5,7 @@
   "description": "Development commands for the native Godot project. No JS dependencies.",
   "scripts": {
     "import": "./tools/verify.sh import",
+    "build:models": "./tools/verify.sh models",
     "start": "./tools/godot.sh --path game",
     "typecheck": "./tools/verify.sh types",
     "test": "./tools/verify.sh test",

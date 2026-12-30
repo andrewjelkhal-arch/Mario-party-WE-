@@ -159,6 +159,11 @@ func _ready() -> void:
 		else:
 			print("Private party service ready")
 		return
+	if DisplayServer.get_name()!="headless":
+		if preload("res://view/table_art.gd").prepare():
+			cast_frame=4+C.MAX_PLAYERS*4
+		else:
+			push_warning("Using live geometry. Regenerate first_table.res with npm run build:models.")
 	var check_link="--verify-link" in args and not OS.has_feature("web")
 	var verify="--verify-local" in args
 	movie_mode=exporter.is_movie()
