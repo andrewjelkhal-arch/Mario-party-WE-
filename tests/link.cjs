@@ -19,6 +19,7 @@ async function run(){
   let log='',errors=[]
   host.stdout.on('data',b=>log+=b)
   host.stderr.on('data',b=>{
+    log+=b
     if(/ERROR|FAIL|Parse Error/.test(b.toString()))errors.push(b.toString().slice(0,350))
   })
   const until=async (f,why,ms=25000)=>{

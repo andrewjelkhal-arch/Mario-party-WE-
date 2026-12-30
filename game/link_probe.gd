@@ -39,7 +39,7 @@ func run(view) -> void:
 	app.room=LocalHost.new()
 	await exercise(app.room,key)
 	await app.prepare_exit()
-	if problem.is_empty():print("PASS desktop host / ",good," checks")
+	if problem.is_empty():printerr("PASS desktop host / ",good," checks")
 	else:printerr("FAIL desktop host / ",problem)
 	app.get_tree().quit(int(not problem.is_empty()))
 
@@ -68,13 +68,15 @@ func exercise(host,key: String) -> void:
 	if not check(link.origin.begins_with("http://127.0.0.1:") and link.invite(host)==link.origin+"/#"+key,"loopback invitation"):return
 	# The short-lived key is known to the parent test process. It never
 	# needs to be printed to the game log or placed on the command line.
-	print("INVITATION ",link.origin)
+	# In a release template stdout may be block-buffered on a pipe.
+	# Keep progress on the same unbuffered channel as test failures.
+	printerr("INVITATION ",link.origin)
 	if not check(await wait_until(func():return host.participants().size()==2 and host.unconfirmed().is_empty(),100),"guest confirmed"):return
 	app.activate("launch")
 	if not check(await wait_until(func():return app.page=="match" and host.state.get("phase")=="roll",5),"launch"):return
-	print("BOTH PLAYING")
+	printerr("BOTH PLAYING")
 	var phase=host.state.epoch
 	var joined=host.owners.keys().front()
 	if not check(await wait_until(func():return not host.owners.has(joined) and host.participants().size()==2 and host.state.epoch>phase,60),"match reload"):return
-	print("BOTH REJOINED")
+	printerr("BOTH REJOINED")
 	check(await wait_until(func():return host.participants().size()==1,40),"closed guest")

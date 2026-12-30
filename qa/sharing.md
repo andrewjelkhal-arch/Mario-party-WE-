@@ -31,3 +31,16 @@ For layout checks, generate the fictional QR with `(cd server/link && PARTY_QR_S
 [Godot's pipe API](https://docs.godotengine.org/en/stable/classes/class_os.html#class-os-method-execute-with-pipe) connects the desktop and helper. The private key travels over that pipe only when a code needs rendering. A loopback [WebSocket listener](https://docs.godotengine.org/en/stable/classes/class_websocketmultiplayerpeer.html) attaches to the same table without starting another simulation. Direct peers and linked users occupy separate ID ranges. Existing device permissions and block controls apply to both.
 
 When closing, the helper first [stops accepting HTTP requests](https://pkg.go.dev/net/http#Server.Close). Existing upgraded sockets briefly stay open to carry the last notice. The game closes the pipe at the end of this window. Loss of that pipe also ends the listener after a parent exit. The native path uses [deferred disconnect](https://docs.godotengine.org/en/stable/classes/class_enetpacketpeer.html#class-enetpacketpeer-method-peer-disconnect-later) to flush the leave message. The room ignores all further input from retiring peers.
+
+## Testing shipped files
+
+Run `python3 -B tests/bundles.py build/packages` on the packaging machine. It checks the release manifest, file list, content and executable markers for the three zip files, comparing with the exports and source templates used to build them. To exercise the signed host itself on macOS, unpack the Mac zip, keep the server folder beside the app and run the same three browser checks with `PARTY_GAME` set to the path of the executable inside the app. For example, from the repo with Playwright installed separately, use the following.
+
+```sh
+export PARTY_GAME="/path/to/extracted/Capitalist Party.app/Contents/MacOS/Capitalist Party"
+node tests/link.cjs --touch
+node tests/link.cjs --webkit
+node tests/link.cjs
+```
+
+The release probe announces readiness on standard error so a buffered log on standard output can't stall the browser. The browser must enter, see its seat, play and reclaim that seat across a page reload. Loopback checks don't exercise Wi-Fi, firewall prompts, camera scanning on a handset or the other desktop operating systems.

@@ -13,7 +13,7 @@ const problems=[]
 page.on("pageerror",e=>problems.push(e.message))
 page.on("console",m=> { if(m.type()==="error") problems.push(m.text())})
 page.on("request",req=>{if(!req.url().startsWith("file:")) problems.push("unexpected network")})
-await page.goto(pathToFileURL(path.resolve("design/playtest.html")).href)
+await page.goto(pathToFileURL(path.resolve(process.argv[2]||"design/playtest.html")).href)
 
 const box=page.locator('#slots')
 const stat=()=>page.locator('#status').textContent()
