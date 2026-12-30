@@ -103,7 +103,11 @@ func run() -> void:
 	var total=0
 	var phases={}
 	var receipt=web.token
-	while total<60000 and host.state.get("phase")!="finish":
+	# This test intentionally leaves almost every human decision unanswered.
+	# Allow four choices per seat and the round-wide markets and games.
+	var budget=ceili(host.state.rounds*(180.0+(4*host.state.seats.size()+3)*host.state.duration)/C.TICK)
+	check(host.state.duration==C.DECISION_SECONDS,"shared game starts with the default decision timer")
+	while total<budget and host.state.get("phase")!="finish":
 		var s=host.state
 		total+=1
 		phases[s.phase]=true
