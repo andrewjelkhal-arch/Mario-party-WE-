@@ -263,22 +263,35 @@ func board_header(s: Dictionary) -> void:
 		var intro=who+" represents "+who_for if s.contract.has("representative") else "Duel called   /   "+C.space(s.contract.lot).name
 		banner(intro.to_upper(),start,54,378,COOL)
 	elif s.phase not in ["bet","market"]:
+		var held=Turns.held_index(s)
+		var waiting_guest=s.overflow[held].guest if held>=0 else -1
 		var box=Rect2(start,29,71+s.seats.size()*gap,51)
 		panel(box,NAVY,15,1,STROKE)
 		text("TURN",start+11,54,45,16,SILVER,BOLD)
 		for j in s.seats.size():
 			var i=s.round_order[j]
 			var pos=Vector2(start+83+j*gap,54)
-			if j<s.number:
+			if j<s.number and i==waiting_guest:
+				draw_circle(pos,19,GOLD,true,-1,true)
+				avatar(s.seats[i].face,i,pos,15)
+			elif j<s.number:
 				draw_circle(pos,13,TOP,true,-1,true)
 				text(str(i+1),pos.x-13,54,26,15,SILVER,BOLD,M)
 			else:
 				avatar(s.seats[i].face,i,pos,(19 if j==s.number else 14) if pace else (21 if j==s.number else 15),j==s.number)
 		var claims=B.pending(s).size()
 		if claims>0:
-			var queued=Turns.waiting(s)
 			var tag=("1 claim" if pace else "1 rent claim") if claims==1 else str(claims)+" claims"
-			button("claims",Rect2(box.end.x+10,bar_y,102 if pace else 154,bar_h),"On hold" if queued else tag,true,true,23 if roomy else 19,GOLD if queued else HOT)
+			var box_claim=Rect2(box.end.x+10,bar_y,102 if pace else 154,bar_h)
+			if held>=0:
+				var remaining=Turns.hold_turns(s,s.overflow[held])
+				var hot=hit("claims",box_claim)
+				panel(box_claim,GOLD if not hot else WHITE,10,3,WHITE if not hot else GOLD)
+				var pad=16 if roomy else 11
+				var w=box_claim.size.x-8
+				text("On hold",box_claim.position.x+4,54-pad,w,24 if roomy else 19,BLACK,BOLD,M)
+				text("1 turn max" if remaining<=1 else "%d turns max"%remaining,box_claim.position.x+4,54+pad,w,21 if roomy else 16,BLACK,BOLD,M)
+			else:button("claims",box_claim,tag,true,true,23 if roomy else 19,HOT)
 	if pace:
 		button("speed",Rect2(966,bar_y,106,bar_h),"Bots 2×" if app.prefs.fast_cpu else "Bots 1×",app.prefs.fast_cpu,true,23 if roomy else 19,COOL)
 	button("details",Rect2(1284,bar_y,208,bar_h),"Standings",false,true,27 if roomy else 22)
@@ -503,7 +516,17 @@ func board(s: Dictionary) -> void:
 					caption="Turn order reversed" if s.round%2==0 else "New turn order"
 					if s.round==1:caption="You go first" if app.room.participants()==[s.turn] else "First roll drawn at random"
 				text(caption,a,y+384,bw,26 if touch else 21,SILVER,BODY,M)
-				_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
+				if s.turn in app.room.seats:
+					_pick(s,"roll","Roll now" if automatic else "Roll die",x,y+428,w,true)
+				elif s.number+1<s.round_order.size():
+					var next=s.round_order[s.number+1]
+					var you=next in app.room.seats
+					var label="Your roll next" if you and app.room.seats.size()==1 else "Next roll    /    "+s.seats[next].name
+					stroke(Vector2(a,y+423),Vector2(a+bw,y+423),STROKE)
+					avatar(s.seats[next].face,next,Vector2(a+31,y+481 if touch else y+470),30 if touch else 24)
+					text(label,a+77,y+479 if touch else y+468,bw-78,32 if touch else 23,pc(next) if you else SILVER,BOLD)
+				else:
+					text("Last roll of the round",a,y+478 if touch else y+464,bw,29 if touch else 23,GOLD,BOLD,M)
 			else:
 				var destination=C.space(s.from) if spin else space
 				var outlook="Leaving" if spin else "Landing"
@@ -530,7 +553,9 @@ func board(s: Dictionary) -> void:
 				text("PAY OR FIGHT?",a,by+46,bw,47,WHITE,BIG)
 				var terms="Beat "+owner+" to skip rent. Lose and pay up to "+cost+"."
 				if d.get("waiting",false):
-					terms="Duel within %d turns or face %s in the finale. Lose up to %s."%[C.MAX_DUEL_WAIT,owner,cost]
+					var limit=Turns.hold_turns(s,d)
+					var wait="next turn" if limit==1 else "in up to %d turns"%limit
+					terms="Duel "+wait+" or face "+owner+" in the finale. Risk "+cost+"."
 				elif not d.featured:
 					terms="Beat "+owner+" in the finale or pay up to "+cost+"."
 				elif d.has("representative"):
@@ -626,7 +651,8 @@ func _claim_notice(s: Dictionary,x: float,y: float,w: float) -> void:
 	text("RENT    "+amount(deal.amount)+"  ×"+str(C.CHALLENGE_MULT),x+24,y+398,w-48,40,GOLD,BIG,M)
 	if held:
 		text("First-time landlords get priority",x+17,y+443,w-34,26 if touch else 20,GOLD,BOLD,M)
-		text("Up to %d turns or the finale"%C.MAX_DUEL_WAIT,x+17,y+472,w-34,24 if touch else 19,WHITE,BODY,M)
+		var limit=Turns.hold_turns(s,deal)
+		text("Next turn or the finale" if limit==1 else "Up to %d turns or the finale"%limit,x+17,y+472,w-34,24 if touch else 19,WHITE,BODY,M)
 	else:text("Lose the matchup and pay up to "+amount(deal.amount*C.CHALLENGE_MULT),x+17,y+453,w-34,24 if touch else 19,WHITE,BOLD,M)
 	valuebar(Rect2(x+25,y+(562 if touch else 502),w-50,6),s.timer/s.duration,HOT)
 
@@ -1011,7 +1037,8 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 	var inner=w-48
 	var label="VACANT LOT" if plan.vacant else "FLOOR %d / %d"%[plan.level,C.MAX_LEVEL]
 	if plan.vacant and plan.complete:label="FULL SET"
-	elif plan.vacant and permit:label="FIRST DEED" if plan.owned==1 else "EXPAND"
+	elif plan.vacant and permit:
+		label="EXPAND" if plan.owned>1 else "FIRST DEED" if B.portfolio(s,s.turn).is_empty() else "BUSY LOT"
 	var count=s.projects.size() if permit else 0
 	var switches=count>1
 	var touch=app.stage.touch_board
@@ -1056,7 +1083,8 @@ func _offer(s: Dictionary,index: int,plan: Dictionary,x: float,y: float,w: float
 		if j==index and plan.vacant:stamp="+"+stamp
 		text(stamp,box.position.x+2,foot-1,box.size.x-4,23 if touch else 18,BLACK if owner>=0 else SILVER,BOLD,M)
 	var front=B.venue(s,index,i).district==space.district
-	var prospect="Would host finale" if front else "1 rival in range" if plan.rivals==1 else "%d rivals in range"%plan.rivals
+	var prospect="1 rival in range" if plan.rivals==1 else "%d rivals in range"%plan.rivals
+	if front:prospect="Host    •    %d in range"%plan.rivals if permit and plan.rivals else "Would host finale"
 	text(prospect,x+196 if touch else x+151,foot-1,w-(211 if touch else 166),25 if touch else 19,GOLD if front else SILVER,BOLD,M)
 
 func _permit(s: Dictionary,x: float,y: float,w: float) -> void:

@@ -280,9 +280,15 @@ func setup(mode: String):
 	app.room.launch(7777)
 	var m=app.room.game
 	var s=m.s
+	var final_hold=mode.begins_with("late_")
+	mode=mode.trim_prefix("late_")
 	if mode in ["first_offer","hold","waiting","waitbook","priority","given","handoff","acting"]:
 		m.seated=range(count)
 		preload("res://../tests/held.gd").prepare(m)
+		if final_hold:
+			s.round=11
+			s.seats[7].pos=9
+			m._land()
 		if mode not in ["first_offer","handoff"]:
 			m.decide(s.actor,s.epoch,"challenge")
 		if mode in ["waiting","waitbook","priority","given"]:
@@ -383,6 +389,11 @@ func setup(mode: String):
 				if mode=="deed_rolled":
 					m.decide(0,s.epoch,"build",s.projects[0])
 					s.timer-=0.5
+			"traffic":
+				s.round=C.TRAFFIC_PERMIT_FROM
+				s.lots[3].owner=1
+				for i in range(1,6):s.seats[i].pos=20
+				m._turn()
 			"permit","built":
 				s.round=C.PERMIT_ROUNDS[0]
 				B.buy(s,0,3)

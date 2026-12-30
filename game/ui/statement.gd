@@ -108,8 +108,11 @@ func pending_rents(s: Dictionary) -> void:
 	var held=Turns.waiting(s)
 	_books_title("DUEL ON HOLD" if held else "RENT AT THE BELL")
 	if held:
-		var name_text=s.seats[deals[Turns.held_index(s)].guest].name
-		text(name_text+" has the next duel unless a first-time landlord is challenged. All other claims go to the finale.",70,172,1448,26,WHITE,BODY)
+		var claim=deals[Turns.held_index(s)]
+		var name_text=s.seats[claim.guest].name
+		var left=Turns.hold_turns(s,claim)
+		var wait="One turn left" if left<=1 else "Up to %d turns left"%left
+		text(wait+". "+name_text+" gets the duel unless a first-time landlord is challenged. Other claims go to the finale.",70,172,1448,25,WHITE,BODY)
 	else:text("Beat the owner’s side in this round’s finale to skip rent. A tie costs normal rent.",70,172,1448,26,WHITE,BODY)
 	var heads=["CHALLENGER","OWNER","PROPERTY","RENT","IF LOST","BOUNTY"]
 	var cols=[91,394,689,976,1151,1335]
@@ -124,7 +127,10 @@ func pending_rents(s: Dictionary) -> void:
 			var who=d.guest if j==0 else d.owner
 			avatar(s.seats[who].face,who,Vector2(cols[j]+22,mid),21)
 			text(team(s,who),cols[j]+59,mid-1,218,23,WHITE,BOLD)
-		text(C.space(d.lot).name if d.lot>=0 else "City lease",cols[2],mid,279,22,SILVER,BODY)
+		if d.get("waiting",false):
+			text(C.space(d.lot).name,cols[2],mid-14,279,21,WHITE,BODY)
+			text("ON HOLD",cols[2],mid+13,279,17,GOLD,BOLD)
+		else:text(C.space(d.lot).name if d.lot>=0 else "City lease",cols[2],mid,279,22,SILVER,BODY)
 		text(amount(d.amount),cols[3],mid,147,25,WHITE,BOLD,R)
 		text(amount(d.amount*C.CHALLENGE_MULT),cols[4],mid,147,25,HOT,BOLD,R)
 		text(plus(C.BOUNTY) if d.bounty else "—",cols[5],mid,147,25,GOLD if d.bounty else SILVER,BOLD,R)
