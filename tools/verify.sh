@@ -102,6 +102,9 @@ case "${1:-all}" in
         check_godot --script ../tests/surface.gd --quit-after 360
         cat "$out"
         grep -q '^PASS surface' "$out"
+        check_godot --script ../tests/lesson.gd
+        cat "$out"
+        grep -q '^PASS lesson' "$out"
         check_godot --script ../tests/untimed.gd
         cat "$out"
         grep -q '^PASS untimed' "$out"

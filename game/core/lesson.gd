@@ -10,6 +10,7 @@ func _draw_priority(_openers: Array) -> Array:
 
 func teach(role: String="") -> void:
 	start(4,false,C.ROUNDS,TRAINING_SEED,[],-1,false,0)
+	_last_order=[]
 	s.lesson=true
 	s.lesson_role=""
 	s.lesson_paid=false
@@ -71,17 +72,19 @@ func _pick(i: int, bot: bool) -> void:
 	else:
 		super._pick(i,bot)
 
+# Stage the other tickets before showing any quote, including on the
+# very first frame or when the player confirms immediately.
+func _duel(rigged: bool) -> void:
+	super._duel(rigged)
+	for i in range(1,s.seats.size()):_pick(i,true)
+
 func _choose_game(_finale_game: bool) -> int:
 	return 0
 
 func tick(dt: float, humans: Array, moves: Dictionary) -> void:
 	if s.phase=="brief" or (s.actor==0 and s.phase in ["roll","buy","rent","owner"]):
 		return
-	if s.phase=="bet" and B.bet_of(s,0).is_empty():
-		for i in range(1,s.seats.size()):
-			if B.bet_of(s,i).is_empty():
-				_pick(i,true)
-		return
+	if s.phase=="bet" and B.bet_of(s,0).is_empty():return
 	super.tick(dt,humans,moves)
 
 func _after_game() -> void:
@@ -91,3 +94,35 @@ func _complete() -> void:
 	s.champions=[0]
 	s.winner=0
 	_stage("finish",0)
+
+# The lesson has one untimed, four-seat duel. Give the player a live
+# worksheet for each possible finish. Only run it again when a bet changes.
+var _last_order=[]
+var _worksheet=[]
+
+func forecast(pick: int,value: int) -> Array:
+	if s.phase!="bet" or not s.market_open:return []
+	var c=s.contest
+	var actual=B.bet_of(s,0)
+	if not actual.is_empty():
+		pick=actual.pick
+		value=actual.amount
+	var key=[s.epoch,s.lesson_role,c.rig,s.bets.size(),pick,value]
+	if key==_last_order:return _worksheet
+	var trial=get_script().new()
+	var rows=[]
+	for winner in [0,1,-1]:
+		# Never place a ticket on the live table. This is a private exercise
+		# with no credit, partners or side funds and a fixed city lot.
+		trial.s=s.duplicate(true)
+		var book=trial.s
+		if actual.is_empty() and not B.stake(book,c.sides,0,pick,value):return []
+		var paid=B.settle(book,winner,c.hosts,c.cut,B.guarantee(c))
+		var deal=trial._invoice(book.contract,-1 if winner<0 else c.sides[winner][0])
+		B.pay_rents(book,[deal])
+		var rent=deal.amount if deal.owner==0 else -deal.amount
+		rows.append({"winner":winner,"bet":paid.net[0],"cut":paid.hosts.get(0,0),
+			"rent":rent,"total":B.worth(book,0)-C.START_CASH})
+	_last_order=key
+	_worksheet=rows
+	return rows

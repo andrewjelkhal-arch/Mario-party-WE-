@@ -125,7 +125,9 @@ func brief(s: Dictionary) -> void:
 		var instruction="Follow your bet from the sidelines."
 		if s.contest.proxy in app.room.seats:
 			instruction="Your temp is playing for the rent. You take the cut."
-		text(instruction,360,695,880,28,WHITE,BOLD,M)
+		text(instruction,360,668,880,28,WHITE,BOLD,M)
+		var next="Make a free call. Pick who scores more in the next %d seconds."%int(C.CALL_LENGTH) if game==0 else "Make a free call during the duel. Your prediction costs no chips."
+		text(next,355,723,892,24,SILVER,BODY,M)
 	else:
 		var w=minf(567,1498.0/active.size())
 		for k in active.size():

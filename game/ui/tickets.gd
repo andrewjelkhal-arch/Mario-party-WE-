@@ -116,6 +116,7 @@ func _live_quote(s: Dictionary,i: int,pick: int,value: int,x: float,y: float,w: 
 		if quote.is_empty():
 			return
 		label=("Win now " if not B.bet_of(s,i).is_empty() else "Win if locked ")+plus(quote.profit)
+		if s.get("lesson",false):label="Bet profit "+plus(quote.profit)
 		if quote.voided:
 			label="Unmatched now"
 			shade=SILVER

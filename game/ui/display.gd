@@ -588,27 +588,41 @@ func _lesson_end(s: Dictionary) -> void:
 	lift(Rect2(x,157,832,493))
 	var title="You paid the rent" if s.lesson_paid else "You played rigged" if rig else "You took the cut" if landlord else "You challenged rent"
 	text(title.to_upper(),x+36,222,766,51,WHITE,BIG)
-	var note="Paying guarantees the cost. Challenge next time to try to get out of paying rent entirely."
+	var note="You paid the normal rent. Challenge next time to try to skip it. Losing costs double."
+	var ticket="No bet"
+	var bet=0
+	var fee=s.seats[0].fees
+	var rent=s.seats[0].rent-B.account(s,0).rent_paid
 	if not s.lesson_paid:
 		var d=s.settlement.deals.front()
 		if landlord:
-			note="Vix dodged the rent." if d.saved else "Vix paid you %d in double rent."%d.amount
-			if not rig:
-				note+=" You also earned %d in fees for hiring a temp."%s.seats[0].fees
-			else:
-				note+=" You chose the parachute and gave up the house fee."
+			note="Vix dodged the rent." if d.saved else "Vix paid you double rent."
+			note+=" Your parachute replaced the house cut." if rig else " The house earns a fee even when the temp loses."
 		else:
-			note="You beat the rig and skipped rent." if d.saved else "You paid %d in double rent. The bet and the rent settle separately."%d.amount
+			note="You beat the rig and skipped rent." if d.saved else "You lost to Vix and paid double rent."
 		if d.tie:
-			note="Dead heat. The normal rent was due and all bets were refunded."
-	paragraph(note,x+39,304,748,25,SILVER)
-	stroke(Vector2(x+36,414),Vector2(x+791,414),STROKE)
-	var bet=s.settlement.get("pool",{}).get("net",{}).get(0,0)
-	_pair("Bet result",plus(bet),x+40,441,746,COOL if bet>0 else HOT if bet<0 else WHITE)
-	_pair("Your cash",amount(amount_in),x+40,478,746)
-	_pair("Property value",amount(B.worth(s,0)-amount_in),x+40,515,746)
-	_pair("Change in net worth",plus(delta),x+40,552,746,COOL if delta>=0 else HOT)
-	text("In a match, the highest net worth at the closing bell wins.",x+38,601,747,21,SILVER)
+			note="Dead heat. Normal rent was due and everyone got their stakes back."
+		var pool=s.settlement.pool
+		bet=pool.net.get(0,0)
+		ticket="Bet passed"
+		for order in pool.tickets:
+			if order.seat==0 and order.amount>0:
+				ticket="Bet   /   "+amount(order.amount)+" on "+side_name(s,order.pick)
+	paragraph(note,x+39,283,745,25,SILVER)
+	stroke(Vector2(x+36,348),Vector2(x+791,348),STROKE)
+	var lines=["Rent received" if rent>0 else "Rent paid" if rent<0 else "Rent waived","House cut",ticket,"Change in net worth"]
+	var values=[rent,fee,bet,delta]
+	for k in 4:
+		var y=377+k*43
+		var num=values[k]
+		var tone=COOL if num>0 else HOT if num<0 else SILVER
+		if k==3:panel(Rect2(x+23,y-21,785,43),TOP,9)
+		text(lines[k],x+40,y,555,25,WHITE if k==3 else SILVER,BOLD if k==3 else BODY)
+		text(plus(num),x+610,y,176,27,tone,BOLD,R)
+	var wealth=B.worth(s,0)
+	var sum=amount(amount_in)+" cash  +  "+amount(wealth-amount_in)+" in property  =  "+amount(wealth)
+	text(sum,x+40,565,751,27,GOLD,BOLD)
+	text("In a match, the highest net worth at the closing bell wins.",x+40,608,747,22,SILVER)
 	button("lesson_party",Rect2(x,698,831,70),"Set up a local party",true,true,26,GOLD,true)
 	button("other_lesson",Rect2(x,789,330,59),"Try challenging" if landlord else "Try being landlord",false,true,22)
 	button("learn",Rect2(x+346,789,230,59),"Start over",false,true,22)

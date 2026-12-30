@@ -712,17 +712,50 @@ func _pick(s: Dictionary,id: String,label: String,x: float,y: float,w: float,pri
 	keycap(cap,x+31,y+29,67,31,WHITE if selected else SILVER)
 	text(label,x+106,y+28,w-145,24,fg,BOLD,M)
 
-func wagering(s: Dictionary) -> void:
-	var side=s.phase=="market"
+func _lesson_book(s: Dictionary) -> void:
 	var orders=app.orders
-	var local=app.room.seats
-	var n=local.size()
-	var versus=side and s.market.has("rival")
+	orders.refresh(s,0)
+	var pick=orders.picks[0]
+	var value=orders.amounts[0]
+	var rows=app.room.game.forecast(pick,value)
+	banner("GUIDED DUEL",66,52,194,GOLD)
+	text(C.TITLES[s.contest.game].to_upper(),284,52,272,28,WHITE,BIG)
+	text("YOUR NET CHANGE",61,118,506,66,WHITE,BIG)
+	paragraph("Winning bets get their stake back and share the losses after any house cut.",66,181,478,25,SILVER)
+	menu_icon(1510,27,app.pointer_mode()==Surface.TOUCH)
+	var start=584
+	lift(Rect2(start,25,899,208),NAVY,15,STROKE)
+	draw_rect(Rect2(start+721,26,158,206),Color(COOL,0.1))
+	text("Result",start+22,53,283,24,SILVER,BOLD)
+	var labels=["Rent","House","Bet","Total"]
+	var fields=["rent","cut","bet","total"]
+	for j in labels.size():
+		text(labels[j],start+308+140*j,53,126,24,COOL if j==3 else SILVER,BOLD,R)
+	stroke(Vector2(start+20,78),Vector2(start+877,78),STROKE)
+	for k in rows.size():
+		var line=rows[k]
+		var y=105+48*k
+		var label=side_name(s,k)+" wins" if k<2 else "Tie"
+		text(label,start+22,y,283,26,WHITE if k<2 else SILVER,BOLD)
+		for j in fields.size():
+			var change=line[fields[j]]
+			var tone=COOL if change>0 else HOT if change<0 else SILVER
+			text(plus(change),start+308+140*j,y,126,32 if j==3 else 27,tone,BOLD,R)
+
+func _lesson_controls(s: Dictionary) -> void:
+	var movable=app.orders.can_change(s,0)
+	var controls="Switch sides and change your stake." if movable else "Use + or − to try another stake."
+	if app.pointer_mode()==Surface.KEYS:
+		controls=input_name(0,Pad.U)+" / "+input_name(0,Pad.D)+"   Stake"
+		if movable:controls=input_name(0,Pad.L)+" / "+input_name(0,Pad.R)+"   Side      •      "+controls
+	var terms="Pass skips the bet. Rent and house income still count." if movable else "Pass skips the bet. You still play for rent."
+	text(controls+"      •      "+terms,68,852,1465,24,WHITE,BOLD,M)
+
+func _market_header(s: Dictionary,side: bool,versus: bool) -> void:
 	var title="Roll-off" if versus else "Three-dice forecast" if side else C.TITLES[s.contest.game]
 	var tag="MARKET FLOOR" if side else "ROUND FINALE" if s.contest.finale else "RENT DUEL"
 	var shared=not side and s.contest.game==2 and s.contest.sides.front().size()>1 and not s.duo
 	if shared: tag="TEMPORARY TEAMS"
-	draw_rect(ALL,Color("031428d9"))
 	banner(tag,66,64,218,COOL if shared else HOT if not side and not s.contest.finale else GOLD)
 	if not side and (s.contest.get("twist",false) or s.contest.get("special",false)):
 		banner(C.course(s.contest.game,s.contest.twist,s.contest.special).to_upper(),317,64,248,HOT)
@@ -775,6 +808,16 @@ func wagering(s: Dictionary) -> void:
 			text("House by winner",1013,236,261,24,GOLD,BOLD)
 		coin(Vector2(994,132),25)
 		text(amount(total),1040,127,293,57,WHITE,BOLD)
+
+func wagering(s: Dictionary) -> void:
+	var side=s.phase=="market"
+	var orders=app.orders
+	var local=app.room.seats
+	var n=local.size()
+	var versus=side and s.market.has("rival")
+	draw_rect(ALL,Color("031428d9"))
+	if s.get("lesson",false):_lesson_book(s)
+	else:_market_header(s,side,versus)
 	if versus:
 		_roll_off_cards(s)
 	elif side:
@@ -880,7 +923,7 @@ func wagering(s: Dictionary) -> void:
 		var left=800.0+(w+17)*(j-(n-1)*0.5)-w*0.5
 		_ticket(s,i,left,520,w)
 	if s.get("lesson",false):
-		text("Take your time. Choose a stake, then lock your bet or pass. The fight starts when you’re ready.",68,852,1465,21,WHITE,BOLD,M)
+		_lesson_controls(s)
 		return
 	var help="Left / right   Pick      •      Up / down   Stake      •      Competitors can only back their own side."
 	if side:
@@ -929,7 +972,9 @@ func _duel_card(s: Dictionary,k: int,box: Rect2,on: int,picked: bool) -> void:
 	var shade=accent if left else (GOLD if i==c.rig else COOL)
 	banner(title,label+28,307,186,shade,BLACK,18)
 	text(side_name(s,k).to_upper(),label,355,242,48,WHITE,BIG,M,3)
-	if c.hosts.is_empty():
+	if s.get("lesson",false):
+		text(amount(on)+" locked",label,402,242,24,accent,BOLD,M)
+	elif c.hosts.is_empty():
 		text(amount(on)+"  in",label,402,242,24,accent,BOLD,M)
 	else:
 		text(amount(on)+" in",label,402,102,21,accent,BOLD,R)
