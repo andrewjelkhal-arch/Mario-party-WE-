@@ -10,17 +10,17 @@ Each entry compares the first and last **lobby wallet** with the old rules and w
 
 | Seats | Rounds | Earlier first / last | Current first / last | Largest difference among all wallet means, earlier → current |
 |---|---:|---:|---:|---:|
-| 2 | 12 | 2,680 / 2,741 | 2,724 / 2,712 | 61 → 12 |
-| 4 | 12 | 2,485 / 2,465 | 2,490 / 2,485 | 35 → 11 |
-| 8 | 12 | 2,219 / 2,083 | 2,175 / 2,147 | 148 → 49 |
-| 8 | 4 | 1,643 / 1,569 | 1,639 / 1,628 | 108 → 24 |
-| 8 in Duos | 12 | 3,567 / 3,331 | 3,503 / 3,493 | 236 → 63 |
+| 2 | 12 | 2,680 / 2,741 | 2,720 / 2,718 | 61 → 2 |
+| 4 | 12 | 2,485 / 2,465 | 2,487 / 2,481 | 35 → 6 |
+| 8 | 12 | 2,219 / 2,083 | 2,166 / 2,132 | 148 → 41 |
+| 8 | 4 | 1,643 / 1,569 | 1,638 / 1,628 | 108 → 25 |
+| 8 in Duos | 12 | 3,567 / 3,331 | 3,479 / 3,476 | 236 → 26 |
 
 In the two-player test, the city assigned P1 as the tenant in 83.9% of all matches and P2 in 0%. Now those figures are 41.3% and 42.6%. With eight individuals, P1 used to get a first-round purchase offer in 83.9% of matches and P8 in 23.6%. Now the range across all eight chairs is 46.9–49.1%.
 
 ## What still matters
 
-Drawing an early turn can still help. At eight, sorting by **first-round turn** instead of lobby seat gives an opener lead over the last draw of 50 chips over 12 rounds and 4 over four. The first rotation tested gave a 108-chip lead in 12 rounds. An experimental 100-chip grant on a later purchase for early tenants reversed the lead in quick play. We kept the same opening cash. Watch whether early tenants feel locked out, especially in the first two rounds. The standard error on individual 12-round, eight-player wallet means is about 10 chips. These samples cannot show exact parity or predict whether people will enjoy the game.
+Drawing an early turn can still help. At eight, sorting by **first-round turn** instead of lobby seat gives an opener lead of 42 chips over 12 rounds. In Quick Match the last draw finished 3 chips ahead of the opener. The first rotation tested gave a 108-chip lead in 12 rounds. An experimental 100-chip grant on a later purchase for early tenants reversed the lead in quick play. We kept the same opening cash. Watch whether early tenants feel locked out, especially in the first two rounds. The standard error on individual 12-round, eight-player wallet means is about 10 chips. These samples cannot show exact parity or predict whether people will enjoy the game.
 
 ## Method
 
