@@ -56,7 +56,14 @@ func lobby() -> void:
 	var how_many="%d players   /   %s   /   %s"%[n,"Duos" if l.duo else "Free for all",tag]
 	if not online and app.prefs.untimed:how_many+="   /   Untimed choices"
 	elif not online and app.prefs.extra_time:how_many+="   /   2× reading time"
-	text(how_many,right+7,61,460 if online else 632,26,WHITE,BOLD)
+	var room_width=460 if online else 632
+	if l.practice>=0:
+		var course=C.course(l.practice,l.twist,l.special)
+		var detail="%s   •   %d sec"%[course,int(C.DURATION[l.practice])]
+		text(how_many,right+7,37,room_width,24,WHITE,BOLD)
+		text(detail,right+7,75,room_width,23,[GOLD,COOL,HOT][l.practice],BOLD)
+	else:
+		text(how_many,right+7,61,room_width,26,WHITE,BOLD)
 	if online:
 		button("players",Rect2(1175,header,184,row_h),"Players",false,true,26 if touch else 21)
 	button("back",Rect2(1382,header,147,row_h),"Leave",false,true,26 if touch else 21)

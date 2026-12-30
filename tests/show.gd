@@ -206,8 +206,9 @@ func setup(mode: String):
 	if mode in ["settings","guide","setup","arcade","join"]:
 		app.goto(mode)
 		return
-	if mode=="solo":
+	if mode.begins_with("solo"):
 		app.practice=game_id
+		app.course_choice=int(mode.trim_prefix("solo")) if mode!="solo" else 0
 		app.goto("setup")
 		return
 	var duel_mode=mode.contains("house_")
@@ -239,6 +240,10 @@ func setup(mode: String):
 		app.room.lobby.twist=mode=="courselobby"
 		app.room.lobby.special=mode=="courselobby"
 		return
+	if mode=="guest-course":
+		app.room.lobby.twist=true
+		app.room.lobby.special=true
+		mode="guest-ready"
 	if mode in ["private-ready","start-check","guest-ready"]:
 		app.room.mode="host"
 		app.room.endpoint="ws://127.0.0.1/room"

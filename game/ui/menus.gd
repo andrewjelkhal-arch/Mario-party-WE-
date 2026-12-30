@@ -145,13 +145,13 @@ func _wordmark(main: bool=false) -> void:
 			var size_px=1.0-absf(fposmod(opening_age,7.6)-spot[2])*3.5
 			if size_px>0.23:sparkle(Vector2(spot[0],spot[1]),16*size_px*size_px,WHITE)
 
-func bg(title: String, eyebrow: String="CAPITALIST PARTY", back: bool=true) -> void:
+func bg(title: String, eyebrow: String="CAPITALIST PARTY", back: bool=true,title_width: int=1380) -> void:
 	draw_texture_rect(ART,ALL,false)
 	draw_rect(ALL,Color("041626da"))
 	fade(Rect2(0,0,1200,900),Color("061d2eea"),Color("061d2e00"))
 	fade(Rect2(0,570,1600,330),Color("06172900"),Color("071724f2"),true)
 	banner(eyebrow,65,64,232)
-	text(title.to_upper(),62,141,1380,86,WHITE,BIG)
+	text(title.to_upper(),62,141,title_width,86,WHITE,BIG)
 	if back:
 		button("back",Rect2(1361,48,166,52),"Back",false,true,22)
 
@@ -209,7 +209,13 @@ func options() -> void:
 	var is_join=app.page=="join"
 	var is_practice=app.practice>=0 and not is_join
 	var title="Join a private room" if is_join else C.TITLES[app.practice] if is_practice else "Host online" if app.online else "Local party"
-	bg(title,"ROOM SETUP" if not is_practice else "PRACTICE")
+	bg(title,"ROOM SETUP" if not is_practice else "PRACTICE",true,565 if is_practice else 1380)
+	if is_practice:
+		var tint=[GOLD,COOL,HOT][app.practice]
+		var view=Rect2(647,36,264,148)
+		lift(view.grow(5),BLACK,8,tint,4)
+		draw_texture_rect(app.thumbs[app.practice+3*app.course_choice],view,false)
+		banner("%d SEC"%int(C.DURATION[app.practice]),view.position.x+6,view.end.y-9,100,tint,BLACK,17)
 	if not is_join:
 		text("BOT DIFFICULTY",963,60,350,18,GOLD,BOLD,M)
 		_stepper("skill",956,118,364,C.DIFFICULTY[app.skill])
@@ -250,10 +256,9 @@ func options() -> void:
 		heading("Competition",103,412)
 		button("ffa",Rect2(104,446,295,58),"Free for all",not app.duo,true,24,COOL)
 		button("duo",Rect2(422,446,310,58),"Duos",app.duo,true,24,COOL)
-		var note="Pairs share a wallet. A teammate can bet against you."
-		if is_practice:
-			note="Partners share a car and switch roles." if app.practice==2 else "Pairs compete as a team."
-		paragraph(note if app.duo else "Play on your own against the other competitors." if is_practice else "One fortune per executive. Everyone for themselves.",106,545,626,21,SILVER)
+		var note="Pairs share a wallet. A teammate can bet against you." if app.duo else "One fortune per executive. Everyone for themselves."
+		if is_practice:note=course_goal(app.practice,app.course_choice,app.duo)
+		text(note,106,545,626,22,SILVER)
 		stroke(Vector2(102,585),Vector2(736,585),STROKE)
 		if is_practice:
 			var variant=app.course_choice
@@ -307,6 +312,24 @@ func options() -> void:
 	button("connect",Rect2(849,714,639,68),label,true,not is_join or not app.join_code.is_empty(),27,GOLD,true)
 	if not is_join and app.online:
 		text("Private service    •    Invite by link or room key    •    No public matchmaking" if app.browser else "Direct UDP    •    Invite by address and private key    •    No public matchmaking",67,852,1435,21,SILVER)
+
+# Touch players have no hover state. Keep the objective beside the
+# selected course until the host chooses the room and controller setup.
+static func course_goal(game: int,layout: int,duo: bool) -> String:
+	match game:
+		0:
+			if layout>=2:
+				return "Hold the ring. Dodge the crane." if layout==3 else "Stay inside the moving ring to score."
+			return "Score knockouts. Dodge the swinging safe." if layout==1 else "Score with hits and knockouts."
+		1:
+			if layout>=2:
+				return "Dig up stars. Blast locks. Most gold wins." if layout==3 else "Mine stars by hand for gold. Most gold wins."
+			if layout==1:return "Blast locks or dig through the green gate."
+			return "Either partner can claim the gem for the team." if duo else "Dig through the softest rock. Reach the gem first."
+		_:
+			if duo:return ("Hit gold gates." if layout>=2 else "Lead the race.")+" Swap jobs halfway."
+			if layout>=2:return "Hit gold gates. Avoid the vans." if layout==3 else "Hit the most gold gates. Laps break ties."
+			return "Dodge cash vans. Lead when time runs out." if layout==1 else "Drive the furthest. Your gun fires automatically."
 
 func arcade() -> void:
 	bg("Practice","ARCADE")
