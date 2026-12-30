@@ -152,7 +152,7 @@ func setup(mode: String):
 	var duel_mode=mode.contains("house_")
 	app.room.open(count,locals,duo,12,-1 if duel_mode else game_id,false)
 	app.goto("lobby")
-	if mode.begins_with("star") and mode.length()==5:
+	if mode.begins_with("star") and mode.length()==5 and mode[4] in "01234567":
 		app.room._face(0,int(mode[4]))
 		app._sync()
 		return
