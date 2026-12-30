@@ -107,6 +107,20 @@ const NOTICE_SECONDS = 2.45
 const LARGE_TABLE = 6
 # Only wait when an unserved landlord is actually in reach at a busy table.
 const MAX_DUEL_WAIT = 2
+const ROTATE_FROM_ROUND = 4
+const MIDGAME_HOLD = 4
+const CLOSING_ROUNDS = 4
+const TRAFFIC_PERMIT_FROM = 8
+const BUSY_MIN_PLAYERS = 4
+
+# Bound a repeat challenge by the remaining turns, never by extra time.
+# Keep the short opening rule throughout Quick Match.
+static func standby(count: int,round_no: int,rounds: int,mixed: bool) -> int:
+	if count>=BUSY_MIN_PLAYERS and rounds>=MIN_ROUNDS and round_no>=ROTATE_FROM_ROUND:
+		if rounds-round_no<CLOSING_ROUNDS:return count-1
+		return mini(count-1,MIDGAME_HOLD)
+	return MAX_DUEL_WAIT if count>=LARGE_TABLE or mixed else 0
+
 const LARGE_DECISION_SECONDS = 8.0
 const FULL_DECISION_SECONDS = 6.0
 const REPEAT_RESULTS_SECONDS = 5.0
@@ -143,7 +157,7 @@ const NET_HZ = 20
 const CLOCK_TICKS = 15 # 4 Hz for board and decision clocks
 const MAX_CLOCK_ALLOWANCE = 0.75 # avoid a stale latency sample erasing a whole choice
 const NET_PORT = 26142
-const PROTOCOL = 19
+const PROTOCOL = 20
 
 const WATCH_SPEED = 4
 const CALL_TIMES = [2.0, 16.0]

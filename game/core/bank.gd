@@ -158,16 +158,25 @@ static func nearby(s: Dictionary,index: int,owner: int=-1) -> int:
 		if ahead>0 and ahead<=C.DIE:rivals+=1
 	return rivals
 
-# One optional, full-price site per permit. A wallet with no deeds gets
-# the next affordable vacancy on its route. Otherwise offer a vacancy in
-# a district where that wallet is the only landlord. Never move a rival.
-static func _site(s: Dictionary,i: int,first: bool) -> int:
+# Traffic is a count of rivals within one legal roll, using public
+# positions only. Ties go to the first vacancy ahead on the owner's route.
+static func _vacancy(s: Dictionary,i: int,minimum: int,nearest: bool=false) -> int:
 	var balance=account(s,i).cash
-	if first:
-		for step in range(1,C.SPACES+1):
-			var j=posmod(s.seats[i].pos+step,C.SPACES)
-			if j%4 and s.lots[j].owner<0 and C.space(j).cost<=balance:return j
-		return -1
+	var chosen=-1
+	var best=minimum-1
+	for step in range(1,C.SPACES+1):
+		var j=posmod(s.seats[i].pos+step,C.SPACES)
+		if j%4==0 or s.lots[j].owner>=0 or C.space(j).cost>balance:continue
+		if nearest:return j
+		var traffic=nearby(s,j,i)
+		if traffic>best:
+			best=traffic
+			chosen=j
+	return chosen
+
+# Expansion into a district where this wallet is the only landlord.
+static func _expansion(s: Dictionary,i: int) -> int:
+	var balance=account(s,i).cash
 	var chosen=-1
 	var best_count=0
 	var best_traffic=0
@@ -189,7 +198,7 @@ static func _site(s: Dictionary,i: int,first: bool) -> int:
 
 ## Once per wallet in a permit round. Use the existing roll window.
 ## A set completion comes first, followed by a busy floor or the new deed.
-static func projects(s: Dictionary,i: int,include_site: bool=true) -> Array:
+static func projects(s: Dictionary,i: int,include_site: bool=true,legacy: bool=false) -> Array:
 	if s.round not in C.PERMIT_ROUNDS or s.practice>=0:
 		return []
 	for k in s.number:
@@ -206,10 +215,18 @@ static func projects(s: Dictionary,i: int,include_site: bool=true) -> Array:
 		var income=next_rent(s,a)-next_rent(s,b)
 		return income>0 if income else a<b)
 	if include_site:
-		var site=_site(s,i,lots.is_empty())
+		var traffic=not legacy and s.seats.size()>=C.BUSY_MIN_PLAYERS
+		var site=_vacancy(s,i,0,not traffic) if lots.is_empty() else _expansion(s,i)
 		if site>=0:
 			var priority=options.is_empty() or holdings(s,i,site)==C.SET_SIZE-1 or nearby(s,options.front())<C.BUSY_APPROACH
 			options.insert(0 if priority else 1,site)
+		elif traffic and s.round>=C.TRAFFIC_PERMIT_FROM and not options.is_empty():
+			# In an existing permit window, offer a busy vacancy to a
+			# wallet still missing a first house choice. No free deed.
+			var hosted=Bills.served(s)
+			if i not in hosted or (s.duo and (i^1) not in hosted):
+				site=_vacancy(s,i,C.BUSY_APPROACH)
+				if site>=0:options.push_front(site)
 	return options
 
 ## The leading venue can change on the next turn. Project one purchase

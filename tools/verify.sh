@@ -33,6 +33,9 @@ case "${1:-all}" in
         check_godot --script ../tests/run.gd
         cat "$out"
         grep -q '^PASS' "$out"
+        check_godot --script ../tests/debuts.gd
+        cat "$out"
+        grep -q '^PASS debuts' "$out"
         check_godot --script ../tests/standby.gd
         cat "$out"
         grep -q '^PASS standby' "$out"

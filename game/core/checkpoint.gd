@@ -114,9 +114,6 @@ static func _city(s: Dictionary) -> bool:
 		var lot=s.lots[j]
 		if j%4==0 and lot.owner!=-1:return false
 		if lot.owner<0 and lot.level>0:return false
-	if s.phase=="roll" and s.projects!=B.projects(s,s.turn):
-		# Older format-2 saves may offer floors only on permit rounds.
-		if s.projects!=B.projects(s,s.turn,false):return false
 	if s.phase in ["buy","rent","upgrade"] and s.seats[s.turn].pos%4==0:return false
 	return true
 
@@ -151,6 +148,10 @@ static func board(s: Dictionary,hidden: Dictionary) -> bool:
 # as a local restore. Only the authority checks private state.
 static func _public(s: Dictionary) -> bool:
 	if not _city(s) or not _markets(s) or not _receipts(s) or not _contest(s) or not Ledger.valid(s):return false
+	# Check receipt structure before a permit looks up prior landlords.
+	# Honor the terms actually shown by older local saves.
+	if s.phase=="roll" and s.projects!=B.projects(s,s.turn):
+		if s.projects!=B.projects(s,s.turn,false) and s.projects!=B.projects(s,s.turn,true,true):return false
 	if s.phase=="notice" and s.notice_key=="market" and not _forecast_receipt(s):return false
 	if s.phase=="finish":
 		var champions=s.finalists if s.practice>=0 else B.champions(s)
@@ -241,6 +242,13 @@ static func _markets(s: Dictionary) -> bool:
 		if not _ints(deal,["amount","cut"]) or not deal.get("featured") is bool or not deal.get("bounty") is bool:return false
 		if not _index(deal.get("course",0),4):return false
 		if not deal.get("waiting",false) is bool:return false
+		if deal.get("waiting",false):
+			var at=s.round_order.find(deal.guest)
+			if deal.featured or deal.lot<0 or at<0 or at>s.number:return false
+			var stop=deal.get("through",mini(count-1,at+C.MAX_DUEL_WAIT))
+			if not _index(stop,count,at+1) or stop<s.number:return false
+			if deal.has("through") and stop-at>C.standby(count,s.round,s.rounds,true):return false
+		elif deal.has("through"):return false
 		if deal.has("representative"):
 			if not s.duo or not _index(deal.representative,count) or not B.same(s,deal.owner,deal.representative):return false
 		if not deal.get("sponsored") is bool or deal.sponsored!=(deal.lot==-1): return false

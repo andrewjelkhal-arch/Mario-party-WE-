@@ -153,12 +153,13 @@ func _turn() -> void:
 func _advance() -> void:
 	var held=held_index(s)
 	if held>=0:
-		var first=s.round_order.find(s.overflow[held].guest)
-		if not _reachable(first,B.Bills.served(s)):
+		var through=hold_end(s,s.overflow[held])
+		if not _reachable(through,B.Bills.served(s)):
 			# Keep the cursor on the just-finished board turn. The stored
 			# guest and locked rent, not the cursor, define this contest.
 			s.contract=s.overflow.pop_at(held)
 			s.contract.erase("waiting")
+			s.contract.erase("through")
 			s.contract.featured=true
 			_challenge()
 			return
@@ -418,7 +419,17 @@ func _mixed() -> bool:
 	return not seated.is_empty() and seated.size()<s.seats.size() and not s.get("lesson",false)
 
 func _wait_limit() -> int:
-	return C.MAX_DUEL_WAIT if s.seats.size()>=C.LARGE_TABLE or _mixed() else 0
+	return C.standby(s.seats.size(),s.round,s.rounds,_mixed())
+
+# Fix the last possible intervening turn at offer time, even across a
+# disconnect. Old local saves had a two-turn deadline.
+static func hold_end(s: Dictionary,d: Dictionary) -> int:
+	var start=s.round_order.find(d.guest)
+	return mini(s.seats.size()-1,d.get("through",start+C.MAX_DUEL_WAIT))
+
+static func hold_turns(s: Dictionary,d: Dictionary) -> int:
+	var start=s.round_order.find(d.guest)
+	return maxi(0,hold_end(s,d)-maxi(s.number-1,start))
 
 # A mixed table's first show includes a person. Later city leases are
 # for first-time landlords only, and never force rent on a player's wallet.
@@ -480,9 +491,8 @@ func _debut(owner: int,handled: Array) -> bool:
 # Only public positions and existing deeds enter this decision. The
 # future die and event deck are never inspected. Check again after each
 # intervening turn in case a lot changed hands or a player left.
-func _reachable(start: int,handled: Array) -> bool:
-	var stop=mini(s.seats.size(),start+_wait_limit()+1)
-	for k in range(s.number+1,stop):
+func _reachable(through: int,handled: Array) -> bool:
+	for k in range(s.number+1,through+1):
 		var guest=s.round_order[k]
 		for step in range(1,C.DIE+1):
 			var owner=s.lots[(s.seats[guest].pos+step)%C.SPACES].owner
@@ -502,9 +512,11 @@ func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 		if waiting(s) or (bot_owner and s.turn not in seated and _reserve_duel()):
 			s.contract.featured=false
 			return
-		if (representative in handled or bot_owner) and _reachable(s.number,handled):
+		var through=mini(s.seats.size()-1,s.number+_wait_limit())
+		if (representative in handled or bot_owner) and _reachable(through,handled):
 			s.contract.featured=false
 			s.contract.waiting=true
+			s.contract.through=through
 			return
 	if owner!=representative:s.contract.representative=representative
 
@@ -555,7 +567,9 @@ func _challenge() -> void:
 		# The new landlord gets the duel. Earlier claims now settle in
 		# the finale at the price recorded when the tenant landed.
 		var previous=held_index(s)
-		if previous>=0:s.overflow[previous].erase("waiting")
+		if previous>=0:
+			s.overflow[previous].erase("waiting")
+			s.overflow[previous].erase("through")
 		# The role belongs to the team. If a designated partner went
 		# offline before acceptance, let the other person answer.
 		if s.duo:
