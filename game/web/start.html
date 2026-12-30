@@ -15,10 +15,24 @@ $GODOT_HEAD_INCLUDE
 <style>
 *{box-sizing:border-box}html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden}
 body{background:#061225;color:#fff4dc;font:600 16px system-ui,sans-serif;touch-action:none}
-canvas{display:block;outline:0;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#rotate{display:none;pointer-events:none;color:#fff4dc;font-size:clamp(16px,4vw,24px);text-align:center;position:fixed;top:77%;left:0;width:100%;line-height:1.45}
-#rotate b{display:block;color:#ffca48;font-size:1.15em}
+/* A stale inline landscape width must not widen the document on rotation. */
+canvas{max-width:100%;max-height:100%;display:block;outline:0;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#rotate{display:none;pointer-events:none;user-select:none;text-align:center;color:#fff4dc;position:fixed;inset:0;font-size:clamp(15px,3.95vw,22px);line-height:1.35}
+#rotate div{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden}
+#rotate .above{top:0;bottom:calc(50% + 28.125vw + 1px);padding:env(safe-area-inset-top) 4vw 0;background:radial-gradient(ellipse at 50% 45%,#164d64,#092336 62%,#061225)}
+#rotate .phone{height:min(12vh,28vw,160px);max-height:39%;width:52%;margin-bottom:1.5vh}
+#rotate b{font-weight:950;font-size:clamp(24px,7.6vw,43px);color:#ffca48;letter-spacing:-.04em;margin-bottom:.22em}
+#rotate .below{top:calc(50% + 28.125vw + 1px);bottom:0;justify-content:flex-start;padding:clamp(16px,6vh,80px) 8vw 0;color:#bdd7e0;background:linear-gradient(180deg,#061225,#0a2c46 70%,#226378)}
+#rotate strong{color:#fff4dc;font-size:1.09em;margin-bottom:.42em}
+#rotate span{max-width:27ch}
+#rotate .city{position:absolute;bottom:0;width:100%;height:45%}
 @media (pointer:coarse) and (max-aspect-ratio:4/5) {#rotate{display:block}}
+@media (max-height:615px),(min-aspect-ratio:2/3) {#rotate .city{height:31%}#rotate .below{padding-top:3.5vh}}
+@media (max-height:470px){#rotate .city{display:none}#rotate .phone{max-height:24%;margin-bottom:0}#rotate b{font-size:22px}}
+#retry{display:block;margin:18px auto 0;padding:12px 24px;border-radius:10px;border:none;background:#ffca48;color:#061225;font:800 16px system-ui;cursor:pointer}
+#retry[hidden]{display:none}
+main.failed img{display:none}
+main.failed small{display:block;max-width:41ch;margin-inline:auto;line-height:1.35}
 main{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 52% 40%,#085165,#081e32 68%,#061225)}
 section{width:min(94vw,680px);padding:26px}img{width:clamp(84px,22vh,180px);filter:drop-shadow(0 12px 16px #010c2473);transform:rotate(-6deg)}
 h1{font:italic 1000 clamp(24px,5vw,56px)/.98 system-ui,sans-serif;text-transform:uppercase;letter-spacing:-.055em;margin:24px 0 36px;text-shadow:0 4px #040d21}
@@ -27,6 +41,7 @@ progress{display:block;appearance:none;width:min(100%,410px);overflow:hidden;bac
 progress::-webkit-progress-bar{background:#07182e}progress::-webkit-progress-value{background:#ffca48;border-radius:99px}progress::-moz-progress-bar{background:#ffca48;border-radius:99px}
 p{color:#a2e3db;font-size:15px;letter-spacing:.02em}small{font-size:13px;color:#b0cad3}
 dialog{background:#0b2338;color:#fff4dc;border:2px solid #45738d;border-radius:19px;width:min(91vw,490px);padding:28px;box-shadow:0 20px 80px #0008}
+dialog{position:fixed;inset:auto;top:var(--center-y,50%);left:50%;transform:translate(-50%,-50%);margin:0;max-height:var(--room,95vh);touch-action:pan-y}
 dialog::backdrop{background:#020f22db}
 dialog h2{font-size:28px;margin:0}
 dialog p{line-height:1.45;margin:10px 0 21px;color:#c2dce2}
@@ -39,12 +54,65 @@ dialog :focus-visible{outline:3px solid #50eade;outline-offset:3px}
 #clip-status:not([hidden]){position:fixed;left:50%;bottom:2.5vh;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 12px 10px 21px;white-space:nowrap;background:#061829f5;border:1px solid #ffca48;border-radius:14px;font-size:15px}
 #clip-status progress{width:clamp(58px,20vw,235px);height:7px}
 #clip-status button{padding:8px 13px;background:#21435a;color:#fff4dc;font:700 14px system-ui;border:none;cursor:pointer;border-radius:7px}
+@media(max-width:390px){
+  dialog{padding:18px}
+  dialog h2{font-size:24px}
+  dialog div{gap:10px}
+  dialog button{padding:12px 15px}
+  #clip-status:not([hidden]){font-size:14px;gap:10px;padding:7px 8px 7px 12px}
+}
+dialog.compact{padding:12px 16px}
+dialog.compact h2{font-size:20px}
+dialog.compact p{margin:4px 0 8px;font-size:14px;line-height:1.25}
+dialog.compact input{padding:8px 11px}
+dialog.compact div{margin-top:10px}
+dialog.compact button{padding:10px 14px}
+/* Landscape keyboards can leave only a single row. Keep both exits visible. */
+dialog.strip[open]{display:flex;align-items:center;padding:6px;gap:7px;max-width:98vw;width:min(98vw,530px)}
+dialog.strip :is(h2,p){position:absolute;margin:0;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+dialog.strip input{flex:1;min-width:50px}
+dialog.strip div{margin:0;gap:6px}
+dialog.strip button{white-space:nowrap;font-size:14px;padding:12px 10px}
+@media(max-height:300px){section{padding:10px}main img{display:none}}
 @media(max-height:460px){img{width:58px}h1{font-size:27px;margin:12px 0 20px}}
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" aria-label="Capitalist Party"></canvas>
-<aside id="rotate"><b>Turn your screen sideways</b>Play in landscape for larger controls.</aside>
+<aside id="rotate" aria-label="Device orientation">
+<div class="above">
+<svg class="phone" viewBox="0 0 180 114" fill="none" aria-hidden="true">
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <rect x="17" y="6" width="52" height="94" rx="10" stroke="#85b8cb" stroke-width="4" stroke-dasharray="6 9"/>
+    <path d="M88 10Q126 6 138 36M118 30L139 38L143 17" stroke="#ffca48" stroke-width="6"/>
+    <g transform="rotate(-6 113 79)">
+      <rect x="55" y="49" width="111" height="58" rx="10" fill="#061225" stroke="#fff4dc" stroke-width="5"/>
+      <path d="M66 70V86" stroke="#fff4dc" stroke-width="4"/>
+      <path d="M81 90L100 72L118 82L143 62M129 62H144V77" stroke="#45e4c2" stroke-width="6"/>
+      <path d="M31 46h14m-7-7v14" stroke="#ffca48" stroke-width="4"/>
+    </g>
+  </g>
+</svg>
+<b>Turn sideways</b>
+<span>Play in landscape for larger controls.</span>
+</div>
+<div class="below">
+<strong>Still upright?</strong>
+<span>Turn off rotation lock on your device, then turn it sideways.</span>
+<svg class="city" viewBox="0 0 400 140" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#ffcb49"/><stop offset="1" stop-color="#ff7363"/></linearGradient>
+    <pattern id="windows" width="11" height="13" patternUnits="userSpaceOnUse"><path d="M2 3h5v4H2z" fill="#50d6c7" opacity=".46"/></pattern>
+    <path id="towers" d="M0 31h34v44h12V45h11V33h12V16h3v17h13v12h10v55h10V70h31v30h13V83h19v16h59V82h28v17h25V42h12V24h9V5h4v19h11v18h10v39h13V57h24v40h12V30h25v92H0z"/>
+  </defs>
+  <circle cx="204" cy="95" r="55" fill="url(#dusk)"/>
+  <path d="M0 68h55V51h51v14h29V42h27v35h20V61h8V46h4v15h10v37h26V59h37V39h34v25h53V30h46v91H0Z" fill="#205068"/>
+  <use href="#towers" fill="#091e34"/><use href="#towers" fill="url(#windows)"/>
+  <path d="M0 75h28v16h30V60h25v40h39v12h28v-6h28v-4h49v5h30V90h51V65h20v35h38V64h34v76H0Z" fill="#061225"/>
+  <path d="M33 80h18m45 13h19M282 76h16m78-36h22M176 116h57m-40 9h25" stroke="#ffca48" stroke-width="3"/>
+</svg>
+</div>
+</aside>
 <div id="clip-status" hidden><span role="status">Saving a replay</span><progress id="clip-progress" max="1" value="0" aria-label="Replay export"></progress><button id="clip-cancel">Cancel</button></div>
 <main id="loading">
 <section>
@@ -53,13 +121,14 @@ dialog :focus-visible{outline:3px solid #50eade;outline-offset:3px}
 <progress aria-label="Game download"></progress>
 <p role="status" id="status">Opening Bullion Bay…</p>
 <small>Play with touch, mouse, keyboard or gamepad. Turn phones sideways.</small>
+<button type="button" id="retry" hidden>Reload</button>
 <noscript>Enable JavaScript to play.</noscript>
 </section>
 </main>
 <dialog id="paste-invite" aria-labelledby="paste-title" aria-describedby="paste-hint">
 <h2 id="paste-title">Private invitation</h2>
 <p id="paste-hint">Paste a link or enter the eight-character room key. It stays hidden here. Check your seats before joining.</p>
-<input id="private-key" type="password" aria-label="Link or room key" autocomplete="off" maxlength="160" spellcheck="false" autofocus>
+<input id="private-key" type="password" aria-label="Link or room key" placeholder="Link or key" enterkeyhint="done" autocapitalize="none" autocorrect="off" autocomplete="off" maxlength="160" spellcheck="false" autofocus>
 <div><button id="cancel-key">Cancel</button><button id="use-key" disabled>Use invite</button></div>
 </dialog>
 <script src="$GODOT_URL"></script>
@@ -67,19 +136,32 @@ dialog :focus-visible{outline:3px solid #50eade;outline-offset:3px}
 const stage = document.getElementById('canvas');
 const start = document.getElementById('loading');
 const note = document.getElementById('status');
-const bar = document.querySelector('progress');
+const bar = start.querySelector('progress');
 const givenKey=roomFragment!=='';
 stage.addEventListener('contextmenu',event=>event.preventDefault());
 const pasteBox=document.getElementById('paste-invite');
 const privateKey=document.getElementById('private-key');
 const useKey=document.getElementById('use-key');
 let pasted='';
+// The keyboard shrinks only the visible viewport on many mobile browsers.
+function fitInvite(){
+  if(!pasteBox.open)return;
+  const view=window.visualViewport;
+  const height=view?.height||innerHeight;
+  pasteBox.style.setProperty('--center-y',((view?.offsetTop||0)+height/2)+'px');
+  pasteBox.style.setProperty('--room',Math.max(48,height-8)+'px');
+  pasteBox.classList.toggle('compact',height<380);
+  pasteBox.classList.toggle('strip',height<230||(innerWidth<400&&height<290));
+}
+for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,fitInvite);
+window.addEventListener('resize',fitInvite);
 function pasteInvite(){
   if(pasteBox.open)return;
   privateKey.value='';
   useKey.disabled=true;
   pasteBox.showModal();
-  privateKey.focus();
+  fitInvite();
+  privateKey.focus({preventScroll:true});
 }
 function closePaste(accept){
   if(accept && useKey.disabled)return;
@@ -368,20 +450,34 @@ Object.assign(Party,{
   }
 });
 
-function failed(error) {
+const retry=start.querySelector('#retry');
+retry.onclick=()=>location.reload();
+function failed(error,unsupported=false) {
   bar.remove();
-  note.textContent='Could not open the game. Try reloading in a desktop browser with WebGL 2 enabled.';
+  start.classList.add('failed');
+  note.textContent=unsupported?'Could not open the game in this browser.':'Could not load the game. Check your connection to the host.';
+  start.querySelector('small').textContent=unsupported
+    ?'Open the invitation in a browser with WebAssembly and WebGL 2 enabled.'
+    :givenKey?'Reopen the original invitation to keep your room key.':'Make sure the host is still sharing, then reload.';
+  if(!unsupported){
+    retry.hidden=false;
+    if(givenKey)retry.textContent='Reload without key';
+  }
   console.error(error);
 }
 try {
   const config = $GODOT_CONFIG;
   const engine = new Engine(config);
-  if(Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED}).length) throw new Error('WebAssembly and WebGL 2 are required.');
-  engine.startGame({
+  if(Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED}).length){
+    failed(new Error('WebAssembly and WebGL 2 are required.'),true);
+  }else engine.startGame({
     canvas:stage,
     onProgress(n,total){
-      if(total>0){bar.max=total;bar.value=n}
-      if(n>=total&&total>0) note.textContent='Waking up the board of directors…';
+      if(total<=0)return;
+      bar.max=total;
+      bar.value=n;
+      const label=n>=total?'Waking up the board of directors…':'Opening Bullion Bay… '+Math.floor(n*100/total)+'%';
+      if(note.textContent!==label)note.textContent=label;
     }
   }).then(()=>{start.remove();stage.focus()}).catch(failed);
 } catch(error){failed(error)}

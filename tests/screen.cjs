@@ -16,6 +16,29 @@ if(captures)mkdirSync(captures,{recursive:true})
 const landscape={width:844,height:390},portrait={width:390,height:844}
 const errors=[]
 
+// A landscape canvas must not hold the *layout* viewport open after rotation.
+// CSS screenshots alone won't catch an extra 4.7 times as many rendered pixels.
+async function viewportCheck(p,{width,height}){
+  const m=await p.evaluate(()=>{
+    const box=s=>document.querySelector('#rotate '+s).getBoundingClientRect()
+    const canvas=document.getElementById('canvas')
+    const above=box('.above'),below=box('.below'),city=box('.city')
+    return {
+      w:innerWidth,h:innerHeight,scale:visualViewport.scale,dpr:devicePixelRatio,
+      px:[canvas.width,canvas.height],shown:above.height>0,
+      a:above.bottom,b:below.top,fit:box('.phone').top>=-1&&box('.above span').bottom<=above.bottom+1&&
+        box('.below span').bottom<=(city.height?city.top:below.bottom)+1
+    }
+  })
+  const diag=JSON.stringify(m)
+  assert.deepStrictEqual([m.w,m.h],[width,height],diag)
+  assert.ok(Math.abs(m.scale-1)<.01,diag)
+  assert.deepStrictEqual(m.px,[Math.round(width*m.dpr),Math.round(height*m.dpr)],diag)
+  assert.strictEqual(m.shown,width*5<=height*4,diag)
+  if(m.shown)assert.ok(m.fit&&m.a<=height/2-width*9/32+.6&&m.b>=height/2+width*9/32-.6,diag)
+}
+
+
 async function practice(browser,g){
   const p=await browser.newPage({viewport:landscape,isMobile:!mouse,hasTouch:!mouse,deviceScaleFactor:flags.includes('retina')?2:1})
   const cdp=engine===chromium&&!mouse?await p.context().newCDPSession(p):null
@@ -66,6 +89,15 @@ async function practice(browser,g){
     await p.goto(origin)
     await p.waitForSelector('#loading',{state:'detached',timeout:45000})
     await wait(2250)
+    if(g===0&&!mouse&&flags.includes('sizes')){
+      const sizes=[[390,844],[844,390],[390,844],[360,640],[804,1024],[430,932],[320,460],[1080,640],[720,320],[844,390]]
+      for(const [width,height] of sizes){
+        await p.setViewportSize({width,height})
+        await wait(750)
+        await viewportCheck(p,{width,height})
+      }
+      console.log('PASS',sizes.length,'mobile viewport transitions')
+    }
     await tap(271,648)
     await tap(266+g*498,530)
     await tap(572,754)
@@ -109,10 +141,12 @@ async function practice(browser,g){
       if(cdp)await touch('Start',[1326,779,11])
       await p.setViewportSize(portrait)
       await wait(700)
+      await viewportCheck(p,portrait)
       await shot('portrait')
       assert.ok(await p.locator('#rotate').isVisible(),'rotate hint in portrait')
       await p.setViewportSize(landscape)
       await wait(1200)
+      await viewportCheck(p,landscape)
       const clear=await shot('rotated',!!cdp)
       if(cdp){
         await touch('End')

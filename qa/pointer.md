@@ -16,13 +16,14 @@ During a permit roll, tap an offered lot or its + flag to preview the price, the
 
 ## What gets checked
 
-- `npm test` runs [789 pointer checks](../tests/surface.gd) against live game scenes and input routing. Coverage includes all stick angles, a three-finger gesture, release and cancel, countdown into play, phase changes, pause, resize, changing seats in the car, tap-to-dig and picking a lane on a moving camera. Only adjustment and navigation targets gain extra space for a near miss. A visible control always has priority. Confirmations keep their visible boundaries.
+- `npm test` runs [843 pointer checks](../tests/surface.gd) against live game scenes and input routing. Coverage includes all stick angles, a three-finger gesture, release and cancel, countdown into play, phase changes, pause, resize, changing seats in the car, tap-to-dig and picking a lane on a moving camera. Only adjustment and navigation targets gain extra space for a near miss. A visible control always has priority. Confirmations keep their visible boundaries.
 - [Browser test](../tests/screen.cjs) uses the exported game and a running local party server. Use a separate Playwright installation. Set `PARTY_ORIGIN` to the loopback URL from the launcher and `CAPTURES` to an optional empty screenshot folder. Each test opens a private online room, enters practice, issues actions, marks a highlight and reloads into the live game. The tests use private disposable profiles. No debug API is included in the game.
 
 ```sh
-node tests/screen.cjs retina
+node tests/shell.cjs
+node tests/screen.cjs retina sizes
 node tests/screen.cjs mouse
-node tests/screen.cjs webkit
+node tests/screen.cjs webkit retina sizes
 ```
 
 Chromium simulates contacts and checks the two pressed button colors in the rendered frame and their release on rotation. WebKit exercises single taps and rotation. Mouse runs use real browser mouse events. The tests check live packets and reconnection. They cannot measure how the controls feel in the hand. Try a physical phone or tablet before promising mobile support, especially for small text, browser bars, audio unlock, device heat and GPU limits. The preferred playtest platform is still a computer.
@@ -48,3 +49,9 @@ On a single-seat device, select a sealed bid directly or use left and right for 
 When one person watches a local duel, the first action or **Fast forward 4×** runs up to four fixed game ticks per frame. A hired temp counts as a spectator opportunity for its landlord. Pending free predictions and the reveal of a prediction you made run at normal speed. The speed choice resets on pause and on any change of phase. Networked matches, shared screens, the tutorial, practice games, live competitors, betting and the result timer cannot use this shortcut. A report marks the accelerated session. Each solo prediction portrait is a 244 by 96 button at the internal 1600 by 900 resolution.
 
 [The spectator test](../tests/watch.gd) plays both roles on every course at normal and accelerated speed. Each run lets one call time out and answers the next after five ticks. Across the 24 paired cases, the displayed frame count fell from 43,720 to 19,211. At 60 Hz that saves about 17 seconds per duel in this sample. The final simulation, accounts, receipts, next random state, tick count and automatically chosen replay frames were identical. The test compared 8,592 replay frames across both speeds. It includes injected gamepad, keyboard and touch events. Actual controllers and touch hardware need a device check.
+
+## Rotation, downloads and text input
+
+Landscape is the intended phone layout. Upright devices show a diagram and rotation-lock help in the two margins. Neither covers the live canvas. On one Chromium run a phone that rotated from 844 × 390 back to 390 × 844 kept rendering 1,688 × 3,654 pixels at a device scale of 2. The browser silently scaled the page down. Limiting canvas dimensions in CSS brings it back to 780 × 1,688 pixels. The `sizes` option checks the internal buffer, layout, zoom and artwork bounds over ten transitions. Each game also rotates mid-play. Chromium tests releasing a held action on rotation. WebKit uses single taps.
+
+[HTML overlay checks](../tests/shell.cjs) simulate download progress, a failed transfer and missing engine features. They also inspect the invite dialog and movie progress independently. Download and replay must update different meters. We check 13 phone, tablet and desktop sizes plus five simulated soft keyboards that leave between 80 and 362 vertical pixels. Verify actual Safari and Android browser bars, cutouts, keyboards and two-thumb control reach by hand before publishing.
