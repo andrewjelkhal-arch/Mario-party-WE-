@@ -55,6 +55,20 @@ section.run h2{margin-bottom:4px}
 .hint{font-size:14px}
 #notice{margin-top:15px;color:var(--mint);font-weight:600}
 #notice:empty{display:none}
+.toggle{display:flex;align-items:center;gap:9px;margin:17px 0 12px;cursor:pointer;color:var(--muted);font-size:14px;line-height:1.35}
+.toggle input{width:20px;height:20px;flex:none;accent-color:var(--mint)}
+#overview{padding:20px 24px;margin:21px 0;border-radius:13px;background:#0a2637;border:1px solid var(--line)}
+#overview h3{margin-bottom:12px;color:var(--gold)}
+#overview .mini{border:0;padding-bottom:8px}
+#overview p{font-size:14px}
+.stats{margin:16px 0 0;padding:14px 17px;border-left:3px solid var(--gold);background:var(--deep);color:var(--muted);border-radius:0 7px 7px 0}
+.stats strong{color:var(--paper)}
+.bar-data{margin-top:11px}
+.bar-data summary{font-weight:700;color:var(--gold);font-size:14px}
+.bar-data summary:after{content:'  +'}
+.bar-data[open] summary:after{content:'  −'}
+.bar-data p{margin-top:7px}
+[hidden]{display:none!important}
 #slots{display:grid;gap:11px;margin-top:21px}
 .entry{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--blue)}
 summary{cursor:pointer;list-style:none}
@@ -77,10 +91,12 @@ textarea{resize:vertical;min-height:87px}
 .wide{grid-column:1/-1}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .report .row{margin-top:20px}
-.mini{gap:14px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.mini{gap:14px;flex-wrap:wrap;margin-top:13px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .mini div{min-width:124px;flex:1}
+.mini strong{overflow-wrap:anywhere}
+@media(max-width:480px){#overview{padding:15px}.mini div{min-width:45%}.mini{gap:9px}.bars{gap:3px}.bars em{font-size:11px}.metric p{overflow-wrap:anywhere}.stats{padding:11px}}
 .mini strong{display:block;font-size:23px;color:var(--mint)}
-.bars{height:81px;display:flex;align-items:flex-end;gap:6px;margin-top:18px}
+.bars{height:81px;margin-bottom:7px;display:flex;align-items:flex-end;gap:6px;margin-top:18px}
 .bars div{min-height:3px;flex:1;background:var(--mint);border-radius:5px 5px 2px 2px;position:relative}
 .bars div:first-child{margin-left:0}
 .bars .first{background:var(--gold)}
@@ -104,7 +120,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color
  <div class="row hero">
   <div><div class="eyebrow">Bullion Bay &nbsp; / &nbsp; First playtest</div>
    <h1>Would they play again?</h1>
-   <p>Log the first match of five groups of two or more people. Let them ask for a rematch first. For the time check, play 12 rounds on standard clocks with eight people throughout.</p>
+   <p>Record the first match in each of five group sessions. Let players ask for a rematch first. For the time check, play 12 rounds on standard clocks with eight people throughout.</p>
   </div>
   <div class="actions"><label class="file">Import reports<input type="file" id="import" accept=".json,application/json" multiple></label><button id="manual">Add by hand</button></div>
  </div>
@@ -115,6 +131,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color
   <div class="row"><div><h2>Session notes</h2><p class="hint">Drop local match reports or a saved log here.</p></div>
    <div class="actions"><button id="save" class="ghost">Export log</button><button id="print" class="ghost">Print</button></div>
   </div>
+  <div id="overview" hidden></div>
   <div id="slots"></div>
  </section>
  <section class="run">
@@ -126,6 +143,23 @@ footer{border-top:1px solid var(--line);padding:20px 0 36px;font-size:14px;color
  </section>
 </main>
 <footer>Reports stay in this browser. Export a copy before clearing browser data or moving this page. This page makes no network requests.</footer>
+<div id="paper" aria-hidden="true"></div>
+<style>
+#paper{display:none}
+@page{margin:12mm}
+@media print{
+ body{font:10pt/1.3 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:white;color:#091f2f}
+ header,main,footer{display:none}
+ #paper{display:block}
+ #paper h1{font-size:22pt;margin:0 0 2mm}
+ #paper h2{font-size:13pt;letter-spacing:-.02em;margin-bottom:1.5mm}
+ #paper p{margin:1mm 0;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+ #paper article{border-top:1pt solid #174056;padding:3mm 0;break-inside:avoid}
+ #paper .lead{padding-bottom:3mm}
+ #paper .write{height:7mm;border-bottom:1px dotted #789}
+ #paper .line{font-weight:650;font-size:9pt}
+}
+</style>
 <script>
 'use strict'
 const id=s=>document.getElementById(s)
@@ -138,19 +172,55 @@ const clampText=value=>String(value??'').slice(0,1200)
 const today=()=>new Date().toLocaleDateString('sv-SE')
 const noteKeys=['again','moment','story','issue']
 let data=[]
+// Keep only aggregate play counts. Unknown fields from a remote host never enter the log.
+function totals(raw,r){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null
+ const p={}
+ for(const key of ['responded','offered','decided','played','offers','cut','rig']){
+  if(!int(raw[key])||raw[key]>(['offers','cut','rig'].includes(key)?r.duels:r.seats))return null
+  p[key]=raw[key]
+ }
+ const acted=p.cut+p.rig
+ if(acted>p.offers||p.cut>r.cut||p.rig>r.rig||p.offered>p.offers||p.decided>Math.min(p.offered,acted,p.responded))return null
+ if(Boolean(p.offered)!==Boolean(p.offers)||Boolean(p.decided)!==Boolean(acted))return null
+ return p
+}
+const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+const isGroup=r=>r.human_seats>=2&&(r.human_finish??r.human_seats)>=2&&(r.participation?.responded??2)>=2
+function timeIssue(r){
+ if(r.human_seats!==8)return 'Time check needs eight people.'
+ if(r.rounds!==12)return 'Time check needs 12 rounds.'
+ if(!r.online)return 'A full table uses a network room.'
+ if(r.extra_time||r.fast_bots)return 'Time check needs standard clocks.'
+ if(r.manual)return r.standard?'':'Manual time needs confirmation of eight people and standard clocks.'
+ if(r.human_min===undefined||r.human_finish===undefined||r.seat_interruptions===undefined||r.lineup_changes===undefined)return 'Attendance is missing from this report.'
+ if(r.human_min!==8||r.human_finish!==8||r.seat_interruptions||r.lineup_changes)return 'Time check needs eight uninterrupted seats.'
+ if(r.participation&&r.participation.responded!==8)return 'All eight seats must answer at least one prompt beyond rolling.'
+ return ''
+}
+const timing=r=>!timeIssue(r)
+const groups=()=>data.filter(e=>!e.repeat&&isGroup(e.report)).slice(0,5)
 function parse(raw){
- if(!raw||raw.schema!==schema||raw.automated!==false||!/^[0-9a-f]{16}$/.test(raw.code))return null
- if(!/^\d{4}-\d\d-\d\d$/.test(raw.day)||!int(raw.wall_s)||!raw.wall_s||!int(raw.seats)||raw.seats<2||raw.seats>8)return null
- if(!int(raw.human_seats)||raw.human_seats<1||raw.human_seats>raw.seats||![4,8,12,15].includes(raw.rounds))return null
+ if(!raw||raw.schema!==schema||raw.automated!==false||typeof raw.code!=='string'||!/^[0-9a-f]{16}$/.test(raw.code))return null
+ if(!validDay(raw.day)||!int(raw.wall_s)||!raw.wall_s||!int(raw.seats)||raw.seats<2||raw.seats>8)return null
+ if(!int(raw.human_seats)||raw.human_seats<1||raw.human_seats>raw.seats||!(raw.rounds===4||(int(raw.rounds)&&raw.rounds>=8&&raw.rounds<=15)))return null
  if(raw.duo===true&&![4,6,8].includes(raw.seats))return null
+ for(const key of ['duo','online','manual','standard','fast_bots','extra_time'])if(raw[key]!==undefined&&typeof raw[key]!=='boolean')return null
  const report={schema,code:raw.code,day:raw.day,automated:false,human_seats:raw.human_seats,seats:raw.seats,
   rounds:raw.rounds,duo:raw.duo===true,wall_s:raw.wall_s,online:raw.online===true,version:clampText(raw.version).slice(0,36),manual:raw.manual===true}
- if(!report.manual){
+ if(report.manual){
+  report.standard=raw.standard===true&&!raw.extra_time&&!raw.fast_bots
+ }else{
   for(let k of ['duels','cut','rig','longest_gap_s','pause_s','first_duel_round','queued','orders','matched']){
    if(!int(raw[k]))return null
    report[k]=raw[k]
   }
   if(report.cut+report.rig!==report.duels||!Array.isArray(raw.round_times)||raw.round_times.length!==report.rounds||!raw.round_times.every(nonnegative))return null
+  if(report.first_duel_round>report.rounds||report.duels>report.rounds||report.matched>report.duels+report.rounds||report.longest_gap_s>report.wall_s||report.pause_s>report.wall_s)return null
+  if(raw.participation!==undefined){
+   report.participation=totals(raw.participation,report)
+   if(!report.participation)return null
+  }
   report.round_times=raw.round_times
   for(const key of ['human_min','human_finish','seat_interruptions','lineup_changes','auctions','sold','shared_wins']){
    if(raw[key]===undefined)continue
@@ -164,13 +234,14 @@ function parse(raw){
   if(Array.isArray(raw.specials)&&raw.specials.length===3&&raw.specials.every(int))report.specials=raw.specials
   if(Array.isArray(raw.games)&&raw.games.length===3&&raw.games.every(int))report.games=raw.games
  }
- let row={report}
+ let row={report,repeat:false}
  for(let k of noteKeys)row[k]=''
  return row
 }
 function normalize(row){
  const item=parse(row?.report)
  if(!item)return null
+ item.repeat=row.repeat===true
  for(const k of noteKeys)item[k]=clampText(row[k])
  for(const k of ['again','moment'])if(!['yes','no',''].includes(item[k]))item[k]=''
  return item
@@ -181,9 +252,6 @@ function persist(){
  catch{notify('Local storage is unavailable. Export the log before closing this page.')}
 }
 const complete=e=>Boolean(e.again&&e.moment&&(e.moment==='no'||e.story.trim()))
-const isGroup=r=>r.human_seats>=2&&(r.human_finish??r.human_seats)>=2
-const timing=r=>r.human_seats===8&&r.rounds===12&&(r.manual||(r.human_min===8&&r.human_finish===8&&!r.seat_interruptions&&!r.lineup_changes&&!r.fast_bots&&!r.extra_time))
-const groups=()=>data.filter(e=>isGroup(e.report)).slice(0,5)
 function stats(){
  const observed=groups(), ready=observed.filter(complete)
  const yes=ready.filter(e=>e.again==='yes'), clips=ready.filter(e=>e.moment==='yes')
@@ -208,19 +276,34 @@ function stats(){
  id('status').innerHTML='<strong>'+line[0]+'</strong><span>'+line[1]+'</span>'
  id('manual').textContent=observed.length===5?'Add time check':'Add by hand'
  id('manual').disabled=data.length>=50
+ id('print').textContent=data.length?'Print log':'Print blank sheet'
  id('save').disabled=!data.length
+ const tables=observed.map(e=>e.report).filter(r=>r.participation)
+ id('overview').hidden=!tables.length
+ if(tables.length){
+  const total=k=>tables.reduce((n,r)=>n+r.participation[k],0)
+  const answered=total('cut')+total('rig')
+  const games=tables.length===1?'1 group match':tables.length+' group matches'
+  const seats=k=>total(k)+(total(k)===1?' seat':' seats')
+  const rows=[['Role offered',seats('offered')],['Made the choice',seats('decided')],['Cut / Rig',total('cut')+' / '+total('rig')],['Played a duel',seats('played')]]
+  id('overview').innerHTML='<h3>Landlord choices &nbsp;·&nbsp; '+games+'</h3><div class="mini">'+rows.map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+'</div><p>Players answered '+answered+' of '+total('offers')+(total('offers')===1?' landlord prompt.':' landlord prompts.')+' Each seat counts once per match in the seat totals. Cut and Rig count individual choices. Older reports and handwritten entries have no role data.</p>'
+ }
 }
 function rowHTML(e,index){
  const r=e.report, fixed=!r.manual, notes=groups().includes(e)
  const counted=timing(r)
- const role=notes?'Group '+(groups().indexOf(e)+1)+' of 5':!isGroup(r)?'Solo or incomplete group':counted?'Time check':'Extra session'
- const timingCopy=counted?'Counts toward the 45-minute limit.':r.human_seats!==8?'Time check needs eight people.':r.rounds!==12?'Time check needs 12 rounds.':r.extra_time||r.fast_bots?'Time check needs standard clocks.':r.human_min===undefined?'Attendance is missing from this report.':'Eight uninterrupted seats are required for the time check.'
+ const role=e.repeat?'Rematch':notes?'Group '+(groups().indexOf(e)+1)+' of 5':!isGroup(r)?'Solo or incomplete group':counted?'Time check':'Extra session'
+ const timingCopy=timeIssue(r)||'Counts toward the 45-minute limit.'
  const context=[role,timingCopy]
+ if(r.participation){
+  const p=r.participation
+  context.push('Seats answering a prompt beyond rolling · '+p.responded,'Seats in a duel · '+p.played)
+ }
  if(fixed&&r.human_min!==undefined)context.push('Players at start, minimum and finish · '+[r.human_seats,r.human_min,r.human_finish??'—'].join(' / '))
  if(r.lineup_changes)context.push('Seat changes · '+r.lineup_changes)
  if(r.seat_interruptions)context.push('Seat interruptions · '+r.seat_interruptions)
  if(r.extra_time)context.push('Longer local decisions')
- if(r.bot_skill&&r.human_seats<r.seats)context.push(escapeText(r.bot_skill)+' bots'+(r.fast_bots?' · 2× board turns':''))
+ if(r.bot_skill&&r.human_seats<r.seats)context.push(escapeText(r.bot_skill)+' bots'+(r.fast_bots?' · fast play':''))
  if(r.auctions)context.push('Lots sold at auction · '+(r.sold??0)+' / '+r.auctions)
  if(r.specials)context.push('New objectives · '+r.specials.reduce((a,b)=>a+b,0))
  if(r.shared_wins)context.push('Tied contests · '+r.shared_wins)
@@ -229,6 +312,10 @@ function rowHTML(e,index){
  const chart=fixed?'<div class="mini">'+
   [['Longest wait',secs(r.longest_gap_s)],['Paused',secs(r.pause_s)],['Cut / Rig',r.cut+' / '+r.rig],['Deferred rent',r.queued],['Matched pools',r.matched]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+
   '</div><div class="bars" aria-label="Round lengths">'+r.round_times.map((v,i)=>'<div class="'+(i+1===r.first_duel_round?'first':'')+'" style="height:'+Math.max(20,100*v/Math.max(...r.round_times,1))+'%" title="Round '+(i+1)+' · '+secs(v)+'"><em>'+(i+1)+'</em></div>').join('')+'</div><p class="hint">Each bar shows a round. Gold marks the first landlord choice.</p>':''
+ const p=r.participation
+ const reach=p?'<p class="stats"><strong>'+(p.offered?'Landlord seats choosing / offered &nbsp; '+p.decided+' / '+p.offered:'No person got the landlord prompt.')+'</strong> &nbsp; Player choices &nbsp; '+p.cut+' Cut &nbsp; · &nbsp; '+p.rig+' Rig. The totals above include bots and timeouts.</p>':''
+ const rematch=isGroup(r)?'<label class="toggle"><input type="checkbox" data-repeat '+(e.repeat?'checked':'')+'>Rematch in the same session. Keep it outside the five observations. Full-table times still count.</label>':''
+ const times=fixed?'<details class="bar-data"><summary>Round times</summary><p>'+r.round_times.map((v,i)=>'R'+(i+1)+' · '+secs(v)).join(' &nbsp; / &nbsp; ')+'</p></details>':''
  function choice(k,title){
   return '<label><span>'+title+'</span><select data-k="'+k+'">'+[['','Choose…'],['yes','Yes'],['no','No']].map(([v,t])=>'<option value="'+v+'" '+(e[k]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
  }
@@ -237,10 +324,10 @@ function rowHTML(e,index){
  }
  return '<details class="entry" data-i="'+index+'"><summary><div class="num">'+String(index+1).padStart(2,'0')+'</div>'+
   '<div><b>'+tag+'</b><p>'+escapeText(r.day)+' &nbsp;·&nbsp; '+(r.duo?'Duos':'Free for all')+' &nbsp;·&nbsp; '+r.rounds+' rounds</p></div>'+
-  '<div class="extra"><small>'+(r.online?'Online':'Local')+'</small><p>'+(fixed?'Playtest '+escapeText(r.version):'Handwritten log')+'</p></div>'+
+  '<div class="extra"><small>'+(r.online?'Network':'Local')+'</small><p>'+(fixed?'Playtest '+escapeText(r.version):'Handwritten log')+'</p></div>'+
   '<div class="clock"><small>Elapsed</small><br><b class="'+(counted&&r.wall_s>2700?'miss':'')+'">'+secs(r.wall_s)+'</b></div>'+
   '<small class="extra label">'+(notes?buttonText:counted?'Timing only':'Reference')+'</small><b class="arrow" aria-hidden="true">›</b></summary>'+
-  '<div class="report"><p class="hint">'+context.join(' &nbsp; / &nbsp; ')+'</p>'+chart+(notes?'<div class="form">'+choice('again','Asked for another game without prompting?')+choice('moment','Was there a moment worth sharing?')+
+  '<div class="report"><p class="hint">'+context.join(' &nbsp; / &nbsp; ')+'</p>'+chart+times+reach+rematch+(notes?'<div class="form">'+choice('again','Asked for another game without prompting?')+choice('moment','Was there a moment worth sharing?')+
    area('story','What happened?','Round, reaction and the play that caused it')+area('issue','What got in the way?','A wait, confusing control or unclear payout')+'</div>':'<p>Kept for reference outside the five group observations.</p>')+
   '<div class="row"><button class="ghost danger" data-remove>Remove entry</button><button data-done>Done</button></div></div></details>'
 }
@@ -251,13 +338,28 @@ function draw(open=-1){
 }
 function insert(item){
  if(!item)return 'invalid'
- if(data.some(e=>e.report.code===item.report.code))return 'duplicate'
+ const prior=data.find(e=>e.report.code===item.report.code)
+ if(prior){
+  if(noteKeys.some(k=>item[k])&&noteKeys.every(k=>!prior[k])&&JSON.stringify(prior.report)===JSON.stringify(item.report)){
+   for(const k of noteKeys)prior[k]=item[k]
+   return 'restored'
+  }
+  return 'duplicate'
+ }
  if(data.length>=50)return 'full'
  data.push(item)
  return 'ok'
 }
 id('slots').addEventListener('input',e=>{
  const key=e.target.dataset.k, node=e.target.closest('.entry')
+ if(node&&e.target.matches('[data-repeat]')){
+  const n=+node.dataset.i
+  data[n].repeat=e.target.checked
+  persist()
+  draw(n)
+  id('slots').children[n].querySelector('[data-repeat]').focus({preventScroll:true})
+  return
+ }
  if(!node||!noteKeys.includes(key))return
  const item=data[+node.dataset.i]
  item[key]=clampText(e.target.value)
@@ -276,16 +378,17 @@ id('slots').addEventListener('click',e=>{
  }
 })
 async function importFiles(files){
- const results={ok:0,invalid:0,duplicate:0,full:0},first=data.length
+ const results={ok:0,invalid:0,duplicate:0,full:Math.max(0,files.length-50),restored:0},first=data.length
  for(const f of Array.from(files).slice(0,50)){
   try{
-   if(f.size>512000)throw Error('large')
+   if(f.size>2097152)throw Error('large')
    const doc=JSON.parse(await f.text())
+   if(doc.schema===logSchema&&Array.isArray(doc.data))results.full+=Math.max(0,doc.data.length-50)
    const items=doc.schema===logSchema&&Array.isArray(doc.data)?doc.data.slice(0,50).map(normalize):[parse(doc)]
    for(const item of items)results[insert(item)]++
   }catch{results.invalid++}
  }
- notify([results.ok+' imported',results.duplicate?results.duplicate+' duplicates skipped':'',results.invalid?results.invalid+' invalid or automated reports skipped':'',results.full?'The log holds up to 50 entries. Export a copy before clearing space.':''].filter(Boolean).join('   ·   '))
+ notify([results.ok+' imported',results.restored?results.restored+(results.restored===1?' observation restored':' observations restored'):'',results.duplicate?results.duplicate+(results.duplicate===1?' duplicate skipped':' duplicates skipped'):'',results.invalid?results.invalid+(results.invalid===1?' invalid or automated report skipped':' invalid or automated reports skipped'):'',results.full?results.full+' over the 50-entry limit. Export a copy before clearing space.':''].filter(Boolean).join('   ·   '))
  persist()
  draw(results.ok?first:-1)
 }
@@ -306,7 +409,35 @@ id('save').onclick=()=>{
  a.click()
  setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
-id('print').onclick=()=>{document.querySelectorAll('.entry').forEach(d=>d.open=true);window.print()}
+function preparePaper(){
+ const title='<h1>Capitalist Party &nbsp;·&nbsp; '+(data.length?'Session log':'Observer sheet')+'</h1>'
+ const intro='Watch the first match in each session. Wait for an unprompted rematch request. Record the round, what happened and one rough spot. Leave out names and room codes.'
+ let page=title+'<div class="lead"><p>'+intro+'</p><p class="line">Aim for 3 of 5 rematch requests, a moment in each game and 12 rounds in 45 minutes with eight people throughout. Include pauses.</p></div>'
+ if(!data.length){
+  for(let i=1;i<=5;i++)page+='<article><h2>Group '+i+' &nbsp; · &nbsp; Day _________ &nbsp; People ___ &nbsp; Bots ___ &nbsp; Rounds ___ &nbsp; Time ____ : ____</h2><p>Full table on standard clocks &nbsp; Y / N &nbsp; &nbsp; Asked for more &nbsp; Y / N &nbsp; &nbsp; Shareable moment &nbsp; Y / N</p><p class="write">Round and reaction</p><p class="write">What got in the way</p></article>'
+ }else{
+  const selected=groups()
+  page+='<p><b>'+escapeText(id('status').querySelector('strong').textContent)+'</b> &nbsp; · &nbsp; '+[...id('metrics').children].map(e=>escapeText(e.querySelector('small').textContent+' '+e.querySelector('strong').textContent)).join(' &nbsp; · &nbsp; ')+'</p>'
+  for(const e of data){
+   const r=e.report,p=r.participation,n=selected.indexOf(e)
+   const role=n>=0?'Group '+(n+1):e.repeat?'Rematch':'Reference'
+   const source=r.manual?'Manual':'v'+escapeText(r.version)
+   page+='<article><h2>'+role+' · '+r.day+' · '+secs(r.wall_s)+' · '+r.rounds+' rounds · '+r.human_seats+' of '+r.seats+' human · '+source+'</h2>'
+   page+='<p>'+escapeText(timeIssue(r)||'Counts toward the 45-minute check.')+(r.duo?' Duos.':' Free for all.')+'</p>'
+   if(p)page+='<p>Landlord seats choosing / offered &nbsp; '+p.decided+' / '+p.offered+' &nbsp; · &nbsp; Human Cut / Rig &nbsp; '+p.cut+' / '+p.rig+' &nbsp; · &nbsp; Longest wait &nbsp; '+secs(r.longest_gap_s)+'</p>'
+   if(n>=0||noteKeys.some(k=>e[k])){
+    page+='<p class="line">Asked for more &nbsp; '+(e.again||'_________')+' &nbsp; · &nbsp; Shareable moment &nbsp; '+(e.moment||'_________')+'</p>'
+    page+='<p><b>Moment &nbsp; </b>'+escapeText(e.story||'______________________________________________')+'</p>'
+    page+='<p><b>Rough spot &nbsp; </b>'+escapeText(e.issue||'______________________________________________')+'</p>'
+   }
+   page+='</article>'
+  }
+ }
+ id('paper').innerHTML=page
+}
+window.addEventListener('beforeprint',preparePaper)
+window.addEventListener('afterprint',()=>id('paper').replaceChildren())
+id('print').onclick=()=>{preparePaper();window.print()}
 id('manual').onclick=()=>{
  if(id('add')){id('add').remove();return}
  const times=groups().length===5
@@ -319,10 +450,23 @@ id('manual').onclick=()=>{
   '<label><span>Time to results · mm:ss</span><input name="elapsed" placeholder="37:42" pattern="[0-9]{1,3}:[0-5][0-9]" required></label>'+
   '<label><span>Rounds</span><select name="rounds">'+(times?'<option>12</option>':'<option>4</option><option>8</option><option selected>12</option><option>15</option>')+'</select></label>'+
   '<label><span>Mode</span><select name="duo"><option value="0">Free for all</option><option value="1">Duos</option></select></label>'+
-  '<label><span>Room</span><select name="online"><option value="0">Couch</option><option value="1">Online</option></select></label></div>'+
+  '<label><span>Room</span><select name="online"><option value="0">Couch</option><option value="1">Network</option></select></label></div>'+
+  '<label class="toggle" hidden><input type="checkbox" name="standard">Eight people played throughout on standard clocks, with no seat changes or disconnections. Elapsed time includes every pause.</label>'+
   '<div class="row"><button type="button" id="cancel">Cancel</button><small id="problem" class="miss" role="alert"></small><button class="primary">Add session</button></div></form>'
  id('slots').prepend(panel)
  id('cancel').onclick=()=>panel.remove()
+ const form=panel.querySelector('form')
+ const fields=form.elements
+ const refresh=()=>{
+  const full=Number(fields.humans.value)===8&&fields.rounds.value==='12'
+  if(Number(fields.humans.value)>4)fields.online.value='1'
+  fields.online.disabled=Number(fields.humans.value)>4
+  fields.standard.closest('label').hidden=!full
+  if(!full)fields.standard.checked=false
+  fields.standard.required=times
+ }
+ form.addEventListener('input',refresh)
+ refresh()
  panel.querySelector('input').focus()
  panel.querySelector('form').onsubmit=e=>{
   e.preventDefault()
@@ -332,7 +476,7 @@ id('manual').onclick=()=>{
   if(!m&&!s){id('problem').textContent='Enter the actual elapsed time.';return}
   const code=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(n=>n.toString(16).padStart(2,'0')).join('')
   const added=insert(parse({schema,code,manual:true,automated:false,day:today(),human_seats:+v.humans,seats:total,
-     wall_s:60*m+s,duo:!!+v.duo,online:!!+v.online,rounds:+v.rounds}))
+     wall_s:60*m+s,duo:!!+v.duo,online:fields.online.value==='1',rounds:+v.rounds,standard:fields.standard.checked}))
   if(added!=='ok'){id('problem').textContent='Check the numbers.';return}
   persist()
   draw(data.length-1)
