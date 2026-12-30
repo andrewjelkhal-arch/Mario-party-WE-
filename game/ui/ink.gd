@@ -46,6 +46,7 @@ var debug_rects=false
 
 func attach(owner_node) -> void:
 	app=owner_node
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for i in C.MAX_PLAYERS:
