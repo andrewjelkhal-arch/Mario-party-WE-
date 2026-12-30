@@ -3,12 +3,12 @@ extends Node3D
 const S=preload("res://view/sculpt.gd")
 const MeshPart=preload("res://view/rigid_mesh.gd")
 const C=preload("res://core/config.gd")
+const Tailor=preload("res://view/tailor.gd")
 const SKIN=["f48079","ec7025","303140","f9eaeb","558dba","232841","8e8281","73ae4d"]
 const TAILOR=["253055","ca3938","08756e","7f499d","194b82","b7346c","365d48","aa542e"]
 const TRIM=["ed3036","ffe2ac","4de7bd","f64d8e","ebc13e","ffbccd","a6dd58","ffcf5f"]
 const EYE="191424"
 const IVORY="fff3d9"
-const BOOT="262132"
 var face_id=0
 var body: Node3D
 var head: Node3D
@@ -26,7 +26,7 @@ var tie: String
 func build(who: int, with_case: bool=false, temp: bool=false) -> void:
 	face_id=who
 	pigment=SKIN[who]
-	coat="5c606d" if temp else TAILOR[who]
+	coat=Tailor.TEMP if temp else TAILOR[who]
 	tie=S.GOLD if temp else TRIM[who]
 	body=S.group(self,Vector3(0,0.48,0),"Torso")
 	_suit()
@@ -51,48 +51,40 @@ func build(who: int, with_case: bool=false, temp: bool=false) -> void:
 		MeshPart.join(hat,"proxy")
 	if with_case:
 		_case()
-		MeshPart.join(case_prop,"case")
 		_chute()
 
 func _suit() -> void:
+	var cut=-1 if coat==Tailor.TEMP else face_id
 	var suit=S.group(body)
-	S.ball(suit,Vector3(0,0.03,0),Vector3(0.84,0.44,0.65),coat,"cloth")
-	S.box(suit,Vector3(0,0.37,0),Vector3(0.97,0.94,0.78),coat,0.26,"cloth")
-	S.ball(suit,Vector3(0,0.32,0.03),Vector3(1.04,1.02,0.81),coat,"cloth")
-	S.box(suit,Vector3(0,0.60,0.382),Vector3(0.36,0.36,0.08),IVORY,0.03).rotation.z=PI/4
-	S.drum(suit,Vector3(0,0.325,0.453),0.093,0.043,0.36,tie,"satin",4)
-	S.box(suit,Vector3(0,0.53,0.467),Vector3(0.135,0.14,0.09),tie,0.02).rotation.z=PI/4
+	var jacket="suit%d"%cut
+	if not MeshPart.cache.has(jacket):
+		Tailor.outfit(suit,cut,coat,tie)
+	MeshPart.join(suit,jacket)
 	for side in [-1,1]:
-		var lapel=Color(coat).lightened(0.11)
-		S.box(suit,Vector3(side*0.211,0.485,0.388),Vector3(0.12,0.59,0.064),lapel,0.025).rotation.z=-side*0.53
-		S.box(suit,Vector3(side*0.284,0.533,0.373),Vector3(0.18,0.16,0.07),lapel,0.02).rotation.z=side*0.32
-		for h in [0.064,0.212]:
-			S.ball(suit,Vector3(side*0.14,h,0.414),Vector3(0.066,0.066,0.044),S.GOLD,"gold",12)
+		var pants="leg%d"%cut
+		var sleeve="arm%d.%d.%d"%[cut,face_id,side]
 		var leg=S.group(body,Vector3(side*0.232,0,0))
 		legs.append(leg)
-		S.box(leg,Vector3(0,-0.175,0),Vector3(0.365,0.39,0.42),Color(coat).darkened(0.21),0.11,"cloth")
-		S.box(leg,Vector3(0,-0.34,0.064),Vector3(0.395,0.256,0.57),BOOT,0.118,"glass")
-		S.box(leg,Vector3(0,-0.448,0.064),Vector3(0.39,0.069,0.55),"151322",0.03)
+		if not MeshPart.cache.has(pants):
+			S.box(leg,Vector3(0,-0.175,0),Vector3(0.365,0.39,0.42),Color(coat).darkened(0.21),0.11,"cloth")
+			Tailor.shoe(leg,cut)
+		MeshPart.join(leg,pants)
 		var arm=S.group(body,Vector3(side*0.45,0.628,0))
 		arms.append(arm)
-		S.ball(arm,Vector3(0,-0.232,0),Vector3(0.367,0.762,0.435),coat,"cloth")
-		S.drum(arm,Vector3(0,-0.477,0.033),0.18,0.18,0.107,IVORY)
-		S.ball(arm,Vector3(side*0.169,-0.473,0.035),Vector3.ONE*0.07,S.GOLD,"gold",10)
-		var paw = EYE if face_id==1 or face_id==6 else pigment
-		S.ball(arm,Vector3(0,-0.641,0.088),Vector3(0.362,0.364,0.41),paw)
-		S.ball(arm,Vector3(-side*0.10,-0.6,0.208),Vector3(0.18,0.20,0.19),paw)
-		var wardrobe="%d.%d.%s"%[face_id,side,coat]
-		MeshPart.join(leg,"leg"+wardrobe)
-		MeshPart.join(arm,"arm"+wardrobe)
-	MeshPart.join(suit,"suit%d.%s"%[face_id,coat])
+		if not MeshPart.cache.has(sleeve):
+			S.ball(arm,Vector3(0,-0.232,0),Vector3(0.367,0.762,0.435),coat,"cloth",16)
+			Tailor.sleeve(arm,cut,side)
+			var paw = EYE if face_id==1 or face_id==6 else pigment
+			S.ball(arm,Vector3(0,-0.641,0.088),Vector3(0.362,0.364,0.41),paw,"satin",16)
+			S.ball(arm,Vector3(-side*0.10,-0.6,0.208),Vector3(0.18,0.20,0.19),paw,"satin",12)
+		MeshPart.join(arm,sleeve)
 
 func _case() -> void:
+	var cut=-1 if coat==Tailor.TEMP else face_id
+	var key="case%d"%cut
 	case_prop=S.group(arms[0],Vector3(0,-0.704,0.095))
-	S.ring(case_prop,Vector3.DOWN*0.084,0.133,0.031,S.GOLD,"gold",16).rotation.x=PI/2
-	S.box(case_prop,Vector3(0,-0.448,0),Vector3(0.245,0.596,0.87),"6f3225",0.055)
-	S.box(case_prop,Vector3(0,-0.448,0),Vector3(0.25,0.073,0.895),"351d21",0.022)
-	for k in [-1,1]:
-		S.box(case_prop,Vector3(0,-0.212,k*0.253),Vector3(0.261,0.124,0.103),S.GOLD,0.021,"gold")
+	if not MeshPart.cache.has(key):Tailor.briefcase(case_prop,cut)
+	MeshPart.join(case_prop,key)
 	case_prop.rotation.x=0.18
 
 func _chute() -> void:
@@ -200,6 +192,7 @@ func _penguin(parent: Node3D) -> void:
 		S.ball(parent,Vector3(side*0.192,-0.093,0.28),Vector3(0.789,1.034,0.656),IVORY)
 		S.ring(parent,Vector3(side*0.256,0.077,0.646),0.224,0.022,S.GOLD,"gold",20).rotation.x=PI/2
 	_earnest(parent,0.246,0.077,0.553,IVORY,"342036")
+	S.ball(parent,Vector3(0,-0.182,0.313),Vector3(0.565,0.876,0.498),IVORY,"satin",16)
 	S.ball(parent,Vector3(0,-0.157,0.637),Vector3(0.472,0.226,0.379),"f59d22")
 	S.box(parent,Vector3(0,-0.201,0.776),Vector3(0.261,0.027,0.087),"b95525",0.01)
 
