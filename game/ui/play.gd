@@ -725,8 +725,10 @@ func _lesson_book(s: Dictionary) -> void:
 	var pick=orders.picks[0]
 	var value=orders.amounts[0]
 	var rows=app.room.game.forecast(pick,value)
-	banner("GUIDED DUEL",66,52,194,GOLD)
-	text(C.TITLES[s.contest.game].to_upper(),284,52,272,28,WHITE,BIG)
+	# Announcer captions take this row only, leaving all three outcomes visible.
+	if app.audio.booth.subtitle.is_empty() or not buttons_alive:
+		banner("GUIDED DUEL",66,52,194,GOLD)
+		text(C.TITLES[s.contest.game].to_upper(),284,52,272,28,WHITE,BIG)
 	text("YOUR NET CHANGE",61,118,506,66,WHITE,BIG)
 	paragraph("Winning bets get their stake back and share the losses after any house cut.",66,181,478,25,SILVER)
 	menu_icon(1510,27,app.pointer_mode()==Surface.TOUCH)

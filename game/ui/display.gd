@@ -642,7 +642,9 @@ func _caption(s: Dictionary) -> void:
 	match s.phase:
 		"owner":
 			if app.house_view:center=Vector2(881,157)
-		"bet","market": center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
+		"bet","market":
+			if s.get("lesson",false):center=Vector2(312,52)
+			else:center=Vector2(777 if s.contest.get("twist",false) or s.contest.get("special",false) else 620,51)
 		"sale","hammer": center=Vector2(1118,32)
 		"brief": center=Vector2(800,307)
 		"live","countdown": center=Vector2(555,48)
@@ -650,6 +652,7 @@ func _caption(s: Dictionary) -> void:
 		"finish": center=Vector2(355,218)
 	var w=BOLD.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x+58
 	if s.phase in ["live","countdown"]:w=minf(w,334)
+	if s.phase=="bet" and s.get("lesson",false):w=minf(w,496)
 	if app.house_view:w=minf(w,283)
 	panel(Rect2(center.x-w/2,center.y-24,w,48),BLACK,12,2,GOLD)
 	text(line,center.x-w/2+8,center.y-1,w-16,26,WHITE,BOLD,M)
