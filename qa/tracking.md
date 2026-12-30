@@ -38,6 +38,24 @@ The final four rows send a shared audio and text warning. Each tunnel has its ow
 
 The previous live tests protected a region around the head and torso or car center. That allowed some tall ears and gun orientations outside the region. The current projector uses corners of each animated head and suit, including hats and parachutes, and separately considers car bodies, turrets and barrels. This conservatively reserves some empty space near the corners too. We sample the corners again through Godot's camera projection every 23 ticks to check the orthographic shortcut.
 
-On the original two seeds the tightened test covering [175,706 labels](tracking-models.csv) had no protected-area hits, tag collisions or out-of-bounds tags. Making more room for models cost some motion. There were 2,200 jumps above 24 px and 714 offsets longer than 110 px. Four additional seeds tested 350,111 placements with no intersections against the protected rectangles. Across all six seeds, 6,426 jumps and 1,700 long offsets remained. Lines connect displaced tags to the people or vehicles under them. The tests cover boxes, not line segments, hands, briefcases or particle effects.
+On the original two seeds the tightened test covering [175,706 labels](tracking-models.csv) had no protected-area hits, tag collisions or out-of-bounds tags. Making more room for models cost some motion. There were 2,249 jumps above 24 px and 733 offsets longer than 110 px. Four additional seeds tested 350,111 placements with no intersections against the protected rectangles. Across all six seeds, 6,653 jumps and 1,746 long offsets remained. Lines connect displaced tags to the people or vehicles under them. The tests cover boxes, not line segments, hands, briefcases or particle effects.
 
 Repeat with `npm run test:tracking` for the reference pair and `./tools/godot.sh --headless --path game --script ../tests/tracking.gd -- 334129 561042 29035 152228` for the four additional seeds.
+
+## Two-person fights
+
+The [live lens](../game/view/duel_camera.gd) keeps the direction of the controls fixed. It follows the pair, with some extra space on the right for touch buttons. It anticipates a shove, the next scoring zone and the approach to a crane crossing. The landlord’s canopy opens over 0.29 seconds. Reduced motion still uses the stationary camera and an open canopy. Replays have their own director.
+
+The [duel test](../tests/duel_lens.gd) uses the real Godot camera and projects the same animated bodies through the prior wide camera for comparison. Six seeds and four courses give 61,920 live frames, with 60 Hz rigged duels and 20 Hz rendering of longer two-player finales. Simulation runs at 60 Hz. The median of the paired early height ratios was **1.343** over the first nine seconds. That measures a projected head and torso rectangle, including accessories. It cannot measure whether the user can read a pose.
+
+The forced probes add 33,696 frames with opposed starts, close pairs, 48 directions of high-speed throw at three roof sizes and 64 directions of parachute descent. The lens never exceeded 3.81 scene units per second of pan or 0.901 per second of absolute log change in projection scale. These figures exclude the brief hit shake. Across all 174,555 on-screen body checks the sampled rectangles remained inside the designated area, with the nearest rim point visible in 9,330 edge checks. The scoring circle has eight perimeter samples per frame. The crane check uses the center of the moving safe during its dangerous crossing. The tests exclude falling players and do not check every possible trajectory.
+
+```sh
+./tools/godot.sh --headless --path game --script ../tests/duel_lens.gd -- 352610 80941 110284 710330 200167 813113
+```
+
+## Foreground hazards
+
+[The cutaway](../game/view/cutaway.gdshader) opens a narrow window through the safe or its cable only when it is in front of a fighter. The hazard keeps its striped exterior, floor shadow and warning strip. The [graphics check](../tests/cutaway.gd) places the safe directly over each face in two- and eight-player scenes. It compares the central pixels with the safe hidden, the ordinary opaque object, and the cutaway. Each pass includes the live camera and an orbiting replay angle.
+
+On the Apple M5 at 864 × 486, the opaque safe changed 81,741 samples across 20 filtered overlaps. With the cutaway, 71 samples differed from the unobstructed crop in the same run. Without multisampling or screen-space anti-aliasing, the respective counts were 80,789 and zero. A difference means the sum of the absolute RGB differences exceeds 0.18 on a 0–1 scale. The filtered count varies slightly between renders. We also check the visible exterior separately so that an invisible hazard cannot pass.
