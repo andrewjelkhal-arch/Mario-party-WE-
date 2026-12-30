@@ -52,6 +52,7 @@ var predictor=preload("res://network/presentation.gd").new()
 const Surface=preload("res://surface.gd")
 var surface=Surface.new()
 var last_touch=false
+var hover_point=Surface.NONE
 var pad=Pad.new()
 var feedback=preload("res://feedback.gd").new()
 var keypad=preload("res://ui/keypad.gd").new()
@@ -265,9 +266,11 @@ func _notification(what: int) -> void:
 			show_menu("quit")
 		else:
 			shutdown()
-	elif what==NOTIFICATION_WM_MOUSE_EXIT and surface.mode()==Surface.MOUSE:
-		surface.clear()
+	elif what==NOTIFICATION_WM_MOUSE_EXIT:
+		_park_pointer()
+		if surface.mode()==Surface.MOUSE:surface.clear()
 	elif what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_park_pointer()
 		surface.clear()
 		reel.dragging=false
 		feedback.stop()
@@ -451,9 +454,17 @@ func toast(txt: String) -> void:
 	message=txt
 	message_time=3.8
 
-func _focus(key: String) -> void:
-	ui.focus=key
+# A stationary pointer may have been over a control on the previous
+# screen. Only a real gesture can inspect something on the new one.
+# Never dismiss an explicit pin when leaving hover.
+func _park_pointer():
+	hover_point=Surface.NONE
 	ui.hover=""
+	inspection.hover=-1
+
+func _focus(key: String) -> void:
+	_park_pointer()
+	ui.focus=key
 	ui.cards.clear()
 	ui.queue_redraw()
 
@@ -925,10 +936,9 @@ func _process(delta: float) -> void:
 	ui.step=dt
 	ui.queue_redraw()
 	if ui.use_mouse and not last_touch:
-		var pos=get_viewport().get_mouse_position()
-		ui.hover=ui.point_id(pos)
+		ui.hover=ui.point_id(hover_point)
 		if inspection.in_board and modal=="":
-			inspection.aim(stage,pos,t)
+			inspection.aim(stage,hover_point if ui.hover=="" else Surface.NONE,t)
 		var pointing=ui.hover!="" or (inspection.hover>=0 and modal=="")
 		var cursor=Input.CURSOR_POINTING_HAND if pointing else Input.CURSOR_ARROW
 		if Input.get_current_cursor_shape()!=cursor:
@@ -1113,6 +1123,7 @@ func back() -> void:
 				show_menu("pause")
 
 func _viewport_resized() -> void:
+	_park_pointer()
 	surface.clear()
 	reel.dragging=false
 	budget.reset()
@@ -1733,6 +1744,7 @@ func _key_input(e: InputEventKey) -> bool:
 			back()
 			return true
 		if modal=="" and inspection.pinned>=0:
+			_park_pointer()
 			inspection.pinned=-1
 			return true
 		back()
@@ -1741,6 +1753,8 @@ func _key_input(e: InputEventKey) -> bool:
 		_seek(reel.playhead+(0.25 if e.keycode==KEY_BRACKETRIGHT else -0.25))
 		return true
 	if e.keycode in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and inspection.in_board and modal=="":
+		_park_pointer()
+		ui.use_mouse=false
 		inspection.cycle(room.state,1 if e.keycode==KEY_BRACKETRIGHT else -1)
 		return true
 	if page=="match" and modal=="" and prefs.reactions and not e.echo:
@@ -1845,7 +1859,7 @@ func _screen(e: InputEvent) -> void:
 	var down=e is InputEventScreenTouch and e.pressed and not e.canceled
 	if down:
 		surface.detected=true
-		ui.hover=""
+		_park_pointer()
 		pos=ui.touch_position(pos)
 	if _playing_pointer() and pointer_mode()==Surface.TOUCH and surface.gui!=id:
 		if e is InputEventScreenDrag:
@@ -1905,6 +1919,8 @@ func _input(e: InputEvent) -> void:
 	if _capture_binding(e):return
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		last_touch=false
+		if (e is InputEventMouseMotion and e.relative.length()>0.4) or (e is InputEventMouseButton and e.pressed):
+			hover_point=e.position
 		if _playing_pointer() and pointer_mode()==Surface.MOUSE and _mouse_play(e):return
 	if modal=="reel":
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
@@ -1960,6 +1976,8 @@ func _input(e: InputEvent) -> void:
 		_mark_play(e.device)
 		return
 	if e is InputEventJoypadButton and e.pressed and modal=="" and inspection.in_board and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y]:
+		_park_pointer()
+		ui.use_mouse=false
 		if e.button_index==JOY_BUTTON_Y:
 			inspection.pinned=-1
 		else:
@@ -2131,7 +2149,7 @@ func _project(delta: float) -> void:
 	ui.step=dt
 	ui.queue_redraw()
 	if ui.use_mouse and not movie_mode:
-		ui.hover=ui.point_id(get_viewport().get_mouse_position())
+		ui.hover=ui.point_id(hover_point)
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.hover!="" else Input.CURSOR_ARROW)
 
 func _cheer(i: int,code: int) -> void:
@@ -2139,6 +2157,7 @@ func _cheer(i: int,code: int) -> void:
 	if not prefs.reactions or not (inspection.in_board or room.state.get("phase")=="live"):
 		return
 	if room.react(i,code):
+		if reaction_tray:_park_pointer()
 		reaction_from=i
 		reaction_tray=false
 		audio.play("tap",0.44,1.26)
