@@ -10,6 +10,9 @@ func reactions(s: Dictionary) -> void:
 	var tray=app.reaction_tray
 	var roomy=on_board and app.stage.touch_board
 	var button_rect=Rect2(1083,14,182,80) if roomy else Rect2(1083,27,182,53) if on_board else Strip.REACT
+	if watching and app.pointer_mode()==Surface.TOUCH:
+		roomy=true
+		button_rect=Strip.TOUCH_REACT
 	if on_board or watching:
 		button("cheer",button_rect,"Close" if tray else "React" if app.pointer_mode()!=Surface.KEYS else "React   1–4",false,true,26 if roomy else 20)
 	if not tray:

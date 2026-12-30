@@ -510,6 +510,7 @@ func setup(mode: String):
 		var left=count-2 if mode in ["calls","call_result","fast_call","fast_run"] else 0
 		var right=1 if mode=="both_call" else count-1
 		m._prepare(game_id,[[left],[right]],false,right,-1,[],0,1)
+		if mode in ["fast_call","fast_run"]:s.practice=-1
 		m._stage("live",s.arena.duration)
 		for k in (840 if mode=="call_result" else 614 if mode in ["progress_call","fast_run"] else 244):
 			m.tick(C.TICK,[],{})

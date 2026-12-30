@@ -4,6 +4,15 @@ extends RefCounted
 const FOOT=Rect2(0,770,1600,130)
 const REACT=Rect2(27,826,183,53)
 const SPEED=Rect2(1204,795,369,85)
+const TOUCH_REACT=Rect2(27,795,183,85)
+
+# A sole spectator has the full bottom strip. Keep its three panels
+# stable at all four desk stages, including during a 4× speed change.
+static func solo(speed: bool) -> Rect2:
+	return Rect2(231 if speed else 324,774,952,110)
+
+static func choice(desk: Rect2,side: int) -> Rect2:
+	return Rect2(desk.position.x+side*708,781,244,96)
 
 static func controls(active: int,index: int) -> Rect2:
 	if active==1:return Rect2(24,FOOT.position.y,476,115)

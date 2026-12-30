@@ -45,7 +45,9 @@ func prepare(game: int,course: int,temp: bool,local_count: int=1) -> void:
 func ticket(id: String) -> void:
 	var pos=Vector2(-1,-1)
 	for card in app.ui.cards:
-		if card.id==id:pos=card.rect.get_center()
+		if card.id==id:
+			pos=card.rect.get_center()
+			check(card.rect.size.y>=80 and card.rect.size.x>=80,"large enough on a phone "+id)
 	check(pos.x>0 and app.ui.point_id(pos)==id,"visible and clickable "+id)
 	var touch=InputEventScreenTouch.new()
 	touch.position=pos
@@ -59,7 +61,11 @@ func draw() -> void:
 	await process_frame
 
 func controls() -> void:
-	check(Strip.FOOT.encloses(Strip.SPEED) and not Strip.SPEED.intersects(Strip.calls(0,1)),"dedicated space")
+	for available in [false,true]:
+		var body=Strip.solo(available)
+		check(Strip.FOOT.encloses(body) and not body.grow(8).intersects(Strip.TOUCH_REACT),"reactions stay separate")
+		if available:check(Strip.FOOT.encloses(Strip.SPEED) and not Strip.SPEED.intersects(body.grow(8)),"dedicated speed control")
+		for side in 2:check(body.encloses(Strip.choice(body,side)),"call side "+str(side))
 	prepare(0,0,false,2)
 	check(not app.can_fast_duel(),"two watching people are ineligible")
 	app.activate("watch_speed")
@@ -89,6 +95,17 @@ func controls() -> void:
 	app.show_menu("pause")
 	app.show_menu("")
 	check(not app.fast_duel,"resume at normal speed")
+	app.devices=[0]
+	var event=InputEventJoypadButton.new()
+	event.device=0
+	event.button_index=app.pad.button_for(app.pad.A)
+	event.pressed=true
+	app._input(event)
+	event.pressed=false
+	app._input(event)
+	check(app.fast_duel,"gamepad action")
+	app.activate("watch_speed")
+	app.devices=[-2]
 	app.surface.select_mode(2)
 	await draw()
 	ticket("watch_speed")
@@ -96,6 +113,15 @@ func controls() -> void:
 	for t in 49:app._physics_process(C.TICK)
 	check(Press.eligible(s,0) and app._watching_call(),"slow for a call")
 	await draw()
+	for target in ["call_0_0_0","call_0_1_0","pause","mark_play","cheer","watch_speed"]:
+		var found=false
+		for card in app.ui.cards:
+			if card.id!=target:continue
+			found=true
+			check(card.rect.size.y>=80 and app.ui.ALL.encloses(card.rect),"large enough "+target)
+			for other in app.ui.cards:
+				if other.id!=target:check(not other.rect.intersects(card.rect.grow(3)),target+" clear of "+other.id)
+		check(found,"present "+target)
 	ticket("call_0_0_0")
 	check(not app._watching_call() and app.fast_duel,"speed resumes after pick")
 	ticket("watch_speed")

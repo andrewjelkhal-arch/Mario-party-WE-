@@ -34,7 +34,7 @@ func contest(s: Dictionary) -> void:
 				countdown(s)
 			elif s.arena.t<0.57:
 				text("GO!",640,365,320,116,GOLD,BIG,M,10)
-			menu_icon(1519,16)
+			menu_icon(1519,16,app.pointer_mode()==Surface.TOUCH)
 			if buttons_alive and app._playing_pointer():
 				var i=app.room.seats.front()
 				if app.pointer_mode()==Surface.TOUCH:touch_overlay(s,i,_scheme(s,i))
@@ -200,7 +200,8 @@ func _ident(s: Dictionary,tag: String) -> void:
 	lift(Rect2(18,17,355,63),NAVY,13,STROKE,4)
 	text(C.TITLES[s.contest.game].to_upper(),34,45,212,29,WHITE,BIG)
 	if s.phase=="live" and app.pointer_mode()!=Surface.KEYS:
-		button("mark_play",Rect2(254,22,112,51),"Mark",true,true,22,COOL)
+		var touch=app.pointer_mode()==Surface.TOUCH
+		button("mark_play",Rect2(251,7,122,80) if touch else Rect2(254,22,112,51),"Mark",true,true,26 if touch else 22,COOL)
 	else:
 		banner(tag,266,48,95,GOLD,BLACK,15)
 
@@ -238,14 +239,17 @@ func _spectators(s: Dictionary) -> void:
 	var watchers=app.room.seats.filter(func(i):return Press.watches(s,i))
 	if watchers.is_empty():return
 	var active=_locals(s).size()
-	var desk=Strip.calls(active,watchers.size())
-	if app.can_fast_duel():
+	var solo=active==0 and watchers.size()==1
+	var can_speed=app.can_fast_duel()
+	var desk=Strip.solo(can_speed) if solo else Strip.calls(active,watchers.size())
+	if can_speed:
 		var key=input_name(watchers.front(),Pad.A)+"   " if app.pointer_mode()==Surface.KEYS else ""
 		var speed="Watch at 1×" if app.fast_duel else "Fast forward %d×"%C.WATCH_SPEED
-		if app.fast_duel and app._watching_call():speed="Cancel %d× after call"%C.WATCH_SPEED
+		if app.fast_duel and app._watching_call():speed="%d× queued   /   Cancel"%C.WATCH_SPEED
 		button("watch_speed",Strip.SPEED,key+speed,app.fast_duel,true,27,COOL)
 	if s.phase=="live" and s.desk.get("phase") in ["open","watch","reveal"]:
-		_calls(s,watchers,desk)
+		if solo:_one_call(s,watchers.front(),desk)
+		else:_calls(s,watchers,desk)
 		return
 	var bets=[]
 	for i in watchers:
@@ -945,6 +949,57 @@ func _delta(s: Dictionary,value: int) -> String:
 		1:return "%+d gold"%value if s.contest.get("special",false) else "%+.1f rows"%(value*0.1)
 	if s.contest.get("special",false):return ("%+d gate" if absi(value)==1 else "%+d gates")%value
 	return "%+.2f laps"%(value*0.01)
+
+func _one_call(s: Dictionary,i: int,desk: Rect2) -> void:
+	var d=s.desk
+	var phase=d.phase
+	var c=s.contest
+	var time=maxf(d.until-s.arena.t,0.0)
+	var total=C.CALL_PICK if phase=="open" else C.CALL_LENGTH if phase=="watch" else C.CALL_SHOW
+	var selected=d.picks.get(i,-1)
+	var choosing=phase=="open" and selected<0
+	var gains=Press.gains(s)
+	var span=Rect2(desk.position.x+256,desk.position.y,440,desk.size.y)
+	var bet=B.bet_of(s,i)
+	var names=[]
+	for side in 2:
+		var first=c.sides[side].front()
+		var name_text="Temp" if first==c.proxy else side_name(s,side)
+		names.append(name_text)
+		var box=Strip.choice(desk,side)
+		var accent=pc(first)
+		var hot=choosing and hit("call_%d_%d_%d"%[i,side,d.window],box)
+		var edge=WHITE if hot else accent
+		var ink=GOLD if selected==side else WHITE
+		lift(box,TILE.lightened(0.12) if hot else TILE if choosing or selected==side else NAVY,15,edge,6.0)
+		avatar(s.seats[first].face,first,box.position+Vector2(48,48),35)
+		var x=box.position.x+89
+		text(name_text,x,box.position.y+29,144,29,ink,BOLD,M)
+		if choosing:
+			keycap(input_name(i,side),x+15,box.position.y+66,114,35,accent)
+		else:
+			var small="Your pick" if selected==side else "Rival"
+			if not gains.is_empty():small=_delta(s,gains[side])
+			text(small,x,box.position.y+66,143,24,ink,BOLD,M)
+	var topic=["scores more","digs farther","drives farther"][c.game]
+	if c.special:topic=["scores more","mines more gold","hits more gates"][c.game]
+	var tint=GOLD if phase=="open" else COOL
+	var head="Free call   •   %ds"%ceili(time)
+	var body="Who %s in %ds?"%[topic,int(C.CALL_LENGTH)]
+	if not choosing:
+		head="Watching" if selected<0 else "You picked "+names[selected]
+		body="Starts in %d…"%ceili(time) if phase=="open" else "Live   •   %ds left"%ceili(time)
+		if phase=="reveal":
+			body="Draw" if d.winner<0 else names[d.winner]+" wins the call"
+			if selected>=0 and d.winner>=0:
+				body="Good call!   +1" if d.winner==selected else "Missed it"
+				tint=COOL if d.winner==selected else HOT
+	var ticket="No chips at stake" if bet.get("amount",0)==0 else "Bet   %d on %s"%[bet.amount,names[bet.pick]]
+	lift(span,NAVY,15,tint,5)
+	text(head,span.position.x+8,797,424,24,tint,BOLD,M)
+	text(body,span.position.x+8,829,424,27,WHITE,BOLD,M)
+	text(ticket,span.position.x+8,858,424,21,SILVER,BOLD,M)
+	valuebar(Rect2(span.position.x+16,875,408,5),clampf(time/total,0,1),tint)
 
 func _calls(s: Dictionary,watchers: Array,desk: Rect2) -> void:
 	var d=s.desk
