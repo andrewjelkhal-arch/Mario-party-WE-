@@ -25,8 +25,7 @@ func make() -> void:
 		studio.add_child(model)
 		model.build(i)
 		model.pose(0.86)
-		for eye in model.eyes:
-			eye.scale.y=1
+		model.expression(0)
 		model.rotation.y=0.316
 		model.head.rotation.z=-0.065
 		if i==3:

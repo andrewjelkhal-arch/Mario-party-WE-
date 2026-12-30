@@ -159,3 +159,53 @@ static func briefcase(p: Node3D,id: int) -> void:
 	for j in [-1,1]:
 		S.drum(p,Vector3(j*0.127,-0.448,0),0.131,0.131,0.025,S.GOLD,"gold",6).rotation.z=PI/2
 		S.box(p,Vector3(j*0.145,-0.449,0),Vector3(0.021,0.102,0.101),trim,0.007,"glass").rotation.x=PI/4
+
+# A single tapered volume per brush, with separate rings on a color
+# boundary. Derive the normal from both the path and the local taper.
+static func brush(id: int,color: String) -> ArrayMesh:
+	var rig=preload("res://view/rigid_mesh.gd").new()
+	var samples=32
+	var spokes=14
+	var path=PackedVector3Array()
+	var width=PackedFloat32Array()
+	var end=Vector3(0.902,0.936,-0.562) if id==6 else Vector3(1.104,0.792,-0.462)
+	for j in samples+1:
+		var u=j/float(samples)
+		var start=Vector3.ZERO
+		var center=start.bezier_interpolate(Vector3(0.348,-0.326,-0.36),Vector3(1.321,-0.114,-0.586),end,u)
+		var radius=0.127+sin(PI*u)*0.075
+		if id==1:
+			center=start.bezier_interpolate(Vector3(0.476,-0.247,-0.386),Vector3(1.099,-0.007,-0.494),end,u)
+			radius=0.12+0.22*pow(maxf(0,sin(PI*u)),1.5)
+		elif id==2:
+			center=start.bezier_interpolate(Vector3(0.491,-0.448,-0.384),Vector3(1.391,-0.034,-0.633),Vector3(0.875,0.849,-0.598),u)
+			radius=0.095
+		var cap=0.82 if id==1 else 0.91
+		radius*=sqrt(maxf(0.0001,1.0-pow(clampf((u-cap)/(1.0-cap),0.0,1.0),2.0)))
+		path.append(center)
+		width.append(radius)
+	for j in samples:
+		var shade=color
+		if id==1 and j>=23:shade=IVORY
+		if id==6 and int((j+1)/6)%2:shade="242234"
+		var index=rig.vertices.size()
+		for ring in [j,j+1]:
+			var a=maxi(0,ring-1)
+			var b=mini(samples,ring+1)
+			var chord=path[b]-path[a]
+			var tangent=chord.normalized()
+			var across=tangent.cross(Vector3.BACK).normalized()
+			var out=across.cross(tangent)
+			var slope=(width[b]-width[a])/chord.length()
+			for k in spokes:
+				var angle=TAU*k/spokes
+				var spoke=across*cos(angle)+out*sin(angle)
+				rig.vertices.append(path[ring]+width[ring]*spoke)
+				rig.normals.append((spoke-slope*tangent).normalized())
+				rig.colors.append(Color(shade,0.0))
+				rig.settings.append(Vector2(0.864,0.0))
+		for k in spokes:
+			var a=index+k
+			var b=index+(k+1)%spokes
+			rig.indices.append_array([a,b,b+spokes,a,b+spokes,a+spokes])
+	return rig.finish()

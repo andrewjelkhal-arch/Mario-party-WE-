@@ -56,7 +56,32 @@ func build(who: int, with_case: bool=false, temp: bool=false, expressive: bool=f
 		MeshPart.join(hat,"proxy")
 	if with_case:
 		_case()
-		_chute()
+		if expressive:
+			if face_id in [1,2,4,6,7]:_tail()
+		else:
+			_chute()
+
+# The large silhouette is reserved for the solo turntable. Crowded
+# platforms and gameplay always show the same compact collision profile.
+func _tail() -> void:
+	var key="tail%d"%face_id
+	tail=S.group(body,Vector3(0,0.102,-0.245))
+	if not MeshPart.cache.has(key):
+		match face_id:
+			1,2,6:
+				MeshPart.cache[key]=Tailor.brush(face_id,pigment)
+			4:
+				S.ball(tail,Vector3(0.474,-0.023,-0.315),Vector3(1.338,0.341,0.348),pigment,"satin",14).rotation.y=0.375
+				for side in [-1,1]:
+					S.ball(tail,Vector3(1.129,side*0.153,-0.515),Vector3(0.254,0.658,0.138),pigment,"satin",14).rotation.z=-side*0.494
+			7:
+				var wedge=S.group(tail,Vector3(0.682,0.042,-0.308))
+				wedge.rotation=Vector3(0,0.337,-1.416)
+				S.drum(wedge,Vector3.ZERO,0.328,0.056,1.362,pigment,"satin",12)
+				for j in 5:
+					var width=0.093-0.009*j
+					S.drum(wedge,Vector3(-0.295+0.033*j,-0.342+0.178*j,0.023),width,0.005,0.215-j*0.013,"31593d","satin",6).rotation.z=1.368
+	MeshPart.join(tail,key)
 
 func _suit() -> void:
 	var cut=-1 if coat==Tailor.TEMP else face_id
@@ -151,6 +176,7 @@ func expression(t: float,effort: float=0.0,cheer: float=0.0,surprise: float=0.0)
 	var h=FACES[face_id]
 	var time=t+face_id*0.91
 	var blink=clampf(absf(fposmod(time+0.31,3.07)-1.43)*18.0,0.08,1.0)
+	if is_zero_approx(t):blink=1.0
 	var mood=clampf(effort,0,1)
 	var sleepy=clampf(h[8]+0.162*surprise-mood*0.13-cheer*0.095,0.58,1.16)
 	for i in 2:

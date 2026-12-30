@@ -108,6 +108,9 @@ static func show(p,t: float,won: bool,still: bool,crowded: bool) -> void:
 		free.rotation.x=maxf(free.rotation.x,-1.465)
 		case_arm.rotation.z=-0.391
 		case_arm.rotation.x=maxf(case_arm.rotation.x,-1.397)
+	if p.tail:
+		p.tail.visible=not crowded
+		p.tail.rotation=Vector3(0.086*sway,-0.116+0.152*sway,0.074*sway+0.143*accent)
 	_feet(p,air)
 	_case(p,sway,cock,roll,crowded)
 
