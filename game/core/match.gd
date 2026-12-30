@@ -149,29 +149,19 @@ func _turn() -> void:
 	_stage("roll",C.FAST_ROLL_SECONDS if fast else C.ROLL_SECONDS,s.turn)
 
 func _advance() -> void:
-	if waiting(s):
-		var first=s.round_order.find(s.overflow.front().guest)
+	var held=held_index(s)
+	if held>=0:
+		var first=s.round_order.find(s.overflow[held].guest)
 		if not _reachable(first,B.Bills.served(s)):
 			# Keep the cursor on the just-finished board turn. The stored
 			# guest and locked rent, not the cursor, define this contest.
-			s.contract=s.overflow.pop_front()
+			s.contract=s.overflow.pop_at(held)
 			s.contract.erase("waiting")
 			s.contract.featured=true
 			_challenge()
 			return
-	if not s.spotlight and s.duels==0 and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:
-		# The city leases a vacant venue, even if nobody has bought a property.
-		# The last player to roll has finished. Draw two rival seats
-		# independently of their turn order for the extra contest.
-		var guest=rng.randi_range(0,s.seats.size()-1)
-		var rivals=s.round_order.filter(func(i):return not B.same(s,i,guest))
-		var landlord=rivals[rng.randi_range(0,rivals.size()-1)]
-		_contract(landlord,-1,C.OPENING_RENT,true)
-		s.contract.guest=guest
-		_news("Citywide takeover","City draw! %s gets the lease. %s fights to avoid double rent." % [
-			s.seats[landlord].name,s.seats[guest].name],"duel","owner",true)
-		s.actor=guest
-		return
+	if not s.spotlight and s.round>=C.GUARANTEE_ROUND and s.number==s.seats.size()-1:
+		if _city_lease():return
 	s.number += 1
 	if s.number == s.seats.size():
 		_finale()
@@ -394,11 +384,69 @@ static func visitor(s: Dictionary) -> int:
 	if s.phase=="owner" or deal.get("sponsored",false):return deal.get("guest",s.turn)
 	return s.turn
 
+# Guests settle in landing order even when a later claim is on standby.
+static func held_index(s: Dictionary) -> int:
+	if not s.spotlight:
+		for k in s.overflow.size():
+			if s.overflow[k].get("waiting",false):return k
+	return -1
+
 static func waiting(s: Dictionary) -> bool:
-	return not s.spotlight and not s.overflow.is_empty() and s.overflow.front().get("waiting",false)
+	return held_index(s)>=0
+
+func _mixed() -> bool:
+	return not seated.is_empty() and seated.size()<s.seats.size() and not s.get("lesson",false)
 
 func _wait_limit() -> int:
-	return C.MAX_DUEL_WAIT if s.seats.size()>=C.LARGE_TABLE else 0
+	return C.MAX_DUEL_WAIT if s.seats.size()>=C.LARGE_TABLE or _mixed() else 0
+
+# A mixed table's first show includes a person. Later city leases are
+# for first-time landlords only, and never force rent on a player's wallet.
+# Real challenges always get first refusal on the round's one duel.
+func _city_lease() -> bool:
+	var debut=s.duels>0
+	var guest: int
+	var landlord: int
+	if _mixed():
+		var handled=B.Bills.served(s)
+		var candidates=seated.filter(func(i):return i not in handled)
+		if candidates.is_empty():return false
+		var cpus=s.round_order.filter(func(i):return i not in seated and (not s.duo or (i^1) not in seated))
+		if debut and cpus.is_empty():return false
+		var person=candidates[rng.randi_range(0,candidates.size()-1)]
+		if cpus.is_empty():
+			# Every wallet has a human partner. Draw two rivals for the opener.
+			var others=s.round_order.filter(func(i):return i in seated and not B.same(s,i,person))
+			landlord=person
+			guest=others[rng.randi_range(0,others.size()-1)]
+		else:
+			var bot=cpus[rng.randi_range(0,cpus.size()-1)]
+			guest=bot if debut else person
+			landlord=person if debut else bot
+	else:
+		if debut:return false
+		guest=rng.randi_range(0,s.seats.size()-1)
+		var rivals=s.round_order.filter(func(i):return not B.same(s,i,guest))
+		landlord=rivals[rng.randi_range(0,rivals.size()-1)]
+	var rent=C.space(1).rent if debut and s.seats.size()>2 else C.OPENING_RENT
+	_contract(landlord,-1,rent,true)
+	s.contract.guest=guest
+	_news("First lease" if debut else "Citywide takeover","%s gets the lease. %s fights to avoid paying %d." % [
+		s.seats[landlord].name,s.seats[guest].name,rent*C.CHALLENGE_MULT],"duel","owner",true)
+	s.actor=guest
+	return true
+
+# Stop bot-only duels taking the opener or two successive rounds.
+# Use the public bill, so saves and reconnects don't need a separate flag.
+func _reserve_duel() -> bool:
+	if s.duels==0:return true
+	var last=B.Bills.get_bill(s,B.Bills.find(s,s.round-1,false))
+	return not last.is_empty() and last.sides[0][0] not in seated and last.sides[1][0] not in seated
+
+func _first_challenge(guest: int) -> bool:
+	if not _mixed() or guest in seated or not s.contract.featured:return false
+	var host=s.contract.get("representative",s.contract.owner)
+	return host in seated and host not in B.Bills.served(s)
 
 func _represent(owner: int,handled: Array) -> int:
 	if not s.duo:return owner
@@ -430,10 +478,11 @@ func _contract(owner: int, lot: int, amount: int, sponsored: bool) -> void:
 	var handled=B.Bills.served(s)
 	var representative=_represent(owner,handled)
 	if not sponsored and not _debut(representative,handled):
-		if waiting(s):
+		var bot_owner=_mixed() and representative not in seated
+		if waiting(s) or (bot_owner and s.turn not in seated and _reserve_duel()):
 			s.contract.featured=false
 			return
-		if representative in handled and _reachable(s.number,handled):
+		if (representative in handled or bot_owner) and _reachable(s.number,handled):
 			s.contract.featured=false
 			s.contract.waiting=true
 			return
@@ -485,7 +534,8 @@ func _challenge() -> void:
 	else:
 		# The new landlord gets the duel. Earlier claims now settle in
 		# the finale at the price recorded when the tenant landed.
-		if waiting(s):s.overflow.front().erase("waiting")
+		var previous=held_index(s)
+		if previous>=0:s.overflow[previous].erase("waiting")
 		# The role belongs to the team. If a designated partner went
 		# offline before acceptance, let the other person answer.
 		if s.duo:
@@ -804,7 +854,7 @@ func _pick(i: int, bot: bool) -> void:
 				elif listing:
 					cmd="list"
 		"rent":
-			cmd="challenge" if bot and rng.randf()<C.BOT_CHALLENGE else "pay"
+			cmd="challenge" if bot and (_first_challenge(i) or rng.randf()<C.BOT_CHALLENGE) else "pay"
 		"owner":
 			cmd="rig" if bot and rng.randf()<C.BOT_RIG else "cut"
 		"market":

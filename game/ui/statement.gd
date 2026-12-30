@@ -108,7 +108,7 @@ func pending_rents(s: Dictionary) -> void:
 	var held=Turns.waiting(s)
 	_books_title("DUEL ON HOLD" if held else "RENT AT THE BELL")
 	if held:
-		var name_text=s.seats[deals.front().guest].name
+		var name_text=s.seats[deals[Turns.held_index(s)].guest].name
 		text(name_text+" has the next duel unless a first-time landlord is challenged. All other claims go to the finale.",70,172,1448,26,WHITE,BODY)
 	else:text("Beat the owner’s side in this round’s finale to skip rent. A tie costs normal rent.",70,172,1448,26,WHITE,BODY)
 	var heads=["CHALLENGER","OWNER","PROPERTY","RENT","IF LOST","BOUNTY"]

@@ -245,7 +245,7 @@ func board_header(s: Dictionary) -> void:
 	var pace=app.can_speed_up()
 	var gap=40 if pace else 47
 	if s.contract.get("sponsored",false) and s.phase in ["notice","owner"]:
-		banner("CITY LEASE    /    DRAW",start,54,284,GOLD)
+		banner("CITY LEASE    /    DEBUT" if s.duels>0 else "CITY LEASE    /    DRAW",start,54,284,GOLD)
 	elif s.phase=="owner" and (s.turn!=s.contract.guest or s.contract.has("representative")):
 		var who=s.seats[s.contract.owner].name
 		var who_for=s.seats[s.contract.owner^1].name if s.duo else ""

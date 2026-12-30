@@ -356,6 +356,13 @@ func setup(mode: String):
 						s.lots[j].level=C.MAX_LEVEL
 				s.seats[0].pos=17
 				s.round=12
+			"lease","city_debut","lease_owner":
+				s.round=C.GUARANTEE_ROUND if mode=="lease" else C.GUARANTEE_ROUND+1
+				s.duels=int(mode!="lease")
+				s.number=s.seats.size()-1
+				m._turn()
+				m._advance()
+				if mode=="lease_owner":m.tick(s.timer,m.seated,{})
 			"queued":
 				s.spotlight=true
 				s.seats[0].pos=13

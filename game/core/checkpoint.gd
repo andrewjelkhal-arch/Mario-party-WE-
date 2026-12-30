@@ -215,8 +215,11 @@ static func _markets(s: Dictionary) -> bool:
 		if not deal.get("sponsored") is bool or deal.sponsored!=(deal.lot==-1): return false
 	if s.overflow.size()>count:return false
 	var tenants=[]
+	var held=false
 	for claim in s.overflow:
-		if claim.get("waiting",false) and (not tenants.is_empty() or s.spotlight or claim.featured):return false
+		if claim.get("waiting",false):
+			if held or s.spotlight or claim.featured:return false
+			held=true
 		if claim.guest in tenants:return false
 		tenants.append(claim.guest)
 	if s.phase=="owner" and (not _index(s.contract.get("game"),C.TITLES.size()) or s.actor!=s.contract.owner):return false
